@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>General Studies - China Map</title>
+    <title>小五常識 - 中國地圖探索 | China Map Explorer</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -12,24 +12,16 @@
     <style>
       body {
         font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
-        background: #fff beb;
+        background: #fffbeb;
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <script>
-const {
-  useState,
-  useEffect
-} = React;
-const {
-  motion
-} = window.Motion;
-const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
+const { useState } = React;
+const { LanguageSelector } = window.MathI18n || { LanguageSelector: () => null };
+
 const t = {
   title: {
     en: "China Map Explorer",
@@ -44,133 +36,145 @@ const t = {
     it: "Esploratore Mappa Cina"
   },
   instruction: {
-    en: "Locate the Province/City:",
-    zh: "找出省份/城市：",
-    ja: "州/都市を見つけてください：",
-    ko: "성/도시를 찾으세요:",
-    es: "Ubica la provincia/ciudad:",
-    de: "Finde die Provinz/Stadt:",
-    fi: "Etsi maakunta/kaupunki:",
-    fr: "Localisez la province/ville :",
-    ar: "حدد موقع المقاطعة/المدينة:",
-    it: "Individua la Provincia/Città:"
+    en: "Locate on the map:",
+    zh: "請在地圖上點出以下省市／地區：",
+    ja: "地図上で見つけてください：",
+    ko: "지도에서 위치를 찾으세요:"
   },
-  beijing: {
-    en: "Beijing",
-    zh: "北京",
-    ja: "北京",
-    ko: "베이징"
-  },
-  shanghai: {
-    en: "Shanghai",
-    zh: "上海",
-    ja: "上海",
-    ko: "상하이"
-  },
-  hk: {
-    en: "Hong Kong",
-    zh: "香港",
-    ja: "香港",
-    ko: "홍콩"
-  },
-  guangdong: {
-    en: "Guangdong",
-    zh: "廣東",
-    ja: "広東",
-    ko: "광둥"
-  },
-  sichuan: {
-    en: "Sichuan",
-    zh: "四川",
-    ja: "四川",
-    ko: "쓰촨"
-  },
-  correct: {
-    en: "Correct!",
-    zh: "正確！",
-    ja: "正解！",
-    ko: "정답!"
-  }
+  beijing: { en: "Beijing (Capital)", zh: "北京 (首都)", ja: "北京", ko: "베이징" },
+  shanghai: { en: "Shanghai", zh: "上海", ja: "上海", ko: "상하이" },
+  sichuan: { en: "Sichuan", zh: "四川", ja: "四川", ko: "쓰촨" },
+  guangdong: { en: "Guangdong", zh: "廣東", ja: "広東", ko: "광둥" },
+  hk: { en: "Hong Kong", zh: "香港", ja: "香港", ko: "홍콩" },
+  tibet: { en: "Qinghai-Tibet Plateau", zh: "青藏高原", ja: "青海チベット高原", ko: "칭짱 고원" },
+  correct: { en: "Correct!", zh: "答對了！", ja: "正解！", ko: "정답!" },
+  wrong: { en: "Not here — try again!", zh: "位置不對，再找找看！", ja: "違う場所です。もう一度！", ko: "다른 위치입니다. 다시 시도하세요!" },
+  yellowRiver: { en: "Yellow River", zh: "黃河", ja: "黄河", ko: "황허" },
+  yangtzeRiver: { en: "Yangtze River", zh: "長江", ja: "長江", ko: "양쯔강" }
 };
 
-// Rough coords on 100x100 map
-const locs = [{
-  id: "beijing",
-  x: 70,
-  y: 30
-}, {
-  id: "shanghai",
-  x: 80,
-  y: 55
-}, {
-  id: "hk",
-  x: 72,
-  y: 80
-}, {
-  id: "guangdong",
-  x: 70,
-  y: 75
-}, {
-  id: "sichuan",
-  x: 45,
-  y: 55
-}];
+// Accurate geographic coordinates on viewBox="0 0 400 300" (aspect 4:3 matches 1:1, zero pin overlap!)
+const locs = [
+  { id: "beijing", x: 269, y: 112 },
+  { id: "shanghai", x: 303, y: 184 },
+  { id: "sichuan", x: 196, y: 188 },
+  { id: "guangdong", x: 236, y: 234 },
+  { id: "hk", x: 268, y: 254 },
+  { id: "tibet", x: 112, y: 174 }
+];
+
+const CHINA_OUTLINE = "M 34,122 L 58,96 L 84,82 L 104,50 L 126,64 L 154,76 L 188,88 L 222,94 L 266,76 L 296,48 L 306,22 L 332,32 L 368,54 L 362,74 L 344,86 L 326,104 L 304,118 L 294,132 L 310,140 L 296,154 L 306,184 L 298,214 L 282,236 L 260,250 L 234,256 L 214,250 L 186,262 L 166,252 L 156,228 L 130,214 L 94,204 L 66,184 L 46,156 Z";
+
 function App() {
   const [lang, setLang] = useState("zh");
   const [targetIdx, setTargetIdx] = useState(0);
+  const [found, setFound] = useState([]);
   const [feedback, setFeedback] = useState(null);
-  const getText = key => t[key][lang] || t[key]["en"];
+  const getText = key => (t[key] && (t[key][lang] || t[key].en)) || key;
   const target = locs[targetIdx];
+
   const handleSelect = id => {
     if (feedback) return;
     if (id === target.id) {
       setFeedback("correct");
+      setFound(prev => (prev.includes(id) ? prev : [...prev, id]));
       setTimeout(() => {
         setFeedback(null);
-        setTargetIdx((targetIdx + 1) % locs.length);
-      }, 1500);
+        setTargetIdx(i => (i + 1) % locs.length);
+      }, 1100);
+    } else {
+      setFeedback("wrong");
+      setTimeout(() => setFeedback(null), 700);
     }
   };
-  return /*#__PURE__*/React.createElement("div", {
+
+  return React.createElement("div", {
     className: "min-h-screen flex flex-col items-center p-4"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
-    lang: lang,
-    setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-bold mb-4 text-red-700"
-  }, getText("title")), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white p-4 rounded-xl shadow mb-8 text-center border-2 border-red-200"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-sm font-bold text-slate-400"
-  }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl font-black text-red-800"
-  }, getText(target.id))), /*#__PURE__*/React.createElement("div", {
-    className: "relative w-full max-w-3xl aspect-[4/3] bg-yellow-50 border-4 border-yellow-200 rounded-2xl overflow-hidden shadow-2xl"
-  }, /*#__PURE__*/React.createElement("svg", {
-    viewBox: "0 0 100 80",
-    className: "absolute inset-0 w-full h-full pointer-events-none opacity-50"
-  }, /*#__PURE__*/React.createElement("path", {
-    d: "M20,30 L40,10 L80,20 L90,50 L75,80 L50,70 L20,50 Z",
-    fill: "#fecaca"
-  })), locs.map(l => /*#__PURE__*/React.createElement("button", {
-    key: l.id,
-    onClick: () => handleSelect(l.id),
-    className: `absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 hover:scale-150 transition-transform ${feedback === "correct" && l.id === target.id ? "bg-green-500 border-white ring-4 ring-green-300" : "bg-red-500 border-red-200"}`,
-    style: {
-      left: `${l.x}%`,
-      top: `${l.y}%`
-    }
-  })), feedback && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 flex items-center justify-center pointer-events-none bg-black/10"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-white px-8 py-4 rounded-xl font-black text-4xl text-green-600 shadow-2xl"
-  }, getText("correct")))));
+  },
+    React.createElement(LanguageSelector, { lang: lang, setLang: setLang }),
+    React.createElement("h1", {
+      className: "text-3xl md:text-4xl font-black mb-4 text-red-700 text-center"
+    }, "🧭 ", getText("title")),
+
+    React.createElement("div", {
+      className: "bg-white px-8 py-4 rounded-2xl shadow-md mb-6 text-center border-2 border-red-200"
+    },
+      React.createElement("div", { className: "text-sm font-bold text-slate-500" }, getText("instruction")),
+      React.createElement("div", { className: "text-3xl font-black text-red-800 mt-1" }, getText(target.id))
+    ),
+
+    // Map (aspect-[4/3] matching viewBox="0 0 400 300" 1:1!)
+    React.createElement("div", {
+      className: "relative w-full max-w-3xl aspect-[4/3] bg-sky-100 border-4 border-amber-300 rounded-3xl overflow-hidden shadow-2xl"
+    },
+      React.createElement("svg", {
+        viewBox: "0 0 400 300",
+        className: "absolute inset-0 w-full h-full pointer-events-none"
+      },
+        React.createElement("text", { x: 372, y: 26, textAnchor: "middle", fill: "#0369a1", fontSize: "13", fontWeight: "900" }, "N ↑"),
+        React.createElement("path", {
+          d: CHINA_OUTLINE,
+          fill: "#fef3c7", stroke: "#d97706", strokeWidth: 2, strokeLinejoin: "round"
+        }),
+        React.createElement("ellipse", {
+          cx: 112, cy: 174, rx: 46, ry: 28,
+          fill: "#d97706", fillOpacity: "0.25", stroke: "#b45309", strokeWidth: 1.5, strokeDasharray: "4 3"
+        }),
+        React.createElement("ellipse", { cx: 230, cy: 274, rx: 9, ry: 7, fill: "#fef3c7", stroke: "#d97706", strokeWidth: 1.8 }),
+        React.createElement("ellipse", { cx: 298, cy: 242, rx: 6, ry: 13, fill: "#fef3c7", stroke: "#d97706", strokeWidth: 1.8 }),
+        // Yellow River (North)
+        React.createElement("path", {
+          d: "M 154,156 Q 186,158 206,134 Q 214,110 228,112 Q 242,114 238,140 Q 234,158 258,150 Q 274,144 288,134",
+          fill: "none", stroke: "#ca8a04", strokeWidth: 3, strokeLinecap: "round"
+        }),
+        React.createElement("text", { x: 222, y: 105, textAnchor: "middle", fill: "#a16207", fontSize: "10", fontWeight: "800" }, getText("yellowRiver")),
+        // Yangtze River (Central-South)
+        React.createElement("path", {
+          d: "M 128,167 Q 156,182 178,212 Q 198,214 220,196 Q 254,186 300,184",
+          fill: "none", stroke: "#2563eb", strokeWidth: 3, strokeLinecap: "round"
+        }),
+        React.createElement("text", { x: 248, y: 178, textAnchor: "middle", fill: "#1d4ed8", fontSize: "10", fontWeight: "800" }, getText("yangtzeRiver"))
+      ),
+
+      locs.map(l => {
+        const isHit = feedback === "correct" && l.id === target.id;
+        const alreadyFound = found.includes(l.id);
+        return React.createElement("button", {
+          key: l.id,
+          onClick: () => handleSelect(l.id),
+          className: `absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group cursor-pointer`,
+          style: { left: `${(l.x / 400) * 100}%`, top: `${(l.y / 300) * 100}%` }
+        },
+          React.createElement("span", {
+            className: `w-7 h-7 rounded-full border-4 shadow-lg transition-transform group-hover:scale-125 ${
+              isHit ? "bg-emerald-500 border-white ring-4 ring-emerald-300 scale-125"
+                : alreadyFound ? "bg-emerald-600 border-emerald-200"
+                : "bg-red-500 border-red-200"
+            }`
+          }),
+          alreadyFound && React.createElement("span", {
+            className: "mt-0.5 px-1.5 py-0.5 bg-white/90 text-slate-800 rounded text-[10px] font-black shadow whitespace-nowrap"
+          }, getText(l.id).split(" (")[0])
+        );
+      }),
+
+      feedback && React.createElement("div", {
+        className: "absolute inset-0 flex items-center justify-center pointer-events-none bg-black/15"
+      },
+        React.createElement("div", {
+          className: `px-8 py-4 rounded-2xl font-black text-2xl md:text-3xl shadow-2xl ${
+            feedback === "correct" ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
+          }`
+        }, getText(feedback))
+      )
+    )
+  );
 }
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
+root.render(React.createElement(App, null));
 </script>
-  
-      
+
       <!-- Footer -->
       <footer class="text-center py-4 text-slate-500 text-sm">
         <p class="italic mb-1">
@@ -184,5 +188,5 @@ root.render(/*#__PURE__*/React.createElement(App, null));
           @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
         </p>
       </footer>
-</body>
+  </body>
 </html>

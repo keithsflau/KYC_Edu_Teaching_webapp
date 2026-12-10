@@ -31,12 +31,12 @@ const LEVELS = [
     tier: 'Core',
     color: 'bg-blue-500',
     words: [
-      { word: 'supermarket', hint: 'A very big self-service shop', context: 'We pushed a cart down every aisle of the ______ to buy groceries.', root: 'super- (above/great) + market', icon: <span className="text-6xl">🏪</span> },
-      { word: 'entrance', hint: 'The way into a building or venue', context: 'Meet me by the main ______ before the concert begins.', root: 'enter + -ance (noun)', icon: <DoorOpen size={64} className="text-blue-600" /> },
-      { word: 'trolley', hint: 'Wheeled cart used for carrying groceries', context: 'She loaded fruit and cereal into the shopping ______.', root: 'British English term (US: cart)', icon: <span className="text-6xl">🛒</span> },
-      { word: 'customer', hint: 'A person who buys goods or services', context: 'The store clerk greeted every ______ politely.', root: 'custom (habit) + -er', icon: <span className="text-6xl">👤</span> },
-      { word: 'receipt', hint: 'Printed proof showing what you paid', context: 'Keep your ______ in case you need to exchange the item.', root: 'Latin recipere (to receive); silent "p"', icon: <List size={64} className="text-indigo-600" /> },
-      { word: 'wallet', hint: 'A small folding case for money and cards', context: 'He checked his ______ to make sure he had his Octopus card.', root: 'Middle English walet (bag)', icon: <span className="text-6xl">👛</span> },
+      { word: 'supermarket', pos: 'n.', hint: 'A very big self-service shop', context: 'We pushed a cart down every aisle of the ______ to buy groceries.', root: 'super- (above/great) + market', icon: <span className="text-6xl">🏪</span> },
+      { word: 'entrance', pos: 'n.', hint: 'The way into a building or venue', context: 'Meet me by the main ______ before the concert begins.', root: 'enter + -ance (noun)', icon: <DoorOpen size={64} className="text-blue-600" /> },
+      { word: 'trolley', pos: 'n.', hint: 'Wheeled cart used for carrying groceries', context: 'She loaded fruit and cereal into the shopping ______.', root: 'British English term (US: cart)', icon: <span className="text-6xl">🛒</span> },
+      { word: 'customer', pos: 'n.', hint: 'A person who buys goods or services', context: 'The store clerk greeted every ______ politely.', root: 'custom (habit) + -er', icon: <span className="text-6xl">👤</span> },
+      { word: 'receipt', pos: 'n.', hint: 'Printed proof showing what you paid', context: 'Keep your ______ in case you need to exchange the item.', root: 'Latin recipere (to receive); silent "p"', icon: <List size={64} className="text-indigo-600" /> },
+      { word: 'wallet', pos: 'n.', hint: 'A small folding case for money and cards', context: 'He checked his ______ to make sure he had his Octopus card.', root: 'Middle English walet (bag)', icon: <span className="text-6xl">👛</span> },
     ]
   },
   {
@@ -45,14 +45,14 @@ const LEVELS = [
     tier: 'Core',
     color: 'bg-green-600',
     words: [
-      { word: 'vegetable', hint: 'Edible plant food rich in fibre and vitamins', context: 'Spinach is a leafy green ______ packed with iron.', root: 'Latin vegetare (to grow)', icon: <span className="text-6xl">🥦</span> },
-      { word: 'broccoli', hint: 'Green tree-like cruciferous vegetable', context: 'Steamed ______ retains more vitamin C than boiled.', root: 'Italian brocco (sprout)', icon: <span className="text-6xl">🥦</span> },
-      { word: 'cucumber', hint: 'Crisp, long green salad vegetable', context: 'Thin slices of ______ made the sandwich refreshing.', root: 'Latin cucumis', icon: <span className="text-6xl">🥒</span> },
-      { word: 'cauliflower', hint: 'White flowering-head vegetable', context: 'Roasted ______ has a mildly sweet, nutty flavour.', root: 'Latin caulis (cabbage) + flower', icon: <span className="text-6xl">🥬</span> },
-      { word: 'pineapple', hint: 'Spiky tropical fruit with tangy yellow flesh', context: 'Hong Kong ______ buns are named after their criss-cross crust.', root: 'pine (cone) + apple', icon: <span className="text-6xl">🍍</span> },
-      { word: 'strawberry', hint: 'Fragrant red berry dotted with tiny seeds', context: 'Fresh ______ jam was spread on warm toast.', root: 'straw + berry', icon: <span className="text-6xl">🍓</span> },
-      { word: 'watermelon', hint: 'Large summer fruit with juicy red flesh', context: 'Chilled ______ is over ninety percent water.', root: 'water + melon', icon: <span className="text-6xl">🍉</span> },
-      { word: 'mushroom', hint: 'An edible fungus grown in damp shade', context: 'Shiitake ______s add umami depth to soup.', root: 'Old French mousseron', icon: <span className="text-6xl">🍄</span> },
+      { word: 'vegetable', pos: 'n.', hint: 'Edible plant food rich in fibre and vitamins', context: 'Spinach is a leafy green ______ packed with iron.', root: 'Latin vegetare (to grow)', icon: <span className="text-6xl">🥦</span> },
+      { word: 'broccoli', pos: 'n.', hint: 'Green tree-like cruciferous vegetable', context: 'Steamed ______ retains more vitamin C than boiled.', root: 'Italian brocco (sprout)', icon: <span className="text-6xl">🥦</span> },
+      { word: 'cucumber', pos: 'n.', hint: 'Crisp, long green salad vegetable', context: 'Thin slices of ______ made the sandwich refreshing.', root: 'Latin cucumis', icon: <span className="text-6xl">🥒</span> },
+      { word: 'cauliflower', pos: 'n.', hint: 'White flowering-head vegetable', context: 'Roasted ______ has a mildly sweet, nutty flavour.', root: 'Latin caulis (cabbage) + flower', icon: <span className="text-6xl">🥬</span> },
+      { word: 'pineapple', pos: 'n.', hint: 'Spiky tropical fruit with tangy yellow flesh', context: 'Hong Kong ______ buns are named after their criss-cross crust.', root: 'pine (cone) + apple', icon: <span className="text-6xl">🍍</span> },
+      { word: 'strawberry', pos: 'n.', hint: 'Fragrant red berry dotted with tiny seeds', context: 'Fresh ______ jam was spread on warm toast.', root: 'straw + berry', icon: <span className="text-6xl">🍓</span> },
+      { word: 'watermelon', pos: 'n.', hint: 'Large summer fruit with juicy red flesh', context: 'Chilled ______ is over ninety percent water.', root: 'water + melon', icon: <span className="text-6xl">🍉</span> },
+      { word: 'mushroom', pos: 'n.', hint: 'An edible fungus grown in damp shade', context: 'Shiitake ______s add umami depth to soup.', root: 'Old French mousseron', icon: <span className="text-6xl">🍄</span> },
     ]
   },
   {
@@ -61,14 +61,14 @@ const LEVELS = [
     tier: 'Core',
     color: 'bg-amber-500',
     words: [
-      { word: 'bakery', hint: 'Shop where bread, tarts, and pastries are baked', context: 'The aroma of freshly baked bread drifted from the ______.', root: 'bake + -ery (place)', icon: <span className="text-6xl">🥐</span> },
-      { word: 'croissant', hint: 'Flaky French pastry shaped like a crescent moon', context: 'Layers of butter give a ______ its crisp golden crust.', root: 'French croissant (crescent)', icon: <span className="text-6xl">🥐</span> },
-      { word: 'sandwich', hint: 'Two slices of bread with savoury filling between', context: 'He packed a tuna ______ for the school picnic.', root: 'Named after the 4th Earl of Sandwich', icon: <span className="text-6xl">🥪</span> },
-      { word: 'biscuit', hint: 'Small flat crisp baked treat', context: 'Grandma offered us tea and a ginger ______.', root: 'French bis (twice) + cuit (cooked)', icon: <span className="text-6xl">🍪</span> },
-      { word: 'doughnut', accept: ['doughnut', 'donut'], hint: 'Ring-shaped fried or baked sweet cake', context: 'The glazed ______ had a soft, airy centre.', root: 'dough + nut', icon: <span className="text-6xl">🍩</span> },
-      { word: 'baguette', hint: 'Long narrow French loaf with a crisp crust', context: 'They tore pieces off a warm ______ to dip in olive oil.', root: 'French baguette (wand/rod)', icon: <span className="text-6xl">🥖</span> },
-      { word: 'delicious', hint: 'Highly pleasant to the sense of taste', context: 'The chef prepared a ______ three-course meal.', root: 'Latin deliciae (delight) + -ous', icon: <span className="text-6xl">😋</span> },
-      { word: 'pastries', hint: 'Sweet or savoury baked goods made from dough', context: 'The display case was filled with flaky egg tarts and ______.', root: 'paste + -ry (plural -ies)', icon: <span className="text-6xl">🥧</span> },
+      { word: 'bakery', pos: 'n.', hint: 'Shop where bread, tarts, and pastries are baked', context: 'The aroma of freshly baked bread drifted from the ______.', root: 'bake + -ery (place)', icon: <span className="text-6xl">🥐</span> },
+      { word: 'croissant', pos: 'n.', hint: 'Flaky French pastry shaped like a crescent moon', context: 'Layers of butter give a ______ its crisp golden crust.', root: 'French croissant (crescent)', icon: <span className="text-6xl">🥐</span> },
+      { word: 'sandwich', pos: 'n.', hint: 'Two slices of bread with savoury filling between', context: 'He packed a tuna ______ for the school picnic.', root: 'Named after the 4th Earl of Sandwich', icon: <span className="text-6xl">🥪</span> },
+      { word: 'biscuit', pos: 'n.', hint: 'Small flat crisp baked treat', context: 'Grandma offered us tea and a ginger ______.', root: 'French bis (twice) + cuit (cooked)', icon: <span className="text-6xl">🍪</span> },
+      { word: 'doughnut', pos: 'n.', accept: ['doughnut', 'donut'], hint: 'Ring-shaped fried or baked sweet cake', context: 'The glazed ______ had a soft, airy centre.', root: 'dough + nut', icon: <span className="text-6xl">🍩</span> },
+      { word: 'baguette', pos: 'n.', hint: 'Long narrow French loaf with a crisp crust', context: 'They tore pieces off a warm ______ to dip in olive oil.', root: 'French baguette (wand/rod)', icon: <span className="text-6xl">🥖</span> },
+      { word: 'delicious', pos: 'adj.', hint: 'Highly pleasant to the sense of taste', context: 'The chef prepared a ______ three-course meal.', root: 'Latin deliciae (delight) + -ous', icon: <span className="text-6xl">😋</span> },
+      { word: 'pastries', pos: 'n. (pl.)', hint: 'Sweet or savoury baked goods made from dough', context: 'The display case was filled with flaky egg tarts and ______.', root: 'paste + -ry (plural -ies)', icon: <span className="text-6xl">🥧</span> },
     ]
   },
   {
@@ -77,13 +77,13 @@ const LEVELS = [
     tier: 'Core',
     color: 'bg-cyan-600',
     words: [
-      { word: 'refrigerator', hint: 'Electrical appliance that keeps perishable food cold', context: 'Store fresh milk in the ______ below 4 degrees Celsius.', root: 're- + Latin frigus (cold) + -ator', icon: <span className="text-6xl">❄️</span> },
-      { word: 'yoghurt', accept: ['yoghurt', 'yogurt'], hint: 'Thick cultured dairy food made by fermenting milk', context: 'Beneficial bacteria turn warm milk into creamy ______.', root: 'Turkish yoğurt', icon: <span className="text-6xl">🥣</span> },
-      { word: 'margarine', hint: 'Plant-oil spread used as a butter substitute', context: 'Vegan bakers often choose plant-based ______ over butter.', root: 'Greek margaron (pearl)', icon: <span className="text-6xl">🧈</span> },
-      { word: 'sausage', hint: 'Seasoned minced meat encased in a cylindrical skin', context: 'Processed meats like ______ are high in sodium.', root: 'Latin salsus (salted)', icon: <span className="text-6xl">🌭</span> },
-      { word: 'cheese', hint: 'Dairy food formed from pressed curds of milk', context: 'Aged cheddar ______ develops a sharp flavour.', root: 'Latin caseus', icon: <span className="text-6xl">🧀</span> },
-      { word: 'smoothie', hint: 'Thick beverage made from blended fruit and milk', context: 'A mango-banana ______ gives quick energy after sports.', root: 'smooth + -ie', icon: <span className="text-6xl">🥤</span> },
-      { word: 'frozen', hint: 'Preserved below zero degrees Celsius as solid ice', context: 'Flash-______ peas lock in nutrients immediately after harvest.', root: 'Past participle of freeze', icon: <span className="text-6xl">🧊</span> },
+      { word: 'refrigerator', pos: 'n.', hint: 'Electrical appliance that keeps perishable food cold', context: 'Store fresh milk in the ______ below 4 degrees Celsius.', root: 're- + Latin frigus (cold) + -ator', icon: <span className="text-6xl">❄️</span> },
+      { word: 'yoghurt', pos: 'n.', accept: ['yoghurt', 'yogurt'], hint: 'Thick cultured dairy food made by fermenting milk', context: 'Beneficial bacteria turn warm milk into creamy ______.', root: 'Turkish yoğurt', icon: <span className="text-6xl">🥣</span> },
+      { word: 'margarine', pos: 'n.', hint: 'Plant-oil spread used as a butter substitute', context: 'Vegan bakers often choose plant-based ______ over butter.', root: 'Greek margaron (pearl)', icon: <span className="text-6xl">🧈</span> },
+      { word: 'sausage', pos: 'n.', hint: 'Seasoned minced meat encased in a cylindrical skin', context: 'Processed meats like ______ are high in sodium.', root: 'Latin salsus (salted)', icon: <span className="text-6xl">🌭</span> },
+      { word: 'cheese', pos: 'n.', hint: 'Dairy food formed from pressed curds of milk', context: 'Aged cheddar ______ develops a sharp flavour.', root: 'Latin caseus', icon: <span className="text-6xl">🧀</span> },
+      { word: 'smoothie', pos: 'n.', hint: 'Thick beverage made from blended fruit and milk', context: 'A mango-banana ______ gives quick energy after sports.', root: 'smooth + -ie', icon: <span className="text-6xl">🥤</span> },
+      { word: 'frozen', pos: 'adj.', hint: 'Preserved below zero degrees Celsius as solid ice', context: 'Flash-______ peas lock in nutrients immediately after harvest.', root: 'Past participle of freeze', icon: <span className="text-6xl">🧊</span> },
     ]
   },
   {
@@ -92,14 +92,14 @@ const LEVELS = [
     tier: 'Core',
     color: 'bg-purple-600',
     words: [
-      { word: 'spaghetti', hint: 'Long slender cylindrical Italian pasta', context: 'Boil the ______ until it is al dente, or firm to the bite.', root: 'Italian spago (twine) + -etti', icon: <span className="text-6xl">🍝</span> },
-      { word: 'mayonnaise', hint: 'Creamy emulsion sauce made from egg yolk and oil', context: 'Whisking oil slowly into egg yolk forms smooth ______.', root: 'French mayonnaise', icon: <span className="text-6xl">🏺</span> },
-      { word: 'vinegar', hint: 'Acidic fermented liquid used in cooking and pickling', context: 'Adding ______ to baking soda causes a vigorous fizz.', root: 'French vin (wine) + aigre (sour)', icon: <span className="text-6xl">🍶</span> },
-      { word: 'detergent', hint: 'Cleaning agent that lifts grease and dirt from fabrics', context: 'Biodegradable laundry ______ is gentler on waterways.', root: 'Latin detergere (to wipe away)', icon: <span className="text-6xl">🧼</span> },
-      { word: 'cashier', hint: 'Staff member who scans purchases and handles payment', context: 'The ______ thanked us and handed back our change.', root: 'French caissier (treasurer/cash-box)', icon: <span className="text-6xl">👩‍💼</span> },
-      { word: 'medicine', hint: 'Substance prescribed to treat or prevent illness', context: 'Always follow the dosage instructions on your ______ label.', root: 'Latin medicina (healing art)', icon: <span className="text-6xl">💊</span> },
-      { word: 'necessary', hint: 'Essential and impossible to do without', context: 'Comparing unit prices is ______ for budgeting wisely.', root: 'Latin necesse (unavoidable); one c, two s', icon: <Check size={64} className="text-green-600" /> },
-      { word: 'nutrition', hint: 'The process of obtaining food needed for health and growth', context: 'Reading the ______ label reveals hidden sugar and trans fats.', root: 'Latin nutrire (to nourish) + -tion', icon: <span className="text-6xl">🥗</span> },
+      { word: 'spaghetti', pos: 'n.', hint: 'Long slender cylindrical Italian pasta', context: 'Boil the ______ until it is al dente, or firm to the bite.', root: 'Italian spago (twine) + -etti', icon: <span className="text-6xl">🍝</span> },
+      { word: 'mayonnaise', pos: 'n.', hint: 'Creamy emulsion sauce made from egg yolk and oil', context: 'Whisking oil slowly into egg yolk forms smooth ______.', root: 'French mayonnaise', icon: <span className="text-6xl">🏺</span> },
+      { word: 'vinegar', pos: 'n.', hint: 'Acidic fermented liquid used in cooking and pickling', context: 'Adding ______ to baking soda causes a vigorous fizz.', root: 'French vin (wine) + aigre (sour)', icon: <span className="text-6xl">🍶</span> },
+      { word: 'detergent', pos: 'n.', hint: 'Cleaning agent that lifts grease and dirt from fabrics', context: 'Biodegradable laundry ______ is gentler on waterways.', root: 'Latin detergere (to wipe away)', icon: <span className="text-6xl">🧼</span> },
+      { word: 'cashier', pos: 'n.', hint: 'Staff member who scans purchases and handles payment', context: 'The ______ thanked us and handed back our change.', root: 'French caissier (treasurer/cash-box)', icon: <span className="text-6xl">👩‍💼</span> },
+      { word: 'medicine', pos: 'n.', hint: 'Substance prescribed to treat or prevent illness', context: 'Always follow the dosage instructions on your ______ label.', root: 'Latin medicina (healing art)', icon: <span className="text-6xl">💊</span> },
+      { word: 'necessary', pos: 'adj.', hint: 'Essential and impossible to do without', context: 'Comparing unit prices is ______ for budgeting wisely.', root: 'Latin necesse (unavoidable); one c, two s', icon: <Check size={64} className="text-green-600" /> },
+      { word: 'nutrition', pos: 'n.', hint: 'The process of obtaining food needed for health and growth', context: 'Reading the ______ label reveals hidden sugar and trans fats.', root: 'Latin nutrire (to nourish) + -tion', icon: <span className="text-6xl">🥗</span> },
     ]
   },
   {
@@ -108,14 +108,14 @@ const LEVELS = [
     tier: 'Gifted',
     color: 'bg-emerald-600',
     words: [
-      { word: 'hypothesis', hint: 'A testable scientific prediction before an experiment', context: 'Before heating the solution, the team wrote a clear ______.', root: 'Greek hypo- (under) + thesis (placing)', icon: <span className="text-6xl">🔬</span> },
-      { word: 'photosynthesis', hint: 'Process by which green plants convert light into glucose', context: 'Chlorophyll absorbs sunlight to drive ______ in leaves.', root: 'Greek photo- (light) + synthesis (putting together)', icon: <span className="text-6xl">🌿</span> },
-      { word: 'sustainability', hint: 'Meeting present needs without harming future generations', context: 'Solar microgrids improve long-term urban ______.', root: 'sustain + -able + -ity', icon: <span className="text-6xl">♻️</span> },
-      { word: 'equilibrium', hint: 'A state of physical or chemical balance between opposing forces', context: 'The seesaw reached ______ when clockwise and anticlockwise moments matched.', root: 'Latin aequi- (equal) + libra (balance)', icon: <span className="text-6xl">⚖️</span> },
-      { word: 'biodiversity', hint: 'The variety of living species within an ecosystem', context: 'Protecting Hong Kong wetlands preserves vital coastal ______.', root: 'Greek bio- (life) + Latin diversus (varied)', icon: <span className="text-6xl">🦋</span> },
-      { word: 'phenomenon', hint: 'An observable event or fact, especially a remarkable one', context: 'A total solar eclipse is a rare astronomical ______.', root: 'Greek phainomenon (thing appearing to view)', icon: <span className="text-6xl">🌌</span> },
-      { word: 'evaporation', hint: 'Phase change from liquid to vapour below boiling point', context: 'Warm winds accelerate ______ from the reservoir surface.', root: 'e- (out) + Latin vapor (steam) + -ation', icon: <span className="text-6xl">💧</span> },
-      { word: 'algorithm', hint: 'A finite step-by-step procedure for solving a problem', context: 'Binary search is a faster ______ than checking items one by one.', root: 'Named after Persian mathematician al-Khwarizmi', icon: <span className="text-6xl">💻</span> },
+      { word: 'hypothesis', pos: 'n.', hint: 'A testable scientific prediction before an experiment', context: 'Before heating the solution, the team wrote a clear ______.', root: 'Greek hypo- (under) + thesis (placing)', icon: <span className="text-6xl">🔬</span> },
+      { word: 'photosynthesis', pos: 'n.', hint: 'Process by which green plants convert light into glucose', context: 'Chlorophyll absorbs sunlight to drive ______ in leaves.', root: 'Greek photo- (light) + synthesis (putting together)', icon: <span className="text-6xl">🌿</span> },
+      { word: 'sustainability', pos: 'n.', hint: 'Meeting present needs without harming future generations', context: 'Solar microgrids improve long-term urban ______.', root: 'sustain + -able + -ity', icon: <span className="text-6xl">♻️</span> },
+      { word: 'equilibrium', pos: 'n.', hint: 'A state of physical or chemical balance between opposing forces', context: 'The seesaw reached ______ when clockwise and anticlockwise moments matched.', root: 'Latin aequi- (equal) + libra (balance)', icon: <span className="text-6xl">⚖️</span> },
+      { word: 'biodiversity', pos: 'n.', hint: 'The variety of living species within an ecosystem', context: 'Protecting Hong Kong wetlands preserves vital coastal ______.', root: 'Greek bio- (life) + Latin diversus (varied)', icon: <span className="text-6xl">🦋</span> },
+      { word: 'phenomenon', pos: 'n.', hint: 'An observable event or fact, especially a remarkable one', context: 'A total solar eclipse is a rare astronomical ______.', root: 'Greek phainomenon (thing appearing to view)', icon: <span className="text-6xl">🌌</span> },
+      { word: 'evaporation', pos: 'n.', hint: 'Phase change from liquid to vapour below boiling point', context: 'Warm winds accelerate ______ from the reservoir surface.', root: 'e- (out) + Latin vapor (steam) + -ation', icon: <span className="text-6xl">💧</span> },
+      { word: 'algorithm', pos: 'n.', hint: 'A finite step-by-step procedure for solving a problem', context: 'Binary search is a faster ______ than checking items one by one.', root: 'Named after Persian mathematician al-Khwarizmi', icon: <span className="text-6xl">💻</span> },
     ]
   },
   {
@@ -124,14 +124,14 @@ const LEVELS = [
     tier: 'Gifted',
     color: 'bg-rose-600',
     words: [
-      { word: 'perspective', hint: 'A particular attitude toward or way of regarding something', context: 'Reading primary sources from both sides broadened our historical ______.', root: 'Latin per- (through) + specere (to look)', icon: <span className="text-6xl">🔭</span> },
-      { word: 'perseverance', hint: 'Steadfast determination despite difficulty or delay', context: 'Winning the Olympiad required months of quiet ______.', root: 'Latin perseverare (persist strictly)', icon: <span className="text-6xl">🏔️</span> },
-      { word: 'ambiguous', hint: 'Open to more than one interpretation; unclear in meaning', context: 'A well-written law avoids ______ wording that causes disputes.', root: 'Latin ambi- (both ways) + agere (drive)', icon: <span className="text-6xl">❓</span> },
-      { word: 'eloquent', hint: 'Fluent, expressive, and persuasive in speaking or writing', context: 'Her ______ speech convinced the judges to support the motion.', root: 'Latin e- (out) + loqui (to speak)', icon: <span className="text-6xl">🎙️</span> },
-      { word: 'consequence', hint: 'A result or effect of an earlier action or decision', context: 'Deforestation has a devastating ______ on local rainfall.', root: 'Latin con- (together) + sequi (to follow)', icon: <span className="text-6xl">🎯</span> },
-      { word: 'metaphor', hint: 'Figure of speech describing one thing directly as another', context: '"Time is a thief" is a classic literary ______.', root: 'Greek meta- (across) + pherein (to carry)', icon: <span className="text-6xl">✒️</span> },
-      { word: 'resilience', hint: 'The capacity to recover quickly from setbacks or adversity', context: 'After the typhoon, the community showed remarkable ______.', root: 'Latin re- (back) + salire (to leap)', icon: <span className="text-6xl">🌱</span> },
-      { word: 'collaborate', hint: 'To work jointly with others toward a shared intellectual goal', context: 'Engineers and biologists ______ to design coral reef tiles.', root: 'Latin col- (together) + laborare (to work)', icon: <span className="text-6xl">🤝</span> },
+      { word: 'perspective', pos: 'n.', hint: 'A particular attitude toward or way of regarding something', context: 'Reading primary sources from both sides broadened our historical ______.', root: 'Latin per- (through) + specere (to look)', icon: <span className="text-6xl">🔭</span> },
+      { word: 'perseverance', pos: 'n.', hint: 'Steadfast determination despite difficulty or delay', context: 'Winning the Olympiad required months of quiet ______.', root: 'Latin perseverare (persist strictly)', icon: <span className="text-6xl">🏔️</span> },
+      { word: 'ambiguous', pos: 'adj.', hint: 'Open to more than one interpretation; unclear in meaning', context: 'A well-written law avoids ______ wording that causes disputes.', root: 'Latin ambi- (both ways) + agere (drive)', icon: <span className="text-6xl">❓</span> },
+      { word: 'eloquent', pos: 'adj.', hint: 'Fluent, expressive, and persuasive in speaking or writing', context: 'Her ______ speech convinced the judges to support the motion.', root: 'Latin e- (out) + loqui (to speak)', icon: <span className="text-6xl">🎙️</span> },
+      { word: 'consequence', pos: 'n.', hint: 'A result or effect of an earlier action or decision', context: 'Reduced local rainfall is a devastating ______ of deforestation.', root: 'Latin con- (together) + sequi (to follow)', icon: <span className="text-6xl">🎯</span> },
+      { word: 'metaphor', pos: 'n.', hint: 'Figure of speech describing one thing directly as another', context: '"Time is a thief" is a classic literary ______.', root: 'Greek meta- (across) + pherein (to carry)', icon: <span className="text-6xl">✒️</span> },
+      { word: 'resilience', pos: 'n.', hint: 'The capacity to recover quickly from setbacks or adversity', context: 'After the typhoon, the community showed remarkable ______.', root: 'Latin re- (back) + salire (to leap)', icon: <span className="text-6xl">🌱</span> },
+      { word: 'collaborate', pos: 'v.', hint: 'To work jointly with others toward a shared intellectual goal', context: 'Engineers and biologists ______ to design coral reef tiles.', root: 'Latin col- (together) + laborare (to work)', icon: <span className="text-6xl">🤝</span> },
     ]
   }
 ];
@@ -570,7 +570,14 @@ export default function App() {
               </div>
 
               <div className="space-y-3 text-center w-full">
-                <p className="text-slate-700 text-lg sm:text-xl font-bold leading-snug">"{currentWord.hint}"</p>
+                <p className="text-slate-700 text-lg sm:text-xl font-bold leading-snug">
+                  {currentWord.pos && (
+                    <span className="inline-block mr-2 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wide rounded-full bg-indigo-100 text-indigo-700 align-middle">
+                      {currentWord.pos}
+                    </span>
+                  )}
+                  "{currentWord.hint}"
+                </p>
                 {currentWord.context && (
                   <p className="text-sm sm:text-base text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 leading-relaxed">
                     <span className="font-bold text-indigo-600 mr-1.5">Context:</span>

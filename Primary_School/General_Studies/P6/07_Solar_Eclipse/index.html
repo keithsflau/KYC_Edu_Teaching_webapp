@@ -122,8 +122,16 @@ const t = {
     zh: "拖動滑桿以控制月球公轉。"
   },
   shadow: {
-    en: "Show Shadows",
-    zh: "顯示陰影"
+    en: "Show Umbra / Penumbra",
+    zh: "顯示本影 / 半影"
+  },
+  solarAlign: {
+    en: "Sun — Moon — Earth",
+    zh: "太陽 — 月球 — 地球"
+  },
+  lunarAlign: {
+    en: "Sun — Earth — Moon",
+    zh: "太陽 — 地球 — 月球"
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
@@ -229,18 +237,61 @@ function Scene({
     path.rotation.x = Math.PI / 2;
     scene.add(path);
 
-    // Shadow Cone visual helper
-    const umbraGeo = new THREE.ConeGeometry(3, 60, 24, 1, true);
-    const earthShadowMat = new THREE.MeshBasicMaterial({
-      color: 0x000000,
+    // Shadow Cones (Umbra & Penumbra) pointing away from Sun (+X direction)
+    const earthShadowGroup = new THREE.Group();
+    const umbraGeo = new THREE.ConeGeometry(3, 45, 24, 1, true);
+    const earthUmbraMat = new THREE.MeshBasicMaterial({
+      color: 0x050510,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.55,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const earthShadow = new THREE.Mesh(umbraGeo, earthShadowMat);
-    earthShadow.rotation.z = -Math.PI / 2;
-    earthShadow.position.set(30, 0, 0);
+    const earthUmbra = new THREE.Mesh(umbraGeo, earthUmbraMat);
+    earthUmbra.rotation.z = -Math.PI / 2;
+    earthUmbra.position.set(22.5, 0, 0);
+    earthShadowGroup.add(earthUmbra);
+
+    const earthPenGeo = new THREE.CylinderGeometry(7, 3, 45, 24, 1, true);
+    const earthPenMat = new THREE.MeshBasicMaterial({
+      color: 0x64748b,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const earthPen = new THREE.Mesh(earthPenGeo, earthPenMat);
+    earthPen.rotation.z = -Math.PI / 2;
+    earthPen.position.set(22.5, 0, 0);
+    earthShadowGroup.add(earthPen);
+    scene.add(earthShadowGroup);
+
+    // Moon Umbra & Penumbra (always points strictly away from Sun at (-40, 0, 0))
+    const moonShadowGroup = new THREE.Group();
+    const moonUmbraGeo = new THREE.ConeGeometry(0.85, 18, 20, 1, true);
+    const moonUmbra = new THREE.Mesh(moonUmbraGeo, new THREE.MeshBasicMaterial({
+      color: 0x050510,
+      transparent: true,
+      opacity: 0.6,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    }));
+    moonUmbra.rotation.z = -Math.PI / 2;
+    moonUmbra.position.set(9, 0, 0);
+    moonShadowGroup.add(moonUmbra);
+
+    const moonPenGeo = new THREE.CylinderGeometry(2.6, 0.85, 18, 20, 1, true);
+    const moonPen = new THREE.Mesh(moonPenGeo, new THREE.MeshBasicMaterial({
+      color: 0x94a3b8,
+      transparent: true,
+      opacity: 0.18,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    }));
+    moonPen.rotation.z = -Math.PI / 2;
+    moonPen.position.set(9, 0, 0);
+    moonShadowGroup.add(moonPen);
+    scene.add(moonShadowGroup);
 
     sceneDataRef.current = {
       scene,
@@ -248,8 +299,8 @@ function Scene({
       renderer,
       moonPivot,
       moon,
-      earthShadow,
-      earthShadowMat
+      earthShadowGroup,
+      moonShadowGroup
     };
     const handleResize = () => {
       if (!mountRef.current) return;
@@ -278,19 +329,30 @@ function Scene({
     };
   }, []);
 
-  // Update Moon Position
+  // Update Moon Position & Shadow Cones
   useEffect(() => {
     const {
-      moonPivot
+      moonPivot,
+      earthShadowGroup,
+      moonShadowGroup
     } = sceneDataRef.current;
     if (moonPivot) {
-      // moonAngle 0 -> Right (Lunar Eclipse pos)
-      // moonAngle 180 -> Left (Solar Eclipse pos)
-      // Pivot rotation Y.
-      // At 0 rotation, child is at (15,0,0) -> +X. Correct.
-      moonPivot.rotation.y = -moonAngle * (Math.PI / 180);
+      const rad = moonAngle * (Math.PI / 180);
+      moonPivot.rotation.y = -rad;
+      if (moonShadowGroup) {
+        const mx = 15 * Math.cos(rad);
+        const mz = 15 * Math.sin(rad);
+        moonShadowGroup.position.set(mx, 0, mz);
+        const dx = mx + 40;
+        const dz = mz;
+        moonShadowGroup.rotation.y = -Math.atan2(dz, dx);
+        moonShadowGroup.visible = showShadows;
+      }
+      if (earthShadowGroup) {
+        earthShadowGroup.visible = showShadows;
+      }
     }
-  }, [moonAngle]);
+  }, [moonAngle, showShadows]);
   return /*#__PURE__*/React.createElement("div", {
     ref: mountRef,
     className: "w-full h-full"
@@ -298,7 +360,8 @@ function Scene({
 }
 function App() {
   const [lang, setLang] = useState("zh");
-  const [moonAngle, setMoonAngle] = useState(0); // 0 = Lunar Eclipse pos (Right), 180 = Solar Eclipse pos (Left)
+  const [moonAngle, setMoonAngle] = useState(180); // 180 = Solar Eclipse, 0/360 = Lunar Eclipse
+  const [showShadows, setShowShadows] = useState(true);
 
   // Status Logic
   // 180 deg = Solar Eclipse (Moon between Sun and Earth)
@@ -319,7 +382,8 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 z-0"
   }, /*#__PURE__*/React.createElement(Scene, {
-    moonAngle: moonAngle
+    moonAngle: moonAngle,
+    showShadows: showShadows
   })), /*#__PURE__*/React.createElement("div", {
     className: "absolute top-1/2 left-8 md:left-16 text-yellow-300 font-bold -translate-y-1/2 pointer-events-none drop-shadow-lg opacity-80 z-10"
   }, "☀ ", getText("sun", lang)), /*#__PURE__*/React.createElement("div", {
@@ -346,9 +410,22 @@ function App() {
     className: "text-4xl md:text-6xl font-black text-white drop-shadow-[0_0_20px_rgba(255,255,0,0.5)]"
   }, getText(status, lang)), /*#__PURE__*/React.createElement("div", {
     className: "text-xl md:text-2xl font-bold text-yellow-400 uppercase tracking-widest mt-2"
-  }, getText(detail, lang)))), /*#__PURE__*/React.createElement("div", {
+  }, getText(detail, lang), " · ", getText(status === "solar" ? "solarAlign" : "lunarAlign", lang)))), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-6 rounded-3xl pointer-events-auto max-w-2xl mx-auto w-full mb-8"
   }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap justify-between items-center gap-2 mb-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setMoonAngle(180),
+    className: "glass-btn px-3 py-1.5 rounded-lg text-xs font-bold"
+  }, "🌑 ", getText("solar", lang), " (180°)"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setMoonAngle(0),
+    className: "glass-btn px-3 py-1.5 rounded-lg text-xs font-bold"
+  }, "🌕 ", getText("lunar", lang), " (0°)")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowShadows(s => !s),
+    className: `px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${showShadows ? "bg-yellow-500/20 border-yellow-400 text-yellow-300" : "bg-white/10 border-white/20 text-slate-400"}`
+  }, showShadows ? "✓ " : "", getText("shadow", lang))), /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between text-sm font-bold text-gray-400 mb-2"
   }, /*#__PURE__*/React.createElement("span", null, getText("lunar", lang), " (0°)"), /*#__PURE__*/React.createElement("span", null, getText("solar", lang), " (180°)"), /*#__PURE__*/React.createElement("span", null, getText("lunar", lang), " (360°)")), /*#__PURE__*/React.createElement("input", {
     type: "range",

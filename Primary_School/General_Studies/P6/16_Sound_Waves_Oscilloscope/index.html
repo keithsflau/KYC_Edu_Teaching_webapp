@@ -104,6 +104,10 @@ const t = {
   instruction: {
     en: "Whistle or clap to see the waves!",
     zh: "吹口哨或拍手看看波形變化！"
+  },
+  waveLegend: {
+    en: "Higher Pitch = Higher Frequency (Denser Waves) · Louder = Larger Amplitude (Taller Peaks)",
+    zh: "聲學規律：高音＝頻率高（波更密）· 大聲＝振幅大（波峰更高）"
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
@@ -117,13 +121,13 @@ function App() {
   const canvasRef = useRef(null);
   const p5Ref = useRef(null);
   const micRef = useRef(null);
-  const oscRef = useRef(null); // Oscillator for simulation sound output? Maybe just visual.
-  // Let's keep simulation VISUAL ONLY to avoid annoying beeps.
+  const stateRef = useRef({ simFreq, simAmp, mode, isMicActive });
+  stateRef.current = { simFreq, simAmp, mode, isMicActive };
 
   useEffect(() => {
     // Initialize p5 instance
     const sketch = p => {
-      let mic, fft, osc;
+      let mic, fft;
       p.setup = () => {
         const canvas = p.createCanvas(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
         canvas.parent(canvasRef.current);
@@ -135,22 +139,23 @@ function App() {
         fft.setInput(mic);
       };
       p.draw = () => {
-        p.background(15, 23, 42, 50); // Trail effect
+        const { simFreq: curFreq, simAmp: curAmp, mode: curMode, isMicActive: curMic } = stateRef.current;
+        p.background(15, 23, 42, 70); // Smooth oscilloscope trail
 
-        p.stroke(255);
-        p.noFill();
-
-        // Draw Grid
-        p.stroke(30, 41, 59); // Slate 800
+        // Draw Grid + Center equilibrium axis
+        p.stroke(30, 41, 59);
         p.strokeWeight(1);
         for (let x = 0; x < p.width; x += 50) p.line(x, 0, x, p.height);
         for (let y = 0; y < p.height; y += 50) p.line(0, y, p.width, y);
+        p.stroke(51, 65, 85);
+        p.line(0, p.height / 2, p.width, p.height / 2);
 
         // Draw Wave
+        p.noFill();
         p.stroke(45, 212, 191); // Teal 400
         p.strokeWeight(3);
         p.beginShape();
-        if (mode === "mic" && isMicActive) {
+        if (curMode === "mic" && curMic) {
           const waveform = fft.waveform();
           for (let i = 0; i < waveform.length; i++) {
             let x = p.map(i, 0, waveform.length, 0, p.width);
@@ -158,16 +163,13 @@ function App() {
             p.vertex(x, y);
           }
         } else {
-          // Simulation Mode
-          // Draw a sine wave based on simFreq and simAmp
-          // Visually map freq (Hz) to width.
-          // 200Hz -> visible cycles.
-          const cycles = p.map(simFreq, 50, 1000, 1, 20);
-          const amplitude = p.map(simAmp, 0, 1, 10, p.height / 2 - 20);
-          for (let x = 0; x < p.width; x++) {
+          // Higher frequency -> MORE cycles across screen (denser wave = higher pitch)
+          // Higher amplitude -> TALLER wave peak (0 amplitude = flat silence line)
+          const cycles = p.map(curFreq, 50, 1000, 1.5, 22);
+          const amplitude = curAmp * (p.height / 2 - 22);
+          for (let x = 0; x < p.width; x += 2) {
             const angle = p.map(x, 0, p.width, 0, p.TWO_PI * cycles);
-            // Animate
-            const y = p.height / 2 + p.sin(angle + p.frameCount * 0.1 * (simFreq / 200)) * amplitude;
+            const y = p.height / 2 - p.sin(angle - p.frameCount * 0.08 * (curFreq / 200)) * amplitude;
             p.vertex(x, y);
           }
         }
@@ -175,18 +177,20 @@ function App() {
 
         // Analysis Text
         p.noStroke();
-        p.fill(148, 163, 184); // Slate 400
+        p.fill(148, 163, 184);
         p.textFont("JetBrains Mono");
-        p.textSize(12);
-        if (mode === "mic" && isMicActive) {
+        p.textSize(13);
+        if (curMode === "mic" && curMic) {
           let level = mic.getLevel();
-          p.text(`Vol: ${(level * 100).toFixed(1)}%`, 10, 20);
+          p.text(`Vol: ${(level * 100).toFixed(1)}%`, 12, 24);
         } else {
-          p.text(`${simFreq} Hz`, 10, 20);
+          p.text(`${curFreq} Hz  |  Amp: ${(curAmp * 100).toFixed(0)}%`, 12, 24);
         }
       };
       p.windowResized = () => {
-        p.resizeCanvas(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+        if (canvasRef.current) {
+          p.resizeCanvas(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+        }
       };
     };
     p5Ref.current = new p5(sketch);
@@ -195,17 +199,6 @@ function App() {
       if (micRef.current) micRef.current.stop();
     };
   }, []);
-
-  // Sync React State with P5 Logic
-  useEffect(() => {
-    if (p5Ref.current) {
-      // P5 draws continuously reading refs/state if possible?
-      // Actually inside global mode variable is safest or accessing prop.
-      // We used closure scope variables in sketch. Let's update them via refs or global hack?
-      // For p5 instance mode, we can attach data to the p instance.
-      p5Ref.current.simFreq = simFreq;
-    }
-  }, [simFreq, simAmp, mode, isMicActive]);
   const toggleMic = async () => {
     if (!isMicActive) {
       try {
@@ -273,7 +266,9 @@ function App() {
     step: "0.01",
     value: simAmp,
     onChange: e => setSimAmp(Number(e.target.value))
-  }))) : /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs sm:text-sm text-sky-300 font-bold text-center bg-slate-900/60 px-4 py-2 rounded-xl border border-slate-700"
+  }, "🎵 ", getText("waveLegend", lang))) : /*#__PURE__*/React.createElement("div", {
     className: "flex-1 glass-panel p-6 rounded-2xl flex flex-col items-center justify-center gap-4"
   }, error ? /*#__PURE__*/React.createElement("div", {
     className: "text-red-400 font-bold"

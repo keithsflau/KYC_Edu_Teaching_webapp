@@ -23,7 +23,7 @@
         font-family: "Outfit", "Noto Sans TC", sans-serif;
         background: radial-gradient(circle at 50% 0%, #1c1917 0%, #000000 100%);
         color: white;
-        overflow: hidden;
+        overflow-x: hidden;
         margin: 0;
       }
 
@@ -430,18 +430,15 @@ function Scene({
     };
     const pivots = {};
     if (shape === "square") {
-      // Square Pyramid
+      // Square Pyramid: base lies in base's local XY plane (world XZ via base.rotation.x = -PI/2; local +Z is world +Y UP)
       const s = 1.5;
       const baseGeo = new THREE.PlaneGeometry(s, s);
       const base = makeFace(baseGeo, [0, 0, 0], [-Math.PI / 2, 0, 0]);
       root.add(base);
 
-      // Triangles
-      // Base w/2 = s/2.
-      // Assume height H = s. (Pyramid height)
-      // Triangle Height T_h = sqrt( (s/2)^2 + H^2 ) = sqrt(0.75^2 + 1.5^2) approx 1.67
+      // Slant height t_h = sqrt((s/2)^2 + H^2); triShape base along y=0, apex at (0, t_h)
       const H = 1.5;
-      const t_h = Math.sqrt(s / 2 * (s / 2) + H * H);
+      const t_h = Math.sqrt((s / 2) * (s / 2) + H * H);
       const triShape = new THREE.Shape();
       triShape.moveTo(-s / 2, 0);
       triShape.lineTo(s / 2, 0);
@@ -449,112 +446,51 @@ function Scene({
       triShape.lineTo(-s / 2, 0);
       const triGeo = new THREE.ShapeGeometry(triShape);
 
-      // Right Wall
-      const pRight = new THREE.Object3D();
-      pRight.position.set(s / 2, 0, 0);
-      base.add(pRight);
-      const fRight = makeFace(triGeo, [0, 0, 0]); // Pivot at bottom edge
-      // We need to rotate geometry so bottom edge aligns with pivot X-axis
-      // The shape is drawn from y=0 up. So just rotate mesh locally?
-      // Yes. Pivot is at [s/2, 0, 0].
-      // To fold "Up", pRight rotates around Z or Y?
-      // Base is flat in XZ plane. Right edge is at X+.
-      // To fold up, rotate around Z axis. +90 is toward Y+.
-      // But wait, makeFace puts it flat on XY by default? No, PlaneGeometry default is XY.
-      // ShapeGeometry default is XY.
-      // We want it attached to the Right Edge of base.
-      // At Flat state, it lies on the ground (XZ plane), extended outwards.
-      pRight.add(fRight);
-      fRight.rotation.x = -Math.PI / 2; // Lay flat on XZ?
-      fRight.rotation.z = -Math.PI / 2; // Point outwards?
-      // Let's adjust pivot logic simpler:
-      // Axis of rotation is the edge.
-      // Right edge is along Z azis.
-      // Flat state: Face is in XZ plane, at x > s/2.
-      // Fold state: Face rotates up around Z axis.
-      pRight.rotation.z = 0; // Flat
-      pivots.right = pRight;
-      // Fix Geometry Orientation:
-      // Face must extend from (0,0,0) to (+height, 0, 0) in local space?
-      // Shape defined: (-s/2, 0) to (s/2, 0) base. Top at (0, t_h).
-      // We need base at x=0, pointing +x?
-      // Let's redefine shape: (0, -s/2) to (0, s/2). Top at (t_h, 0).
-      // Simpler: Just rotate the mesh inside the pivot.
-      fRight.rotation.set(0, 0, -Math.PI / 2); // Shape y-axis points along -x?
-      // Shape base is on y-axis.
-
-      pivots.right = pRight;
-
-      // ... Actually simpler to treat all 4 as same and just rotate the pivots 90deg around center.
-      // Let's standardize the "Wing".
-      const createWing = angle => {
-        const p = new THREE.Object3D();
-        p.rotation.y = angle; // Rotate the whole pivoting frame
-        p.position.set(Math.sin(angle) * s / 2, 0, Math.cos(angle) * s / 2); // Position at edge?
-        // No. Positions:
-        // 0 (Right): x=s/2.
-        // 90 (Back): z=-s/2.
-        // 180 (Left): x=-s/2.
-        // 270 (Front): z=s/2.
-
-        // Simpler:
-        const piv = new THREE.Object3D();
-        base.add(piv);
-        return piv;
-      };
-
-      // Right (x+)
+      // All 4 wings lie flat in base's XY plane pointing outward when angle = 0
+      // Right edge (x = +s/2): points along +X
       const p1 = new THREE.Object3D();
       p1.position.set(s / 2, 0, 0);
       base.add(p1);
       const f1 = makeFace(triGeo);
-      f1.rotation.x = -Math.PI / 2;
       f1.rotation.z = -Math.PI / 2;
       p1.add(f1);
       pivots.right = p1;
 
-      // Left (x-)
+      // Left edge (x = -s/2): points along -X
       const p2 = new THREE.Object3D();
       p2.position.set(-s / 2, 0, 0);
       base.add(p2);
       const f2 = makeFace(triGeo);
-      f2.rotation.x = -Math.PI / 2;
       f2.rotation.z = Math.PI / 2;
       p2.add(f2);
       pivots.left = p2;
 
-      // Top (z-) (Back)
+      // Back edge (y = +s/2): points along +Y
       const p3 = new THREE.Object3D();
       p3.position.set(0, s / 2, 0);
-      base.add(p3); // In 3D logic of Base Mesh Y+ is Back
+      base.add(p3);
       const f3 = makeFace(triGeo);
-      f3.rotation.x = -Math.PI / 2;
-      f3.rotation.z = Math.PI;
       p3.add(f3);
       pivots.back = p3;
 
-      // Bot (z+) (Front)
+      // Front edge (y = -s/2): points along -Y
       const p4 = new THREE.Object3D();
       p4.position.set(0, -s / 2, 0);
       base.add(p4);
       const f4 = makeFace(triGeo);
-      f4.rotation.x = -Math.PI / 2;
+      f4.rotation.z = Math.PI;
       p4.add(f4);
       pivots.front = p4;
 
-      // Angle calc
-      // tan(theta) = H / (s/2) => theta = atan(1.5 / 0.75) = atan(2) approx 63 deg.
-      // Rotation from flat: 180 - theta? No.
-      // Flat is 0. Fold converts flat plane to slanted plane.
-      // Angle with ground is theta.
-      // So rotation is theta.
-      sceneDataRef.current.targetAngle = Math.atan(H / (s / 2));
+      // From flat outward (180 deg exterior) to interior dihedral alpha = atan(H / (s/2)):
+      // Exact fold angle = PI - alpha so all 4 apices meet at (0, 0, H) in base local space!
+      sceneDataRef.current.targetAngle = Math.PI - Math.atan(H / (s / 2));
     } else if (shape === "triangular") {
-      // Tetrahedron (Regular)
+      // Regular Tetrahedron: exact symmetric 2-level hinge frames at 0, +120, +240 deg
       const s = 1.8;
       const hTri = s * Math.sqrt(3) / 2;
       const triShape = new THREE.Shape();
-      triShape.moveTo(-s / 2, -hTri / 3); // Centered approx
+      triShape.moveTo(-s / 2, -hTri / 3);
       triShape.lineTo(s / 2, -hTri / 3);
       triShape.lineTo(0, hTri * 2 / 3);
       triShape.lineTo(-s / 2, -hTri / 3);
@@ -562,138 +498,25 @@ function Scene({
       const base = makeFace(baseGeo, [0, 0, 0], [-Math.PI / 2, 0, 0]);
       root.add(base);
 
-      // Wings
-      // 3 faces attached to edges of base.
-      // Edge 1: Bottom (y=-hTri/3). Width s.
-      const p1 = new THREE.Object3D();
-      p1.position.set(0, -hTri / 3, 0);
-      base.add(p1);
-      const f1 = makeFace(baseGeo);
-      // Orient f1 to point outwards from pivot?
-      // At flat, f1 is mirror of base across edge.
-      // Base points up (y+). f1 must point down (y-).
-      f1.rotation.set(0, 0, Math.PI); // Rotate 180 on Z?
-      // Need to align pivot axis.
-      // Pivot p1 is at bottom edge. X-axis is the edge.
-      // f1 is attached to p1.
-      // To fold up, p1 rotates around X.
-      // Correct f1 orientation in p1:
-      // It must lie flat on ground when p1.rot=0.
-      // It must point away from center.
-      // The shape geometry is centered.
-      // We need to shift f1 so its 'top vertex' becomes 'bottom'?
-      // Actually, let's just shift y position.
-      // Centroid to edge distance is hTri/3.
-      // So shift mesh by -hTri/3? No.
-      // Let's assume standard orientation.
-      // Base: (0, 2/3h), (-s/2, -1/3h), (s/2, -1/3h).
-      // Edge is at y=-1/3h.
-      // Wing 1 needs to attach there.
-      // Wing 1 shape: Same triangle.
-      // Orientation: Pointing down.
-      // Shift: (0, -hTri/3, 0).
-      // In pivot p1 (which is at -hTri/3):
-      // Mesh needs to 'hang' from y=0 downwards.
-      // Centroid of mesh is at 0 local.
-      // Top vertex is at +2/3h.
-      // We want Top Vertex to be at 0 (pivot). and point down.
-      // So translate mesh y = -2/3h. Rotate Z 180?
-      // If Rotate Z 180, Top becomes Bottom (at -2/3h).
-      // If we shift y = -hTri/3?
-      // Let's trial and error slightly or use precise math:
-      f1.rotation.z = Math.PI;
-      f1.position.y = -hTri / 3;
-      p1.add(f1);
-      pivots.w1 = p1;
+      // Each of the 3 edges has an outer orientation frame rotated by 0, 120, 240 deg around Z,
+      // and a child hinge sitting on the edge (0, -hTri/3, 0) that rotates purely around its local X axis!
+      [0, 1, 2].forEach(k => {
+        const frame = new THREE.Object3D();
+        frame.rotation.z = k * (2 * Math.PI / 3);
+        base.add(frame);
 
-      // Other edges are rotated 120 and 240.
-      const makeWing = angle => {
-        const piv = new THREE.Object3D();
-        piv.rotation.z = angle; // Rotate coordinates to align with edge?
-        // Be careful.
-        base.add(piv);
-        // Move pivot to edge center?
-        // Edge distance from center is hTri/3.
-        // Angle of normal to edge: -90 (bottom), 30, 150.
-        // Distance vector: (0, -h), etc.
-        const dist = hTri / 3;
-        // Vector to edge center:
-        // Bottom: (0, -dist). Angle -90.
-        // Right: (cos(-30)*dist, sin(-30)*dist)?
-        // Let's use rotation logic.
-        piv.rotation.z = angle;
-        // Now in piv space, "Bottom" is the direction?
-        // We want to translate "down" (y-) by dist.
-        const sub = new THREE.Object3D();
-        sub.position.y = -dist;
-        piv.add(sub);
-        // Now sub is at the edge.
-        // Determine fold axis.
-        // Fold axis is tangent to circle. X-axis in 'sub' frame?
-        // If we rotated Z, the X axis is rotated.
-        // Tangent is X-axis.
-        // We want to fold UP.
-        // Wing mesh:
-        const f = makeFace(baseGeo);
-        f.rotation.z = Math.PI; // Point away
-        f.position.y = -hTri / 3 + -hTri / 3; // Double shift?
-        // Wait. In 'sub', we are at the edge.
-        // We want the wing to extend away.
-        // Wing centroid is hTri/3 away from edge.
-        f.position.y = -hTri / 3;
-        sub.add(f);
-        return sub;
-      };
-      // p1 (Bottom edge) is angle 0? No, edge is at -90 deg?
-      // Vertices: Top (90deg), BottomLeft (210), BottomRight (330).
-      // Edges are between them.
-      // Edge 1 (Right): 30 deg normal?
-      // Let's use Group rotation.
+        const hinge = new THREE.Object3D();
+        hinge.position.set(0, -hTri / 3, 0);
+        frame.add(hinge);
 
-      // Wing 1 (Bottom Edge)
-      // Normal is -90 deg (270).
-      // Pivot System at Center.
-      const g1 = new THREE.Object3D();
-      base.add(g1);
-      g1.rotation.z = 0; // Aligned with Y?
-      // Actually let's just place them manually.
-      // Edge 1: Bottom (y = -h/3). Horizontal.
-      pivots.w1 = p1; // Already done above. p1 is at (0, -h/3, 0).
+        const wing = makeFace(baseGeo);
+        wing.rotation.z = Math.PI;
+        wing.position.y = -hTri / 3;
+        hinge.add(wing);
+        pivots[`w${k + 1}`] = hinge;
+      });
 
-      // Edge 2: Top Right.
-      // Midpoint: x = s/4, y = h/6?
-      // Vector from center: Angle 30 deg. Dist h/3.
-      const p2 = new THREE.Object3D();
-      p2.position.set(s / 4, hTri / 6, 0);
-      p2.rotation.z = Math.PI - Math.PI / 3; // 120 deg?
-      // Edge is slanted.
-      // Fold axis is along the edge.
-      // Edge vector (-s/2, -h) to (0, h)?
-      // Edge angle is 60 deg.
-      // So Pivot X axis should be 60 deg.
-      p2.rotation.z = Math.PI / 3;
-      base.add(p2);
-      const f2 = makeFace(baseGeo);
-      f2.rotation.z = Math.PI;
-      f2.position.y = -hTri / 3;
-      p2.add(f2);
-      pivots.w2 = p2;
-
-      // Edge 3: Top Left.
-      const p3 = new THREE.Object3D();
-      p3.position.set(-s / 4, hTri / 6, 0);
-      p3.rotation.z = -Math.PI / 3;
-      base.add(p3);
-      const f3 = makeFace(baseGeo);
-      f3.rotation.z = Math.PI;
-      f3.position.y = -hTri / 3;
-      p3.add(f3);
-      pivots.w3 = p3;
-
-      // Tetrahedral Angle (Dihedral)
-      // acos(1/3) = 70.52 deg.
-      // Fold angle from flat (180) to 70.52.
-      // Rotation = 180 - 70.52 = 109.47 deg.
+      // Exact dihedral angle of regular tetrahedron is acos(1/3); fold from flat = PI - acos(1/3)
       sceneDataRef.current.targetAngle = Math.PI - Math.acos(1 / 3);
     }
     sceneDataRef.current.pivotGroups = pivots;
@@ -709,66 +532,17 @@ function Scene({
     const f = 1 - fold;
     const angle = targetAngle * f;
     if (shape === "square") {
-      if (p.right) p.right.rotation.y = -angle; // Rotate around Z (Edge)
-      // Wait, earlier I set logic: Right Edge along Z?
-      // Logic used: pRight at x=s/2.
-      // Pivot rotation axis?
-      // In MakeFace logic, I simply added them.
-      // Let's debug rotation axis:
-      // Right hinge: x is axis? z is axis?
-      // At pRight (x=s/2), I aligned the face.
-      // To fold UP, it needs to rotate around the Edge.
-      // Edge is parallel to Z axis.
-      // So Rotation is around Z? Yes?
-      // But in the code: p.right.add(fRight).
-      // I need to rotate pRight.
-      // pRight axis orientation: Default (Identity).
-      // So Z axis is Z axis.
-      // This is correct.
-      ["right", "left", "back", "front"].forEach(k => {
-        if (!p[k]) return;
-        // Determine sign.
-        // Right (x+): folds towards x-. Rotate Z+? (Counter-Clockwise). Yes.
-        // Left (x-): folds towards x+. Rotate Z-.
-        // Back (z-): folds towards z+. Rotate X-?
-        // Front (z+): folds towards z-. Rotate X+.
-
-        // However, I used manual rotation corrections on children.
-        // Let's verify standard axes.
-        /*
-             Right: x+, Axis Z. Fold Up = Rot Z +90.
-             Left: x-, Axis Z. Fold Up = Rot Z -90.
-             Back: y+ (in 3D logic I used y+ for back/top). Axis X. Fold Up = Rot X +?
-             Front: y- (in 3D logic). Axis X. Fold Up = Rot X -?
-           */
-        // Wait, targetAngle is positive.
-        let s = 1;
-        if (k === "right") s = 1;
-        if (k === "left") s = -1;
-        // Note: 'back' was p3 (y+, z- in my mixed logic).
-        // p3 was Top. Axis X.
-        // Fold Up: Top needs to come 'up' (z+). Rot X?
-        // Y -> Z. Rot -X? (Right Hand Rule: Thumb X+, Fingers Y->Z).
-        // So Rot -angle.
-        if (k === "back") s = 1; // Wait. p3 pos (0, s/2).
-        // Check visually.
-        // If I rotate X positive, Y goes to Z.
-        // Mesh is at Y+. It goes to Z+. That's UP.
-        // So positive X.
-        if (k === "front") s = -1;
-
-        // Axis selection
-        if (k === "right" || k === "left") p[k].rotation.z = angle * s;else p[k].rotation.x = angle * s;
-      });
+      // Base lies in local XY plane with +Z = world UP.
+      // Back (+Y) folds UP/INWARD around +X by +angle; Front (-Y) around +X by -angle;
+      // Right (+X) folds UP/INWARD around +Y by -angle; Left (-X) around +Y by +angle.
+      if (p.right) p.right.rotation.y = -angle;
+      if (p.left) p.left.rotation.y = angle;
+      if (p.back) p.back.rotation.x = angle;
+      if (p.front) p.front.rotation.x = -angle;
     } else if (shape === "triangular") {
-      // All fold Up.
-      // Axis is the X-axis of the Pivot (since we rotated the pivot to align X with edge).
-      // We want face (y-) to go up (z+).
-      // Rotate X positive?
-      // Y- -> Z+.
-      // Rot X positive.
+      // Each wing lies along local -Y inside its hinge; rotating around +X by -angle folds UP (+Z) & INWARD (+Y) to the exact apex!
       ["w1", "w2", "w3"].forEach(k => {
-        if (p[k]) p[k].rotation.x = angle;
+        if (p[k]) p[k].rotation.x = -angle;
       });
     }
   }, [fold, shape]);

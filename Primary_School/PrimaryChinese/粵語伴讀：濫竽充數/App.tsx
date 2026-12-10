@@ -50,13 +50,6 @@ const App: React.FC = () => {
             {mode === AppMode.QUIZ && <QuizBoard />}
         </div>
       </main>
-
-      {/* API Key Warning (Only visible if not configured, though standard practice assumes env var) */}
-      {!process.env.API_KEY && (
-         <div className="fixed bottom-0 left-0 w-full bg-red-600 text-white text-center p-2 text-sm z-[100]">
-           Warning: API_KEY is missing. Quiz and Writing AI features will not work.
-         </div>
-      )}
     </div>
   );
 };

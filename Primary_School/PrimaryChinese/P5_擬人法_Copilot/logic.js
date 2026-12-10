@@ -81,10 +81,10 @@ const DATA_FIND = [
   {
     text: "春風叫醒了沉睡的大地。",
     isPersonification: true,
-    explain: "春風「叫醒」誰是擬人。",
+    explain: "春風「叫醒」大地是擬人。",
   },
   {
-    text: "蝴蝶在花叢中跳著優美的舞姿。",
+    text: "蝴蝶在花叢中跳著優美的舞蹈。",
     isPersonification: true,
     explain: "蝴蝶「跳舞」是擬人。",
   },
@@ -148,7 +148,7 @@ const DATA_COMPARE = [
     explain: "這是動物本能，不是擬人，也不是比喻。",
   },
   {
-    text: "春風溫柔地喚醒了沈睡的大地。",
+    text: "春風溫柔地喚醒了沉睡的大地。",
     type: "personification",
     explain: "春風「喚醒」大地，是擬人。",
   },
@@ -265,7 +265,7 @@ const DATA_STORY = [
       { text: "天文台掛起了八號風球。", isP: false },
       { text: "風在窗外憤怒地咆哮，拍打著玻璃。", isP: true },
       { text: "路邊的小樹痛得彎下了腰，在那裡呻吟。", isP: true },
-      { text: "垃圾桶被風推倒在地上，滾了好遠。", isP: false },
+      { text: "垃圾桶被大風吹倒在地上，滾了好遠。", isP: false },
       { text: "雨點像子彈一樣打在屋頂上。", isP: false }, // Simile
       { text: "招牌在風中嚇得瑟瑟發抖，發出吱吱聲。", isP: true },
       { text: "大廈依然屹立不倒。", isP: false },

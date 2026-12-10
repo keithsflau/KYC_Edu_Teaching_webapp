@@ -25,159 +25,369 @@
 const {
   useState
 } = React;
-function App() {
-  const [targetVal, setTargetVal] = useState(5);
-  const [currentVal, setCurrentVal] = useState(0);
-  const coins = [{
-    val: 1,
-    label: "$1",
-    color: "bg-gray-200 text-gray-700 border-gray-400"
-  }, {
-    val: 2,
-    label: "$2",
-    color: "bg-yellow-300 text-yellow-800 border-yellow-500",
-    poly: true
-  }, {
-    val: 5,
-    label: "$5",
-    color: "bg-gray-300 text-gray-800 border-gray-500"
-  }];
-  const addCoin = val => {
-    if (currentVal + val <= targetVal + 10)
-      // Limit overfill slightly
-      setCurrentVal(currentVal + val);
-  };
-  const reset = () => {
-    setCurrentVal(0);
-  };
-  const next = () => {
-    const opts = [2, 5, 10];
-    setTargetVal(opts[Math.floor(Math.random() * opts.length)]);
-    setCurrentVal(0);
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center justify-center"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-5xl font-black text-green-900 mb-8"
-  }, "🔄 硬幣找換 Money Exchange"), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-3xl text-center border-4 border-green-300"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-8 items-center justify-center mb-12"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-green-100 p-6 rounded-2xl border-4 border-green-400"
-  }, /*#__PURE__*/React.createElement("h2", {
-    className: "text-xl font-bold text-green-800 mb-2"
-  }, "目標 Target"), /*#__PURE__*/React.createElement("div", {
-    className: "w-32 h-32 rounded-full border-4 border-dashed border-green-600 flex items-center justify-center text-4xl font-black text-green-700 bg-white"
-  }, "$", targetVal)), /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl text-green-500 font-black"
-  }, "="), /*#__PURE__*/React.createElement("div", {
-    className: "bg-green-50 p-6 rounded-2xl border-4 border-green-200 flex-1 min-h-[160px] flex flex-wrap content-start gap-2"
-  }, currentVal === 0 && /*#__PURE__*/React.createElement("span", {
-    className: "w-full text-center text-green-400 mt-8 font-bold"
-  }, "放入硬幣... Put coins here..."), /*#__PURE__*/React.createElement(CoinDisplay, {
-    val: currentVal
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "text-3xl font-bold mb-8 text-green-800"
-  }, "Total: $", currentVal), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-center gap-6 mb-8"
-  }, coins.map(c => /*#__PURE__*/React.createElement("button", {
-    key: c.val,
-    onClick: () => addCoin(c.val),
-    className: `w-20 h-20 rounded-full border-4 ${c.color} text-2xl font-black shadow-lg hover:scale-110 active:scale-95 transition-all flex items-center justify-center`
-  }, c.label))), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-center gap-4"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: reset,
-    className: "px-6 py-3 bg-red-400 text-white rounded-xl font-bold shadow hover:bg-red-500"
-  }, "重置 Reset"), currentVal === targetVal && /*#__PURE__*/React.createElement("button", {
-    onClick: next,
-    className: "px-6 py-3 bg-green-500 text-white rounded-xl font-bold shadow hover:bg-green-600 animate-bounce"
-  }, "下一題 Next")), currentVal > targetVal && /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 text-red-500 font-bold"
-  }, "太多了！ Too much!")));
+const {
+  LanguageSelector,
+  get
+} = window.MathI18n;
+function makeScallopPath(cx, cy, rOuter, rInner, lobes) {
+  let d = "";
+  for (let i = 0; i < lobes; i++) {
+    const a0 = i * 2 * Math.PI / lobes;
+    const aMid = (i + 0.5) * 2 * Math.PI / lobes;
+    const a1 = (i + 1) * 2 * Math.PI / lobes;
+    const x0 = cx + rInner * Math.cos(a0);
+    const y0 = cy + rInner * Math.sin(a0);
+    const xm = cx + rOuter * Math.cos(aMid);
+    const ym = cy + rOuter * Math.sin(aMid);
+    const x1 = cx + rInner * Math.cos(a1);
+    const y1 = cy + rInner * Math.sin(a1);
+    if (i === 0) d += `M ${x0.toFixed(1)} ${y0.toFixed(1)} `;
+    d += `Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)} `;
+  }
+  return d + "Z";
 }
-function CoinDisplay({
-  val
-}) {
-  // This is simplified. Just showing text for now as recreating exact coin breakdown visually from sum is ambiguous without history.
-  // Better to correct standard App logic to track array of coins.
-  // But for now let's just show coins if we can derive greedy? No, user adds manually.
-  // Let's modify App to track array.
-  return null;
-}
+const SCALLOP_12 = makeScallopPath(60, 60, 57, 46, 12);
 
-// Monkey patch App for tracking array
-function App2() {
-  const [targetVal, setTargetVal] = useState(5);
+// Authentic HK circulating coins measured in integer 毫 (1 dime = 10¢) to avoid floating-point drift
+const HK_COINS = [{
+  dimes: 1,
+  shortZh: "1毫",
+  shortEn: "10¢",
+  kind: "bronze-round"
+}, {
+  dimes: 2,
+  shortZh: "2毫",
+  shortEn: "20¢",
+  kind: "bronze-scallop"
+}, {
+  dimes: 5,
+  shortZh: "5毫",
+  shortEn: "50¢",
+  kind: "bronze-round"
+}, {
+  dimes: 10,
+  shortZh: "1元",
+  shortEn: "$1",
+  kind: "silver-round"
+}, {
+  dimes: 20,
+  shortZh: "2元",
+  shortEn: "$2",
+  kind: "silver-scallop"
+}, {
+  dimes: 50,
+  shortZh: "5元",
+  shortEn: "$5",
+  kind: "silver-thick"
+}, {
+  dimes: 100,
+  shortZh: "10元",
+  shortEn: "$10",
+  kind: "bimetallic"
+}];
+const COIN_BY_DIMES = Object.fromEntries(HK_COINS.map(c => [c.dimes, c]));
+function formatMoney(dimes, isZh) {
+  const dollars = Math.floor(dimes / 10);
+  const rem = dimes % 10;
+  if (isZh) {
+    if (dollars === 0) return `${rem}毫`;
+    if (rem === 0) return `${dollars}元`;
+    return `${dollars}元${rem}毫`;
+  }
+  if (dollars === 0) return `${rem * 10}¢`;
+  if (rem === 0) return `$${dollars}`;
+  return `$${dollars}.${rem}0`;
+}
+function HKCoinSvg({
+  coin,
+  sizeClass
+}) {
+  if (coin.kind === "bimetallic") {
+    // Real HKMA HK$10: Silver cupro-nickel outer ring + Gold nickel-brass inner core (外銀內金)
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass} drop-shadow-md`
+    }, /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "54",
+      fill: "#e2e8f0",
+      stroke: "#64748b",
+      strokeWidth: "4"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "35",
+      fill: "#eab308",
+      stroke: "#a16207",
+      strokeWidth: "2.5"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "55",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "21",
+      fontWeight: "900",
+      fill: "#422006"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "76",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "13",
+      fontWeight: "800",
+      fill: "#713f12"
+    }, coin.shortZh));
+  }
+  if (coin.kind === "silver-scallop") {
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass} drop-shadow-md`
+    }, /*#__PURE__*/React.createElement("path", {
+      d: SCALLOP_12,
+      fill: "#e2e8f0",
+      stroke: "#475569",
+      strokeWidth: "3.5"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "38",
+      fill: "none",
+      stroke: "#94a3b8",
+      strokeWidth: "2"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "24",
+      fontWeight: "900",
+      fill: "#1e293b"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "77",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#475569"
+    }, coin.shortZh));
+  }
+  if (coin.kind === "bronze-scallop") {
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass} drop-shadow-md`
+    }, /*#__PURE__*/React.createElement("path", {
+      d: SCALLOP_12,
+      fill: "#d99b43",
+      stroke: "#854d0e",
+      strokeWidth: "3.5"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "22",
+      fontWeight: "900",
+      fill: "#451a03"
+    }, coin.shortZh), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "77",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#713f12"
+    }, coin.shortEn));
+  }
+  if (coin.kind === "silver-thick") {
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass} drop-shadow-lg`
+    }, /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "55",
+      fill: "#94a3b8",
+      stroke: "#334155",
+      strokeWidth: "3"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "47",
+      fill: "#f1f5f9",
+      stroke: "#64748b",
+      strokeWidth: "3.5"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "26",
+      fontWeight: "900",
+      fill: "#0f172a"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "78",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#334155"
+    }, coin.shortZh));
+  }
+  if (coin.kind === "silver-round") {
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass} drop-shadow-md`
+    }, /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "52",
+      fill: "#e2e8f0",
+      stroke: "#64748b",
+      strokeWidth: "4"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "24",
+      fontWeight: "900",
+      fill: "#1e293b"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "77",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#475569"
+    }, coin.shortZh));
+  }
+  return /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 120 120",
+    className: `${sizeClass} drop-shadow-md`
+  }, /*#__PURE__*/React.createElement("circle", {
+    cx: "60",
+    cy: "60",
+    r: "52",
+    fill: "#d4933b",
+    stroke: "#854d0e",
+    strokeWidth: "4"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "60",
+    y: "53",
+    textAnchor: "middle",
+    dominantBaseline: "central",
+    fontSize: "24",
+    fontWeight: "900",
+    fill: "#451a03"
+  }, coin.shortZh), /*#__PURE__*/React.createElement("text", {
+    x: "60",
+    y: "78",
+    textAnchor: "middle",
+    dominantBaseline: "central",
+    fontSize: "15",
+    fontWeight: "800",
+    fill: "#713f12"
+  }, coin.shortEn));
+}
+function App() {
+  const [lang, setLang] = useState("zh");
+  const isZh = lang === "zh";
+  const targetOptions = [10, 20, 50, 100]; // $1, $2, $5, $10
+  const [targetDimes, setTargetDimes] = useState(50); // $5
   const [coinList, setCoinList] = useState([]);
-  const sum = coinList.reduce((a, b) => a + b, 0);
-  const addCoin = val => {
+  const sumDimes = coinList.reduce((a, b) => a + b, 0);
+  // Only allow smaller denominations so students truly exchange a larger coin for smaller HK coins
+  const availableCoins = HK_COINS.filter(c => {
+    if (targetDimes === 10) return c.dimes < 10; // $1 -> 1毫, 2毫, 5毫
+    if (targetDimes === 20) return c.dimes >= 5 && c.dimes < 20; // $2 -> 5毫, $1
+    if (targetDimes === 50) return c.dimes >= 5 && c.dimes < 50; // $5 -> 5毫, $1, $2
+    return c.dimes >= 10 && c.dimes < 100; // $10 -> $1, $2, $5
+  });
+  const addCoin = dimes => {
     setCoinList(prev => {
       const s = prev.reduce((a, b) => a + b, 0);
-      if (s + val > targetVal) return prev;
-      return [...prev, val];
+      if (s + dimes > targetDimes) return prev;
+      return [...prev, dimes];
     });
+  };
+  const removeCoin = idx => {
+    setCoinList(prev => prev.filter((_, i) => i !== idx));
   };
   const reset = () => setCoinList([]);
   const next = () => {
-    const opts = [2, 5, 10];
-    setTargetVal(opts[Math.floor(Math.random() * opts.length)]);
+    const others = targetOptions.filter(v => v !== targetDimes);
+    setTargetDimes(others[Math.floor(Math.random() * others.length)]);
     setCoinList([]);
   };
+  const targetCoin = COIN_BY_DIMES[targetDimes];
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen p-8 flex flex-col items-center justify-center"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-5xl font-black text-green-900 mb-8"
-  }, "🔄 硬幣找換 Money Exchange"), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-3xl text-center border-4 border-green-300"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-4 md:gap-8 items-start justify-center mb-12 flex-wrap"
+  }, /*#__PURE__*/React.createElement(LanguageSelector, {
+    lang: lang,
+    setLang: setLang
+  }), /*#__PURE__*/React.createElement("h1", {
+    className: "text-4xl md:text-5xl font-black text-green-900 mb-8 text-center"
+  }, isZh ? "🔄 香港硬幣找換" : "🔄 Hong Kong Money Exchange"), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white/95 rounded-3xl p-8 shadow-2xl w-full max-w-3xl text-center border-4 border-green-300"
+  }, /*#__PURE__*/React.createElement("p", {
+    className: "text-base font-bold text-slate-600 mb-6"
+  }, isZh ? "用較小面額的香港硬幣，換取左方的目標硬幣！（點擊已放入的硬幣可取出）" : "Use smaller Hong Kong coins to make the exact value of the target coin! (Tap a placed coin to remove it)"), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-4 md:gap-8 items-start justify-center mb-10 flex-wrap",
+    dir: "ltr"
   }, /*#__PURE__*/React.createElement("div", {
     className: "bg-white p-4 rounded-2xl border-4 border-green-400 flex flex-col items-center shadow-sm"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-xl font-bold text-green-800 mb-2"
-  }, "目標 Target"), /*#__PURE__*/React.createElement("div", {
-    className: "w-24 h-24 rounded-full bg-yellow-400 border-4 border-yellow-500 flex items-center justify-center text-3xl font-black shadow-inner"
-  }, "$", targetVal)), /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-bold text-green-800 mb-2"
+  }, isZh ? "目標硬幣" : "Target Coin"), /*#__PURE__*/React.createElement(HKCoinSvg, {
+    coin: targetCoin,
+    sizeClass: "w-24 h-24"
+  })), /*#__PURE__*/React.createElement("div", {
     className: "text-4xl text-green-500 font-black self-center"
   }, "="), /*#__PURE__*/React.createElement("div", {
-    className: "bg-green-50 p-4 rounded-2xl border-4 border-green-200 flex-1 min-h-[160px] flex flex-wrap content-start items-center gap-2 relative"
+    className: "bg-green-50 p-4 rounded-2xl border-4 border-green-200 flex-1 min-w-[220px] min-h-[150px] flex flex-wrap content-start items-center gap-2 relative"
   }, coinList.length === 0 && /*#__PURE__*/React.createElement("span", {
-    className: "w-full text-center text-green-400 font-bold absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-  }, "放入硬幣... Put coins here..."), coinList.map((c, i) => /*#__PURE__*/React.createElement("div", {
+    className: "w-full text-center text-green-500 font-bold absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-2"
+  }, isZh ? "點選下方硬幣放入..." : "Tap coins below to add..."), coinList.map((d, i) => /*#__PURE__*/React.createElement("button", {
     key: i,
-    className: `w-16 h-16 rounded-full flex items-center justify-center font-bold border-4 shadow-sm animate-pop-in
-                           ${c === 1 ? "bg-gray-200 border-gray-400" : c === 2 ? "bg-yellow-300 border-yellow-500" : "bg-gray-300 border-gray-500"}`
-  }, "$", c)))), /*#__PURE__*/React.createElement("div", {
-    className: "text-3xl font-bold mb-8 text-green-800"
-  }, "總值 Total: $", sum), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-center gap-6 mb-8"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => addCoin(1),
-    className: "w-20 h-20 rounded-full border-4 bg-gray-200 border-gray-400 text-2xl font-black hover:scale-110 active:scale-95 transition-all"
-  }, "$1"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => addCoin(2),
-    className: "w-20 h-20 rounded-full border-4 bg-yellow-300 border-yellow-500 text-2xl font-black hover:scale-110 active:scale-95 transition-all",
-    style: {
-      clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)"
-    }
-  }, "$2"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => addCoin(5),
-    className: "w-24 h-24 rounded-full border-4 bg-gray-300 border-gray-500 text-2xl font-black hover:scale-110 active:scale-95 transition-all"
-  }, "$5")), /*#__PURE__*/React.createElement("div", {
+    type: "button",
+    onClick: () => removeCoin(i),
+    title: isZh ? "點擊移除" : "Click to remove",
+    className: "hover:scale-105 active:scale-95 transition-transform"
+  }, /*#__PURE__*/React.createElement(HKCoinSvg, {
+    coin: COIN_BY_DIMES[d],
+    sizeClass: "w-14 h-14"
+  }))))), /*#__PURE__*/React.createElement("div", {
+    className: "text-3xl font-black mb-8 text-green-800"
+  }, isZh ? "總值：" : "Total: ", formatMoney(sumDimes, isZh)), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-center gap-6 mb-8 flex-wrap items-center"
+  }, availableCoins.map(c => /*#__PURE__*/React.createElement("button", {
+    key: c.dimes,
+    type: "button",
+    disabled: sumDimes + c.dimes > targetDimes,
+    onClick: () => addCoin(c.dimes),
+    className: "p-1 rounded-full hover:scale-110 active:scale-95 transition-all disabled:opacity-35 disabled:hover:scale-100"
+  }, /*#__PURE__*/React.createElement(HKCoinSvg, {
+    coin: c,
+    sizeClass: c.dimes >= 50 ? "w-24 h-24" : c.dimes >= 10 ? "w-20 h-20" : "w-16 h-16"
+  })))), /*#__PURE__*/React.createElement("div", {
     className: "flex justify-center gap-4"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: reset,
     className: "px-6 py-3 bg-red-400 text-white rounded-xl font-bold shadow hover:bg-red-500"
-  }, "清除 Clear"), sum === targetVal && /*#__PURE__*/React.createElement("button", {
+  }, get("clear", lang)), sumDimes === targetDimes && /*#__PURE__*/React.createElement("button", {
     onClick: next,
     className: "px-6 py-3 bg-green-500 text-white rounded-xl font-bold shadow hover:bg-green-600 animate-bounce"
-  }, "下一題 Next")), sum > 0 && sum < targetVal && /*#__PURE__*/React.createElement("div", {
+  }, isZh ? "換得啱！下一題 →" : "Exact Match! Next →")), sumDimes === targetDimes && /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 text-2xl font-black text-emerald-600"
+  }, get("correct", lang)), sumDimes > 0 && sumDimes < targetDimes && /*#__PURE__*/React.createElement("div", {
     className: "mt-4 text-green-700 font-bold"
-  }, "還差 $", targetVal - sum, " / Need $", targetVal - sum, " more")));
+  }, isZh ? `還差 ${formatMoney(targetDimes - sumDimes, true)}` : `Need ${formatMoney(targetDimes - sumDimes, false)} more`)));
 }
-ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App2, null));
+ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>
   
       

@@ -16,8 +16,8 @@
     <style>
       :root {
         --primary-glow: rgba(56, 189, 248, 0.5);
-        --glass-bg: rgba(0, 0, 0, 0.4);
-        --glass-border: rgba(255, 255, 255, 0.1);
+        --glass-bg: rgba(0, 0, 0, 0.5);
+        --glass-border: rgba(255, 255, 255, 0.14);
       }
       body {
         font-family: "Outfit", "Noto Sans TC", sans-serif;
@@ -32,14 +32,6 @@
         -webkit-backdrop-filter: blur(20px);
         border: 1px solid var(--glass-border);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-      }
-      .marker-label {
-        font-family: "Outfit", sans-serif;
-        font-weight: 800;
-        color: white;
-        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
-        pointer-events: none;
-        user-select: none;
       }
     </style>
   </head>
@@ -70,21 +62,9 @@ const t = {
     ar: "مستكشف العالم",
     it: "Esploratore del Mondo"
   },
-  instruction: {
-    en: "Click to identify:",
-    zh: "請找出：",
-    ja: "クリックして特定：",
-    ko: "클릭하여 확인:",
-    es: "Clic para identificar:",
-    de: "Klicken zum Identifizieren:",
-    fi: "Napsauta tunnistaaksesi:",
-    fr: "Cliquez pour identifier :",
-    ar: "انقر للتعريف:",
-    it: "Clicca per identificare:"
-  },
   find: {
     en: "Where is",
-    zh: "哪裡是",
+    zh: "請在地球儀上找出",
     ja: "どこですか",
     ko: "어디에 있나요",
     es: "¿Dónde está",
@@ -93,6 +73,24 @@ const t = {
     fr: "Où est",
     ar: "أين هي",
     it: "Dov'è"
+  },
+  continentTag: {
+    en: "7 Continents",
+    zh: "七大洲",
+    ja: "七大陸",
+    ko: "7대륙"
+  },
+  oceanTag: {
+    en: "5 Oceans",
+    zh: "五大洋",
+    ja: "五大洋",
+    ko: "5대양"
+  },
+  hint: {
+    en: "Drag to rotate Earth • Click green (Continent) or blue (Ocean) markers",
+    zh: "拖曳旋轉 3D 地球儀 • 點擊綠色（大洲）或藍色（大洋）標記作答",
+    ja: "ドラッグで地球を回転 • 緑（大陸）または青（大洋）のマーカーをクリック",
+    ko: "드래그하여 지구 회전 • 녹색(대륙) 또는 파란색(대양) 마커 클릭"
   },
   correct: {
     en: "Correct!",
@@ -249,105 +247,214 @@ const t = {
     fr: "Océan Arctique",
     ar: "المحيط المتجمد الشمالي",
     it: "Oceano Artico"
+  },
+  southern: {
+    en: "Southern Ocean",
+    zh: "南冰洋",
+    ja: "南極海",
+    ko: "남극해",
+    es: "Océano Antártico",
+    de: "Südlicher Ozean",
+    fi: "Eteläinen jäämeri",
+    fr: "Océan Austral",
+    ar: "المحيط المتجمد الجنوبي",
+    it: "Oceano Antartico"
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
-const regions = [{
-  id: "asia",
-  lat: 34,
-  lon: 100,
-  color: 0xff5555
-}, {
-  id: "africa",
-  lat: 0,
-  lon: 20,
-  color: 0x55ff55
-}, {
-  id: "namerica",
-  lat: 45,
-  lon: -100,
-  color: 0x5555ff
-}, {
-  id: "samerica",
-  lat: -15,
-  lon: -60,
-  color: 0xffff55
-}, {
-  id: "europe",
-  lat: 48,
-  lon: 15,
-  color: 0x55ffff
-}, {
-  id: "oceania",
-  lat: -25,
-  lon: 135,
-  color: 0xff55ff
-}, {
-  id: "antarctica",
-  lat: -80,
-  lon: 0,
-  color: 0xffffff
-}, {
-  id: "pacific",
-  lat: 0,
-  lon: -160,
-  isOcean: true
-}, {
-  id: "atlantic",
-  lat: 0,
-  lon: -30,
-  isOcean: true
-}, {
-  id: "indian",
-  lat: -20,
-  lon: 80,
-  isOcean: true
-}, {
-  id: "arctic",
-  lat: 85,
-  lon: 0,
-  isOcean: true
-}];
+
+// 7 Continents + 5 Oceans with accurate geographic coordinates
+const regions = [
+  { id: "asia", lat: 36, lon: 98, isOcean: false },
+  { id: "africa", lat: 4, lon: 20, isOcean: false },
+  { id: "namerica", lat: 45, lon: -100, isOcean: false },
+  { id: "samerica", lat: -15, lon: -60, isOcean: false },
+  { id: "europe", lat: 50, lon: 14, isOcean: false },
+  { id: "oceania", lat: -25, lon: 134, isOcean: false },
+  { id: "antarctica", lat: -82, lon: 0, isOcean: false },
+  { id: "pacific", lat: 0, lon: -155, isOcean: true },
+  { id: "atlantic", lat: 15, lon: -38, isOcean: true },
+  { id: "indian", lat: -20, lon: 78, isOcean: true },
+  { id: "arctic", lat: 85, lon: 20, isOcean: true },
+  { id: "southern", lat: -63, lon: 65, isOcean: true }
+];
+
+// Procedural Equirectangular Earth CanvasTexture (exact UV match to Three.js SphereGeometry)
+function createEarthTexture() {
+  const W = 1024;
+  const H = 512;
+  const cvs = document.createElement("canvas");
+  cvs.width = W;
+  cvs.height = H;
+  const ctx = cvs.getContext("2d");
+
+  // Ocean gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#1d4ed8");
+  grad.addColorStop(0.25, "#0369a1");
+  grad.addColorStop(0.5, "#0284c7");
+  grad.addColorStop(0.75, "#0369a1");
+  grad.addColorStop(1, "#1e3a8a");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle lat/lon graticule
+  ctx.strokeStyle = "rgba(186, 230, 253, 0.16)";
+  ctx.lineWidth = 1;
+  for (let lon = -150; lon <= 180; lon += 30) {
+    const x = ((lon + 180) / 360) * W;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const y = ((90 - lat) / 180) * H;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  // Equator line
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(0, H / 2);
+  ctx.lineTo(W, H / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const drawPoly = (coords, fill, stroke) => {
+    ctx.beginPath();
+    coords.forEach(([lon, lat], i) => {
+      const x = ((lon + 180) / 360) * W;
+      const y = ((90 - lat) / 180) * H;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  };
+
+  // North America
+  drawPoly([
+    [-168, 66], [-140, 70], [-115, 70], [-95, 68], [-80, 62], [-64, 60],
+    [-55, 52], [-66, 44], [-75, 35], [-81, 25], [-89, 21], [-83, 10],
+    [-79, 8], [-86, 11], [-97, 16], [-106, 21], [-112, 29], [-122, 37],
+    [-125, 49], [-138, 59], [-152, 60], [-164, 60]
+  ], "#22c55e", "#14532d");
+  // Greenland
+  drawPoly([[-52, 60], [-42, 60], [-20, 72], [-22, 82], [-52, 82], [-62, 74]], "#e2e8f0", "#94a3b8");
+  // South America
+  drawPoly([
+    [-79, 9], [-72, 11], [-61, 10], [-50, 1], [-35, -6], [-38, -14],
+    [-42, -23], [-54, -35], [-65, -42], [-68, -54], [-73, -53], [-75, -40],
+    [-71, -18], [-81, -5]
+  ], "#4ade80", "#14532d");
+  // Europe
+  drawPoly([
+    [-9, 37], [-9, 43], [-2, 48], [3, 51], [8, 55], [10, 58], [5, 61],
+    [16, 69], [29, 71], [42, 66], [58, 66], [58, 52], [44, 46], [36, 45],
+    [28, 41], [23, 37], [18, 41], [13, 45], [8, 44], [3, 42], [-4, 36]
+  ], "#86efac", "#166534");
+  // UK
+  drawPoly([[-6, 50], [2, 51], [0, 58], [-5, 58]], "#86efac", "#166534");
+  // Africa
+  drawPoly([
+    [-16, 15], [-13, 28], [-6, 36], [10, 37], [24, 32], [33, 31],
+    [43, 12], [51, 11], [41, -3], [40, -15], [33, -26], [26, -34],
+    [18, -34], [14, -22], [11, -6], [8, 4], [-8, 5], [-16, 11]
+  ], "#eab308", "#854d0e");
+  // Madagascar
+  drawPoly([[44, -25], [47, -25], [50, -13], [46, -15]], "#eab308", "#854d0e");
+  // Asia
+  drawPoly([
+    [28, 41], [36, 37], [36, 30], [44, 13], [56, 22], [60, 26], [68, 23],
+    [77, 8], [86, 21], [96, 17], [102, 13], [104, 2], [109, 12], [108, 21],
+    [114, 22], [122, 31], [120, 39], [129, 36], [135, 44], [141, 53],
+    [160, 60], [176, 66], [150, 71], [115, 74], [80, 72], [58, 66],
+    [58, 52], [48, 44], [38, 42]
+  ], "#16a34a", "#14532d");
+  // Japan
+  drawPoly([[130, 32], [136, 34], [141, 38], [145, 44], [140, 42], [135, 36]], "#16a34a", "#14532d");
+  // Indonesia / SE Asia islands
+  drawPoly([[96, 5], [105, -6], [115, -8], [118, -5], [106, -3], [98, 2]], "#22c55e", "#14532d");
+  // Australia / Oceania
+  drawPoly([
+    [114, -22], [122, -18], [131, -12], [137, -15], [142, -11], [153, -27],
+    [150, -37], [140, -38], [131, -32], [122, -34], [115, -34], [113, -26]
+  ], "#f59e0b", "#92400e");
+  // New Zealand
+  drawPoly([[167, -46], [174, -41], [178, -37], [173, -35], [170, -42]], "#f59e0b", "#92400e");
+  // Antarctica
+  drawPoly([
+    [-180, -72], [-120, -74], [-65, -65], [-55, -72], [0, -70],
+    [65, -68], [130, -67], [180, -72], [180, -90], [-180, -90]
+  ], "#f8fafc", "#cbd5e1");
+
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function Scene({
   targetId,
   onSelect
 }) {
   const mountRef = useRef(null);
-  const sceneDataRef = useRef({});
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+
   useLayoutEffect(() => {
-    const w = mountRef.current.clientWidth;
-    const h = mountRef.current.clientHeight;
+    const el = mountRef.current;
+    const w = el.clientWidth || window.innerWidth;
+    const h = el.clientHeight || window.innerHeight;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020617);
     const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
-    camera.position.z = 25;
+    camera.position.z = 24;
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true
     });
     renderer.setSize(w, h);
-    mountRef.current.appendChild(renderer.domElement);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    el.appendChild(renderer.domElement);
+
+    // Starfield
+    const starsGeo = new THREE.BufferGeometry();
+    const sPos = [];
+    for (let i = 0; i < 900; i++) {
+      sPos.push((Math.random() - 0.5) * 140, (Math.random() - 0.5) * 140, (Math.random() - 0.5) * 140);
+    }
+    starsGeo.setAttribute("position", new THREE.Float32BufferAttribute(sPos, 3));
+    scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, opacity: 0.7, transparent: true })));
 
     // Lights
-    const amb = new THREE.AmbientLight(0xffffff, 0.4);
-    scene.add(amb);
-    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
-    dir.position.set(15, 10, 10);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    dir.position.set(15, 10, 15);
     scene.add(dir);
+
     const group = new THREE.Group();
+    // Initial rotation facing Asia/Pacific nicely
+    group.rotation.y = -Math.PI * 0.55;
+    group.rotation.x = 0.25;
     scene.add(group);
+
     const earthGeo = new THREE.SphereGeometry(8, 64, 64);
     const earthMat = new THREE.MeshPhongMaterial({
-      color: 0x1e3a8a,
-      emissive: 0x111827,
-      specular: 0x111111,
-      shininess: 30
+      map: createEarthTexture(),
+      specular: 0x1e293b,
+      shininess: 18
     });
     const earth = new THREE.Mesh(earthGeo, earthMat);
     group.add(earth);
 
-    // Markers
-    const markers = [];
     const latLonToVector3 = (lat, lon, radius) => {
       const phi = (90 - lat) * (Math.PI / 180);
       const theta = (lon + 180) * (Math.PI / 180);
@@ -356,149 +463,143 @@ function Scene({
       const y = radius * Math.cos(phi);
       return new THREE.Vector3(x, y, z);
     };
+
+    const markerMeshes = [];
     regions.forEach(r => {
-      const pos = latLonToVector3(r.lat, r.lon, 8);
-      const markerGeo = new THREE.SphereGeometry(r.isOcean ? 0.3 : 0.5, 16, 16);
+      const pos = latLonToVector3(r.lat, r.lon, 8.15);
+      const markerGeo = new THREE.SphereGeometry(r.isOcean ? 0.42 : 0.52, 20, 20);
       const markerMat = new THREE.MeshBasicMaterial({
-        color: r.isOcean ? 0x60a5fa : 0xd1fae5,
-        transparent: true,
-        opacity: 0.6
+        color: r.isOcean ? 0x38bdf8 : 0xfde047
       });
       const mesh = new THREE.Mesh(markerGeo, markerMat);
       mesh.position.copy(pos);
-      mesh.userData = {
-        id: r.id,
-        isMarker: true
-      };
+      mesh.userData = { id: r.id, isMarker: true };
       group.add(mesh);
-      markers.push(mesh);
+      markerMeshes.push(mesh);
 
-      // Pulse ring
-      const ringGeo = new THREE.RingGeometry(0.6, 0.7, 32);
+      const ringGeo = new THREE.RingGeometry(0.62, 0.82, 32);
       const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
+        color: r.isOcean ? 0x7dd3fc : 0xffffff,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.3
+        opacity: 0.8
       });
       const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.copy(pos.clone().multiplyScalar(1.01));
+      ring.position.copy(latLonToVector3(r.lat, r.lon, 8.18));
       ring.lookAt(0, 0, 0);
       group.add(ring);
     });
 
     // Atmosphere
-    const atmoGeo = new THREE.SphereGeometry(8.2, 64, 64);
+    const atmoGeo = new THREE.SphereGeometry(8.35, 64, 64);
     const atmoMat = new THREE.MeshPhongMaterial({
-      color: 0xa5f3fc,
+      color: 0x7dd3fc,
       transparent: true,
-      opacity: 0.1,
+      opacity: 0.14,
       side: THREE.BackSide,
       blending: THREE.AdditiveBlending
     });
-    const atmo = new THREE.Mesh(atmoGeo, atmoMat);
-    group.add(atmo);
-    sceneDataRef.current = {
-      scene,
-      camera,
-      renderer,
-      group,
-      markers,
-      earth
-    };
+    group.add(new THREE.Mesh(atmoGeo, atmoMat));
 
-    // Raycaster
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
-    const onClick = e => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = (e.clientX - rect.left) / rect.width * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(group.children);
-      for (let hit of intersects) {
-        if (hit.object.userData.isMarker) {
-          onSelect(hit.object.userData.id);
-          return;
+    let isDrag = false;
+    let downPt = { x: 0, y: 0 };
+    let prev = { x: 0, y: 0 };
+
+    const onDown = e => {
+      isDrag = true;
+      downPt = { x: e.clientX, y: e.clientY };
+      prev = { x: e.clientX, y: e.clientY };
+    };
+    const onMove = e => {
+      if (!isDrag) return;
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      group.rotation.y += dx * 0.006;
+      group.rotation.x = Math.max(-1.45, Math.min(1.45, group.rotation.x + dy * 0.006));
+      prev = { x: e.clientX, y: e.clientY };
+    };
+    const onUp = e => {
+      if (!isDrag) return;
+      isDrag = false;
+      const moved = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+      if (moved < 8) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(markerMeshes);
+        if (hits.length > 0 && hits[0].object.userData.isMarker) {
+          // Verify hit marker is on front hemisphere (not behind Earth)
+          const earthHits = raycaster.intersectObject(earth);
+          if (earthHits.length === 0 || hits[0].distance <= earthHits[0].distance + 0.35) {
+            onSelectRef.current(hits[0].object.userData.id);
+          }
         }
       }
     };
-    renderer.domElement.addEventListener("pointerdown", onClick);
 
-    // Rotate
-    let isDrag = false;
-    let prev = {
-      x: 0,
-      y: 0
-    };
-    const onDown = e => {
-      isDrag = true;
-      prev = {
-        x: e.clientX,
-        y: e.clientY
-      };
-    };
-    const onMove = e => {
-      if (isDrag) {
-        const dx = e.clientX - prev.x;
-        const dy = e.clientY - prev.y;
-        group.rotation.y += dx * 0.005;
-        group.rotation.x += dy * 0.005;
-        prev = {
-          x: e.clientX,
-          y: e.clientY
-        };
-      } else {
-        group.rotation.y += 0.0005;
-      }
-    };
-    const onUp = () => isDrag = false;
-    renderer.domElement.addEventListener("mousedown", onDown);
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    renderer.domElement.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+
+    let rafId = 0;
     const animate = () => {
-      requestAnimationFrame(animate);
-      if (!isDrag) group.rotation.y += 0.001;
+      rafId = requestAnimationFrame(animate);
+      if (!isDrag) group.rotation.y += 0.0012;
       renderer.render(scene, camera);
     };
     animate();
 
-    // Resize
     const handleResize = () => {
-      const w = mountRef.current.clientWidth,
-        h = mountRef.current.clientHeight;
-      renderer.setSize(w, h);
-      camera.aspect = w / h;
+      if (!mountRef.current) return;
+      const nw = mountRef.current.clientWidth || window.innerWidth;
+      const nh = mountRef.current.clientHeight || window.innerHeight;
+      renderer.setSize(nw, nh);
+      camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
     };
     window.addEventListener("resize", handleResize);
     return () => {
+      cancelAnimationFrame(rafId);
+      renderer.domElement.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
       window.removeEventListener("resize", handleResize);
-      mountRef.current.removeChild(renderer.domElement);
+      if (el && renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
+      renderer.dispose();
     };
   }, []);
+
   return /*#__PURE__*/React.createElement("div", {
     ref: mountRef,
-    className: "w-full h-full cursor-move"
+    className: "w-full h-full cursor-grab active:cursor-grabbing touch-none"
   });
 }
+
 function App() {
   const [lang, setLang] = useState("zh");
   const [targetIdx, setTargetIdx] = useState(0);
   const [feedback, setFeedback] = useState(null);
+  const [score, setScore] = useState(0);
   const target = regions[targetIdx];
+
   const handleSelect = id => {
+    if (feedback === "correct") return;
     if (id === target.id) {
       setFeedback("correct");
+      setScore(s => s + 1);
       setTimeout(() => {
         setFeedback(null);
-        setTargetIdx((targetIdx + 1) % regions.length);
-      }, 1500);
+        setTargetIdx(i => (i + 1) % regions.length);
+      }, 1300);
     } else {
       setFeedback("wrong");
-      setTimeout(() => setFeedback(null), 1000);
+      setTimeout(() => setFeedback(null), 900);
     }
   };
+
   return /*#__PURE__*/React.createElement("div", {
     className: "relative w-screen h-screen overflow-hidden"
   }, /*#__PURE__*/React.createElement("div", {
@@ -509,31 +610,36 @@ function App() {
   })), /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 pointer-events-none p-6 flex flex-col justify-between"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-start pointer-events-auto"
+    className: "flex justify-between items-start pointer-events-auto gap-3 flex-wrap"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel px-6 py-4 rounded-2xl"
+    className: "glass-panel px-6 py-3 rounded-2xl flex items-center gap-4"
   }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-3xl font-black bg-gradient-to-r from-sky-300 to-indigo-400 bg-clip-text text-transparent"
-  }, getText("title", lang))), /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl md:text-3xl font-black bg-gradient-to-r from-sky-300 to-emerald-300 bg-clip-text text-transparent"
+  }, "🌍 ", getText("title", lang)), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold px-3 py-1 rounded-full bg-sky-500/25 border border-sky-400/40 text-sky-200"
+  }, `${targetIdx + 1} / ${regions.length} · ★ ${score}`)), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-2 rounded-xl flex gap-1 flex-wrap max-w-sm justify-end"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
-    className: `px-3 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-sky-500 text-white" : "text-gray-400 hover:text-white"}`
+    className: `px-2.5 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-sky-500 text-white" : "text-gray-400 hover:text-white"}`
   }, l)))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-24 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center gap-2"
+    className: "absolute top-24 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center gap-1"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-sky-300 font-bold uppercase tracking-widest text-sm drop-shadow-md"
-  }, getText("find", lang), "..."), /*#__PURE__*/React.createElement("div", {
-    className: "text-5xl md:text-7xl font-black text-white drop-shadow-[0_0_15px_rgba(56,189,248,0.8)] animate-pulse"
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `px-3 py-0.5 rounded-full text-xs font-black ${target.isOcean ? "bg-sky-500/80 text-white" : "bg-yellow-400/90 text-slate-950"}`
+  }, target.isOcean ? getText("oceanTag", lang) : getText("continentTag", lang)), /*#__PURE__*/React.createElement("span", {
+    className: "text-sky-200 font-bold text-sm drop-shadow-md"
+  }, getText("find", lang))), /*#__PURE__*/React.createElement("div", {
+    className: "text-4xl md:text-6xl font-black text-white drop-shadow-[0_0_15px_rgba(56,189,248,0.85)]"
   }, getText(target.id, lang))), feedback && /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 flex items-center justify-center pointer-events-none"
   }, /*#__PURE__*/React.createElement("div", {
-    className: `text-6xl font-black px-12 py-6 rounded-3xl backdrop-blur-xl border-4 shadow-2xl animate-bounce 
-                         ${feedback === "correct" ? "bg-green-500/80 border-green-300 text-white" : "bg-red-500/80 border-red-300 text-white"}`
+    className: `text-5xl md:text-6xl font-black px-10 py-5 rounded-3xl backdrop-blur-xl border-4 shadow-2xl animate-bounce ${feedback === "correct" ? "bg-green-500/85 border-green-300 text-white" : "bg-red-500/85 border-red-300 text-white"}`
   }, feedback === "correct" ? "✅ " + getText("correct", lang) : "❌ " + getText("tryAgain", lang))), /*#__PURE__*/React.createElement("div", {
-    className: "text-center text-white/40 text-sm font-mono mt-auto"
-  }, "Drag to rotate Earth • Click markers to identify")));
+    className: "text-center text-white/75 text-sm font-bold mt-auto glass-panel px-5 py-2 rounded-full self-center"
+  }, getText("hint", lang))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

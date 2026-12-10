@@ -81,74 +81,320 @@ const t = {
   },
   force: {
     en: "Force Required:",
-    zh: "所需力量：",
+    zh: "所需施力：",
     ja: "必要な力：",
     ko: "필요한 힘:"
+  },
+  pullDist: {
+    en: "Rope Pulled:",
+    zh: "拉繩距離："
+  },
+  fixedDesc: {
+    en: "F = W (100N) · Changes direction only",
+    zh: "定滑輪：F = W (100N)，不省力但可向下順手拉動"
+  },
+  compoundDesc: {
+    en: "F = W/2 (50N) · Half the force, 2× rope distance",
+    zh: "滑輪組（定＋動滑輪）：F = W/2 (50N)，省一半力、拉兩倍繩長"
   }
 };
 function App() {
   const [lang, setLang] = useState("zh");
   const [type, setType] = useState("fixed"); // fixed, compound
   const [lifting, setLifting] = useState(false);
+  const [progress, setProgress] = useState(0); // 0..1 smooth animation
   const getText = key => t[key][lang] || t[key]["en"];
+
+  useEffect(() => {
+    if (!lifting) {
+      setProgress(0);
+      return;
+    }
+    let rafId = 0;
+    const duration = 1800;
+    const start = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - start) / duration);
+      // easeInOutCubic
+      const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      setProgress(eased);
+      if (p < 1) rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [lifting, type]);
+
+  const switchType = nextType => {
+    setType(nextType);
+    setLifting(false);
+    setProgress(0);
+  };
   const lift = () => {
     setLifting(true);
   };
   const reset = () => {
     setLifting(false);
+    setProgress(0);
   };
+
+  // Accurate pulley & rope geometry (viewBox 0 0 420 380)
+  // Fixed: wheel center (210, 62), r=26 -> left x=184, right x=236
+  const fixedLoadY = 270 - progress * 140;
+  const fixedPullY = 140 + progress * 140;
+  // Compound: ceiling anchor (158, 22), movable pulley (184, movY) r=26 (left 158, right 210),
+  // top fixed pulley (234, 62) r=24 (left 210, right 258), pull hand moves 2x distance!
+  const movY = 230 - progress * 100;
+  const compPullY = 120 + progress * 200;
+
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen flex flex-col items-center p-4"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-bold mb-8 text-orange-700"
+    className: "text-4xl font-bold mb-4 text-orange-700"
   }, getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "mb-8 font-bold text-slate-500"
+    className: "mb-6 font-bold text-slate-500"
   }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
     className: "flex gap-4 mb-4"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setType("fixed"),
-    className: `px-4 py-2 rounded-lg font-bold ${type === "fixed" ? "bg-orange-500 text-white" : "bg-white text-orange-500 border border-orange-300"}`
+    onClick: () => switchType("fixed"),
+    className: `px-4 py-2 rounded-lg font-bold ${type === "fixed" ? "bg-orange-500 text-white shadow" : "bg-white text-orange-500 border border-orange-300"}`
   }, getText("fixed")), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setType("compound"),
-    className: `px-4 py-2 rounded-lg font-bold ${type === "compound" ? "bg-orange-500 text-white" : "bg-white text-orange-500 border border-orange-300"}`
+    onClick: () => switchType("compound"),
+    className: `px-4 py-2 rounded-lg font-bold ${type === "compound" ? "bg-orange-500 text-white shadow" : "bg-white text-orange-500 border border-orange-300"}`
   }, getText("compound"))), /*#__PURE__*/React.createElement("div", {
-    className: "mb-8 font-bold text-slate-600"
-  }, getText("force"), " ", type === "fixed" ? "100N" : "50N"), /*#__PURE__*/React.createElement("div", {
-    className: "relative w-full max-w-lg h-[400px] bg-sky-100 rounded-xl border-b-8 border-gray-600 overflow-hidden shadow-lg"
+    className: "mb-4 px-5 py-2.5 rounded-xl bg-white border border-orange-200 shadow-sm text-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-0 right-0 w-1/2 h-4 bg-yellow-500"
-  }), type === "fixed" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 left-1/2 w-1 h-[200px] bg-black"
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-2 left-1/2 w-8 h-8 rounded-full border-4 border-gray-600 bg-white -ml-4"
-  }), " ") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 left-1/2 w-1 h-[200px] bg-black"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 left-[55%] w-1 h-[200px] bg-black"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-2 left-1/2 w-8 h-8 rounded-full border-4 border-gray-600 bg-white -ml-4"
-  }), /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute w-8 h-8 rounded-full border-4 border-gray-600 bg-white -ml-4 left-1/2",
-    animate: {
-      top: lifting ? 100 : 300
-    },
-    transition: {
-      duration: 2
-    }
-  })), /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute left-1/2 -ml-12 w-24 h-24 bg-red-600 border-4 border-red-800 rounded flex items-center justify-center text-white font-bold",
-    animate: {
-      top: lifting ? 150 : 350
-    } // Same height for both visually, but conceptually easier
-    ,
-    transition: {
-      duration: type === "fixed" ? 4 : 2
-    } // Compound is 'easier' so maybe faster lifting speed? Or logic says same work, less force, more distance. Let's just animate.
-  }, "100N")), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-4 mt-8"
+    className: "font-black text-lg text-slate-800"
+  }, getText("force"), " ", /*#__PURE__*/React.createElement("span", {
+    className: type === "fixed" ? "text-orange-600" : "text-emerald-600"
+  }, type === "fixed" ? "100N" : "50N"), "  ·  ", getText("pullDist"), " ", /*#__PURE__*/React.createElement("span", {
+    className: "text-sky-600"
+  }, type === "fixed" ? "1×" : "2×")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-slate-500 mt-0.5"
+  }, getText(type === "fixed" ? "fixedDesc" : "compoundDesc"))), /*#__PURE__*/React.createElement("div", {
+    className: "relative w-full max-w-lg h-[400px] bg-gradient-to-b from-sky-100 to-sky-50 rounded-2xl border-b-8 border-slate-600 overflow-hidden shadow-xl border-2 border-orange-200"
+  }, /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 420 380",
+    className: "w-full h-full"
+  }, /*#__PURE__*/React.createElement("rect", {
+    x: "0",
+    y: "8",
+    width: "420",
+    height: "16",
+    fill: "#eab308",
+    stroke: "#a16207",
+    strokeWidth: "2"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "8",
+    x2: "420",
+    y2: "24",
+    stroke: "#a16207",
+    strokeWidth: "1.5",
+    strokeDasharray: "12 12",
+    opacity: "0.5"
+  }), type === "fixed" ? /*#__PURE__*/React.createElement("g", null, /*#__PURE__*/React.createElement("path", {
+    d: `M 184 ${fixedLoadY} L 184 62 A 26 26 0 0 1 236 62 L 236 ${fixedPullY}`,
+    stroke: "#334155",
+    strokeWidth: "5",
+    fill: "none",
+    strokeLinecap: "round"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "210",
+    y1: "22",
+    x2: "210",
+    y2: "62",
+    stroke: "#475569",
+    strokeWidth: "6"
+  }), /*#__PURE__*/React.createElement("g", {
+    transform: `translate(210, 62) rotate(${progress * 300})`
+  }, /*#__PURE__*/React.createElement("circle", {
+    r: "24",
+    fill: "#f8fafc",
+    stroke: "#475569",
+    strokeWidth: "4"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "-18",
+    y1: "0",
+    x2: "18",
+    y2: "0",
+    stroke: "#94a3b8",
+    strokeWidth: "2.5"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "-18",
+    x2: "0",
+    y2: "18",
+    stroke: "#94a3b8",
+    strokeWidth: "2.5"
+  })), /*#__PURE__*/React.createElement("circle", {
+    cx: "210",
+    cy: "62",
+    r: "6",
+    fill: "#334155"
+  }), /*#__PURE__*/React.createElement("g", {
+    transform: `translate(184, ${fixedLoadY})`
+  }, /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "12",
+    stroke: "#475569",
+    strokeWidth: "4"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "-38",
+    y: "12",
+    width: "76",
+    height: "68",
+    rx: "8",
+    fill: "#dc2626",
+    stroke: "#7f1d1d",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "0",
+    y: "53",
+    textAnchor: "middle",
+    fill: "white",
+    fontWeight: "900",
+    fontSize: "20"
+  }, "100N")), /*#__PURE__*/React.createElement("g", {
+    transform: `translate(236, ${fixedPullY})`
+  }, /*#__PURE__*/React.createElement("circle", {
+    r: "11",
+    fill: "#f59e0b",
+    stroke: "#b45309",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M 0 13 L 0 34 M -6 27 L 0 36 L 6 27",
+    stroke: "#ea580c",
+    strokeWidth: "3",
+    fill: "none",
+    strokeLinecap: "round"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "18",
+    y: "5",
+    fill: "#c2410c",
+    fontWeight: "900",
+    fontSize: "15"
+  }, "100N"))) : /*#__PURE__*/React.createElement("g", null, /*#__PURE__*/React.createElement("rect", {
+    x: "150",
+    y: "20",
+    width: "16",
+    height: "8",
+    rx: "2",
+    fill: "#475569"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: `M 158 26 L 158 ${movY} A 26 26 0 0 0 210 ${movY} L 210 62 A 24 24 0 0 1 258 62 L 258 ${compPullY}`,
+    stroke: "#334155",
+    strokeWidth: "5",
+    fill: "none",
+    strokeLinecap: "round"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "234",
+    y1: "22",
+    x2: "234",
+    y2: "62",
+    stroke: "#475569",
+    strokeWidth: "6"
+  }), /*#__PURE__*/React.createElement("g", {
+    transform: `translate(234, 62) rotate(${progress * 420})`
+  }, /*#__PURE__*/React.createElement("circle", {
+    r: "22",
+    fill: "#f8fafc",
+    stroke: "#475569",
+    strokeWidth: "4"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "-16",
+    y1: "0",
+    x2: "16",
+    y2: "0",
+    stroke: "#94a3b8",
+    strokeWidth: "2.5"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "-16",
+    x2: "0",
+    y2: "16",
+    stroke: "#94a3b8",
+    strokeWidth: "2.5"
+  })), /*#__PURE__*/React.createElement("circle", {
+    cx: "234",
+    cy: "62",
+    r: "5.5",
+    fill: "#334155"
+  }), /*#__PURE__*/React.createElement("g", {
+    transform: `translate(184, ${movY})`
+  }, /*#__PURE__*/React.createElement("g", {
+    transform: `rotate(${-progress * 260})`
+  }, /*#__PURE__*/React.createElement("circle", {
+    r: "24",
+    fill: "#fef3c7",
+    stroke: "#d97706",
+    strokeWidth: "4"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "-18",
+    y1: "0",
+    x2: "18",
+    y2: "0",
+    stroke: "#f59e0b",
+    strokeWidth: "2.5"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "-18",
+    x2: "0",
+    y2: "18",
+    stroke: "#f59e0b",
+    strokeWidth: "2.5"
+  })), /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "38",
+    stroke: "#475569",
+    strokeWidth: "6",
+    strokeLinecap: "round"
+  }), /*#__PURE__*/React.createElement("circle", {
+    r: "6",
+    fill: "#334155"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "-38",
+    y: "38",
+    width: "76",
+    height: "68",
+    rx: "8",
+    fill: "#dc2626",
+    stroke: "#7f1d1d",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "0",
+    y: "79",
+    textAnchor: "middle",
+    fill: "white",
+    fontWeight: "900",
+    fontSize: "20"
+  }, "100N")), /*#__PURE__*/React.createElement("g", {
+    transform: `translate(258, ${compPullY})`
+  }, /*#__PURE__*/React.createElement("circle", {
+    r: "11",
+    fill: "#10b981",
+    stroke: "#047857",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M 0 13 L 0 34 M -6 27 L 0 36 L 6 27",
+    stroke: "#059669",
+    strokeWidth: "3",
+    fill: "none",
+    strokeLinecap: "round"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "18",
+    y: "5",
+    fill: "#047857",
+    fontWeight: "900",
+    fontSize: "15"
+  }, "50N"))))), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-4 mt-6"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: lift,
     disabled: lifting,

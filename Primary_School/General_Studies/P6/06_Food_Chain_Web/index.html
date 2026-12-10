@@ -72,8 +72,12 @@ const t = {
     zh: "完美的生態平衡！"
   },
   wrong: {
-    en: "Some connections seem unnatural...",
-    zh: "有些連接似乎不合乎自然..."
+    en: "Some connections seem unnatural (Arrow: Prey → Predator)...",
+    zh: "有些連接不正確（記住箭頭方向：被吃者 → 吃者）..."
+  },
+  incomplete: {
+    en: "Connect at least 5 Prey → Predator links first!",
+    zh: "請先從圓點「+」拖出至少 5 條「被吃者 → 吃者」能量箭頭！"
   },
   grass: {
     en: "Grass",
@@ -150,12 +154,18 @@ const initialNodes = [{
   icon: "🦅",
   color: "bg-amber-700"
 }];
-const validLinks = ["grass-rabbit", "grass-insect", "insect-frog", "rabbit-fox", "rabbit-hawk", "frog-snake", "frog-hawk",
-// sometimes hawks eat frogs
-"snake-hawk", "snake-mongoose",
-// no mongoose
-// Let's stick to standard chains
-"grass->insect", "grass->rabbit", "insect->frog", "frog->snake", "snake->hawk", "rabbit->fox", "rabbit->hawk", "rabbit->snake" // large snakes eat rabbits
+// Energy Flow Arrow Direction: Prey (被吃者) -> Predator (吃者)
+const validLinks = [
+  "grass->insect",
+  "grass->rabbit",
+  "insect->frog",
+  "frog->snake",
+  "frog->hawk",
+  "frog->fox",
+  "snake->hawk",
+  "rabbit->fox",
+  "rabbit->hawk",
+  "rabbit->snake"
 ];
 function App() {
   const [lang, setLang] = useState("zh");
@@ -288,38 +298,48 @@ function App() {
     className: "absolute inset-0 w-full h-full pointer-events-none z-0"
   }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("marker", {
     id: "arrow",
-    markerWidth: "6",
-    markerHeight: "6",
-    refX: "20",
-    refY: "3",
-    orient: "auto",
-    markerUnits: "strokeWidth"
+    viewBox: "0 0 10 10",
+    markerWidth: "8",
+    markerHeight: "8",
+    refX: "8",
+    refY: "5",
+    orient: "auto"
   }, /*#__PURE__*/React.createElement("path", {
-    d: "M0,0 L0,6 L9,3 z",
+    d: "M 0 1 L 10 5 L 0 9 z",
     fill: "#34d399"
   }))), links.map((link, i) => {
     const src = nodes.find(n => n.id === link.source);
     const tgt = nodes.find(n => n.id === link.target);
     if (!src || !tgt) return null;
+    const x1 = src.x + 40;
+    const y1 = src.y + 40;
+    const tx = tgt.x + 40;
+    const ty = tgt.y + 40;
+    const dx = tx - x1;
+    const dy = ty - y1;
+    const dist = Math.hypot(dx, dy) || 1;
+    // Stop arrow cleanly at target node perimeter so arrowhead is never hidden behind target!
+    const trim = Math.min(46, dist * 0.45);
+    const x2 = tx - (dx / dist) * trim;
+    const y2 = ty - (dy / dist) * trim;
     return /*#__PURE__*/React.createElement("g", {
       key: i,
       className: "pointer-events-auto cursor-pointer group",
       onClick: () => removeLink(i)
     }, /*#__PURE__*/React.createElement("line", {
-      x1: src.x + 40,
-      y1: src.y + 40 // Center offset (node size 80/2)
-      ,
-      x2: tgt.x + 40,
-      y2: tgt.y + 40,
+      x1: x1,
+      y1: y1,
+      x2: x2,
+      y2: y2,
       stroke: "#34d399",
-      strokeWidth: "3",
+      strokeWidth: "3.5",
       markerEnd: "url(#arrow)",
-      className: "opacity-60 group-hover:opacity-100 group-hover:stroke-red-400 transition-all"
+      className: "opacity-85 group-hover:opacity-100 group-hover:stroke-red-400 transition-all"
     }), /*#__PURE__*/React.createElement("line", {
-      x1: src.x + 40,
-      y1: src.y + 40,
-      x2: tgt.x + 40,
-      y2: tgt.y + 40,
+      x1: x1,
+      y1: y1,
+      x2: x2,
+      y2: y2,
       stroke: "transparent",
       strokeWidth: "15"
     }));
@@ -361,23 +381,27 @@ function Node({
   onConnectStart,
   onConnectEnd
 }) {
-  return /*#__PURE__*/React.createElement(motion.div, {
-    drag: true,
-    dragMomentum: false,
-    onDrag: (_, info) => {
-      // We need absolute position relative to container
-      // But Framer drag applies transform: translate
-      // We need to capture the visual position.
-      // Actually, strictly updating state onDrag works best for lines.
-      // But to get the correct X/Y, we must know the initial X/Y + delta.
-      onDrag(node.x + info.delta.x, node.y + info.delta.y);
-      // Wait, onDrag gives delta per frame.
-      // If we update state, the component re-renders with new x/y.
-      // So we rely on parent state for position.
-    }
-    // Wait, if we drive position by prop 'node.x/y', we should use layout or style.
-    // style={{ x: node.x, y: node.y }} // No, x/y in style is translate.
-    ,
+  const dragRef = useRef(null);
+  const startNodeDrag = e => {
+    if (e.target.closest && e.target.closest(".connect-dot")) return;
+    e.stopPropagation();
+    dragRef.current = { startClientX: e.clientX, startClientY: e.clientY, origX: node.x, origY: node.y };
+    const onMove = ev => {
+      if (!dragRef.current) return;
+      const nx = Math.max(8, Math.min(820, dragRef.current.origX + (ev.clientX - dragRef.current.startClientX)));
+      const ny = Math.max(8, Math.min(540, dragRef.current.origY + (ev.clientY - dragRef.current.startClientY)));
+      onDrag(nx, ny);
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    onPointerDown: startNodeDrag,
     style: {
       left: node.x,
       top: node.y,
@@ -393,7 +417,7 @@ function Node({
   }, node.icon), /*#__PURE__*/React.createElement("div", {
     className: "text-xs font-bold text-white bg-black/30 px-2 rounded-full mt-1 pointer-events-none"
   }, getText(node.id, lang)), /*#__PURE__*/React.createElement("div", {
-    className: "absolute -right-2 -bottom-2 w-8 h-8 bg-white rounded-full border-4 border-emerald-500 cursor-crosshair hover:scale-125 transition-transform flex items-center justify-center text-emerald-600 font-bold text-xs",
+    className: "connect-dot absolute -right-2 -bottom-2 w-8 h-8 bg-white rounded-full border-4 border-emerald-500 cursor-crosshair hover:scale-125 transition-transform flex items-center justify-center text-emerald-600 font-bold text-xs",
     onPointerDown: onConnectStart
   }, "+"));
 }

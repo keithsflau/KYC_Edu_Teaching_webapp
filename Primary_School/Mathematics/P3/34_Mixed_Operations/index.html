@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小三數學：這是一個好玩的混合運算 | Mixed Operations</title>
+    <title>小三數學：四則混合運算 | Mixed Operations</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -35,13 +35,53 @@ const {
   get
 } = window.MathI18n;
 
-/** + − × only (numbers from generated questions) */
+/** Exact non-negative integer arithmetic for + − × ÷ (P3: no negatives, no inexact division) */
 function applyOp(a, b, op) {
-  const o = (op || "").replace("×", "*");
+  const o = (op || "").replace("×", "*").replace("÷", "/");
   if (o === "+") return a + b;
   if (o === "-") return a - b;
   if (o === "*") return a * b;
+  if (o === "/") {
+    if (b === 0 || a % b !== 0) return NaN;
+    return a / b;
+  }
   return NaN;
+}
+function isHighPrec(op) {
+  return op === "×" || op === "÷";
+}
+function evalMixed(q) {
+  let step1Val, finalVal, explanationKey, expStr, usedLeftFirst;
+  if (q.hasBracket) {
+    step1Val = applyOp(q.n1, q.n2, q.op1);
+    finalVal = applyOp(step1Val, q.n3, q.op2);
+    explanationKey = "bracket";
+    expStr = `${q.n1} ${q.op1} ${q.n2} = ${step1Val}`;
+    usedLeftFirst = true;
+  } else {
+    const p1 = isHighPrec(q.op1);
+    const p2 = isHighPrec(q.op2);
+    if (p1 && !p2) {
+      step1Val = applyOp(q.n1, q.n2, q.op1);
+      finalVal = applyOp(step1Val, q.n3, q.op2);
+      explanationKey = "md";
+      expStr = `${q.n1} ${q.op1} ${q.n2} = ${step1Val}`;
+      usedLeftFirst = true;
+    } else if (!p1 && p2) {
+      step1Val = applyOp(q.n2, q.n3, q.op2);
+      finalVal = applyOp(q.n1, step1Val, q.op1);
+      explanationKey = "md";
+      expStr = `${q.n2} ${q.op2} ${q.n3} = ${step1Val}`;
+      usedLeftFirst = false;
+    } else {
+      step1Val = applyOp(q.n1, q.n2, q.op1);
+      finalVal = applyOp(step1Val, q.n3, q.op2);
+      explanationKey = "lr";
+      expStr = `${q.n1} ${q.op1} ${q.n2} = ${step1Val}`;
+      usedLeftFirst = true;
+    }
+  }
+  return { step1Val, finalVal, explanationKey, expStr, usedLeftFirst };
 }
 const t = {
   title: {
@@ -179,50 +219,50 @@ function App() {
     hasBracket: false
   });
   const generate = () => {
-    const ops = ["+", "-", "×"];
-    const o1 = ops[Math.floor(Math.random() * 3)];
-    const o2 = ops[Math.floor(Math.random() * 3)];
-    const n1 = Math.floor(Math.random() * 10) + 2;
-    const n2 = Math.floor(Math.random() * 10) + 2;
-    const n3 = Math.floor(Math.random() * 5) + 2;
-    const bracket = Math.random() > 0.7;
-    setQ({
-      n1,
-      n2,
-      n3,
-      op1: o1,
-      op2: o2,
-      hasBracket: bracket
-    });
+    const ops = ["+", "-", "×", "÷"];
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const o1 = ops[Math.floor(Math.random() * 4)];
+      const o2 = ops[Math.floor(Math.random() * 4)];
+      const bracket = Math.random() < 0.35 && !isHighPrec(o1) && isHighPrec(o2);
+      let n1 = Math.floor(Math.random() * 20) + 4;
+      let n2 = Math.floor(Math.random() * 9) + 2;
+      let n3 = Math.floor(Math.random() * 8) + 2;
+      if (o1 === "÷") {
+        n2 = Math.floor(Math.random() * 7) + 2;
+        n1 = n2 * (Math.floor(Math.random() * 8) + 2);
+      }
+      if (o2 === "÷" && !bracket && !isHighPrec(o1)) {
+        n3 = Math.floor(Math.random() * 7) + 2;
+        n2 = n3 * (Math.floor(Math.random() * 8) + 2);
+      } else if (o2 === "÷" && bracket) {
+        n3 = Math.floor(Math.random() * 6) + 2;
+        const sumTarget = n3 * (Math.floor(Math.random() * 7) + 2);
+        if (o1 === "+") {
+          n2 = Math.floor(Math.random() * (sumTarget - 2)) + 1;
+          n1 = sumTarget - n2;
+        } else {
+          n2 = Math.floor(Math.random() * 10) + 2;
+          n1 = sumTarget + n2;
+        }
+      }
+      const candidate = { n1, n2, n3, op1: o1, op2: o2, hasBracket: bracket };
+      const res = evalMixed(candidate);
+      if (
+        Number.isInteger(res.step1Val) &&
+        Number.isInteger(res.finalVal) &&
+        res.step1Val >= 0 &&
+        res.finalVal >= 0 &&
+        res.finalVal <= 200
+      ) {
+        setQ(candidate);
+        setStep(0);
+        return;
+      }
+    }
+    setQ({ n1: 20, n2: 4, n3: 3, op1: "-", op2: "×", hasBracket: false });
     setStep(0);
   };
-  let step1Val, finalVal, explanationKey, expStr;
-  if (q.hasBracket) {
-    const inside = applyOp(q.n1, q.n2, q.op1);
-    step1Val = inside;
-    finalVal = applyOp(inside, q.n3, q.op2);
-    explanationKey = "bracket";
-    expStr = `${q.n1} ${q.op1} ${q.n2} = ${inside}`;
-  } else {
-    const p1 = q.op1 === "×";
-    const p2 = q.op2 === "×";
-    if (p1 && !p2) {
-      step1Val = q.n1 * q.n2;
-      finalVal = applyOp(step1Val, q.n3, q.op2);
-      explanationKey = "md";
-      expStr = `${q.n1} × ${q.n2} = ${step1Val}`;
-    } else if (!p1 && p2) {
-      step1Val = q.n2 * q.n3;
-      finalVal = applyOp(q.n1, step1Val, q.op1);
-      explanationKey = "md";
-      expStr = `${q.n2} × ${q.n3} = ${step1Val}`;
-    } else {
-      step1Val = applyOp(q.n1, q.n2, q.op1);
-      finalVal = applyOp(step1Val, q.n3, q.op2);
-      explanationKey = "lr";
-      expStr = `${q.n1} ${q.op1} ${q.n2} = ${step1Val}`;
-    }
-  }
+  const { step1Val, finalVal, explanationKey, expStr, usedLeftFirst } = evalMixed(q);
   const getExplanation = () => (t.explanations[explanationKey][lang] || t.explanations[explanationKey]["en"]).replace("{exp}", expStr);
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen p-8 flex flex-col items-center"
@@ -245,9 +285,8 @@ function App() {
     className: "text-pink-600"
   }, q.op2), /*#__PURE__*/React.createElement("span", null, q.n3), /*#__PURE__*/React.createElement("span", null, "="), /*#__PURE__*/React.createElement("span", null, "?")), /*#__PURE__*/React.createElement("div", {
     className: "space-y-4 min-h-[200px]"
-  }, /*#__PURE__*/React.createElement(AnimatePresence, {
-    mode: "wait"
-  }, step >= 1 && /*#__PURE__*/React.createElement(motion.div, {
+  }, /*#__PURE__*/React.createElement(AnimatePresence, null, step >= 1 && /*#__PURE__*/React.createElement(motion.div, {
+    key: "step1",
     initial: {
       opacity: 0,
       y: 20
@@ -263,11 +302,8 @@ function App() {
     className: "text-xl md:text-2xl font-bold text-slate-800"
   }, getExplanation()), /*#__PURE__*/React.createElement("div", {
     className: "mt-2 text-slate-500"
-  }, t.remaining[lang] || t.remaining["en"], (() => {
-    // After step 1: show the unfinished expression that still needs finalVal
-    const usedLeftFirst = q.hasBracket || q.op1 === "×" && q.op2 !== "×" || q.op1 === "×" && q.op2 === "×" || q.op1 !== "×" && q.op2 !== "×";
-    return usedLeftFirst ? `${step1Val} ${q.op2} ${q.n3}` : `${q.n1} ${q.op1} ${step1Val}`;
-  })())), step >= 2 && /*#__PURE__*/React.createElement(motion.div, {
+  }, t.remaining[lang] || t.remaining["en"], usedLeftFirst ? `${step1Val} ${q.op2} ${q.n3}` : `${q.n1} ${q.op1} ${step1Val}`)), step >= 2 && /*#__PURE__*/React.createElement(motion.div, {
+    key: "step2",
     initial: {
       opacity: 0,
       scale: 0.9

@@ -23,12 +23,20 @@
   <body>
     <div id="root"></div>
     <script>
-const { useState, useEffect, useMemo } = React;
+const { useState, useEffect, useMemo, useRef } = React;
 const { motion } = window.Motion;
 const { LanguageSelector } = window.MathI18n;
 
 function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function ord(n) {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
 }
 
 function makeQueueProblem() {
@@ -41,7 +49,7 @@ function makeQueueProblem() {
     return {
       type, L, R, total, targetIdx: L - 1, ans: total,
       qZh: `小動物排成一橫行。🦊 小狐狸從左數排第 ${L}，從右數排第 ${R}。這一行共有多少隻小動物？`,
-      qEn: `Animals stand in a row. 🦊 Fox is ${L}th from the left and ${R}th from the right. How many animals are in the row?`,
+      qEn: `Animals stand in a row. 🦊 Fox is ${ord(L)} from the left and ${ord(R)} from the right. How many animals are in the row?`,
       expZh: `注意陷阱！${L} + ${R} = ${L + R} 把小狐狸重複數了 2 次，所以要減 1：${L} + ${R} − 1 = ${total} 隻！`,
       expEn: `Watch the trap! ${L} + ${R} = ${L + R} counts Fox twice, so subtract 1: ${L} + ${R} − 1 = ${total}!`
     };
@@ -65,9 +73,9 @@ function makeQueueProblem() {
     return {
       type, total, L, targetIdx: L - 1, ans,
       qZh: `共有 ${total} 隻小動物排隊。🦊 小狐狸從左數排第 ${L}，那麼從右數排第幾？`,
-      qEn: `${total} animals stand in a row. 🦊 Fox is ${L}th from the left. What position is Fox from the right?`,
+      qEn: `${total} animals stand in a row. 🦊 Fox is ${ord(L)} from the left. What position is Fox from the right?`,
       expZh: `右邊還有 ${total} − ${L} = ${total - L} 隻動物，加上小狐狸自己，從右數排第 ${total - L} + 1 = ${ans}！`,
-      expEn: `There are ${total} − ${L} = ${total - L} animals to the right of Fox, so from the right Fox is ${total - L} + 1 = ${ans}th!`
+      expEn: `There are ${total} − ${L} = ${total - L} animals to the right of Fox, so from the right Fox is ${total - L} + 1 = ${ord(ans)}!`
     };
   }
 }
@@ -90,8 +98,10 @@ function App() {
   const [subVisible, setSubVisible] = useState(true);
   const [subResult, setSubResult] = useState(null);
   const [subStreak, setSubStreak] = useState(0);
+  const flashTimerRef = useRef(null);
 
   const startSubitize = () => {
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     const n = randInt(3, 10);
     // Split into 2 structured visual groups so gifted kids subitize by structure (e.g. 5+3 or 4+4)
     const cells = Array(10).fill(false);
@@ -111,7 +121,7 @@ function App() {
     setSubPattern(cells);
     setSubResult(null);
     setSubVisible(true);
-    setTimeout(() => setSubVisible(false), 1200);
+    flashTimerRef.current = setTimeout(() => setSubVisible(false), 1200);
   };
 
   useEffect(() => {
@@ -282,14 +292,20 @@ function App() {
       ),
 
       // Visual verification strip (hidden before answering, revealed after!)
-      qPick !== null && React.createElement("div", { className: "flex flex-wrap justify-center gap-2 bg-amber-50 p-4 rounded-2xl border border-amber-200 mb-5" },
-        Array.from({ length: qProb.total }, (_, i) =>
-          React.createElement("div", {
-            key: i,
-            className: `flex flex-col items-center px-2 py-1.5 rounded-xl border ${i === qProb.targetIdx ? "bg-rose-500 text-white border-rose-600 scale-110 shadow" : "bg-white border-amber-200 text-slate-600"}`
-          },
-            React.createElement("span", { className: "text-2xl" }, i === qProb.targetIdx ? "🦊" : "🐰"),
-            React.createElement("span", { className: "text-[11px] font-mono font-bold" }, `#${i + 1}`)
+      qPick !== null && React.createElement("div", { className: "bg-amber-50 p-4 rounded-2xl border border-amber-200 mb-5", dir: "ltr" },
+        React.createElement("div", { className: "flex justify-between text-xs font-black text-amber-800 mb-2 px-1" },
+          React.createElement("span", null, qProb.type === 1 ? (isZh ? "⬅️ 前面 (Front)" : "⬅️ Front") : (isZh ? "⬅️ 左邊 (Left)" : "⬅️ Left")),
+          React.createElement("span", null, qProb.type === 1 ? (isZh ? "後面 (Back) ➡️" : "Back ➡️") : (isZh ? "右邊 (Right) ➡️" : "Right ➡️"))
+        ),
+        React.createElement("div", { className: "flex flex-wrap justify-center gap-2" },
+          Array.from({ length: qProb.total }, (_, i) =>
+            React.createElement("div", {
+              key: i,
+              className: `flex flex-col items-center px-2 py-1.5 rounded-xl border ${i === qProb.targetIdx ? "bg-rose-500 text-white border-rose-600 scale-110 shadow" : "bg-white border-amber-200 text-slate-600"}`
+            },
+              React.createElement("span", { className: "text-2xl" }, i === qProb.targetIdx ? "🦊" : "🐰"),
+              React.createElement("span", { className: "text-[11px] font-mono font-bold" }, `#${i + 1}`)
+            )
           )
         )
       ),

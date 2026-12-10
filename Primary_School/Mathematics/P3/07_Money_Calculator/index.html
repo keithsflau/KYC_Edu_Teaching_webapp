@@ -131,38 +131,56 @@ const t = {
     it: "Cancella tutto"
   }
 };
+const COIN_DENOMS = [
+  { key: "1000", cents: 1000, label: "$10", zhSub: "10元" },
+  { key: "500", cents: 500, label: "$5", zhSub: "5元" },
+  { key: "200", cents: 200, label: "$2", zhSub: "2元" },
+  { key: "100", cents: 100, label: "$1", zhSub: "1元" },
+  { key: "50", cents: 50, label: "$0.5", zhSub: "5毫" },
+  { key: "20", cents: 20, label: "$0.2", zhSub: "2毫" },
+  { key: "10", cents: 10, label: "$0.1", zhSub: "1毫" }
+];
+const NOTE_DENOMS = [
+  { key: "1000", cents: 100000, label: "$1000" },
+  { key: "500", cents: 50000, label: "$500" },
+  { key: "100", cents: 10000, label: "$100" },
+  { key: "50", cents: 5000, label: "$50" },
+  { key: "20", cents: 2000, label: "$20" },
+  { key: "10", cents: 1000, label: "$10" }
+];
+function formatHKD(totalCents) {
+  const safe = Math.max(0, Math.round(totalCents));
+  const dollars = Math.floor(safe / 100);
+  const cents = safe % 100;
+  return `$${dollars}.${String(cents).padStart(2, "0")}`;
+}
+function formatHKDZhWords(totalCents) {
+  const safe = Math.max(0, Math.round(totalCents));
+  const dollars = Math.floor(safe / 100);
+  const jiao = Math.floor((safe % 100) / 10);
+  if (jiao === 0) return `${dollars} 元`;
+  return `${dollars} 元 ${jiao} 角`;
+}
 function App() {
   const [lang, setLang] = useState("zh");
-  const [coins, setCoins] = useState({
-    10: 0,
-    5: 0,
-    2: 0,
-    1: 0,
-    0.5: 0,
-    0.2: 0,
-    0.1: 0
-  });
-  const [notes, setNotes] = useState({
-    1000: 0,
-    500: 0,
-    100: 0,
-    50: 0,
-    20: 0,
-    10: 0
-  });
-  const totalCoins = Object.entries(coins).reduce((sum, [val, count]) => sum + parseFloat(val) * count, 0);
-  const totalNotes = Object.entries(notes).reduce((sum, [val, count]) => sum + parseInt(val, 10) * count, 0);
-  const total = totalCoins + totalNotes;
-  const updateCoin = (val, delta) => {
+  const initialCoins = { "1000": 0, "500": 0, "200": 0, "100": 0, "50": 0, "20": 0, "10": 0 };
+  const initialNotes = { "1000": 0, "500": 0, "100": 0, "50": 0, "20": 0, "10": 0 };
+  const [coins, setCoins] = useState(initialCoins);
+  const [notes, setNotes] = useState(initialNotes);
+  // All monetary arithmetic is computed strictly in integer cents to eliminate IEEE-754 floating-point error
+  const totalCoinCents = COIN_DENOMS.reduce((sum, d) => sum + d.cents * (coins[d.key] || 0), 0);
+  const totalNoteCents = NOTE_DENOMS.reduce((sum, d) => sum + d.cents * (notes[d.key] || 0), 0);
+  const totalCents = totalCoinCents + totalNoteCents;
+  const updateCoin = (key, delta) => {
     setCoins(prev => ({
       ...prev,
-      [val]: Math.max(0, prev[val] + delta)
+      [key]: Math.max(0, (prev[key] || 0) + delta)
     }));
   };
-  const updateNote = (val, delta) => {
+  const updateNote = (key, delta) => {
     setNotes(prev => ({
       ...prev,
-      [val]: Math.max(0, prev[val] + delta)
+      [key]: Math.max(0, (prev[key] || 0) + delta)
     }));
   };
   return /*#__PURE__*/React.createElement("div", {
@@ -182,59 +200,69 @@ function App() {
     className: "text-3xl font-black text-orange-800 mb-6"
   }, t.coins[lang] || t.coins["en"]), /*#__PURE__*/React.createElement("div", {
     className: "space-y-4"
-  }, Object.entries(coins).map(([val, count]) => /*#__PURE__*/React.createElement("div", {
-    key: val,
-    className: "flex items-center gap-4 bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-2xl"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl font-black text-orange-600 w-24"
-  }, "$", val), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 flex items-center gap-3"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => updateCoin(val, -1),
-    className: "w-12 h-12 bg-red-500 hover:bg-red-600 text-white rounded-xl font-black text-2xl"
-  }, "−"), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 text-center text-3xl font-black"
-  }, count), /*#__PURE__*/React.createElement("button", {
-    onClick: () => updateCoin(val, 1),
-    className: "w-12 h-12 bg-green-500 hover:bg-green-600 text-white rounded-xl font-black text-2xl"
-  }, "+")), /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl font-black text-orange-700 w-32 text-right"
-  }, "$", (parseFloat(val) * count).toFixed(1))))), /*#__PURE__*/React.createElement("div", {
+  }, COIN_DENOMS.map(d => {
+    const count = coins[d.key] || 0;
+    return /*#__PURE__*/React.createElement("div", {
+      key: d.key,
+      className: "flex items-center gap-4 bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-2xl"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "w-28"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "text-3xl font-black text-orange-600"
+    }, d.label), lang === "zh" && /*#__PURE__*/React.createElement("div", {
+      className: "text-xs font-bold text-orange-400"
+    }, d.zhSub)), /*#__PURE__*/React.createElement("div", {
+      className: "flex-1 flex items-center gap-3"
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: () => updateCoin(d.key, -1),
+      className: "w-12 h-12 bg-red-500 hover:bg-red-600 text-white rounded-xl font-black text-2xl"
+    }, "−"), /*#__PURE__*/React.createElement("div", {
+      className: "flex-1 text-center text-3xl font-black"
+    }, count), /*#__PURE__*/React.createElement("button", {
+      onClick: () => updateCoin(d.key, 1),
+      className: "w-12 h-12 bg-green-500 hover:bg-green-600 text-white rounded-xl font-black text-2xl"
+    }, "+")), /*#__PURE__*/React.createElement("div", {
+      className: "text-2xl font-black text-orange-700 w-32 text-right"
+    }, formatHKD(d.cents * count)));
+  })), /*#__PURE__*/React.createElement("div", {
     className: "mt-6 bg-gradient-to-r from-yellow-100 to-orange-100 rounded-2xl p-4 text-center border-2 border-orange-300"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-lg font-bold text-orange-700"
   }, t.totalCoins[lang] || t.totalCoins["en"]), /*#__PURE__*/React.createElement("div", {
     className: "text-5xl font-black text-orange-600"
-  }, "$", totalCoins.toFixed(1)))), /*#__PURE__*/React.createElement("div", {
+  }, formatHKD(totalCoinCents)))), /*#__PURE__*/React.createElement("div", {
     className: "bg-white/90 backdrop-blur-md rounded-3xl p-6 shadow-2xl"
   }, /*#__PURE__*/React.createElement("h2", {
     className: "text-3xl font-black text-green-800 mb-6"
   }, t.notes[lang] || t.notes["en"]), /*#__PURE__*/React.createElement("div", {
     className: "space-y-4"
-  }, Object.entries(notes).map(([val, count]) => /*#__PURE__*/React.createElement("div", {
-    key: val,
-    className: "flex items-center gap-4 bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-2xl"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl font-black text-green-600 w-24"
-  }, "$", val), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 flex items-center gap-3"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => updateNote(val, -1),
-    className: "w-12 h-12 bg-red-500 hover:bg-red-600 text-white rounded-xl font-black text-2xl"
-  }, "−"), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 text-center text-3xl font-black"
-  }, count), /*#__PURE__*/React.createElement("button", {
-    onClick: () => updateNote(val, 1),
-    className: "w-12 h-12 bg-green-500 hover:bg-green-600 text-white rounded-xl font-black text-2xl"
-  }, "+")), /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl font-black text-green-700 w-32 text-right"
-  }, "$", parseInt(val, 10) * count)))), /*#__PURE__*/React.createElement("div", {
+  }, NOTE_DENOMS.map(d => {
+    const count = notes[d.key] || 0;
+    return /*#__PURE__*/React.createElement("div", {
+      key: d.key,
+      className: "flex items-center gap-4 bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-2xl"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "text-3xl font-black text-green-600 w-28"
+    }, d.label), /*#__PURE__*/React.createElement("div", {
+      className: "flex-1 flex items-center gap-3"
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: () => updateNote(d.key, -1),
+      className: "w-12 h-12 bg-red-500 hover:bg-red-600 text-white rounded-xl font-black text-2xl"
+    }, "−"), /*#__PURE__*/React.createElement("div", {
+      className: "flex-1 text-center text-3xl font-black"
+    }, count), /*#__PURE__*/React.createElement("button", {
+      onClick: () => updateNote(d.key, 1),
+      className: "w-12 h-12 bg-green-500 hover:bg-green-600 text-white rounded-xl font-black text-2xl"
+    }, "+")), /*#__PURE__*/React.createElement("div", {
+      className: "text-2xl font-black text-green-700 w-32 text-right"
+    }, "$", (d.cents * count) / 100));
+  })), /*#__PURE__*/React.createElement("div", {
     className: "mt-6 bg-gradient-to-r from-green-100 to-emerald-100 rounded-2xl p-4 text-center border-2 border-green-300"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-lg font-bold text-green-700"
   }, t.totalNotes[lang] || t.totalNotes["en"]), /*#__PURE__*/React.createElement("div", {
     className: "text-5xl font-black text-green-600"
-  }, "$", totalNotes)))), /*#__PURE__*/React.createElement(motion.div, {
+  }, "$", totalNoteCents / 100)))), /*#__PURE__*/React.createElement(motion.div, {
     className: "mt-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-3xl p-8 shadow-2xl text-center max-w-2xl w-full",
     animate: {
       scale: [1, 1.02, 1]
@@ -246,26 +274,13 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-3xl font-bold text-white mb-4"
   }, "💵 ", t.grandTotal[lang] || t.grandTotal["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "text-8xl font-black text-white"
-  }, "$", total.toFixed(1))), /*#__PURE__*/React.createElement("button", {
+    className: "text-7xl md:text-8xl font-black text-white"
+  }, formatHKD(totalCents)), lang === "zh" && /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl font-bold text-white/90 mt-2"
+  }, formatHKDZhWords(totalCents))), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
-      setCoins({
-        10: 0,
-        5: 0,
-        2: 0,
-        1: 0,
-        0.5: 0,
-        0.2: 0,
-        0.1: 0
-      });
-      setNotes({
-        1000: 0,
-        500: 0,
-        100: 0,
-        50: 0,
-        20: 0,
-        10: 0
-      });
+      setCoins(initialCoins);
+      setNotes(initialNotes);
     },
     className: "mt-6 px-12 py-4 bg-red-500 hover:bg-red-600 text-white text-xl font-bold rounded-2xl shadow-lg"
   }, t.clear[lang] || t.clear["en"]));

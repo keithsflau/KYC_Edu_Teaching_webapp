@@ -25,96 +25,399 @@
 const {
   useState
 } = React;
+const {
+  LanguageSelector,
+  get
+} = window.MathI18n;
+
+// Generate authentic 12-scalloped wavy edge for Hong Kong 20¢ (2毫) and $2 (2元) coins
+function makeScallopPath(cx, cy, rOuter, rInner, lobes) {
+  let d = "";
+  for (let i = 0; i < lobes; i++) {
+    const a0 = i * 2 * Math.PI / lobes;
+    const aMid = (i + 0.5) * 2 * Math.PI / lobes;
+    const a1 = (i + 1) * 2 * Math.PI / lobes;
+    const x0 = cx + rInner * Math.cos(a0);
+    const y0 = cy + rInner * Math.sin(a0);
+    const xm = cx + rOuter * Math.cos(aMid);
+    const ym = cy + rOuter * Math.sin(aMid);
+    const x1 = cx + rInner * Math.cos(a1);
+    const y1 = cy + rInner * Math.sin(a1);
+    if (i === 0) d += `M ${x0.toFixed(1)} ${y0.toFixed(1)} `;
+    d += `Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)} `;
+  }
+  return d + "Z";
+}
+const SCALLOP_12 = makeScallopPath(60, 60, 57, 46, 12);
+
+// All 7 real Hong Kong Monetary Authority (HKMA) circulating coins
+const HK_COINS = [{
+  dimes: 1,
+  nameZh: "1毫",
+  nameEn: "10¢ (10 Cents)",
+  shortZh: "1毫",
+  shortEn: "10¢",
+  sizeClass: "w-16 h-16",
+  kind: "bronze-round",
+  descZh: "小圓形・古銅色（黃銅色）",
+  descEn: "Small round • Brass / Bronze"
+}, {
+  dimes: 2,
+  nameZh: "2毫",
+  nameEn: "20¢ (20 Cents)",
+  shortZh: "2毫",
+  shortEn: "20¢",
+  sizeClass: "w-[74px] h-[74px]",
+  kind: "bronze-scallop",
+  descZh: "12瓣波浪邊・古銅色（黃銅色）",
+  descEn: "12-scalloped wavy edge • Brass / Bronze"
+}, {
+  dimes: 5,
+  nameZh: "5毫",
+  nameEn: "50¢ (50 Cents)",
+  shortZh: "5毫",
+  shortEn: "50¢",
+  sizeClass: "w-20 h-20",
+  kind: "bronze-round",
+  descZh: "圓形・古銅色（黃銅色）",
+  descEn: "Round • Brass / Bronze"
+}, {
+  dimes: 10,
+  nameZh: "1元",
+  nameEn: "$1 (1 Dollar)",
+  shortZh: "1元",
+  shortEn: "$1",
+  sizeClass: "w-[88px] h-[88px]",
+  kind: "silver-round",
+  descZh: "圓形・銀色",
+  descEn: "Round • Silver"
+}, {
+  dimes: 20,
+  nameZh: "2元",
+  nameEn: "$2 (2 Dollars)",
+  shortZh: "2元",
+  shortEn: "$2",
+  sizeClass: "w-24 h-24",
+  kind: "silver-scallop",
+  descZh: "12瓣波浪邊・銀色",
+  descEn: "12-scalloped wavy edge • Silver"
+}, {
+  dimes: 50,
+  nameZh: "5元",
+  nameEn: "$5 (5 Dollars)",
+  shortZh: "5元",
+  shortEn: "$5",
+  sizeClass: "w-24 h-24",
+  kind: "silver-thick",
+  descZh: "圓形・特厚雙邊銀色",
+  descEn: "Round • Extra-thick Silver"
+}, {
+  dimes: 100,
+  nameZh: "10元",
+  nameEn: "$10 (10 Dollars)",
+  shortZh: "10元",
+  shortEn: "$10",
+  sizeClass: "w-[92px] h-[92px]",
+  kind: "bimetallic",
+  descZh: "圓形・外銀內金雙色",
+  descEn: "Round • Bi-metallic (Silver outer ring, Gold inner core)"
+}];
+function HKCoinSvg({
+  coin,
+  sizeClass
+}) {
+  const cls = sizeClass || coin.sizeClass;
+  if (coin.kind === "bimetallic") {
+    // Real HKMA HK$10: Silver cupro-nickel outer ring + Gold nickel-brass inner core (外銀內金)
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${cls} drop-shadow-lg`
+    }, /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "54",
+      fill: "#e2e8f0",
+      stroke: "#64748b",
+      strokeWidth: "4"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "47",
+      fill: "none",
+      stroke: "#94a3b8",
+      strokeWidth: "1.5",
+      strokeDasharray: "3 3"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "35",
+      fill: "#eab308",
+      stroke: "#a16207",
+      strokeWidth: "2.5"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "55",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "21",
+      fontWeight: "900",
+      fill: "#422006"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "76",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "13",
+      fontWeight: "800",
+      fill: "#713f12"
+    }, coin.shortZh));
+  }
+  if (coin.kind === "silver-scallop") {
+    // Real HK$2: 12-scalloped SILVER coin
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${cls} drop-shadow-lg`
+    }, /*#__PURE__*/React.createElement("path", {
+      d: SCALLOP_12,
+      fill: "#e2e8f0",
+      stroke: "#475569",
+      strokeWidth: "3.5"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "38",
+      fill: "none",
+      stroke: "#94a3b8",
+      strokeWidth: "2"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "24",
+      fontWeight: "900",
+      fill: "#1e293b"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "77",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#475569"
+    }, coin.shortZh));
+  }
+  if (coin.kind === "bronze-scallop") {
+    // Real HK 20¢ (2毫): 12-scalloped BRONZE / BRASS coin
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${cls} drop-shadow-lg`
+    }, /*#__PURE__*/React.createElement("path", {
+      d: SCALLOP_12,
+      fill: "#d99b43",
+      stroke: "#854d0e",
+      strokeWidth: "3.5"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "37",
+      fill: "none",
+      stroke: "#fef08a",
+      strokeWidth: "1.8",
+      opacity: "0.7"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "22",
+      fontWeight: "900",
+      fill: "#451a03"
+    }, coin.shortZh), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "77",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#713f12"
+    }, coin.shortEn));
+  }
+  if (coin.kind === "silver-thick") {
+    // Real HK$5: Extra-thick SILVER coin with bold double rim
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${cls} drop-shadow-xl`
+    }, /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "55",
+      fill: "#94a3b8",
+      stroke: "#334155",
+      strokeWidth: "3"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "47",
+      fill: "#f1f5f9",
+      stroke: "#64748b",
+      strokeWidth: "3.5"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "41",
+      fill: "none",
+      stroke: "#cbd5e1",
+      strokeWidth: "2",
+      strokeDasharray: "4 3"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "26",
+      fontWeight: "900",
+      fill: "#0f172a"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "78",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#334155"
+    }, coin.shortZh));
+  }
+  if (coin.kind === "silver-round") {
+    // Real HK$1: Round SILVER coin
+    return /*#__PURE__*/React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${cls} drop-shadow-lg`
+    }, /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "52",
+      fill: "#e2e8f0",
+      stroke: "#64748b",
+      strokeWidth: "4"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: "60",
+      cy: "60",
+      r: "44",
+      fill: "none",
+      stroke: "#94a3b8",
+      strokeWidth: "2"
+    }), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "53",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "24",
+      fontWeight: "900",
+      fill: "#1e293b"
+    }, coin.shortEn), /*#__PURE__*/React.createElement("text", {
+      x: "60",
+      y: "77",
+      textAnchor: "middle",
+      dominantBaseline: "central",
+      fontSize: "14",
+      fontWeight: "800",
+      fill: "#475569"
+    }, coin.shortZh));
+  }
+  // Real HK 10¢ (1毫) & 50¢ (5毫): Round BRONZE / BRASS coin
+  return /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 120 120",
+    className: `${cls} drop-shadow-lg`
+  }, /*#__PURE__*/React.createElement("circle", {
+    cx: "60",
+    cy: "60",
+    r: "52",
+    fill: "#d4933b",
+    stroke: "#854d0e",
+    strokeWidth: "4"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "60",
+    cy: "60",
+    r: "43",
+    fill: "none",
+    stroke: "#fef08a",
+    strokeWidth: "1.8",
+    opacity: "0.7"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: "60",
+    y: "53",
+    textAnchor: "middle",
+    dominantBaseline: "central",
+    fontSize: "24",
+    fontWeight: "900",
+    fill: "#451a03"
+  }, coin.shortZh), /*#__PURE__*/React.createElement("text", {
+    x: "60",
+    y: "78",
+    textAnchor: "middle",
+    dominantBaseline: "central",
+    fontSize: "15",
+    fontWeight: "800",
+    fill: "#713f12"
+  }, coin.shortEn));
+}
 function App() {
-  // Simplified HK coins
-  const coins = [{
-    val: 10,
-    name: "$10",
-    color: "bg-yellow-400 border-gray-300 ring-4 ring-gray-300",
-    type: "bi"
-  }, {
-    val: 5,
-    name: "$5",
-    color: "bg-gray-200 border-gray-400",
-    size: "w-24 h-24"
-  }, {
-    val: 2,
-    name: "$2",
-    color: "bg-yellow-300 border-yellow-500",
-    style: {
-      borderRadius: "40%"
-    }
-  },
-  // Scallop approx
-  {
-    val: 1,
-    name: "$1",
-    color: "bg-gray-200 border-gray-400",
-    size: "w-20 h-20"
-  }, {
-    val: 0.5,
-    name: "5毫",
-    color: "bg-orange-300 border-orange-500",
-    size: "w-16 h-16"
-  }];
-  const [target, setTarget] = useState(coins[0]);
+  const [lang, setLang] = useState("zh");
+  const isZh = lang === "zh";
+  const [target, setTarget] = useState(HK_COINS[6]); // start with $10
   const [feedback, setFeedback] = useState("");
-  const next = () => {
-    setTarget(coins[Math.floor(Math.random() * coins.length)]);
+  const [score, setScore] = useState(0);
+  const next = prevDimes => {
+    const pool = HK_COINS.filter(c => c.dimes !== prevDimes);
+    setTarget(pool[Math.floor(Math.random() * pool.length)]);
     setFeedback("");
   };
   const check = c => {
-    if (c.val === target.val) {
+    if (feedback === "CORRECT") return;
+    if (c.dimes === target.dimes) {
       setFeedback("CORRECT");
-      setTimeout(next, 1000);
+      setScore(s => s + 1);
+      setTimeout(() => next(target.dimes), 1600);
     } else {
       setFeedback("WRONG");
     }
   };
-  const renderCoin = c => {
-    let classes = `flex items-center justify-center font-black text-slate-700 shadow-lg transition-transform active:scale-95 hover:scale-110 `;
-    let style = c.style || {};
-    if (c.val === 10) {
-      return /*#__PURE__*/React.createElement("button", {
-        onClick: () => check(c),
-        className: "w-24 h-24 rounded-full bg-yellow-400 border-4 border-gray-300 ring-4 ring-gray-300 flex items-center justify-center font-black text-2xl shadow-xl hover:scale-110 transition-transform"
-      }, "$10");
-    }
-    if (c.val === 2) {
-      // scallop approx
-      return /*#__PURE__*/React.createElement("button", {
-        onClick: () => check(c),
-        className: "w-24 h-24 bg-yellow-400 flex items-center justify-center font-black text-2xl shadow-xl hover:scale-110 transition-transform",
-        style: {
-          clipPath: "polygon(50% 0%, 83% 12%, 100% 43%, 94% 78%, 68% 100%, 32% 100%, 6% 78%, 0% 43%, 17% 12%)"
-        }
-      }, "$2");
-    }
-    const size = c.size || "w-24 h-24";
-    return /*#__PURE__*/React.createElement("button", {
-      onClick: () => check(c),
-      className: `${size} rounded-full border-4 ${c.color} flex items-center justify-center font-black text-xl shadow-xl hover:scale-110 transition-transform`
-    }, c.name);
-  };
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen p-8 flex flex-col items-center justify-center"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-5xl font-black text-lime-900 mb-8"
-  }, "💰 認識硬幣 Coins"), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-3xl text-center border-4 border-lime-300"
+  }, /*#__PURE__*/React.createElement(LanguageSelector, {
+    lang: lang,
+    setLang: setLang
+  }), /*#__PURE__*/React.createElement("h1", {
+    className: "text-4xl md:text-5xl font-black text-lime-900 mb-3 text-center"
+  }, isZh ? "💰 認識香港硬幣" : "💰 Identifying Hong Kong Coins"), /*#__PURE__*/React.createElement("p", {
+    className: "text-lg font-bold text-lime-900/80 mb-6"
+  }, get("score", lang), ": ", score), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white/95 rounded-3xl p-8 shadow-2xl w-full max-w-4xl text-center border-4 border-lime-300"
   }, /*#__PURE__*/React.createElement("h2", {
-    className: "text-4xl font-bold text-lime-800 mb-12"
-  }, "請找出", " ", /*#__PURE__*/React.createElement("span", {
-    className: "bg-lime-200 px-4 py-1 rounded-xl"
-  }, target.name), " ", /*#__PURE__*/React.createElement("br", null), "Find the ", target.name, " coin"), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-wrap justify-center gap-8 items-center mb-8"
-  }, coins.map((c, i) => /*#__PURE__*/React.createElement("div", {
-    key: i
-  }, renderCoin(c)))), feedback === "CORRECT" && /*#__PURE__*/React.createElement("div", {
-    className: "mt-8 text-4xl font-black text-green-500 animate-bounce"
-  }, "正確！ Correct!"), feedback === "WRONG" && /*#__PURE__*/React.createElement("div", {
-    className: "mt-8 text-4xl font-black text-red-500 animate-shake"
-  }, "再試一次 Try Again")));
+    className: "text-3xl md:text-4xl font-bold text-lime-800 mb-3"
+  }, isZh ? "請找出香港硬幣：" : "Find the Hong Kong coin: ", /*#__PURE__*/React.createElement("span", {
+    className: "bg-lime-200 px-4 py-1 rounded-xl font-black text-lime-950"
+  }, isZh ? `${target.nameZh} (${target.shortEn})` : target.nameEn)), /*#__PURE__*/React.createElement("p", {
+    className: "text-sm font-bold text-slate-500 mb-10"
+  }, isZh ? `特徵提示：${target.descZh}` : `Hint: ${target.descEn}`), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap justify-center gap-6 md:gap-8 items-center mb-8"
+  }, HK_COINS.map(c => /*#__PURE__*/React.createElement("button", {
+    key: c.dimes,
+    type: "button",
+    onClick: () => check(c),
+    className: "p-2 rounded-2xl hover:bg-lime-50 hover:scale-110 active:scale-95 transition-all flex flex-col items-center focus:outline-none focus:ring-4 focus:ring-lime-300"
+  }, /*#__PURE__*/React.createElement(HKCoinSvg, {
+    coin: c
+  })))), feedback === "CORRECT" && /*#__PURE__*/React.createElement("div", {
+    className: "mt-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-4xl font-black text-green-500 animate-bounce"
+  }, get("correct", lang)), /*#__PURE__*/React.createElement("p", {
+    className: "mt-2 text-base font-bold text-lime-800 bg-lime-50 inline-block px-4 py-1.5 rounded-xl border border-lime-200"
+  }, isZh ? `${target.nameZh}：${target.descZh}` : `${target.nameEn}: ${target.descEn}`)), feedback === "WRONG" && /*#__PURE__*/React.createElement("div", {
+    className: "mt-6 text-4xl font-black text-red-500 animate-shake"
+  }, get("wrong", lang))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

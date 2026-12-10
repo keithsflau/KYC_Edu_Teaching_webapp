@@ -62,60 +62,42 @@ function App() {
   const [feedback, setFeedback] = useState("");
   const [opts, setOpts] = useState([]);
   const toWords = (n, l) => {
-    if (l === "zh" || l === "ja") {
-      // simplified logic for CJK (Japanese is similar enough for simple numbers, close enough for this level?)
-      // Japanese actually uses similar kanji but pronunciation differs. Written form 123 -> 百二十三 is same.
-      const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-      const h = Math.floor(n / 100);
-      const t = Math.floor(n % 100 / 10);
-      const u = n % 10;
-      let str = (h > 1 ? digits[h] : l === "ja" ? "" : "") + (l === "ja" ? "百" : h === 1 && l === "zh" ? "一百" : digits[h] + "百");
-      // Correction: ZH often uses 一百. JA uses 百 (hyaku) for 100.
-      if (l === "zh") str = digits[h] + "百";
-      if (l === "ja" && h === 1) str = "百";
-      if (l === "ja" && h > 1) str = digits[h] + "百";
-      if (t === 0 && u === 0) return str;
-      if (t === 0) return str + (l === "zh" ? "零" : "") + digits[u];
-      str += (t > 1 ? digits[t] : l === "zh" && t === 1 ? "一" : "") + "十"; // ZH: 一百一十 vs 一百十? usually 一百一十. JA: 百十
-      if (l === "zh" && t === 1) str = str.replace("一十", "一十"); // keep it straightforward: digits[t]+"十"
-      if (l === "zh") str = digits[h] + "百" + (t === 0 ? "零" : digits[t] + "十") + (u === 0 ? "" : digits[u]);
-      // Let's stick to the previous simple ZH implementation and just use it for ZH.
-      if (l !== "zh") return n + ""; // Fallback for now to avoid complexity errors
-    }
-
-    // English simple converter
-    if (l === "en" || true) {
-      const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-      const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
-      const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-      const h = Math.floor(n / 100);
-      const rem = n % 100;
-      let str = ones[h] + " Hundred";
-      if (rem === 0) return str;
-      str += " and ";
-      if (rem < 10) str += ones[rem];else if (rem < 20) str += teens[rem - 10];else {
-        str += tens[Math.floor(rem / 10)];
-        if (rem % 10 !== 0) str += " " + ones[rem % 10];
-      }
-      return str;
-    }
-  };
-  const getWord = n => {
-    if (lang === "zh") {
-      const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-      const h = Math.floor(n / 100);
-      const t = Math.floor(n % 100 / 10);
-      const u = n % 10;
+    if (!Number.isInteger(n) || n < 100 || n > 999) return "";
+    const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    const h = Math.floor(n / 100);
+    const tDigit = Math.floor(n % 100 / 10);
+    const u = n % 10;
+    if (l === "zh") {
+      // HK EDB P2 3-digit Chinese reading rules:
+      // 300 -> 三百, 305 -> 三百零五, 350 -> 三百五十, 310 -> 三百一十, 315 -> 三百一十五
       let str = digits[h] + "百";
-      if (t === 0 && u === 0) return str;
-      if (t === 0) return str + "零" + digits[u];
-      str += digits[t] + "十";
+      if (tDigit === 0 && u === 0) return str;
+      if (tDigit === 0) return str + "零" + digits[u];
+      str += digits[tDigit] + "十";
       if (u !== 0) str += digits[u];
       return str;
     }
-    // Default to English for all others for simplicity in this demo
-    return toWords(n, "en");
+    if (l === "ja") {
+      // Standard Japanese kanji numerals: 100 -> 百, 305 -> 三百五, 310 -> 三百十, 350 -> 三百五十
+      let str = (h === 1 ? "" : digits[h]) + "百";
+      if (tDigit > 0) str += (tDigit === 1 ? "" : digits[tDigit]) + "十";
+      if (u > 0) str += digits[u];
+      return str;
+    }
+    const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+    const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+    const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+    const rem = n % 100;
+    let str = ones[h] + " Hundred";
+    if (rem === 0) return str;
+    str += " and ";
+    if (rem < 10) str += ones[rem];else if (rem < 20) str += teens[rem - 10];else {
+      str += tens[Math.floor(rem / 10)];
+      if (rem % 10 !== 0) str += "-" + ones[rem % 10];
+    }
+    return str;
   };
+  const getWord = n => toWords(n, lang);
   const newRound = () => {
     const t = Math.floor(Math.random() * 900) + 100;
     setTarget(t);
@@ -129,6 +111,7 @@ function App() {
   };
   useEffect(newRound, []);
   const check = val => {
+    if (feedback === "CORRECT") return;
     if (val === target) {
       setFeedback("CORRECT");
       setTimeout(newRound, 1500);

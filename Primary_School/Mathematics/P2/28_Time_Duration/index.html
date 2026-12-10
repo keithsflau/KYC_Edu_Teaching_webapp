@@ -97,11 +97,47 @@ const t = {
     ja: "(1.5のように小数を使用)",
     ko: "(1.5와 같은 소수를 사용하세요)",
     es: "(Usa decimales como 1.5)",
-    de: "(Verwende Dezimalzahlen wie 1,5)",
+    de: "(Verwende Dezimalzahlen wie 1.5)",
     fi: "(Käytä desimaaleja kuten 1.5)",
     fr: "(Utilisez des décimales comme 1.5)",
     ar: "(استخدم الكسور العشرية مثل 1.5)",
     it: "(Usa decimali come 1.5)"
+  },
+  am: {
+    en: "a.m.",
+    zh: "上午",
+    ja: "午前",
+    ko: "오전",
+    es: "a. m.",
+    de: "vorm.",
+    fi: "ap",
+    fr: "matin",
+    ar: "ص",
+    it: "a.m."
+  },
+  pm: {
+    en: "p.m.",
+    zh: "下午",
+    ja: "午後",
+    ko: "오후",
+    es: "p. m.",
+    de: "nachm.",
+    fi: "ip",
+    fr: "après-midi",
+    ar: "م",
+    it: "p.m."
+  },
+  noon: {
+    en: "noon",
+    zh: "中午",
+    ja: "正午",
+    ko: "정오",
+    es: "mediodía",
+    de: "Mittag",
+    fi: "keskipäivä",
+    fr: "midi",
+    ar: "ظهراً",
+    it: "mezzogiorno"
   },
   check: {
     en: "Check",
@@ -118,77 +154,102 @@ const t = {
 };
 function App() {
   const [lang, setLang] = useState("zh");
-  // Start time h1:00 or h1:30
-  const [h1, setH1] = useState(2);
-  const [m1, setM1] = useState(0);
-  const [duration, setDuration] = useState(1); // 0.5, 1, 1.5, 2 hours
-  const [h2, setH2] = useState(3);
-  const [m2, setM2] = useState(0);
+  // Start and end stored in total minutes from midnight (supports crossing 12:00 a.m./p.m.)
+  const [startTotalMin, setStartTotalMin] = useState(11 * 60);
+  const [duration, setDuration] = useState(1.5); // 0.5, 1, 1.5, 2 hours
+  const [endTotalMin, setEndTotalMin] = useState(12 * 60 + 30);
   const [input, setInput] = useState("");
   const [feedback, setFeedback] = useState("");
   const newProb = () => {
     setFeedback("");
     setInput("");
-    const startH = Math.floor(Math.random() * 8) + 1; // 1 to 8
-    const startM = Math.random() > 0.5 ? 0 : 30;
+    // Range 8:00 a.m. (480) to 1:30 p.m. (810) in 30-min steps -> includes crossing 12:00 noon
+    const startSlots = 12; // 8:00, 8:30, ..., 13:30
+    const sMin = 8 * 60 + Math.floor(Math.random() * startSlots) * 30;
     const dur = (Math.floor(Math.random() * 4) + 1) * 0.5; // 0.5, 1.0, 1.5, 2.0
-
-    let endTotalMin = startH * 60 + startM + dur * 60;
-    let endH = Math.floor(endTotalMin / 60);
-    let endM = endTotalMin % 60;
-    setH1(startH);
-    setM1(startM);
-    setH2(endH);
-    setM2(endM);
+    const eMin = sMin + Math.round(dur * 60);
+    setStartTotalMin(sMin);
+    setEndTotalMin(eMin);
     setDuration(dur);
   };
   useEffect(newProb, []);
   const check = () => {
-    if (parseFloat(input) === duration) {
+    if (feedback === "CORRECT") return;
+    const val = parseFloat(String(input).replace(",", "."));
+    if (Number.isFinite(val) && Math.abs(val - duration) < 1e-6) {
       setFeedback("CORRECT");
       setTimeout(newProb, 2000);
     } else {
       setFeedback("WRONG");
     }
   };
-  const Clock = ({
+  const splitTime = totalMin => {
+    const h24 = Math.floor(totalMin / 60) % 24;
+    const m = totalMin % 60;
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    const periodKey = h24 === 12 && m === 0 ? "noon" : h24 < 12 ? "am" : "pm";
+    return {
+      h: h12,
+      m,
+      periodKey
+    };
+  };
+  const t1 = splitTime(startTotalMin);
+  const t2 = splitTime(endTotalMin);
+  const formatPeriodTime = ({
     h,
     m,
+    periodKey
+  }) => {
+    const pText = t[periodKey][lang] || t[periodKey]["en"];
+    const clockStr = `${h}:${m.toString().padStart(2, "0")}`;
+    return lang === "zh" || lang === "ja" || lang === "ko" ? `${pText} ${clockStr}` : `${clockStr} ${pText}`;
+  };
+  const Clock = ({
+    timeObj,
     label
-  }) => /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-40 h-40 bg-white rounded-full border-4 border-indigo-700 shadow-lg mb-2"
-  }, [...Array(12)].map((_, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "absolute text-xs font-bold text-slate-400",
-    style: {
-      left: "50%",
-      top: "50%",
-      transform: `rotate(${i * 30}deg) translate(0, -65px) rotate(-${i * 30}deg)`,
-      width: "20px",
-      height: "20px",
-      marginLeft: "-10px",
-      marginTop: "-10px",
-      textAlign: "center"
-    }
-  }, i === 0 ? 12 : i)), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 w-1 h-10 bg-slate-800 origin-bottom rounded-full",
-    style: {
-      transform: `translate(-50%, -100%) rotate(${h * 30 + m * 0.5}deg)`
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 w-0.5 h-14 bg-red-500 origin-bottom rounded-full",
-    style: {
-      transform: `translate(-50%, -100%) rotate(${m * 6}deg)`
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 w-2 h-2 bg-slate-900 rounded-full -translate-x-1/2 -translate-y-1/2"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "bg-indigo-100 px-3 py-1 rounded-full font-mono font-bold text-indigo-900"
-  }, h, ":", m.toString().padStart(2, "0")), /*#__PURE__*/React.createElement("div", {
-    className: "text-sm font-bold text-indigo-500 mt-1"
-  }, label));
+  }) => {
+    const {
+      h,
+      m
+    } = timeObj;
+    const hourDeg = h % 12 * 30 + m * 0.5;
+    const minDeg = m * 6;
+    return /*#__PURE__*/React.createElement("div", {
+      className: "flex flex-col items-center"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "relative w-40 h-40 bg-white rounded-full border-4 border-indigo-700 shadow-lg mb-2"
+    }, [...Array(12)].map((_, i) => /*#__PURE__*/React.createElement("div", {
+      key: i,
+      className: "absolute text-xs font-bold text-slate-400",
+      style: {
+        left: "50%",
+        top: "50%",
+        transform: `rotate(${i * 30}deg) translate(0, -65px) rotate(-${i * 30}deg)`,
+        width: "20px",
+        height: "20px",
+        marginLeft: "-10px",
+        marginTop: "-10px",
+        textAlign: "center"
+      }
+    }, i === 0 ? 12 : i)), /*#__PURE__*/React.createElement("div", {
+      className: "absolute top-1/2 left-1/2 w-1 h-10 bg-slate-800 origin-bottom rounded-full",
+      style: {
+        transform: `translate(-50%, -100%) rotate(${hourDeg}deg)`
+      }
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "absolute top-1/2 left-1/2 w-0.5 h-14 bg-red-500 origin-bottom rounded-full",
+      style: {
+        transform: `translate(-50%, -100%) rotate(${minDeg}deg)`
+      }
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "absolute top-1/2 left-1/2 w-2 h-2 bg-slate-900 rounded-full -translate-x-1/2 -translate-y-1/2"
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "bg-indigo-100 px-3 py-1 rounded-full font-mono font-bold text-indigo-900"
+    }, formatPeriodTime(timeObj)), /*#__PURE__*/React.createElement("div", {
+      className: "text-sm font-bold text-indigo-500 mt-1"
+    }, label));
+  };
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen p-8 flex flex-col items-center justify-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
@@ -199,16 +260,15 @@ function App() {
   }, t.title[lang] || t.title["en"]), /*#__PURE__*/React.createElement("div", {
     className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-2xl text-center border-4 border-indigo-300"
   }, /*#__PURE__*/React.createElement("div", {
+    dir: "ltr",
     className: "flex justify-around items-center mb-8 relative"
   }, /*#__PURE__*/React.createElement(Clock, {
-    h: h1,
-    m: m1,
+    timeObj: t1,
     label: t.start[lang] || t.start["en"]
   }), /*#__PURE__*/React.createElement("div", {
     className: "text-3xl font-black text-indigo-300"
   }, "➜"), /*#__PURE__*/React.createElement(Clock, {
-    h: h2,
-    m: m2,
+    timeObj: t2,
     label: t.end[lang] || t.end["en"]
   })), /*#__PURE__*/React.createElement("div", {
     className: "text-2xl font-bold text-slate-600 mb-6"

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -25,19 +25,17 @@ const {
   useEffect
 } = React;
 const {
-  motion
-} = window.Motion;
-const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
+  LanguageSelector
+} = window.MathI18n || {
+  LanguageSelector: () => null
+};
 const t = {
   title: {
     en: "Solar Power Station",
     zh: "太陽能發電站",
     ja: "太陽光発電所",
     ko: "태양광 발전소",
-    es: "Estación de energía solar",
+    es: "Central de Energía Solar",
     de: "Solarkraftwerk",
     fi: "Aurinkovoimala",
     fr: "Centrale solaire",
@@ -45,140 +43,219 @@ const t = {
     it: "Centrale Solare"
   },
   instruction: {
-    en: "Angle the panels to catch the sun!",
-    zh: "調整面板角度以吸收陽光！",
-    ja: "パネルを太陽に向けて角度を調整しよう！",
-    ko: "태양을 잡기 위해 패널 각도를 조절하세요!",
-    es: "¡Orienta los paneles para captar el sol!",
-    de: "Richte die Paneele aus, um die Sonne einzufangen!",
-    fi: "Suuntaa paneelit saadaksesi aurinkoa!",
-    fr: "Inclinez les panneaux pour capter le soleil !",
-    ar: "وجه الألواح لالتقاط الشمس!",
-    it: "Inclina i pannelli per catturare il sole!"
+    en: "Tilt the solar panel so sunlight hits it perpendicularly (at 90°) for maximum electricity!",
+    zh: "調整太陽能板的傾斜角度，讓陽光垂直照射板面，產生最大發電效率！",
+    ja: "太陽光がパネルに垂直に当たるよう角度を調整して発電効率を最大化しよう！",
+    ko: "햇빛이 태양광 패널에 수직으로 닿도록 각도를 맞춰 최대 전력을 생산하세요!",
+    es: "¡Inclina el panel solar para que la luz solar lo golpee perpendicularmente!",
+    de: "Neige das Solarmodul so, dass das Sonnenlicht senkrecht auftrifft!",
+    fi: "Kallista aurinkopaneelia suoraan aurinkoa kohti maksimitehon saamiseksi!",
+    fr: "Inclinez le panneau solaire face au soleil pour obtenir le rendement maximal !",
+    ar: "أمل اللوح الشمسي ليواجه أشعة الشمس عمودياً لتحقيق أقصى طاقة!",
+    it: "Inclina il pannello solare verso il sole per ottenere la massima energia!"
   },
-  energy: {
-    en: "Energy Output",
-    zh: "能量輸出",
-    ja: "エネルギー出力",
-    ko: "에너지 출력",
-    es: "Salida de energía",
-    de: "Energieoutput",
-    fi: "Energiantuotanto",
-    fr: "Production d'énergie",
-    ar: "إنتاج الطاقة",
-    it: "Produzione Energia"
-  },
-  optimal: {
-    en: "Optimal!",
-    zh: "最佳！",
-    ja: "最適！",
-    ko: "최적!",
-    es: "¡Óptimo!",
-    de: "Optimal!",
-    fi: "Optimaalinen!",
-    fr: "Optimal !",
-    ar: "الأمثل!",
-    it: "Ottimale!"
+  energy: { en: "Power Output", zh: "太陽能發電效率", ja: "発電効率", ko: "발전 효율" },
+  panelAngleLabel: { en: "Panel Tilt Angle", zh: "太陽能板傾斜角度", ja: "パネル角度", ko: "패널 각도" },
+  sunModeAuto: { en: "Pause Sun", zh: "暫停太陽移動", ja: "太陽を一時停止", ko: "태양 일시정지" },
+  sunModePaused: { en: "Move Sun", zh: "繼續太陽移動", ja: "太陽を動かす", ko: "태양 움직이기" },
+  optimal: { en: "Optimal Angle! Maximum Solar Power!", zh: "最佳角度！發電效率達最高！", ja: "最適な角度！最大発電中！", ko: "최적의 각도! 최대 발전 중!" },
+  renewableNote: {
+    en: "Solar energy is clean and renewable: photovoltaic panels convert sunlight directly into electricity without burning fossil fuels!",
+    zh: "科學小知識：太陽能是潔淨的可再生能源，太陽能電池板能直接把光能轉化為電能，不會排放廢氣。",
+    ja: "太陽エネルギーは再生可能なクリーンエネルギーで、光を直接電気に変えます。",
+    ko: "태양 에너지는 빛을 직접 전기로 바꾸는 친환경 재생 에너지입니다."
   }
 };
+
 function App() {
   const [lang, setLang] = useState("zh");
-  const [sunAngle, setSunAngle] = useState(45); // Sun moves
-  const [panelAngle, setPanelAngle] = useState(0);
-  const getText = key => t[key][lang] || t[key]["en"];
+  const [sunAngle, setSunAngle] = useState(40); // 20 (East/Left) to 160 (West/Right), 90 = directly overhead
+  const [panelAngle, setPanelAngle] = useState(90); // 20 to 160 (angle of panel normal!)
+  const [autoMove, setAutoMove] = useState(true);
+  const getText = key => (t[key] && (t[key][lang] || t[key]["en"])) || key;
 
-  // Simulation of Sun Movement
   useEffect(() => {
+    if (!autoMove) return;
+    let dir = 1;
     const interval = setInterval(() => {
-      setSunAngle(prev => (prev + 0.5) % 180);
-    }, 100);
+      setSunAngle(prev => {
+        let next = prev + dir * 0.6;
+        if (next >= 160) { next = 160; dir = -1; }
+        if (next <= 20) { next = 20; dir = 1; }
+        return next;
+      });
+    }, 80);
     return () => clearInterval(interval);
-  }, []);
+  }, [autoMove]);
 
-  // Calculate efficiency based on alignment
-  // Perfect alignment is when panel normal checks sun vector
-  // Simplified: Panel angle should match Sun angle
+  // True cosine law of irradiance: efficiency = max(0, cos(sunAngle - panelAngle)) * 100
+  const diffDeg = Math.abs(sunAngle - panelAngle);
+  const efficiency = Math.round(Math.max(0, Math.cos((diffDeg * Math.PI) / 180)) * 100);
+  const isOptimal = efficiency >= 92;
 
-  const diff = Math.abs(sunAngle - panelAngle);
-  // Efficiency: 100 - diff. If diff > 90, 0.
-  let efficiency = Math.max(0, 100 - diff * 1.5);
-  efficiency = Math.min(100, efficiency);
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4 overflow-hidden relative"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
-    lang: lang,
-    setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-bold mb-4 text-yellow-300 drop-shadow-md z-10"
-  }, getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "mb-8 font-bold text-sky-200 z-10"
-  }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 bg-gradient-to-b from-sky-900 to-sky-600 z-0"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute bottom-0 left-1/2 w-[800px] h-[800px] pointer-events-none",
-    style: {
-      transform: `translateX(-50%) rotate(${sunAngle - 90}deg)`
-    } // Rotate around bottom center
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-24 h-24 bg-yellow-400 rounded-full shadow-[0_0_80px_rgba(255,223,0,1)]"
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "z-10 w-full flex flex-col items-center mt-20"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-40 h-40 flex flex-col justify-end items-center mb-8"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-48 h-4 bg-blue-600 border-2 border-slate-300 shadow-xl origin-center",
-    style: {
-      transform: `rotate(${-90 + panelAngle}deg)`
-    } // Base 0 is flat? Let's say 0 is flat (90 to vertical).
-    // Sun 0 is left horizon. 90 is top. 180 is right.
-    // Panel needs to face it.
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full h-full grid grid-cols-4 divide-x divide-white/20"
-  }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null))), /*#__PURE__*/React.createElement("div", {
-    className: "w-2 h-20 bg-gray-500"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "w-20 h-2 bg-gray-500 rounded-full"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-8 rounded-3xl backdrop-blur-md border border-slate-600 w-full max-w-md"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-center mb-4"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "font-bold"
-  }, getText("energy")), /*#__PURE__*/React.createElement("span", {
-    className: `text-2xl font-mono font-bold ${efficiency > 80 ? "text-green-400" : "text-yellow-400"}`
-  }, Math.round(efficiency), "%")), /*#__PURE__*/React.createElement("div", {
-    className: "w-full h-6 bg-slate-700 rounded-full overflow-hidden mb-8 border border-slate-500"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: `h-full transition-all duration-100 ${efficiency > 80 ? "bg-green-500" : "bg-yellow-500"}`,
-    style: {
-      width: `${efficiency}%`
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-4"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-2xl"
-  }, "🔄"), /*#__PURE__*/React.createElement("input", {
-    type: "range",
-    min: "0",
-    max: "180",
-    value: panelAngle,
-    onChange: e => setPanelAngle(Number(e.target.value)),
-    className: "w-full h-8 bg-slate-600 rounded-lg appearance-none cursor-pointer"
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-10 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: `text-6xl transition-all duration-500 ${efficiency > 50 ? "opacity-100 drop-shadow-[0_0_30px_yellow]" : "opacity-30"}`
-  }, "🏠💡"))));
+  // Unified 700 x 340 SVG geometry:
+  // Panel pivot at (350, 250). Sun orbits cleanly along upper arc centered at (350, 270), R = 215.
+  const pivotX = 350;
+  const pivotY = 250;
+  const sunRad = (sunAngle * Math.PI) / 180;
+  const sunX = pivotX - Math.cos(sunRad) * 240;
+  const sunY = pivotY - Math.sin(sunRad) * 195;
+
+  // Panel surface tilt: when panelAngle = 90 (normal UP), panel is horizontal (rotate 0 deg).
+  // When panelAngle = 45 (normal up-left), panel tilts -45 deg.
+  const panelCssTilt = panelAngle - 90;
+
+  const e = React.createElement;
+
+  return e("div", {
+    className: "min-h-screen flex flex-col items-center px-4 py-6 select-none bg-gradient-to-b from-sky-950 via-sky-900 to-sky-800"
+  },
+    e(LanguageSelector, { lang: lang, setLang: setLang }),
+    e("h1", {
+      className: "text-3xl md:text-4xl font-black mb-2 mt-6 text-amber-300 drop-shadow-md text-center"
+    }, "☀️ ", getText("title")),
+    e("p", {
+      className: "mb-5 font-bold text-sky-200 text-center max-w-2xl text-sm md:text-base"
+    }, getText("instruction")),
+
+    // Unified Responsive SVG Solar Station (700 x 340)
+    e("div", {
+      className: "w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl border-4 border-sky-400/40 bg-sky-900 mb-6"
+    },
+      e("svg", {
+        viewBox: "0 0 700 340",
+        className: "w-full h-auto block",
+        role: "img",
+        "aria-label": getText("title")
+      },
+        e("defs", null,
+          e("linearGradient", { id: "solarSky", x1: "0%", y1: "0%", x2: "0%", y2: "100%" },
+            e("stop", { offset: "0%", stopColor: "#0c4a6e" }),
+            e("stop", { offset: "100%", stopColor: "#0284c7" })
+          )
+        ),
+        e("rect", { x: 0, y: 0, width: 700, height: 295, fill: "url(#solarSky)" }),
+        // Ground hill
+        e("rect", { x: 0, y: 295, width: 700, height: 45, fill: "#15803d" }),
+        // Sun arc guide
+        e("path", {
+          d: "M 110 250 A 240 195 0 0 1 590 250",
+          fill: "none",
+          stroke: "rgba(255,255,255,0.22)",
+          strokeWidth: "2",
+          strokeDasharray: "6 6"
+        }),
+
+        // Directional Sunlight Rays from Sun toward Solar Panel
+        [-28, 0, 28].map(offset =>
+          e("line", {
+            key: offset,
+            x1: (sunX + offset * 0.4).toFixed(1),
+            y1: (sunY + 10).toFixed(1),
+            x2: (pivotX + offset).toFixed(1),
+            y2: (pivotY - 12).toFixed(1),
+            stroke: "#fde047",
+            strokeWidth: isOptimal ? "3.5" : "2",
+            strokeDasharray: "10 6",
+            opacity: (0.25 + (efficiency / 100) * 0.65).toFixed(2)
+          })
+        ),
+
+        // Glowing Sun
+        e("g", { transform: `translate(${sunX.toFixed(1)}, ${sunY.toFixed(1)})` },
+          e("circle", { cx: 0, cy: 0, r: 34, fill: "#fde047", opacity: "0.3" }),
+          e("circle", { cx: 0, cy: 0, r: 22, fill: "#facc15", stroke: "#f59e0b", strokeWidth: "3" })
+        ),
+
+        // Power cable from Solar Panel stand to House
+        e("path", {
+          d: "M 350 296 L 560 296 L 560 270",
+          fill: "none",
+          stroke: efficiency > 50 ? "#facc15" : "#475569",
+          strokeWidth: "5",
+          strokeLinecap: "round"
+        }),
+
+        // House powered by solar electricity (Right)
+        e("g", { transform: "translate(540, 206)" },
+          e("rect", { x: 10, y: 34, width: 92, height: 60, rx: 4, fill: "#e2e8f0", stroke: "#475569", strokeWidth: "2.5" }),
+          e("polygon", { points: "0,36 56,2 112,36", fill: "#b91c1c", stroke: "#7f1d1d", strokeWidth: "2.5" }),
+          // Glowing windows reflecting solar power!
+          e("rect", { x: 24, y: 48, width: 22, height: 22, rx: 2, fill: efficiency > 40 ? "#fde047" : "#334155", stroke: "#475569", strokeWidth: "2" }),
+          e("rect", { x: 66, y: 48, width: 22, height: 22, rx: 2, fill: efficiency > 40 ? "#fde047" : "#334155", stroke: "#475569", strokeWidth: "2" }),
+          e("rect", { x: 47, y: 66, width: 18, height: 28, fill: "#78350f" }),
+          efficiency >= 80 && e("text", { x: 56, y: -8, textAnchor: "middle", fontSize: "26" }, "💡")
+        ),
+
+        // Solar Panel Support Pedestal
+        e("rect", { x: 343, y: 248, width: 14, height: 50, fill: "#64748b", stroke: "#334155", strokeWidth: "2" }),
+        e("rect", { x: 318, y: 294, width: 64, height: 8, rx: 4, fill: "#475569" }),
+
+        // Rotating Photovoltaic Solar Panel centered at (350, 250)
+        e("g", { transform: `translate(${pivotX}, ${pivotY}) rotate(${panelCssTilt.toFixed(1)})` },
+          e("rect", { x: -76, y: -12, width: 152, height: 14, rx: 3, fill: isOptimal ? "#1d4ed8" : "#1e3a8a", stroke: isOptimal ? "#fde047" : "#93c5fd", strokeWidth: "2.5" }),
+          [-45, -15, 15, 45].map(gx =>
+            e("line", { key: gx, x1: gx, y1: -12, x2: gx, y2: 2, stroke: "#60a5fa", strokeWidth: "1.5" })
+          ),
+          // Normal direction indicator arrow (shows perpendicular direction of panel)
+          e("line", { x1: 0, y1: -14, x2: 0, y2: -36, stroke: "#38bdf8", strokeWidth: "2", strokeDasharray: "3 3" })
+        ),
+        e("circle", { cx: pivotX, cy: pivotY, r: 6, fill: "#cbd5e1", stroke: "#334155", strokeWidth: "2" })
+      )
+    ),
+
+    // Controls Panel
+    e("div", {
+      className: "bg-slate-900/80 p-6 rounded-3xl backdrop-blur-md border-2 border-slate-600 w-full max-w-xl shadow-xl"
+    },
+      e("div", { className: "flex justify-between items-center mb-2" },
+        e("span", { className: "font-black text-base md:text-lg" }, "⚡ ", getText("energy")),
+        e("span", { className: `text-2xl font-mono font-black ${isOptimal ? "text-emerald-400" : "text-amber-300"}` }, efficiency + "%")
+      ),
+      e("div", { className: "w-full h-5 bg-slate-700 rounded-full overflow-hidden mb-3 border border-slate-500" },
+        e("div", {
+          className: `h-full transition-all duration-150 ${isOptimal ? "bg-emerald-400" : "bg-amber-400"}`,
+          style: { width: efficiency + "%" }
+        })
+      ),
+      isOptimal && e("div", {
+        className: "mb-4 bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-black text-center py-2 px-4 rounded-xl text-sm md:text-base"
+      }, "✨ ", getText("optimal")),
+
+      e("div", { className: "mb-4" },
+        e("div", { className: "flex justify-between text-sm font-bold text-slate-300 mb-1.5" },
+          e("span", null, "🔄 ", getText("panelAngleLabel")),
+          e("span", { className: "font-mono text-sky-300" }, (panelAngle - 90) + "°")
+        ),
+        e("input", {
+          type: "range",
+          min: "20",
+          max: "160",
+          value: panelAngle,
+          onChange: ev => setPanelAngle(Number(ev.target.value)),
+          className: "w-full h-6 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-amber-400"
+        })
+      ),
+
+      e("div", { className: "flex justify-center mb-4" },
+        e("button", {
+          onClick: () => setAutoMove(a => !a),
+          className: "px-6 py-2 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow transition-colors"
+        }, autoMove ? "⏸️ " + getText("sunModeAuto") : "▶️ " + getText("sunModePaused"))
+      ),
+
+      e("div", { className: "text-xs md:text-sm text-sky-200 bg-sky-950/60 border border-sky-700 rounded-xl p-3 font-semibold text-center leading-relaxed" },
+        "💡 ", getText("renewableNote")
+      )
+    )
+  );
 }
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
+root.render(React.createElement(App, null));
 </script>
-  
-      
+
       <!-- Footer -->
-      <footer class="text-center py-4 text-slate-500 text-sm">
+      <footer class="text-center py-4 text-sky-200 text-sm">
         <p class="italic mb-1">
           But God made the earth by his power; he founded the world by his wisdom and stretched out the heavens by his
           understanding. Jeremiah 10:12
@@ -186,7 +263,7 @@ root.render(/*#__PURE__*/React.createElement(App, null));
         <p class="text-xs mb-1 mt-2">
           「耶和華用能力創造大地，用智慧建立世界，用聰明鋪張穹蒼。」 耶利米書 10:12
         </p>
-        <p class="text-xs mt-2 pt-2 border-t border-slate-300">
+        <p class="text-xs mt-2 pt-2 border-t border-sky-700">
           @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
         </p>
       </footer>

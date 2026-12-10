@@ -209,7 +209,7 @@
           stageZh: "② 實證推理：太空失重與質量 vs 重量", stageEn: "2. Investigation: Mass vs Weight & Microgravity",
           qZh: "一名質量 60 kg 的太空人到達月球（重力約為地球的 1/6），或在國際太空站繞地軌道飄浮。以下哪項描述物理上完全正確？",
           qEn: "A 60 kg astronaut visits the Moon (1/6 g) or floats aboard the ISS in low Earth orbit. Which physics statement is strictly accurate?",
-          optsZh: ["太空人在月球上質量仍是 60 kg，但重量減為地球的 1/6；在太空站飄浮並非沒有地球引力，而是與太空站一起持續「自由落體」繞地公轉", "太空人在太空站品質變成 0 kg，且完全脫離地球萬有引力", "月球上沒有引力，所以太空人一跳就會飛去太陽", "質量與重量是同一回事，都會隨地點變輕"],
+          optsZh: ["太空人在月球上質量仍是 60 kg，但重量減為地球的 1/6；在太空站飄浮並非沒有地球引力，而是與太空站一起持續「自由落體」繞地公轉", "太空人在太空站質量變成 0 kg，且完全脫離地球萬有引力", "月球上沒有引力，所以太空人一跳就會飛去太陽", "質量與重量是同一回事，都會隨地點變輕"],
           optsEn: ["Mass stays 60 kg everywhere while Moon weight drops to 1/6; ISS astronauts float because they are in continuous free-fall orbit, NOT zero gravity", "Mass becomes 0 kg on the ISS with zero Earth gravity", "The Moon has zero gravity", "Mass and weight are identical quantities"],
           ans: 0,
           expZh: "ISS 軌道高度（約 400 km）的地球重力仍有地表約 89%！太空人失重是因為太空站高速橫向飛行，持續向地球自由落體卻不斷「錯過」弧形地面。",
@@ -572,7 +572,7 @@
 
     geography_global_citizenship: {
       nameZh: "全球地理、貿易倫理與國際合作探究", nameEn: "Global Geography & Citizenship Inquiry",
-      promptZh: "追蹤一杯 \$40 港元的咖啡背後的「全球價值鏈」(Value Chain)，思考為何原材料農民往往只分得不到 \$2，以及公平貿易如何改善此結構！",
+      promptZh: "追蹤一杯 $40 港元的咖啡背後的「全球價值鏈」(Value Chain)，思考為何原材料農民往往只分得不到 $2，以及公平貿易如何改善此結構！",
       promptEn: "Map the Global Value Chain of a $40 cup of coffee — why do growers earn under $2, and how does Fair Trade address structural inequality?",
       cases: [
         {
@@ -610,7 +610,7 @@
 
     civics_law_economics: {
       nameZh: "公民法治、理財經濟與權利責任探究", nameEn: "Civics, Rule of Law & Financial Literacy Inquiry",
-      promptZh: "假設你獲得 \$2,000 利是錢，設計一份「需要 (Needs) / 想要 (Wants) / 儲蓄投資 / 公益分享」四帳戶理財計劃，並計算若以年複利 5% 滾存 10 年的增長！",
+      promptZh: "假設你獲得 $2,000 利是錢，設計一份「需要 (Needs) / 想要 (Wants) / 儲蓄投資 / 公益分享」四帳戶理財計劃，並計算若以年複利 5% 滾存 10 年的增長！",
       promptEn: "Allocate a $2,000 windfall across Needs, Wants, Saving/Investing, and Giving — and project 10-year growth at 5% compound interest!",
       cases: [
         {
@@ -635,7 +635,7 @@
         },
         {
           stageZh: "③ 系統評鑑：理智消費與沉沒成本陷阱", stageEn: "3. Evaluation: Sunk Cost Fallacy",
-          qZh: "你花 \$120 買了一張電影票，看了一小時後發現電影極其無聊沉悶。朋友說「已經付了 \$120，為了不浪費錢，一定要硬著頭皮看完剩餘一小時！」這種想法犯了什麼經濟學謬誤？",
+          qZh: "你花 $120 買了一張電影票，看了一小時後發現電影極其無聊沉悶。朋友說「已經付了 $120，為了不浪費錢，一定要硬著頭皮看完剩餘一小時！」這種想法犯了什麼經濟學謬誤？",
           qEn: "You paid $120 for a movie ticket, and after an hour it's awful. A friend says 'Stay the second hour so you don't waste the $120!' What fallacy is this?",
           optsZh: ["沉沒成本謬誤 (Sunk Cost Fallacy)：$120 已經無法退回，明智決策應只比較「未來一小時」留在戲院還是去做更有意義的事", "這是非常精明的省錢投資", "留下來看完能把 $120 變回 $240", "通貨膨脹效應"],
           optsEn: ["Sunk Cost Fallacy: the $120 is already unrecoverable — rational decisions compare ONLY future value for your next hour", "Smart financial discipline", "Staying doubles the $120 value", "Inflation effect"],

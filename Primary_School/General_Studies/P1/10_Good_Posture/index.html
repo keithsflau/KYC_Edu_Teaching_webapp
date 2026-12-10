@@ -18,7 +18,6 @@
         font-family: "Fredoka", "Noto Sans TC", sans-serif;
         background: linear-gradient(135deg, #e0f2fe 0%, #7dd3fc 100%);
       }
-      /* Custom Slider */
       input[type="range"] {
         -webkit-appearance: none;
         width: 100%;
@@ -47,12 +46,10 @@
     <div id="root"></div>
     <script>
 const {
-  useState,
-  useEffect
+  useState
 } = React;
 const {
-  motion,
-  AnimatePresence
+  motion
 } = window.Motion;
 const {
   LanguageSelector,
@@ -72,50 +69,58 @@ const t = {
     it: "Buona postura"
   },
   instruction: {
-    en: "Adjust sliders to make the posture perfect!",
-    zh: "調整滑桿，讓坐姿變正確！",
+    en: "Adjust sliders to make the sitting posture straight and healthy!",
+    zh: "調整滑桿，讓背部挺直、頸部端正、雙腳平放地面！",
     ja: "スライダーを調整して正しい姿勢にしよう！",
-    ko: "슬라이더를 조절하여 자세를 완벽하게 만드세요!",
+    ko: "슬라이더를 조절하여 바른 자세를 만들어 보세요!",
     es: "¡Ajusta los controles deslizantes para que la postura sea perfecta!",
     de: "Stelle die Schieberegler ein, um die Haltung perfekt zu machen!",
     fi: "Säädä liukusäätimiä tehdäksesi ryhdistä täydellisen!",
     fr: "Ajustez les curseurs pour rendre la posture parfaite !",
-    ar: "اضبط أشرطة التمرير لجعل الوضع مثاليًا!",
+    ar: "اضبط أشرطة التمرير لجعل الوضعية مثالية!",
     it: "Regola i cursori per rendere la postura perfetta!"
   },
   back: {
-    en: "Back",
-    zh: "背部",
+    en: "Back (Straight)",
+    zh: "背部挺直",
+    ja: "背中",
+    ko: "등",
     es: "Espalda",
     de: "Rücken",
     fi: "Selkä",
     fr: "Dos",
-    ar: "ظهر",
+    ar: "الظهر",
     it: "Schiena"
   },
   neck: {
-    en: "Neck",
-    zh: "頸部",
+    en: "Neck (Upright)",
+    zh: "頸部端正",
+    ja: "首",
+    ko: "목",
     es: "Cuello",
     de: "Hals",
     fi: "Kaula",
     fr: "Cou",
-    ar: "رقبة",
+    ar: "الرقبة",
     it: "Collo"
   },
   feet: {
-    en: "Feet",
-    zh: "雙腳",
+    en: "Feet (Flat on Floor)",
+    zh: "雙腳平放地面",
+    ja: "足",
+    ko: "발",
     es: "Pies",
     de: "Füße",
     fi: "Jalat",
     fr: "Pieds",
-    ar: "قدم",
+    ar: "القدمان",
     it: "Piedi"
   },
   perfect: {
     en: "Perfect Posture!",
     zh: "完美坐姿！",
+    ja: "完璧な姿勢！",
+    ko: "완벽한 자세!",
     es: "¡Postura perfecta!",
     de: "Perfekte Haltung!",
     fi: "Täydellinen ryhti!",
@@ -126,6 +131,8 @@ const t = {
   reset: {
     en: "Reset",
     zh: "重置",
+    ja: "リセット",
+    ko: "초기화",
     es: "Reiniciar",
     de: "Zurücksetzen",
     fi: "Nollaa",
@@ -136,133 +143,142 @@ const t = {
 };
 function App() {
   const [lang, setLang] = useState("zh");
-  const [back, setBack] = useState(0); // 0 (bad) to 100 (good)
-  const [neck, setNeck] = useState(0);
-  const [feet, setFeet] = useState(0); // 0 (dangling) to 100 (flat)
-
+  const [back, setBack] = useState(0); // 0 = hunched forward, 100 = straight against backrest
+  const [neck, setNeck] = useState(0); // 0 = head tilted down/forward, 100 = upright
+  const [feet, setFeet] = useState(0); // 0 = feet tucked/dangling off floor, 100 = feet flat on floor
   const getText = key => t[key][lang] || t[key]["en"];
-
-  // Check if all are within "Green Zone" (e.g., > 80)
-  const isGood = back > 80 && neck > 80 && feet > 80;
-
-  // Visual computations
-  // Back: 0 = curved (bend angle 30), 100 = straight (0)
-  // Neck: 0 = forward (angle 30), 100 = straight (0)
-  // Feet: 0 = dangling (y offset -20), 100 = flat (0)
-
-  const backAngle = 30 - back / 100 * 30;
-  const neckAngle = 30 - neck / 100 * 30;
-  const feetY = -20 + feet / 100 * 20;
+  const isGood = back >= 85 && neck >= 85 && feet >= 85;
+  // Geometric angles (character sits on chair at left, facing right toward desk):
+  // Hip at (110, 212), Knee at (178, 212)
+  // Back: 0 -> leans forward +32 deg clockwise; 100 -> 0 deg vertical straight
+  const backLeanDeg = (100 - back) / 100 * 32;
+  // Neck: 0 -> leans forward +32 deg clockwise; 100 -> 0 deg upright
+  const neckLeanDeg = (100 - neck) / 100 * 32;
+  // Lower leg pivots at knee (178, 212): 0 -> tucked back (+35 deg clockwise, feet floating); 100 -> 0 deg straight down with shoes flat on floor y=296!
+  const legSwingDeg = (100 - feet) / 100 * 36;
   const reset = () => {
-    setBack(0); // Start bad
+    setBack(0);
     setNeck(0);
     setFeet(0);
   };
-  return /*#__PURE__*/React.createElement("div", {
+  const e = React.createElement;
+  return e("div", {
     className: "min-h-screen p-4 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
+  }, e(LanguageSelector, {
     lang: lang,
     setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-sky-900 mb-8 mt-8 drop-shadow-sm"
-  }, "🪑 ", getText("title")), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col md:flex-row gap-12 items-center w-full max-w-4xl"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-80 h-96 bg-white rounded-3xl shadow-xl flex items-center justify-center border-4 border-sky-200"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute w-40 h-4 bg-slate-400 top-[250px] left-[70px]"
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute w-4 h-40 bg-slate-400 top-[110px] left-[70px]"
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute w-4 h-40 bg-slate-400 top-[250px] left-[100px]"
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute w-4 h-40 bg-slate-400 top-[250px] left-[180px]"
-  }), " ", /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute",
-    style: {
-      left: 100,
-      top: 150
-    }
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: "w-4 h-24 bg-orange-500 rounded-full origin-bottom",
-    animate: {
-      rotate: -backAngle
+  }), e("h1", {
+    className: "text-4xl md:text-5xl font-black text-sky-900 mb-6 mt-8 drop-shadow-sm text-center"
+  }, "🪑 ", getText("title")), e("div", {
+    className: "flex flex-col md:flex-row gap-8 items-center w-full max-w-4xl"
+  }, e("div", {
+    className: `w-full max-w-[340px] bg-white rounded-3xl shadow-xl border-4 p-4 transition-colors ${isGood ? "border-emerald-400" : "border-sky-200"}`
+  }, e("svg", {
+    viewBox: "0 0 320 340",
+    className: "w-full h-auto block"
+  },
+  // Floor
+  e("rect", { x: 0, y: 296, width: 320, height: 44, fill: "#dcfce7" }),
+  e("line", { x1: 12, y1: 296, x2: 308, y2: 296, stroke: "#16a34a", strokeWidth: 4, strokeLinecap: "round" }),
+  // Desk on the right
+  e("rect", { x: 205, y: 178, width: 96, height: 12, rx: 4, fill: "#b45309", stroke: "#78350f", strokeWidth: 2 }),
+  e("rect", { x: 218, y: 190, width: 10, height: 106, fill: "#92400e" }),
+  e("rect", { x: 280, y: 190, width: 10, height: 106, fill: "#92400e" }),
+  // Open book on desk
+  e("polygon", { points: "224,178 272,178 278,168 230,168", fill: "#f8fafc", stroke: "#64748b", strokeWidth: 2 }),
+  // Chair (backrest at x=82, seat at y=224, legs reaching floor y=296)
+  e("rect", { x: 76, y: 124, width: 14, height: 104, rx: 6, fill: "#64748b", stroke: "#334155", strokeWidth: 2 }),
+  e("rect", { x: 76, y: 222, width: 108, height: 14, rx: 6, fill: "#64748b", stroke: "#334155", strokeWidth: 2 }),
+  e("rect", { x: 86, y: 236, width: 10, height: 60, fill: "#475569" }),
+  e("rect", { x: 164, y: 236, width: 10, height: 60, fill: "#475569" }),
+  // Student's seated thigh (hip 112,212 to knee 178,212)
+  e("line", { x1: 112, y1: 212, x2: 178, y2: 212, stroke: "#1d4ed8", strokeWidth: 20, strokeLinecap: "round" }),
+  // Student's lower leg + shoe pivoting cleanly at knee (178, 212)
+  e("g", {
+    transform: `rotate(${legSwingDeg} 178 212)`
+  },
+    e("line", { x1: 178, y1: 212, x2: 178, y2: 282, stroke: "#2563eb", strokeWidth: 16, strokeLinecap: "round" }),
+    // Shoe touching floor y=296 when legSwingDeg === 0
+    e("path", { d: "M 170 282 L 204 282 C 210 282 212 295 204 295 L 170 295 Z", fill: "#334155", stroke: "#0f172a", strokeWidth: 2 })
+  ),
+  // Green checkmark ring at feet if flat on floor
+  feet >= 85 && e("circle", { cx: 192, cy: 296, r: 6, fill: "#22c55e" }),
+  // Student's torso + arm + neck + head pivoting cleanly at hip (112, 212)
+  e("g", {
+    transform: `rotate(${backLeanDeg} 112 212)`
+  },
+    // Ideal straight guide line
+    e("line", { x1: 112, y1: 212, x2: 112, y2: 122, stroke: "#f97316", strokeWidth: 26, strokeLinecap: "round" }),
+    // Arm reaching forward toward desk
+    e("path", { d: "M 116 144 L 154 172 L 194 170", fill: "none", stroke: "#ea580c", strokeWidth: 13, strokeLinecap: "round", strokeLinejoin: "round" }),
+    e("circle", { cx: 198, cy: 170, r: 7, fill: "#fed7aa", stroke: "#c2410c", strokeWidth: 1.5 }),
+    // Neck + Head pivoting cleanly at shoulders (112, 118)
+    e("g", {
+      transform: `rotate(${neckLeanDeg} 112 118)`
     },
-    style: {
-      position: "absolute",
-      bottom: 0,
-      left: 0
-    }
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: "w-4 h-10 bg-orange-500 rounded-full origin-bottom absolute -top-8 left-0",
-    animate: {
-      rotate: neckAngle
-    } // Neck bends forward if bad
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-16 h-16 bg-orange-200 rounded-full border-4 border-orange-500 absolute -top-14 -left-6 flex items-center justify-center"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-2xl"
-  }, isGood ? "😁" : "😐"))), /*#__PURE__*/React.createElement("div", {
-    className: "w-16 h-4 bg-orange-500 rounded-full absolute top-4 left-2 rotate-45 origin-left"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "w-24 h-4 bg-blue-600 rounded-full absolute bottom-0 left-2"
-  }), /*#__PURE__*/React.createElement(motion.div, {
-    className: "w-4 h-24 bg-blue-600 rounded-full absolute bottom-[-5px] left-[90px] origin-top"
-    // If feet are bad (0), leg swings back/up? Or feet don't touch ground.
-    // Let's make "Feet" slider lower the feet to the ground.
-    ,
-    animate: {
-      y: -feetY * 2,
-      rotate: feet < 100 ? -10 : 0
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute w-60 h-2 bg-green-800 -bottom-24 -left-20 opacity-50"
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 w-full space-y-8 bg-white/80 p-8 rounded-3xl shadow-lg backdrop-blur"
-  }, /*#__PURE__*/React.createElement("p", {
-    className: "font-bold text-sky-800 text-center mb-4"
-  }, getText("instruction")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+      e("line", { x1: 112, y1: 120, x2: 112, y2: 98, stroke: "#fed7aa", strokeWidth: 12, strokeLinecap: "round" }),
+      // Head
+      e("circle", { cx: 114, cy: 76, r: 26, fill: "#fed7aa", stroke: "#ea580c", strokeWidth: 2.5 }),
+      // Hair
+      e("path", { d: "M 88 74 C 88 46 136 46 138 66 C 126 58 104 60 88 74 Z", fill: "#1e293b" }),
+      // Eye facing right
+      e("circle", { cx: 126, cy: 74, r: 3, fill: "#0f172a" }),
+      // Smile / neutral mouth
+      isGood
+        ? e("path", { d: "M 122 86 Q 130 92 136 85", fill: "none", stroke: "#b91c1c", strokeWidth: 2.5, strokeLinecap: "round" })
+        : e("line", { x1: 123, y1: 88, x2: 133, y2: 88, stroke: "#9a3412", strokeWidth: 2.5, strokeLinecap: "round" })
+    )
+  ))), e("div", {
+    className: "flex-1 w-full space-y-6 bg-white/85 p-6 md:p-8 rounded-3xl shadow-lg backdrop-blur"
+  }, e("p", {
+    className: "font-bold text-sky-800 text-center"
+  }, getText("instruction")), e("div", null, e("div", {
     className: "flex justify-between mb-2 font-bold text-slate-700"
-  }, /*#__PURE__*/React.createElement("span", null, getText("back")), /*#__PURE__*/React.createElement("span", null, back, "%")), /*#__PURE__*/React.createElement("input", {
+  }, e("span", null, getText("back")), e("span", {
+    className: back >= 85 ? "text-emerald-600" : "text-slate-600"
+  }, back, "%")), e("input", {
     type: "range",
     min: "0",
     max: "100",
     value: back,
-    onChange: e => setBack(Number(e.target.value)),
+    onChange: ev => setBack(Number(ev.target.value)),
     className: "accent-sky-500"
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  })), e("div", null, e("div", {
     className: "flex justify-between mb-2 font-bold text-slate-700"
-  }, /*#__PURE__*/React.createElement("span", null, getText("neck")), /*#__PURE__*/React.createElement("span", null, neck, "%")), /*#__PURE__*/React.createElement("input", {
+  }, e("span", null, getText("neck")), e("span", {
+    className: neck >= 85 ? "text-emerald-600" : "text-slate-600"
+  }, neck, "%")), e("input", {
     type: "range",
     min: "0",
     max: "100",
     value: neck,
-    onChange: e => setNeck(Number(e.target.value)),
+    onChange: ev => setNeck(Number(ev.target.value)),
     className: "accent-sky-500"
-  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  })), e("div", null, e("div", {
     className: "flex justify-between mb-2 font-bold text-slate-700"
-  }, /*#__PURE__*/React.createElement("span", null, getText("feet")), /*#__PURE__*/React.createElement("span", null, feet, "%")), /*#__PURE__*/React.createElement("input", {
+  }, e("span", null, getText("feet")), e("span", {
+    className: feet >= 85 ? "text-emerald-600" : "text-slate-600"
+  }, feet, "%")), e("input", {
     type: "range",
     min: "0",
     max: "100",
     value: feet,
-    onChange: e => setFeet(Number(e.target.value)),
+    onChange: ev => setFeet(Number(ev.target.value)),
     className: "accent-sky-500"
-  })), isGood ? /*#__PURE__*/React.createElement(motion.div, {
+  })), isGood ? e(motion.div, {
     initial: {
-      scale: 0
+      scale: 0.8
     },
     animate: {
       scale: 1
     },
     className: "bg-green-100 text-green-700 font-black text-2xl text-center py-4 rounded-xl border-2 border-green-400"
-  }, "🎉 ", getText("perfect")) : /*#__PURE__*/React.createElement("div", {
+  }, "🎉 ", getText("perfect")) : e("div", {
     className: "h-16"
-  }) // spacer
-  , /*#__PURE__*/React.createElement("button", {
+  }), e("button", {
     onClick: reset,
-    className: "w-full text-slate-400 hover:text-slate-600 font-bold"
-  }, getText("reset")))));
+    className: "w-full bg-slate-100 hover:bg-slate-200 text-slate-600 py-2.5 rounded-xl font-bold transition-colors"
+  }, getText("reset"), " 🔄"))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

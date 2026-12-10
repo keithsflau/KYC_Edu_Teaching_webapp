@@ -26,13 +26,13 @@ export const STORY_CONTENT: StorySegment[] = [
 ];
 
 export const VOCAB_LIST: VocabWord[] = [
-  { char: "濫", jyutping: "laam6", definition: "過度、無節制" },
-  { char: "竽", jyutping: "jyu1", definition: "古代的一種樂器" },
-  { char: "充", jyutping: "cung1", definition: "擔任、充當" },
-  { char: "數", jyutping: "sou3", definition: "數目" },
-  { char: "齊", jyutping: "cai4", definition: "戰國七雄之一" },
+  { char: "濫", jyutping: "laam6", definition: "過度、無節制；引申為不合標準而冒充" },
+  { char: "竽", jyutping: "jyu4", definition: "古代一種竹製吹奏樂器，形似笙" },
+  { char: "充", jyutping: "cung1", definition: "擔任、充當、冒充" },
+  { char: "數", jyutping: "sou3", definition: "數目、名額（作動詞「計算」時讀 sou2）" },
+  { char: "齊", jyutping: "cai4", definition: "戰國七雄之一（齊國）" },
   { char: "奏", jyutping: "zau3", definition: "演奏音樂" },
-  { char: "悠", jyutping: "jau4", definition: "長久、閒適" },
-  { char: "扮", jyutping: "baan6", definition: "裝扮" },
-  { char: "溜", jyutping: "lau6", definition: "偷偷離開" }
+  { char: "悠", jyutping: "jau4", definition: "長久、閒適（如「悠揚」指樂聲婉轉動聽）" },
+  { char: "扮", jyutping: "baan6", definition: "裝扮、假裝" },
+  { char: "溜", jyutping: "lau1（口語）／lau6（文讀）", definition: "偷偷離開、悄悄跑掉" }
 ];

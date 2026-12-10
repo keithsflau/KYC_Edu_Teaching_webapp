@@ -21,16 +21,29 @@
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(30, 41, 59, 0.7);
+        background: rgba(30, 41, 59, 0.78);
         backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 4px 12px -1px rgba(0, 0, 0, 0.25);
       }
       .component-drag {
         cursor: grab;
       }
       .component-drag:active {
         cursor: grabbing;
+      }
+      @keyframes shortPulse {
+        0%, 100% { stroke: #ef4444; filter: drop-shadow(0 0 6px #ef4444); }
+        50% { stroke: #fca5a5; filter: drop-shadow(0 0 14px #f87171); }
+      }
+      .wire-short {
+        animation: shortPulse 0.6s infinite;
+      }
+      @keyframes currentFlow {
+        to { stroke-dashoffset: -24; }
+      }
+      .wire-flow {
+        animation: currentFlow 0.8s linear infinite;
       }
     </style>
   </head>
@@ -40,7 +53,8 @@
 const {
   useState,
   useEffect,
-  useRef
+  useRef,
+  useMemo
 } = React;
 const {
   motion
@@ -64,16 +78,16 @@ const t = {
     it: "Maestro del Circuito"
   },
   instruction: {
-    en: "Drag components to build!",
-    zh: "拖動組件來構建！",
-    ja: "コンポーネントをドラッグして構築！",
-    ko: "부품을 드래그하여 만드세요!",
-    es: "¡Arrastra componentes para construir!",
-    de: "Ziehe Komponenten zum Bauen!",
-    fi: "Vedä komponentteja rakentaaksesi!",
-    fr: "Faites glisser les composants pour construire !",
-    ar: "اسحب المكونات للبناء!",
-    it: "Trascina i componenti per costruire!"
+    en: "Connect Battery (+) through Bulb(s) back to Battery (−) to form a closed loop!",
+    zh: "將電池正極 (+) 經燈泡連回負極 (−)，形成完整閉合迴路！",
+    ja: "電池の＋極から電球を通って−極へつなぎ、閉回路を作ろう！",
+    ko: "배터리(+)에서 전구를 거쳐 (−)로 연결해 닫힌 회로를 만드세요!",
+    es: "¡Conecta (+) de la batería pasando por la bombilla hasta (−) para cerrar el circuito!",
+    de: "Verbinde (+) der Batterie über die Glühbirne zurück zu (−) für einen geschlossenen Stromkreis!",
+    fi: "Yhdistä pariston (+) lampun kautta takaisin (−)-napaan suljetuksi piiriksi!",
+    fr: "Reliez le (+) de la batterie au (−) via l'ampoule pour former un circuit fermé !",
+    ar: "وصل القطب (+) عبر المصباح إلى (−) لتكوين دائرة مغلقة!",
+    it: "Collega il (+) della batteria al (−) passando per la lampadina per chiudere il circuito!"
   },
   battery: {
     en: "Battery",
@@ -117,7 +131,7 @@ const t = {
     ja: "ワイヤー",
     ko: "전선",
     es: "Cable",
-    de: "Drht",
+    de: "Draht",
     fi: "Johto",
     fr: "Fil",
     ar: "سلك",
@@ -135,200 +149,598 @@ const t = {
     ar: "مسح",
     it: "Cancella"
   },
+  loadDemo: {
+    en: "Load Standard Closed Circuit",
+    zh: "載入標準閉合電路示範",
+    ja: "標準閉回路デモを読み込む",
+    ko: "표준 닫힌 회로 데모 불러오기",
+    es: "Cargar Circuito Cerrado",
+    de: "Standard-Stromkreis laden",
+    fi: "Lataa suljettu esimerkkipiiri",
+    fr: "Charger le circuit fermé",
+    ar: "تحميل دائرة مغلقة قياسية",
+    it: "Carica circuito chiuso"
+  },
   on: {
-    en: "ON",
-    zh: "開",
-    ja: "オン",
-    ko: "켜짐",
-    es: "ENCENDIDO",
-    de: "AN",
-    fi: "PÄÄLLÄ",
-    fr: "MARCHE",
-    ar: "تشغيل",
-    it: "ACCESO"
+    en: "CLOSED",
+    zh: "閉合",
+    ja: "閉",
+    ko: "닫힘",
+    es: "CERRADO",
+    de: "ZU",
+    fi: "KIINNI",
+    fr: "FERMÉ",
+    ar: "مغلق",
+    it: "CHIUSO"
   },
   off: {
-    en: "OFF",
-    zh: "關",
-    ja: "オフ",
-    ko: "꺼짐",
-    es: "APAGADO",
-    de: "AUS",
-    fi: "POIS",
-    fr: "ARRÊT",
-    ar: "إيقاف",
-    it: "SPENTO"
+    en: "OPEN",
+    zh: "斷開",
+    ja: "開",
+    ko: "열림",
+    es: "ABIERTO",
+    de: "OFFEN",
+    fi: "AUKI",
+    fr: "OUVERT",
+    ar: "مفتوح",
+    it: "APERTO"
+  },
+  statusOpen: {
+    en: "Open Circuit (Not Closed)",
+    zh: "未閉合 (開路)",
+    ja: "開回路（未接続）",
+    ko: "열린 회로 (개방)",
+    es: "Circuito Abierto",
+    de: "Offener Stromkreis",
+    fi: "Avoin piiri",
+    fr: "Circuit ouvert",
+    ar: "دائرة مفتوحة",
+    it: "Circuito aperto"
+  },
+  statusClosed: {
+    en: "✅ Closed Circuit Active",
+    zh: "✅ 閉合電路導通",
+    ja: "✅ 閉回路通電中",
+    ko: "✅ 닫힌 회로 통전 중",
+    es: "✅ Circuito Cerrado Activo",
+    de: "✅ Geschlossener Stromkreis aktiv",
+    fi: "✅ Suljettu piiri aktiivinen",
+    fr: "✅ Circuit fermé actif",
+    ar: "✅ دائرة مغلقة نشطة",
+    it: "✅ Circuito chiuso attivo"
+  },
+  statusShort: {
+    en: "⚠️ Short Circuit Warning",
+    zh: "⚠️ 短路警告",
+    ja: "⚠️ 短絡（ショート）警告",
+    ko: "⚠️ 합선(단락) 경고",
+    es: "⚠️ Alerta de Cortocircuito",
+    de: "⚠️ Kurzschluss-Warnung",
+    fi: "⚠️ Oikosulkuvaroitus",
+    fr: "⚠️ Alerte Court-Circuit",
+    ar: "⚠️ تحذير قصر الدائرة",
+    it: "⚠️ Avviso di Cortocircuito"
+  },
+  shortWarningDetail: {
+    en: "⚠️ Short Circuit Warning! Current flows directly from + to − without passing through a bulb — bulbs will not light and the battery will overheat dangerously!",
+    zh: "⚠️ 短路警告！電流未經過燈泡直接由正極流回負極，燈泡不會發亮且電池會發熱危險！",
+    ja: "⚠️ 短絡警告！電流が電球を通らず＋極から−極へ直接流れています。電球は点灯せず、電池が危険なほど発熱します！",
+    ko: "⚠️ 단락 경고! 전류가 전구를 거치지 않고 (+)에서 (−)로 바로 흐릅니다. 전구가 켜지지 않고 배터리가 과열되어 위험합니다!",
+    es: "⚠️ ¡Cortocircuito! La corriente va directo de + a − sin pasar por la bombilla: no enciende y la batería se sobrecalienta.",
+    de: "⚠️ Kurzschluss! Strom fließt direkt von + nach − ohne Glühbirne — Lampe bleibt aus und Batterie überhitzt!",
+    fi: "⚠️ Oikosulku! Virta kulkee suoraan +:sta −:aan ilman lamppua — lamppu ei syty ja paristo kuumenee vaarallisesti!",
+    fr: "⚠️ Court-circuit ! Le courant passe directement de + à − sans traverser l'ampoule : elle ne s'allume pas et la batterie surchauffe !",
+    ar: "⚠️ تحذير قصر الدائرة! يمر التيار مباشرة من + إلى − دون المصباح، لن يضيء المصباح وستسخن البطارية بشكل خطير!",
+    it: "⚠️ Cortocircuito! La corrente va direttamente da + a − senza lampadina: non si accende e la batteria si surriscalda!"
+  },
+  proTip: {
+    en: "Tip: Drag from a metal terminal (or empty grid) to draw wires; wire ends auto-snap to terminals. Click a wire to delete it, drag component bodies to move, and click a switch to open/close.",
+    zh: "操作提示：從元件兩端的金屬接線柱（或空白格點）拖曳繪製電線，端點會自動吸附端子。點擊電線可刪除，拖曳元件中央可移動，點擊開關可控制開合。",
+    ja: "ヒント：部品両端の金属端子（または空きグリッド）からドラッグして電線を引きます。電線をクリックで削除、スイッチをクリックで開閉できます。",
+    ko: "팁: 부품 양쪽 금속 단자(또는 빈 격자)에서 드래그해 전선을 연결하세요. 전선을 클릭하면 삭제되고, 스위치를 클릭하면 열거나 닫을 수 있습니다.",
+    es: "Consejo: Arrastra desde un terminal metálico para dibujar cables (se ajustan solos). Haz clic en un cable para borrarlo y en un interruptor para abrir/cerrar.",
+    de: "Tipp: Ziehe von einer Metallklemme, um Drähte zu zeichnen (automatisches Einrasten). Klicke auf einen Draht zum Löschen und auf einen Schalter zum Öffnen/Schließen.",
+    fi: "Vinkki: Vedä metalliliittimestä piirtääksesi johdon (tarttuu automaattisesti). Poista johto napsauttamalla sitä, avaa/sulje kytkin napsauttamalla.",
+    fr: "Astuce : Glissez depuis une borne métallique pour tracer un fil (aimantation automatique). Cliquez sur un fil pour le supprimer, et sur un interrupteur pour l'ouvrir/fermer.",
+    ar: "تلميح: اسحب من الطرف المعدني لرسم الأسلاك (تلتصق تلقائياً بالأطراف). انقر على السلك لحذفه، وعلى المفتاح لفتحه أو إغلاقه.",
+    it: "Suggerimento: Trascina da un morsetto metallico per disegnare i cavi (aggancio automatico). Clicca un cavo per eliminarlo e un interruttore per aprirlo/chiuderlo."
+  },
+  litCount: {
+    en: "Bulbs Lit",
+    zh: "已點亮燈泡",
+    ja: "点灯電球",
+    ko: "켜진 전구",
+    es: "Bombillas",
+    de: "Leuchtend",
+    fi: "Palavat lamput",
+    fr: "Ampoules allumées",
+    ar: "المصابيح المضيئة",
+    it: "Lampadine accese"
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
 
-// Simple Grid System
+// Grid & Terminal Geometry (every component has 2 terminals aligned to GRID_SIZE = 40)
 const GRID_SIZE = 40;
+const TERM_OFFSET = 40; // termA = (x - 40, y), termB = (x + 40, y)
 const SNAP = val => Math.round(val / GRID_SIZE) * GRID_SIZE;
+const SNAP_TERM_RADIUS = 24;
+const TOUCH_TOL = 18;
+const T_JUNCTION_TOL = 12;
+
+function getTerminals(comp) {
+  return {
+    A: { x: comp.x - TERM_OFFSET, y: comp.y },
+    B: { x: comp.x + TERM_OFFSET, y: comp.y }
+  };
+}
+
+function pointToSegDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+  let u = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  u = Math.max(0, Math.min(1, u));
+  return Math.hypot(px - (x1 + u * dx), py - (y1 + u * dy));
+}
+
+// Rigorous Dual-Terminal DC Circuit Solver (Union-Find Nets + Short-Circuit Detection + Modified Nodal Analysis)
+function solveCircuit(components, wires) {
+  const emptyResult = {
+    isShortCircuit: false,
+    litBulbIds: new Set(),
+    bulbBrightness: {},
+    activeWireIds: new Set(),
+    shortWireIds: new Set(),
+    status: "open"
+  };
+  const batteries = components.filter(c => c.type === "battery");
+  if (batteries.length === 0) return emptyResult;
+
+  // Register electrical nodes: component terminals + wire endpoints
+  const pts = []; // { x, y, kind, refId, end }
+  const termNodeIdx = new Map(); // `${compId}:A|B` -> pt index
+  const wireEndIdx = new Map(); // `${wireId}:1|2` -> pt index
+
+  for (const c of components) {
+    const terms = getTerminals(c);
+    const idxA = pts.length;
+    pts.push({ x: terms.A.x, y: terms.A.y, kind: "term", refId: c.id, end: "A" });
+    termNodeIdx.set(`${c.id}:A`, idxA);
+
+    const idxB = pts.length;
+    pts.push({ x: terms.B.x, y: terms.B.y, kind: "term", refId: c.id, end: "B" });
+    termNodeIdx.set(`${c.id}:B`, idxB);
+  }
+  for (const w of wires) {
+    const i1 = pts.length;
+    pts.push({ x: w.p1.x, y: w.p1.y, kind: "wire", refId: w.id, end: "1" });
+    wireEndIdx.set(`${w.id}:1`, i1);
+
+    const i2 = pts.length;
+    pts.push({ x: w.p2.x, y: w.p2.y, kind: "wire", refId: w.id, end: "2" });
+    wireEndIdx.set(`${w.id}:2`, i2);
+  }
+
+  // Disjoint Set Union
+  const parent = pts.map((_, i) => i);
+  const find = x => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
+    return x;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[ra] = rb;
+  };
+
+  // 1. Merge coinciding points (within TOUCH_TOL; termA & termB of same component are 80px apart so never falsely merge)
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      if (pts[i].kind === "term" && pts[j].kind === "term" && pts[i].refId === pts[j].refId) continue;
+      if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) <= TOUCH_TOL) {
+        union(i, j);
+      }
+    }
+  }
+
+  // 2. Wire continuity + T-junctions (wire endpoint touching another wire's segment)
+  for (const w of wires) {
+    union(wireEndIdx.get(`${w.id}:1`), wireEndIdx.get(`${w.id}:2`));
+  }
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].kind !== "wire") continue;
+    for (const w of wires) {
+      if (pts[i].refId === w.id) continue;
+      if (pointToSegDist(pts[i].x, pts[i].y, w.p1.x, w.p1.y, w.p2.x, w.p2.y) <= T_JUNCTION_TOL) {
+        union(i, wireEndIdx.get(`${w.id}:1`));
+      }
+    }
+  }
+
+  // 3. Closed switches merge their two terminals; open switches do NOT
+  for (const c of components) {
+    if (c.type === "switch" && c.state) {
+      union(termNodeIdx.get(`${c.id}:A`), termNodeIdx.get(`${c.id}:B`));
+    }
+  }
+
+  // Map distinct conductor nets to 0..N-1
+  const rootToNet = new Map();
+  const getNet = ptIdx => {
+    const r = find(ptIdx);
+    if (!rootToNet.has(r)) rootToNet.set(r, rootToNet.size);
+    return rootToNet.get(r);
+  };
+
+  const batNets = batteries.map(b => ({
+    comp: b,
+    pos: getNet(termNodeIdx.get(`${b.id}:A`)),
+    neg: getNet(termNodeIdx.get(`${b.id}:B`))
+  }));
+  const bulbs = components.filter(c => c.type === "bulb");
+  const bulbNets = bulbs.map(b => ({
+    comp: b,
+    nA: getNet(termNodeIdx.get(`${b.id}:A`)),
+    nB: getNet(termNodeIdx.get(`${b.id}:B`))
+  }));
+  const wireNets = wires.map(w => ({
+    wire: w,
+    net: getNet(wireEndIdx.get(`${w.id}:1`))
+  }));
+
+  // Step 4: Direct single-battery short circuit check (+ directly connected to - via conductors only)
+  const shortedNets = new Set();
+  for (const bn of batNets) {
+    if (bn.pos === bn.neg) {
+      shortedNets.add(bn.pos);
+    }
+  }
+  if (shortedNets.size > 0) {
+    const shortWireIds = new Set();
+    for (const wn of wireNets) {
+      if (shortedNets.has(wn.net)) shortWireIds.add(wn.wire.id);
+    }
+    return {
+      isShortCircuit: true,
+      litBulbIds: new Set(),
+      bulbBrightness: {},
+      activeWireIds: new Set(),
+      shortWireIds,
+      status: "short"
+    };
+  }
+
+  // Step 5: Exact DC Modified Nodal Analysis (MNA)
+  // Every battery: EMF = 1.5V with tiny internal resistance r_int = 0.01 Ohm (handles parallel batteries cleanly!)
+  // Every bulb: R_bulb = 10 Ohm
+  const N = rootToNet.size;
+  const M = batNets.length;
+  const dim = N + M;
+  const A = Array.from({ length: dim }, () => new Float64Array(dim));
+  const rhs = new Float64Array(dim);
+  const R_BULB = 10.0;
+  const R_INT = 0.01;
+  const EMF = 1.5;
+
+  // Tiny conductance to ground on all nodes prevents singularity on isolated islands
+  for (let i = 0; i < N; i++) {
+    A[i][i] += 1e-9;
+  }
+  // Stamp bulbs
+  for (const b of bulbNets) {
+    if (b.nA === b.nB) continue; // bulb shorted across its own terminals -> 0V
+    const G = 1 / R_BULB;
+    A[b.nA][b.nA] += G;
+    A[b.nB][b.nB] += G;
+    A[b.nA][b.nB] -= G;
+    A[b.nB][b.nA] -= G;
+  }
+  // Stamp batteries: V[pos] - V[neg] - R_INT * I_m = EMF
+  for (let m = 0; m < M; m++) {
+    const { pos, neg } = batNets[m];
+    const row = N + m;
+    A[pos][row] += 1;
+    A[neg][row] -= 1;
+    A[row][pos] += 1;
+    A[row][neg] -= 1;
+    A[row][row] -= R_INT;
+    rhs[row] = EMF;
+  }
+
+  // Gaussian elimination with partial pivoting
+  for (let col = 0; col < dim; col++) {
+    let pivotRow = col;
+    let maxVal = Math.abs(A[col][col]);
+    for (let r = col + 1; r < dim; r++) {
+      const v = Math.abs(A[r][col]);
+      if (v > maxVal) {
+        maxVal = v;
+        pivotRow = r;
+      }
+    }
+    if (maxVal < 1e-14) continue;
+    if (pivotRow !== col) {
+      const tmpRow = A[col];
+      A[col] = A[pivotRow];
+      A[pivotRow] = tmpRow;
+      const tmpB = rhs[col];
+      rhs[col] = rhs[pivotRow];
+      rhs[pivotRow] = tmpB;
+    }
+    const diag = A[col][col];
+    for (let r = col + 1; r < dim; r++) {
+      const factor = A[r][col] / diag;
+      if (Math.abs(factor) < 1e-15) continue;
+      for (let c = col; c < dim; c++) {
+        A[r][c] -= factor * A[col][c];
+      }
+      rhs[r] -= factor * rhs[col];
+    }
+  }
+  const sol = new Float64Array(dim);
+  for (let r = dim - 1; r >= 0; r--) {
+    let sum = rhs[r];
+    for (let c = r + 1; c < dim; c++) {
+      sum -= A[r][c] * sol[c];
+    }
+    sol[r] = Math.abs(A[r][r]) > 1e-14 ? sum / A[r][r] : 0;
+  }
+
+  // Check for multi-battery zero-resistance short loops (e.g. Bat1+ -> Bat2- -> Bat2+ -> Bat1- with no bulb -> I >> 10A)
+  let shortBatFound = false;
+  const shortBatNets = new Set();
+  for (let m = 0; m < M; m++) {
+    const I_m = Math.abs(sol[N + m]);
+    if (I_m > 10.0) {
+      shortBatFound = true;
+      shortBatNets.add(batNets[m].pos);
+      shortBatNets.add(batNets[m].neg);
+    }
+  }
+  if (shortBatFound) {
+    const shortWireIds = new Set();
+    for (const wn of wireNets) {
+      if (shortBatNets.has(wn.net)) shortWireIds.add(wn.wire.id);
+    }
+    return {
+      isShortCircuit: true,
+      litBulbIds: new Set(),
+      bulbBrightness: {},
+      activeWireIds: new Set(),
+      shortWireIds,
+      status: "short"
+    };
+  }
+
+  // Determine lit bulbs: require meaningful voltage drop |V_A - V_B| >= 0.15V (true closed loop!)
+  const litBulbIds = new Set();
+  const bulbBrightness = {};
+  const energizedNets = new Set();
+  for (const b of bulbNets) {
+    const dv = Math.abs(sol[b.nA] - sol[b.nB]);
+    if (dv >= 0.15) {
+      litBulbIds.add(b.comp.id);
+      // 1.5V = full 1.0 brightness; 0.75V (2 in series) = 0.58; 3.0V (2 batteries) = 1.35
+      bulbBrightness[b.comp.id] = Math.min(1.4, Math.max(0.35, dv / 1.5));
+      energizedNets.add(b.nA);
+      energizedNets.add(b.nB);
+    }
+  }
+
+  // Highlight wires belonging to energized nets when at least one bulb is lit
+  const activeWireIds = new Set();
+  if (litBulbIds.size > 0) {
+    for (const wn of wireNets) {
+      if (energizedNets.has(wn.net)) {
+        activeWireIds.add(wn.wire.id);
+      }
+    }
+  }
+
+  return {
+    isShortCircuit: false,
+    litBulbIds,
+    bulbBrightness,
+    activeWireIds,
+    shortWireIds: new Set(),
+    status: litBulbIds.size > 0 ? "closed" : "open"
+  };
+}
+
 function App() {
   const [lang, setLang] = useState("zh");
   const [components, setComponents] = useState([]);
   const [wires, setWires] = useState([]);
-  const [drawingWire, setDrawingWire] = useState(null);
+  const [drawingWire, setDrawingWire] = useState(null); // { start, current, snapTarget }
   const containerRef = useRef(null);
 
-  // Simulation State
-  const [isPowered, setIsPowered] = useState(false);
+  const sim = useMemo(() => solveCircuit(components, wires), [components, wires]);
 
-  // Check Connectivity: battery↔bulb path via wires whose ends touch components.
-  useEffect(() => {
-    const bat = components.find(c => c.type === "battery");
-    const bulb = components.find(c => c.type === "bulb");
-    if (!bat || !bulb || wires.length < 1) {
-      setIsPowered(false);
-      return;
-    }
-
-    // Any open switch breaks the whole circuit (P6 simplified model).
-    if (components.some(c => c.type === "switch" && !c.state)) {
-      setIsPowered(false);
-      return;
-    }
-
-    const TOUCH = 55;
-    const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= TOUCH;
-    const adj = new Map(components.map(c => [c.id, []]));
-    const link = (a, b) => {
-      if (a === b) return;
-      adj.get(a).push(b);
-      adj.get(b).push(a);
-    };
-
-    for (const w of wires) {
-      const at1 = components.filter(c => near(c, w.p1)).map(c => c.id);
-      const at2 = components.filter(c => near(c, w.p2)).map(c => c.id);
-      for (const a of at1) for (const b of at2) link(a, b);
-    }
-
-    // Also merge wire endpoints that meet (junctions without a component).
-    for (let i = 0; i < wires.length; i++) {
-      for (let j = i + 1; j < wires.length; j++) {
-        const endsI = [wires[i].p1, wires[i].p2];
-        const endsJ = [wires[j].p1, wires[j].p2];
-        let touch = false;
-        for (const a of endsI) for (const b of endsJ) if (near(a, b)) touch = true;
-        if (!touch) continue;
-        const compsI = components.filter(c => near(c, wires[i].p1) || near(c, wires[i].p2)).map(c => c.id);
-        const compsJ = components.filter(c => near(c, wires[j].p1) || near(c, wires[j].p2)).map(c => c.id);
-        for (const a of compsI) for (const b of compsJ) link(a, b);
-      }
-    }
-
-    const seen = new Set([bat.id]);
-    const q = [bat.id];
-    while (q.length) {
-      const cur = q.shift();
-      if (cur === bulb.id) {
-        setIsPowered(true);
-        return;
-      }
-      for (const n of adj.get(cur) || []) {
-        if (!seen.has(n)) {
-          seen.add(n);
-          q.push(n);
+  // Snap point to nearest component terminal (within SNAP_TERM_RADIUS) or GRID_SIZE
+  const snapPoint = (rawX, rawY) => {
+    let best = null;
+    let bestDist = SNAP_TERM_RADIUS;
+    for (const c of components) {
+      const terms = getTerminals(c);
+      for (const endKey of ["A", "B"]) {
+        const pt = terms[endKey];
+        const d = Math.hypot(rawX - pt.x, rawY - pt.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = { x: pt.x, y: pt.y, snappedTerm: true };
         }
       }
     }
-    setIsPowered(false);
-  }, [components, wires]);
+    if (best) return best;
+    return { x: SNAP(rawX), y: SNAP(rawY), snappedTerm: false };
+  };
+
   const addComponent = type => {
-    setComponents([...components, {
+    const col = components.length % 4;
+    const row = Math.floor(components.length / 4);
+    const x = SNAP(160 + col * 160);
+    const y = SNAP(120 + row * 120);
+    setComponents(prev => [...prev, {
       id: Date.now() + Math.random(),
       type,
-      x: 120 + components.length * 30,
-      y: 120 + components.length * 20,
-      // Switches start closed so a simple battery–wire–bulb path can light.
+      x,
+      y,
       state: true
     }]);
   };
-  const updateCompPos = (id, x, y) => {
-    setComponents(prev => prev.map(c => c.id === id ? {
-      ...c,
-      x: SNAP(x),
-      y: SNAP(y)
-    } : c));
+
+  const loadStandardDemo = () => {
+    const baseId = Date.now();
+    const demoComps = [
+      { id: baseId + 1, type: "battery", x: 360, y: 120, state: true },
+      { id: baseId + 2, type: "switch", x: 240, y: 280, state: true },
+      { id: baseId + 3, type: "bulb", x: 480, y: 280, state: true }
+    ];
+    // Battery: +(320,120) -(400,120)
+    // Switch: A(200,280) B(280,280)
+    // Bulb: A(440,280) B(520,280)
+    const demoWires = [
+      { id: baseId + 11, p1: { x: 320, y: 120 }, p2: { x: 160, y: 120 } },
+      { id: baseId + 12, p1: { x: 160, y: 120 }, p2: { x: 160, y: 280 } },
+      { id: baseId + 13, p1: { x: 160, y: 280 }, p2: { x: 200, y: 280 } },
+      { id: baseId + 14, p1: { x: 280, y: 280 }, p2: { x: 440, y: 280 } },
+      { id: baseId + 15, p1: { x: 520, y: 280 }, p2: { x: 560, y: 280 } },
+      { id: baseId + 16, p1: { x: 560, y: 280 }, p2: { x: 560, y: 120 } },
+      { id: baseId + 17, p1: { x: 560, y: 120 }, p2: { x: 400, y: 120 } }
+    ];
+    setComponents(demoComps);
+    setWires(demoWires);
+    setDrawingWire(null);
   };
+
+  const updateCompPos = (id, rawX, rawY) => {
+    const rect = containerRef.current ? containerRef.current.getBoundingClientRect() : null;
+    const minX = 80;
+    const maxX = rect ? Math.max(160, SNAP(rect.width - 80)) : 880;
+    const minY = 40;
+    const maxY = rect ? Math.max(120, SNAP(rect.height - 40)) : 480;
+    const x = Math.max(minX, Math.min(maxX, SNAP(rawX)));
+    const y = Math.max(minY, Math.min(maxY, SNAP(rawY)));
+    setComponents(prev => prev.map(c => c.id === id ? { ...c, x, y } : c));
+  };
+
+  const removeComponent = id => {
+    setComponents(prev => prev.filter(c => c.id !== id));
+  };
+
+  const removeWire = id => {
+    setWires(prev => prev.filter(w => w.id !== id));
+  };
+
   const toggleSwitch = id => {
-    setComponents(prev => prev.map(c => c.id === id ? {
-      ...c,
-      state: !c.state
-    } : c));
+    setComponents(prev => prev.map(c => c.id === id ? { ...c, state: !c.state } : c));
   };
-  const startWire = e => {
-    // Only start on empty canvas (components stopPropagation while dragging).
-    if (!containerRef.current) return;
-    if (e.target.closest && e.target.closest(".component-drag")) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = SNAP(e.clientX - rect.left);
-    const y = SNAP(e.clientY - rect.top);
+
+  const startWireAtPoint = (x, y) => {
     setDrawingWire({
-      start: {
-        x,
-        y
-      },
-      current: {
-        x,
-        y
-      }
+      start: { x, y },
+      current: { x, y },
+      snappedTerm: true
     });
   };
-  const handleMouseMove = e => {
+
+  const startWire = e => {
+    if (!containerRef.current) return;
+    if (e.target.closest && e.target.closest(".component-body")) return;
+    if (e.target.closest && e.target.closest(".wire-hit")) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    const snapped = snapPoint(rawX, rawY);
+    setDrawingWire({
+      start: { x: snapped.x, y: snapped.y },
+      current: { x: snapped.x, y: snapped.y },
+      snappedTerm: snapped.snappedTerm
+    });
+  };
+
+  const handlePointerMove = e => {
     if (drawingWire && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
-      setDrawingWire({
-        ...drawingWire,
-        current: {
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top
-        }
-      });
+      const rawX = e.clientX - rect.left;
+      const rawY = e.clientY - rect.top;
+      const snapped = snapPoint(rawX, rawY);
+      setDrawingWire(prev => prev ? {
+        ...prev,
+        current: { x: snapped.x, y: snapped.y },
+        snappedTerm: snapped.snappedTerm
+      } : null);
     }
   };
-  const handleMouseUp = e => {
+
+  const handlePointerUp = e => {
     if (drawingWire && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
-      const endX = SNAP(e.clientX - rect.left);
-      const endY = SNAP(e.clientY - rect.top);
-      if (Math.abs(endX - drawingWire.start.x) > 10 || Math.abs(endY - drawingWire.start.y) > 10) {
+      const rawX = e.clientX - rect.left;
+      const rawY = e.clientY - rect.top;
+      const snapped = snapPoint(rawX, rawY);
+      if (Math.hypot(snapped.x - drawingWire.start.x, snapped.y - drawingWire.start.y) >= 16) {
         setWires(prev => [...prev, {
-          id: Date.now(),
+          id: Date.now() + Math.random(),
           p1: drawingWire.start,
-          p2: {
-            x: endX,
-            y: endY
-          }
+          p2: { x: snapped.x, y: snapped.y }
         }]);
       }
       setDrawingWire(null);
     }
   };
+
   const clear = () => {
     setComponents([]);
     setWires([]);
     setDrawingWire(null);
   };
+
+  const statusBadgeClass = sim.status === "short"
+    ? "bg-red-600/90 border-red-300 text-white animate-pulse shadow-[0_0_24px_rgba(239,68,68,0.65)]"
+    : sim.status === "closed"
+      ? "bg-emerald-600/90 border-emerald-300 text-white shadow-[0_0_20px_rgba(16,185,129,0.5)]"
+      : "bg-slate-700/90 border-slate-500 text-slate-200";
+
+  const statusBadgeText = sim.status === "short"
+    ? getText("statusShort", lang)
+    : sim.status === "closed"
+      ? `${getText("statusClosed", lang)} (${getText("litCount", lang)}: ${sim.litBulbIds.size})`
+      : getText("statusOpen", lang);
+
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-6xl flex justify-between items-center mb-6"
+    className: "w-full max-w-6xl flex justify-between items-center mb-4 flex-wrap gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 flex-wrap"
   }, /*#__PURE__*/React.createElement("h1", {
     className: "text-3xl font-black text-yellow-400"
-  }, getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 flex-wrap justify-end"
+  }, "⚡ ", getText("title", lang)), /*#__PURE__*/React.createElement("span", {
+    className: `px-4 py-1.5 rounded-full text-sm font-black border-2 transition-all ${statusBadgeClass}`
+  }, statusBadgeText)), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2 flex-wrap justify-end items-center"
   }, /*#__PURE__*/React.createElement("button", {
+    onClick: loadStandardDemo,
+    className: "bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg font-bold transition-all text-sm shadow-lg"
+  }, "🔌 ", getText("loadDemo", lang)), /*#__PURE__*/React.createElement("button", {
     onClick: clear,
     className: "bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg font-bold transition-all text-sm"
   }, getText("clear", lang)), ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
-    className: `px-3 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-slate-700 text-white" : "text-slate-500 hover:text-white"}`
-  }, l)))), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-4 mb-4 glass-panel p-4 rounded-xl flex-wrap justify-center"
+    className: `px-2.5 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-slate-700 text-white" : "text-slate-500 hover:text-white"}`
+  }, l)))), sim.isShortCircuit && /*#__PURE__*/React.createElement("div", {
+    className: "w-full max-w-5xl mb-4 px-5 py-3.5 rounded-2xl bg-red-950/90 border-2 border-red-400 text-red-100 font-bold text-sm md:text-base shadow-[0_0_25px_rgba(239,68,68,0.45)] flex items-center gap-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-2xl animate-bounce"
+  }, "🔥"), /*#__PURE__*/React.createElement("span", null, getText("shortWarningDetail", lang))), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-4 mb-4 glass-panel p-4 rounded-xl flex-wrap justify-center items-center w-full max-w-5xl"
   }, [{
     type: "battery",
     icon: "🔋",
@@ -339,133 +751,293 @@ function App() {
     label: "bulb"
   }, {
     type: "switch",
-    icon: "🔌",
+    icon: "🎚️",
     label: "switch"
   }].map(tool => /*#__PURE__*/React.createElement("button", {
     key: tool.type,
     onClick: () => addComponent(tool.type),
-    className: "flex flex-col items-center gap-2 px-6 py-2 bg-slate-800 rounded-lg hover:bg-slate-700 active:scale-95 transition-all border border-slate-600"
+    className: "flex flex-col items-center gap-1 px-5 py-2 bg-slate-800 rounded-lg hover:bg-slate-700 active:scale-95 transition-all border border-slate-600"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-2xl"
   }, tool.icon), /*#__PURE__*/React.createElement("span", {
-    className: "font-bold text-sm text-slate-300"
-  }, getText(tool.label, lang)))), /*#__PURE__*/React.createElement("div", {
-    className: "border-l border-slate-600 pl-4 flex items-center text-sm text-slate-400 font-bold"
+    className: "font-bold text-sm text-slate-200"
+  }, "+ ", getText(tool.label, lang)))), /*#__PURE__*/React.createElement("div", {
+    className: "border-l border-slate-600 pl-4 flex items-center text-sm text-sky-300 font-bold max-w-md"
   }, getText("instruction", lang))), /*#__PURE__*/React.createElement("div", {
     ref: containerRef,
-    className: "relative w-full max-w-5xl aspect-video bg-[#1e293b] rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700 cursor-crosshair touch-none",
-    onMouseDown: startWire,
-    onMouseMove: handleMouseMove,
-    onMouseUp: handleMouseUp,
-    onMouseLeave: () => setDrawingWire(null)
+    className: `relative w-full max-w-5xl min-h-[440px] aspect-video bg-[#1e293b] rounded-3xl overflow-hidden shadow-2xl border-4 cursor-crosshair touch-none select-none transition-colors ${sim.isShortCircuit ? "border-red-500" : sim.status === "closed" ? "border-emerald-500/70" : "border-slate-700"}`,
+    onPointerDown: startWire,
+    onPointerMove: handlePointerMove,
+    onPointerUp: handlePointerUp,
+    onPointerLeave: () => setDrawingWire(null)
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 pointer-events-none opacity-20",
+    className: "absolute inset-0 pointer-events-none opacity-25",
     style: {
-      backgroundImage: `radial-gradient(#94a3b8 1px, transparent 1px)`,
+      backgroundImage: `radial-gradient(#94a3b8 1.5px, transparent 1.5px)`,
       backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`
     }
   }), /*#__PURE__*/React.createElement("svg", {
-    className: "absolute inset-0 w-full h-full pointer-events-none"
-  }, wires.map(w => /*#__PURE__*/React.createElement("line", {
-    key: w.id,
-    x1: w.p1.x,
-    y1: w.p1.y,
-    x2: w.p2.x,
-    y2: w.p2.y,
-    stroke: "#facc15",
-    strokeWidth: "4",
-    strokeLinecap: "round",
-    className: "opacity-80"
-  })), drawingWire && /*#__PURE__*/React.createElement("line", {
+    className: "absolute inset-0 w-full h-full z-0"
+  }, wires.map(w => {
+    const isShort = sim.shortWireIds.has(w.id);
+    const isActive = sim.activeWireIds.has(w.id);
+    return /*#__PURE__*/React.createElement("g", {
+      key: w.id,
+      className: "wire-hit cursor-pointer group",
+      onPointerDown: e => {
+        e.stopPropagation();
+        removeWire(w.id);
+      }
+    }, /*#__PURE__*/React.createElement("line", {
+      x1: w.p1.x,
+      y1: w.p1.y,
+      x2: w.p2.x,
+      y2: w.p2.y,
+      stroke: "transparent",
+      strokeWidth: "18"
+    }), /*#__PURE__*/React.createElement("line", {
+      x1: w.p1.x,
+      y1: w.p1.y,
+      x2: w.p2.x,
+      y2: w.p2.y,
+      stroke: isShort ? "#ef4444" : isActive ? "#facc15" : "#94a3b8",
+      strokeWidth: isShort ? "6" : isActive ? "5" : "4",
+      strokeLinecap: "round",
+      className: isShort ? "wire-short" : "group-hover:stroke-rose-400 transition-colors"
+    }), isActive && !isShort && /*#__PURE__*/React.createElement("line", {
+      x1: w.p1.x,
+      y1: w.p1.y,
+      x2: w.p2.x,
+      y2: w.p2.y,
+      stroke: "#fef08a",
+      strokeWidth: "2.5",
+      strokeLinecap: "round",
+      strokeDasharray: "6 18",
+      className: "wire-flow pointer-events-none"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: w.p1.x,
+      cy: w.p1.y,
+      r: "4",
+      fill: isShort ? "#fca5a5" : isActive ? "#fde047" : "#cbd5e1",
+      className: "pointer-events-none"
+    }), /*#__PURE__*/React.createElement("circle", {
+      cx: w.p2.x,
+      cy: w.p2.y,
+      r: "4",
+      fill: isShort ? "#fca5a5" : isActive ? "#fde047" : "#cbd5e1",
+      className: "pointer-events-none"
+    }));
+  }), drawingWire && /*#__PURE__*/React.createElement("g", {
+    className: "pointer-events-none"
+  }, /*#__PURE__*/React.createElement("line", {
     x1: drawingWire.start.x,
     y1: drawingWire.start.y,
     x2: drawingWire.current.x,
     y2: drawingWire.current.y,
-    stroke: "#facc15",
+    stroke: "#38bdf8",
     strokeWidth: "4",
     strokeLinecap: "round",
-    strokeDasharray: "10,10",
-    opacity: "0.5"
-  })), components.map(c => /*#__PURE__*/React.createElement(Component, {
+    strokeDasharray: "8,8"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: drawingWire.current.x,
+    cy: drawingWire.current.y,
+    r: drawingWire.snappedTerm ? "11" : "6",
+    fill: "none",
+    stroke: drawingWire.snappedTerm ? "#4ade80" : "#38bdf8",
+    strokeWidth: "3"
+  }))), components.map(c => /*#__PURE__*/React.createElement(CircuitComponent, {
     key: c.id,
     data: c,
+    lang: lang,
     onMove: updateCompPos,
+    onRemove: () => removeComponent(c.id),
     onToggle: () => toggleSwitch(c.id),
-    powered: isPowered
+    onTerminalDown: startWireAtPoint,
+    powered: sim.litBulbIds.has(c.id),
+    brightness: sim.bulbBrightness[c.id] || 0,
+    isShort: sim.isShortCircuit
   }))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 text-slate-500 text-sm"
-  }, "Pro Tip: Drag on empty canvas to draw wires. Snap ends near components. Click switch to open/close."));
+    className: "mt-4 text-slate-300 text-sm text-center max-w-4xl bg-slate-800/60 px-5 py-2.5 rounded-xl border border-slate-700"
+  }, "💡 ", getText("proTip", lang)));
 }
-function Component({
+
+function CircuitComponent({
   data,
+  lang,
   onMove,
+  onRemove,
   onToggle,
-  powered
+  onTerminalDown,
+  powered,
+  brightness,
+  isShort
 }) {
   const [dragging, setDragging] = useState(false);
+  const dragStartRef = useRef(null);
+  const movedRef = useRef(false);
   const ref = useRef(null);
-  const handleMouseDown = e => {
+
+  const handleBodyDown = e => {
     e.stopPropagation();
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    movedRef.current = false;
     setDragging(true);
   };
+
   useEffect(() => {
     const handleGlobalMove = e => {
-      if (dragging && ref.current) {
-        // Use offset parent relative coords
-        // The parent is the container.
-        // We need parent rect.
-        // But ref.current.parentElement might not be ready or reliable via refs in effect?
-        // Actually we can just querySelector closest container or use ref.current.parentElement
-        if (ref.current.parentElement) {
-          const parent = ref.current.parentElement.getBoundingClientRect();
-          onMove(data.id, e.clientX - parent.left, e.clientY - parent.top);
+      if (dragging && ref.current && ref.current.parentElement) {
+        if (dragStartRef.current && Math.hypot(e.clientX - dragStartRef.current.x, e.clientY - dragStartRef.current.y) > 4) {
+          movedRef.current = true;
         }
+        const parent = ref.current.parentElement.getBoundingClientRect();
+        onMove(data.id, e.clientX - parent.left, e.clientY - parent.top);
       }
     };
     const handleGlobalUp = () => setDragging(false);
     if (dragging) {
-      window.addEventListener("mousemove", handleGlobalMove);
-      window.addEventListener("mouseup", handleGlobalUp);
+      window.addEventListener("pointermove", handleGlobalMove);
+      window.addEventListener("pointerup", handleGlobalUp);
     }
     return () => {
-      window.removeEventListener("mousemove", handleGlobalMove);
-      window.removeEventListener("mouseup", handleGlobalUp);
+      window.removeEventListener("pointermove", handleGlobalMove);
+      window.removeEventListener("pointerup", handleGlobalUp);
     };
   }, [dragging, data.id, onMove]);
+
+  const termA = { x: data.x - TERM_OFFSET, y: data.y };
+  const termB = { x: data.x + TERM_OFFSET, y: data.y };
+
+  const renderTerminal = (pos, side, label, colorCls) => /*#__PURE__*/React.createElement("div", {
+    title: label,
+    onPointerDown: e => {
+      e.stopPropagation();
+      onTerminalDown(pos.x, pos.y);
+    },
+    className: `absolute top-1/2 -translate-y-1/2 ${side === "left" ? "-left-3" : "-right-3"} w-6 h-6 rounded-full border-2 shadow-md cursor-crosshair hover:scale-125 transition-transform flex items-center justify-center text-[11px] font-black z-30 ${colorCls}`
+  }, label);
+
   return /*#__PURE__*/React.createElement("div", {
     ref: ref,
-    onMouseDown: handleMouseDown,
-    className: "absolute w-20 h-20 -ml-10 -mt-10 flex items-center justify-center component-drag group z-10",
     style: {
-      left: data.x,
-      top: data.y
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 border-2 border-transparent group-hover:border-blue-400/50 rounded-lg pointer-events-none"
-  }), data.type === "battery" && /*#__PURE__*/React.createElement("div", {
-    className: "w-16 h-8 bg-slate-600 border-2 border-slate-400 rounded flex items-center justify-center relative"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-xs font-bold text-yellow-400"
-  }, "⚡"), /*#__PURE__*/React.createElement("div", {
-    className: "absolute -left-2 w-2 h-4 bg-gray-400 rounded-l"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute -right-2 w-2 h-4 bg-gray-400 rounded-r"
-  })), data.type === "bulb" && /*#__PURE__*/React.createElement("div", {
-    className: "relative flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: `w-10 h-10 rounded-full border-2 border-slate-500 transition-all duration-300 ${powered ? "bg-yellow-400 shadow-[0_0_30px_#facc15]" : "bg-slate-700"}`
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "w-6 h-4 bg-gray-500 rounded-b"
-  })), data.type === "switch" && /*#__PURE__*/React.createElement("div", {
+      left: data.x - TERM_OFFSET,
+      top: data.y - 36,
+      width: TERM_OFFSET * 2,
+      height: 72
+    },
+    className: "absolute z-10 group"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onPointerDown: e => e.stopPropagation(),
     onClick: e => {
       e.stopPropagation();
-      onToggle();
+      onRemove();
     },
-    className: "cursor-pointer w-16 h-8 bg-black/50 rounded flex items-center justify-center border border-slate-500"
+    className: "opacity-0 group-hover:opacity-100 absolute -top-2.5 right-0 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center justify-center z-40 transition-opacity shadow",
+    title: "Remove"
+  }, "×"), /*#__PURE__*/React.createElement("div", {
+    onPointerDown: handleBodyDown,
+    className: "component-body component-drag w-full h-full flex items-center justify-center relative"
+  }, data.type === "battery" && /*#__PURE__*/React.createElement("div", {
+    className: `w-[74px] h-10 rounded-lg border-2 flex items-center justify-between px-2 relative shadow-lg ${isShort ? "bg-red-900 border-red-400 animate-pulse" : "bg-slate-800 border-slate-400"}`
   }, /*#__PURE__*/React.createElement("div", {
-    className: `w-8 h-4 rounded transition-all ${data.state ? "bg-green-500 ml-6" : "bg-red-500 mr-6"}`
-  })));
+    className: "h-full w-4 bg-red-600/90 rounded-l -ml-2 flex items-center justify-center text-white font-black text-xs"
+  }, "+"), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col items-center leading-none"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-[11px] font-black text-yellow-400"
+  }, "1.5V"), /*#__PURE__*/React.createElement("span", {
+    className: "text-[9px] text-slate-300 font-bold"
+  }, isShort ? "🔥HOT" : "⚡")), /*#__PURE__*/React.createElement("div", {
+    className: "h-full w-4 bg-slate-950 rounded-r -mr-2 flex items-center justify-center text-slate-200 font-black text-xs"
+  }, "−")), data.type === "bulb" && /*#__PURE__*/React.createElement("div", {
+    className: "relative flex flex-col items-center justify-center w-full h-full"
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: "80",
+    height: "68",
+    viewBox: "0 0 80 68",
+    className: "overflow-visible pointer-events-none"
+  }, /*#__PURE__*/React.createElement("line", {
+    x1: "0",
+    y1: "36",
+    x2: "30",
+    y2: "36",
+    stroke: "#cbd5e1",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "50",
+    y1: "36",
+    x2: "80",
+    y2: "36",
+    stroke: "#cbd5e1",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "40",
+    cy: "26",
+    r: "20",
+    fill: powered ? `rgba(250, 204, 21, ${Math.min(0.95, 0.45 + brightness * 0.5)})` : "rgba(51, 65, 85, 0.85)",
+    stroke: powered ? "#fef08a" : "#94a3b8",
+    strokeWidth: "2.5",
+    style: powered ? { filter: `drop-shadow(0 0 ${Math.round(14 + brightness * 18)}px #facc15)` } : undefined
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M 30 36 L 34 24 L 38 29 L 42 22 L 46 29 L 50 36",
+    fill: "none",
+    stroke: powered ? "#ffffff" : "#94a3b8",
+    strokeWidth: powered ? "2.5" : "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "31",
+    y: "43",
+    width: "18",
+    height: "10",
+    rx: "3",
+    fill: "#64748b",
+    stroke: "#cbd5e1",
+    strokeWidth: "1.5"
+  }))), data.type === "switch" && /*#__PURE__*/React.createElement("div", {
+    onClick: e => {
+      e.stopPropagation();
+      if (!movedRef.current) onToggle();
+    },
+    className: "cursor-pointer w-full h-full flex flex-col items-center justify-center relative"
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: "80",
+    height: "56",
+    viewBox: "0 0 80 56",
+    className: "overflow-visible"
+  }, /*#__PURE__*/React.createElement("rect", {
+    x: "6",
+    y: "26",
+    width: "68",
+    height: "14",
+    rx: "6",
+    fill: "#0f172a",
+    stroke: data.state ? "#22c55e" : "#ef4444",
+    strokeWidth: "2"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: "10",
+    y1: "33",
+    x2: data.state ? "70" : "60",
+    y2: data.state ? "33" : "8",
+    stroke: data.state ? "#4ade80" : "#f87171",
+    strokeWidth: "5",
+    strokeLinecap: "round"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "10",
+    cy: "33",
+    r: "4.5",
+    fill: "#fbbf24"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "70",
+    cy: "33",
+    r: "4.5",
+    fill: "#fbbf24"
+  })), /*#__PURE__*/React.createElement("span", {
+    className: `text-[10px] font-black px-2 py-0.5 rounded-full -mt-1 ${data.state ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"}`
+  }, data.state ? getText("on", lang) : getText("off", lang)))), renderTerminal(termA, "left", data.type === "battery" ? "+" : "●", data.type === "battery" ? "bg-red-500 border-red-200 text-white" : "bg-amber-400 border-amber-100 text-slate-900"), renderTerminal(termB, "right", data.type === "battery" ? "−" : "●", data.type === "battery" ? "bg-slate-900 border-slate-300 text-white" : "bg-amber-400 border-amber-100 text-slate-900"));
 }
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(/*#__PURE__*/React.createElement(App, null));
 </script>

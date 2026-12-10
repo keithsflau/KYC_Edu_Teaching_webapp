@@ -236,8 +236,8 @@ const t = {
     it: "Clicca sulle frecce per cambiare le perline!"
   },
   tipText: {
-    en: "5-digit numbers have ten-thousands, thousands, hundreds, tens, and units.",
-    zh: "五位數是由「萬、千、百、十、個」五個數位組成的。",
+    en: "5-digit numbers have ten-thousands, thousands, hundreds, tens, and units. In Chinese, consecutive middle zeros are read as one '零', and trailing zeros are omitted.",
+    zh: "五位數由「萬、千、百、十、個」五個數位組成。讀數時，中間有一個或連續多個 0 只讀一個「零」，末尾的 0 不讀。",
     ja: "5桁の数字は一万、千、百、十、一の位で構成されています。",
     ko: "5자리 숫자는 만, 천, 백, 십, 일의 자리로 구성됩니다.",
     es: "Los números de 5 dígitos tienen decenas de millar, millares, centenas, decenas y unidades.",
@@ -246,8 +246,48 @@ const t = {
     fr: "Les nombres à 5 chiffres ont des dizaines de milliers, milliers, centaines, dizaines et unités.",
     ar: "الأرقام المكونة من 5 أرقام تحتوي على عشرات الآلاف، والآلاف، والمئات، والعشرات، والآحاد.",
     it: "I numeri a 5 cifre hanno decine di migliaia, migliaia, centinaia, decine e unità."
+  },
+  readAs: {
+    en: "Read as (Chinese)",
+    zh: "中文讀作",
+    ja: "中国語の読み方",
+    ko: "중국어 읽기",
+    es: "Lectura china",
+    de: "Chinesische Lesart",
+    fi: "Kiinalainen lukutapa",
+    fr: "Lecture chinoise",
+    ar: "القراءة الصينية",
+    it: "Lettura cinese"
   }
 };
+function numberToChinese(num) {
+  if (!Number.isInteger(num) || num < 0) return "";
+  if (num === 0) return "零";
+  const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+  const units = ["萬", "千", "百", "十", ""];
+  const str = String(num).padStart(5, "0");
+  let result = "";
+  let hasStarted = false;
+  let pendingZero = false;
+  for (let i = 0; i < 5; i++) {
+    const d = parseInt(str[i], 10);
+    if (d === 0) {
+      if (hasStarted) pendingZero = true;
+    } else {
+      if (pendingZero) {
+        result += "零";
+        pendingZero = false;
+      }
+      if (i === 3 && d === 1 && !hasStarted) {
+        result += "十";
+      } else {
+        result += digits[d] + units[i];
+      }
+      hasStarted = true;
+    }
+  }
+  return result;
+}
 const Trophy = ({
   size = 24,
   className = ""
@@ -436,25 +476,38 @@ function App() {
   const [userAnswer, setUserAnswer] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [score, setScore] = useState(0);
+  const [scoredThisQ, setScoredThisQ] = useState(false);
   const MAX_BEADS = 9;
   const currentNumber = beads.reduce((acc, count, index) => {
     return acc + count * PLACES[index].value;
   }, 0);
+  const generateFiveDigitBeads = () => {
+    const arr = [Math.floor(Math.random() * 9) + 1, Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10)];
+    if (Math.random() < 0.4) {
+      const zeroPattern = Math.floor(Math.random() * 3);
+      if (zeroPattern === 0) arr[1] = 0;
+      else if (zeroPattern === 1) { arr[1] = 0; arr[2] = 0; }
+      else arr[2] = 0;
+    }
+    return arr;
+  };
   const generateTarget = () => {
-    let newBeads = [Math.floor(Math.random() * 9) + 1, Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10)];
+    let newBeads = generateFiveDigitBeads();
     let val = newBeads.reduce((acc, c, i) => acc + c * PLACES[i].value, 0);
     setTargetNumber(val);
     setBeads([0, 0, 0, 0, 0]);
     setFeedback(null);
+    setScoredThisQ(false);
     setUserAnswer("");
     return val;
   };
   const generateReadTarget = () => {
-    let newBeads = [Math.floor(Math.random() * 9) + 1, Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10)];
+    let newBeads = generateFiveDigitBeads();
     setBeads(newBeads);
     let val = newBeads.reduce((acc, c, i) => acc + c * PLACES[i].value, 0);
     setTargetNumber(val);
     setFeedback(null);
+    setScoredThisQ(false);
     setUserAnswer("");
   };
   const addBead = index => {
@@ -478,15 +531,23 @@ function App() {
       const val = currentBeads.reduce((acc, c, i) => acc + c * PLACES[i].value, 0);
       if (val === targetNumber) {
         setFeedback("correct");
+        if (!scoredThisQ) {
+          setScore(s => s + 10);
+          setScoredThisQ(true);
+        }
       } else {
         setFeedback(null);
       }
     }
   };
   const submitReadAnswer = () => {
+    if (feedback === "correct") return;
     if (parseInt(userAnswer, 10) === targetNumber) {
       setFeedback("correct");
-      setScore(s => s + 10);
+      if (!scoredThisQ) {
+        setScore(s => s + 10);
+        setScoredThisQ(true);
+      }
     } else {
       setFeedback("incorrect");
     }
@@ -538,12 +599,14 @@ function App() {
   }, mode === "explore" && /*#__PURE__*/React.createElement("div", {
     className: "inline-block bg-white/80 px-6 py-2 rounded-full backdrop-blur text-slate-600 font-bold border border-white"
   }, t.exploreHint[lang] || t.exploreHint["en"]), mode === "challenge_build" && /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center gap-2"
+    className: "flex flex-col items-center gap-1"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-slate-500 font-bold"
   }, t.buildInstruction[lang] || t.buildInstruction["en"]), /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-purple-600 tracking-widest"
-  }, targetNumber.toLocaleString())), mode === "challenge_read" && /*#__PURE__*/React.createElement("div", {
+  }, targetNumber.toLocaleString()), lang === "zh" && /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-bold text-purple-800 bg-purple-50 px-4 py-1 rounded-full"
+  }, numberToChinese(targetNumber))), mode === "challenge_read" && /*#__PURE__*/React.createElement("div", {
     className: "text-slate-500 font-bold"
   }, t.readInstruction[lang] || t.readInstruction["en"])), /*#__PURE__*/React.createElement("div", {
     className: "flex justify-center items-end gap-2 md:gap-6 mt-16 w-full max-w-2xl"
@@ -604,8 +667,12 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-slate-500 font-bold mb-2"
   }, t.currentValue[lang] || t.currentValue["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "text-5xl font-black text-slate-800 tracking-tighter mb-2"
-  }, currentNumber.toLocaleString())), (mode === "challenge_build" || mode === "challenge_read") && /*#__PURE__*/React.createElement("div", {
+    className: "text-5xl font-black text-slate-800 tracking-tighter mb-3"
+  }, currentNumber.toLocaleString()), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-slate-400 mb-1"
+  }, t.readAs[lang] || t.readAs["en"]), /*#__PURE__*/React.createElement("div", {
+    className: "text-xl font-black text-emerald-700 bg-emerald-50 py-2 px-3 rounded-xl"
+  }, numberToChinese(currentNumber))), (mode === "challenge_build" || mode === "challenge_read") && /*#__PURE__*/React.createElement("div", {
     className: "glossy-panel rounded-3xl p-6 flex flex-col gap-4"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-center mb-2"

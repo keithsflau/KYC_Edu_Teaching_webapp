@@ -53,7 +53,19 @@
     }
     var guard = 1;
     while (set.length < 4) {
-      var fallback = typeof correctVal === "number" ? f(correctVal + guard) : cStr + " (" + guard + ")";
+      var fallback;
+      if (typeof correctVal === "number") {
+        fallback = f(correctVal + guard);
+      } else {
+        var numMatch = cStr.match(/^([^\d-]*)(-?\d+(?:\.\d+)?)(.*)$/);
+        if (numMatch) {
+          var baseNum = parseFloat(numMatch[2]);
+          var bumped = Number.isInteger(baseNum) ? baseNum + guard : Number((baseNum + guard).toFixed(2));
+          fallback = numMatch[1] + bumped + numMatch[3];
+        } else {
+          fallback = cStr + " · #" + guard;
+        }
+      }
       if (set.indexOf(fallback) === -1) set.push(fallback);
       guard++;
     }
@@ -152,10 +164,10 @@
           expEn: "Rows = " + rows + ", Columns = " + cols + ", so total seats = " + rows + " × " + cols + " = " + ans2 + "."
         };
       }
-      var n = ri(12, 20 + g * 3), a = ri(3, 6), b = ri(3, 6);
-      // A is a-th from left, B is b-th from right, no overlap since a+b < n -> between = n - a - b
+      var n = ri(14, 22 + g * 3), a = ri(3, 6), b = ri(3, 6);
+      // A is a-th from left, B is b-th from right, no overlap since a+b <= 12 < 14 -> between = n - a - b >= 2
       var between = n - a - b;
-      var m3 = makeMCQ(between, [between + 1, between + 2, Math.max(1, between - 1)]);
+      var m3 = makeMCQ(between, [between + 1, between + 2, between - 1]);
       return {
         qZh: "共有 " + n + " 人排隊。甲從左數排第 " + a + "，乙從右數排第 " + b + "（甲在乙的左邊）。甲和乙「之間」隔了多少人？",
         qEn: n + " people stand in a row. A is " + a + "th from the left and B is " + b + "th from the right (A is left of B). How many people stand strictly BETWEEN A and B?",
@@ -169,8 +181,9 @@
 
     if (domain === "number_bonds_magic") {
       if (tier === 1) {
-        var total = ri(12, 18);
-        var a = ri(2, 5), b = ri(2, 5), c = ri(2, 5);
+        var total = ri(13, 18);
+        var verts = shuffle([2, 3, 4, 5, 6]).slice(0, 3);
+        var a = verts[0], b = verts[1], c = verts[2];
         var sideSum = total;
         // Magic triangle: vertices a,b,c; side sum = S -> midpoints = S-a-b, S-b-c, S-a-c; sum of all 6 = 3S - (a+b+c)
         var all6 = 3 * sideSum - (a + b + c);
@@ -266,8 +279,7 @@
     if (domain === "odd_even_parity") {
       if (tier === 1) {
         var k = ri(5, 11) * 2 + 1; // odd count of odd numbers -> odd sum
-        var ans = "單數 (Odd)";
-        var m = { opts: ["單數 (Odd)", "雙數 (Even)", "一定是 3 的倍數", "無法確定"], ansIdx: 0 };
+        var m = makeMCQ("單數 (Odd)", ["雙數 (Even)", "一定是 3 的倍數", "無法確定"]);
         return {
           qZh: "把 " + k + " 個任意的「單數」相加，所得的總和必定是單數還是雙數？",
           qEn: "If you add ANY " + k + " odd integers together, is the resulting sum always Odd or Even?",
@@ -297,7 +309,7 @@
       }
       // Tier 3: Light switch toggle parity
       var flips = ri(4, 9) * 2 + 1;
-      var m3 = { opts: ["熄滅 (Off)", "亮著 (On)", "閃爍", "取決於拉的速度"], ansIdx: 0 };
+      var m3 = makeMCQ("熄滅 (Off)", ["亮著 (On)", "閃爍", "取決於拉的速度"]);
       return {
         qZh: "課室的電燈原本是「亮著」的。一位頑皮同學連續拉了開關 " + flips + " 次，最後電燈是亮著還是熄滅？",
         qEn: "A classroom light starts ON. Someone pulls the toggle switch " + flips + " times in a row. Is the light finally ON or OFF?",
@@ -340,16 +352,15 @@
           expEn: "Each pair sums to " + (N + 1) + " across " + (N / 2) + " pairs → " + (N + 1) + " × " + (N / 2) + " = " + ans2 + "."
         };
       }
-      // Tier 3: Reverse-digit / Age difference invariance
-      var ageDiff = ri(24, 32), mult = pick([3, 4, 5]);
-      // Father is mult times son's age when son is ageDiff / (mult-1)
+      // Tier 3: Age difference invariance
+      var mult = pick([3, 4, 5]);
       var sonAge = ri(5, 11);
       var dadAge = sonAge * mult;
       var realDiff = dadAge - sonAge;
-      var nowSon = ri(1, sonAge - 1);
+      var nowSon = ri(1, sonAge - 2);
       var nowDad = nowSon + realDiff;
       var yrs = sonAge - nowSon;
-      var m3 = makeMCQ(yrs, [yrs + 2, Math.max(1, yrs - 1), sonAge]);
+      var m3 = makeMCQ(yrs, [yrs + 2, yrs - 1, sonAge, yrs + 3]);
       return {
         qZh: "年齡差不變問題：今年爸爸 " + nowDad + " 歲，兒子 " + nowSon + " 歲。請問幾年後，爸爸的年齡剛好是兒子的 " + mult + " 倍？",
         qEn: "Age Invariance: Dad is " + nowDad + " and his son is " + nowSon + " now. In how many years will Dad be exactly " + mult + " times as old as his son?",
@@ -451,10 +462,9 @@
       var puzzles24 = [
         { cards: "3, 3, 8, 8", ans: "8 ÷ (3 − 8 ÷ 3)", w: ["8 × 3 − 8 + 3", "(8 + 8) × 3 ÷ 3", "8 × (3 + 3) ÷ 8"], expZh: "經典奧數 24 點：3 − 8/3 = 1/3，8 ÷ (1/3) = 24！", expEn: "Classic 24-point: 3 − 8/3 = 1/3, then 8 ÷ (1/3) = 24!" },
         { cards: "1, 5, 5, 5", ans: "5 × (5 − 1 ÷ 5)", w: ["5 × 5 − 5 + 1", "(5 + 5) × 5 ÷ 1", "5 × (5 − 1) + 5"], expZh: "利用分數：5 − 1/5 = 24/5，再乘 5 剛好得 24！", expEn: "Use fractions: 5 − 1/5 = 24/5, times 5 equals 24!" },
-        { cards: "2, 3, 5, 7", ans: "2 × (7 + 5) × (3 − 2)? No → 3 × 5 + 7 + 2", w: ["7 × 3 + 5 − 2", "5 × 7 − 3 × 2", "2 × 7 + 5 + 3"], expZh: "直接組合：3 × 5 + 7 + 2 = 15 + 9 = 24！（注意 7×3+5−2 也等於 24，檢查每個算式！）", expEn: "3 × 5 + 7 + 2 = 24!" }
+        { cards: "1, 3, 4, 6", ans: "6 ÷ (1 − 3 ÷ 4)", w: ["6 × 4 − 3 + 1", "(6 + 4) × 3 − 1", "4 × (6 − 3) + 1"], expZh: "利用分數：1 − 3/4 = 1/4，6 ÷ (1/4) = 24！", expEn: "Use fractions: 1 − 3/4 = 1/4, then 6 ÷ (1/4) = 24!" }
       ];
-      // Ensure unique valid expression
-      var p24 = pick(puzzles24.slice(0, 2));
+      var p24 = pick(puzzles24);
       var m3 = makeMCQ(p24.ans, p24.w);
       return {
         qZh: "🏆 奧數 24 點挑戰：用數字 [" + p24.cards + "] 各一次（可用分數與括號），哪條算式剛好等於 24？",
@@ -472,7 +482,7 @@
         var a = pick([12, 15, 18, 20]), b = pick([18, 24, 30, 28]);
         if (a === b) b += 6;
         var L = lcm(a, b);
-        var m = makeMCQ(L, [a * b, gcd(a, b), L / 2]);
+        var m = makeMCQ(L, [a * b, gcd(a, b), Math.round(L / 2), L * 2, a + b]);
         return {
           qZh: "兩盞燈塔分別每 " + a + " 秒和每 " + b + " 秒閃一次。如果晚上 8:00 同時閃亮，最少經過多少秒會「再次同時閃亮」？",
           qEn: "Two lighthouses flash every " + a + "s and " + b + "s. If they flash together at 8:00 PM, after how many seconds will they next flash together?",
@@ -489,7 +499,7 @@
         var sum3 = d1 + d2 + d3;
         var x = (9 - (sum3 % 9)) % 9;
         if (x === 0) x = 9;
-        var m2 = makeMCQ(x, [(x + 3) % 10, (x + 2) % 10, (x + 6) % 10]);
+        var m2 = makeMCQ(x, [((x + 1) % 9) + 1, ((x + 2) % 9) + 1, ((x + 5) % 9) + 1]);
         return {
           qZh: "整除性推理：四位數 " + d1 + "□" + d2 + d3 + " 能被 9 整除（□ 為 1 至 9 的數字）。□ 必定是多少？",
           qEn: "Divisibility Deduction: The 4-digit number " + d1 + "□" + d2 + d3 + " is divisible by 9 (□ is 1–9). What must □ be?",
@@ -525,8 +535,8 @@
         // Remainder of remainder word problem
         var total = pick([36, 48, 60, 72]);
         var rem1 = (total * 2) / 3; // read 1/3, left 2/3
-        var left = rem1 / 2; // read 1/2 of remainder
-        var m = makeMCQ(left, [total / 6, total / 2, total / 3]);
+        var left = rem1 / 2; // read 1/2 of remainder (= total/3)
+        var m = makeMCQ(left, [total / 6, total / 2, rem1]);
         return {
           qZh: "一本書共 " + total + " 頁。小敏第一天看了全書的 1/3，第二天看了「餘下」的 1/2。還剩多少頁未看？",
           qEn: "A book has " + total + " pages. Amy reads 1/3 on Day 1, then 1/2 of the REMAINING pages on Day 2. How many pages are left?",
@@ -543,7 +553,7 @@
         var mult = ri(3, 9);
         var orig = units * mult;
         var leftMoney = 5 * mult;
-        var m2 = makeMCQ(orig, [leftMoney * 2, leftMoney * 3, orig + 12]);
+        var m2 = makeMCQ("$" + orig, ["$" + (leftMoney * 2), "$" + (leftMoney * 3), "$" + (orig + 12)]);
         return {
           qZh: "逆向分數：志明用去零用錢的 1/4 買書，又用去「原有」零用錢的 1/3 買文具，最後剩下 $" + leftMoney + "。他原本有多少元？",
           qEn: "Reverse Fractions: Ben spent 1/4 of his money on books and 1/3 of his ORIGINAL money on pens, leaving $" + leftMoney + ". How much did he start with?",
@@ -572,7 +582,9 @@
     if (domain === "decimals_rounding") {
       if (tier === 1) {
         // Decimal point shift: x * 10 - x = 9x = diff
-        var orig = Number((ri(12, 68) / 10).toFixed(1));
+        var tenths = ri(12, 68);
+        if (tenths % 10 === 0) tenths += 3;
+        var orig = Number((tenths / 10).toFixed(1));
         var diff = Number((orig * 9).toFixed(1));
         var m = makeMCQ(orig, [Number((diff / 10).toFixed(1)), Number((orig * 10).toFixed(1)), Number((orig + 0.9).toFixed(1))]);
         return {
@@ -605,7 +617,7 @@
       var d = pick([1, 2, 4, 5, 7, 8]);
       var rep = "0." + d + d + d + "…";
       var ansStr = d + "/9";
-      var m3 = makeMCQ(ansStr, [d + "/10", d + "/99", "1/" + d]);
+      var m3 = makeMCQ(ansStr, [d + "/10", d + "/99", d === 1 ? "1/8" : "1/" + d]);
       return {
         qZh: "無限循環小數轉分數：0." + d + "̇（即 " + rep + "）精確等於哪個最簡分數？",
         qEn: "Repeating Decimal to Fraction: What exact fraction equals " + rep + "?",
@@ -637,12 +649,13 @@
       if (tier === 2) {
         // Reverse discount: sold at 80% for $S, find original
         var disc = pick([20, 25, 30]);
+        var zheMap = { 20: "八折", 25: "七五折", 30: "七折" };
         var orig = pick([160, 200, 240, 300, 400]);
         var sale = Math.round((orig * (100 - disc)) / 100);
         var trap = Math.round(sale * (1 + disc / 100));
-        var m2 = makeMCQ("$" + orig, ["$" + trap, "$" + (orig + 20), "$" + (sale + disc)]);
+        var m2 = makeMCQ("$" + orig, ["$" + trap, "$" + (orig + 20), "$" + (sale + disc), "$" + (orig - 20)]);
         return {
-          qZh: "逆向折扣問題：某書包減價 " + disc + "%（即 " + (100 - disc) / 10 + " 折）後售價為 $" + sale + "。請問原價是多少？",
+          qZh: "逆向折扣問題：某書包減價 " + disc + "%（即" + zheMap[disc] + "）後售價為 $" + sale + "。請問原價是多少？",
           qEn: "Reverse Discount: After a " + disc + "% discount, a backpack costs $" + sale + ". What was its ORIGINAL price?",
           opts: m2.opts, ansIdx: m2.ansIdx,
           hintZh: "切忌把 $" + sale + " 直接加 " + disc + "%！$" + sale + " 是原價的 " + (100 - disc) + "%。",
@@ -708,7 +721,7 @@
       // real area in m^2 = mapArea * (kScale/100)^2
       var realM2 = mapArea * (kScale / 100) * (kScale / 100);
       var trapLinear = mapArea * (kScale / 100);
-      var m3 = makeMCQ(realM2 + " m²", [trapLinear + " m²", (realM2 / 10) + " m²", (realM2 * 2) + " m²"]);
+      var m3 = makeMCQ(realM2 + " m²", [trapLinear + " m²", (realM2 * 2) + " m²", (realM2 * 10) + " m²", (trapLinear * 2) + " m²"]);
       return {
         qZh: "比例尺面積陷阱：地圖比例尺為 1 : " + kScale + "，一個公園在地圖上的面積是 " + mapArea + " cm²。公園的實際面積是多少 m²？",
         qEn: "Map Scale Area Trap: On a 1 : " + kScale + " map, a park has area " + mapArea + " cm². What is its REAL area in m²?",
@@ -781,7 +794,7 @@
         var chickens = ri(4, 12), rabbits = ri(3, 10);
         var heads = chickens + rabbits;
         var legs = chickens * 2 + rabbits * 4;
-        var m = makeMCQ(rabbits, [chickens, rabbits + 2, Math.max(1, rabbits - 2)]);
+        var m = makeMCQ(rabbits, [chickens, rabbits + 2, Math.max(1, rabbits - 2), rabbits + 1, rabbits + 3]);
         return {
           qZh: "經典雞兔同籠：籠內共有雞和兔 " + heads + " 隻，數一數共有 " + legs + " 條腿。籠內有多少隻「兔」？",
           qEn: "Chicken & Rabbit: A cage holds " + heads + " chickens and rabbits with " + legs + " legs total. How many RABBITS are there?",
@@ -812,8 +825,9 @@
       }
       // Tier 3: Substitution system A + B = S, A + 3B = T
       var B = ri(5, 14), A = ri(6, 18);
+      if (A === B) A += 2;
       var S = A + B, T = A + 3 * B;
-      var m3 = makeMCQ(A, [B, A + B, Math.abs(A - B)]);
+      var m3 = makeMCQ(A, [B, A + B, Math.abs(A - B), A + 2, A - 2]);
       return {
         qZh: "代數消元推理：已知 ★ + ▲ = " + S + "，且 ★ + ▲ + ▲ + ▲ = " + T + "。求 ★ 的值。",
         qEn: "Algebraic Elimination: If ★ + ▲ = " + S + " and ★ + ▲ + ▲ + ▲ = " + T + ", find ★.",
@@ -852,7 +866,10 @@
         if (deg > 180) deg = 360 - deg;
         var trap = Math.abs(30 * H - 180);
         if (trap > 180) trap = 360 - trap;
-        var m2 = makeMCQ(deg + "°", [trap + "°", (deg + 15) + "°", Math.abs(deg - 15) + "°"]);
+        var alt1 = deg + 15 <= 180 ? deg + 15 : deg - 30;
+        var alt2 = deg - 15 > 0 ? deg - 15 : deg + 30;
+        var alt3 = deg + 30 <= 180 ? deg + 30 : deg - 45;
+        var m2 = makeMCQ(deg + "°", [trap + "°", alt1 + "°", alt2 + "°", alt3 + "°"]);
         return {
           qZh: "鐘面夾角陷阱：下午 " + H + ":30 時，時針與分針之間的較小夾角是多少度？",
           qEn: "Clock Angle Trap: At " + H + ":30, what is the smaller angle between the hour hand and minute hand?",
@@ -864,7 +881,7 @@
         };
       }
       // Tier 3: How many Fridays/Mondays in a 31-day month?
-      var m3 = { opts: ["星期五、六、日 (Fri/Sat/Sun)", "只可能是星期日 (Sun only)", "星期一、二 (Mon/Tue)", "任何一天都可以"], ansIdx: 0 };
+      var m3 = makeMCQ("星期五、六、日 (Fri/Sat/Sun)", ["只可能是星期日 (Sun only)", "星期一、二 (Mon/Tue)", "任何一天都可以"]);
       return {
         qZh: "月曆推理：一個 31 天的大月裡，若果「星期日」剛好出現了 5 次，那麼這個月的 1 號可以是星期幾？",
         qEn: "Calendar Logic: If a 31-day month has FIVE Sundays, which day of the week can the 1st of the month be?",
@@ -926,7 +943,7 @@
         // L-shape / staircase perimeter shift invariance!
         var w = ri(8, 16), h = ri(6, 12), cutW = ri(2, 5), cutH = ri(2, 4);
         var per = 2 * (w + h);
-        var m = makeMCQ(per + " cm", [(per - 2 * cutW) + " cm", (per - cutW - cutH) + " cm", (per + 2 * cutH) + " cm"]);
+        var m = makeMCQ(per + " cm", [(per - 2 * cutW) + " cm", (per - 2 * (cutW + cutH)) + " cm", (per + 2 * cutH) + " cm", (per - cutW - cutH) + " cm"]);
         return {
           qZh: "平移周界妙法：一個長 " + w + " cm、闊 " + h + " cm 的長方形，從右上角剪去一個長 " + cutW + " cm、闊 " + cutH + " cm 的小長方形。餘下 L 形圖案的周界是多少？",
           qEn: "Perimeter Shift: A " + w + "×" + h + " cm rectangle has a " + cutW + "×" + cutH + " cm corner cut out. What is the perimeter of the remaining L-shape?",
@@ -942,7 +959,7 @@
         var P = pick([20, 24, 28, 32, 36]);
         var s = P / 4;
         var maxA = s * s;
-        var m2 = makeMCQ(maxA + " cm²", [((s - 1) * (s + 1)) + " cm²", (P * 2) + " cm²", (maxA - 4) + " cm²"]);
+        var m2 = makeMCQ(maxA + " cm²", [((s - 1) * (s + 1)) + " cm²", (maxA - 4) + " cm²", (maxA + s) + " cm²", ((s - 2) * (s + 2)) + " cm²"]);
         return {
           qZh: "等周最大面積：用一條長 " + P + " cm 的繩子圍成一個長方形（邊長為整數）。能圍出的「最大面積」是多少？",
           qEn: "Isoperimetric Optimality: A " + P + " cm string forms a rectangle. What is the MAXIMUM area it can enclose?",
@@ -954,7 +971,7 @@
         };
       }
       // Tier 3: Triangle median / parallel-line equal area!
-      var rectA = pick([40, 48, 60, 72, 84]);
+      var rectA = pick([48, 60, 72, 84, 96]);
       var triA = rectA / 2;
       var m3 = makeMCQ(triA + " cm²", [(rectA / 4) + " cm²", (rectA / 3) + " cm²", "取決於點 P 的位置"]);
       return {
@@ -1001,7 +1018,7 @@
         };
       }
       // Tier 3: Square inside circle vs circle inside square ratio = 1 : 2!
-      var m3 = { opts: ["2 倍 (2×)", "4 倍 (4×)", "π 倍 (π×)", "1.5 倍 (1.5×)"], ansIdx: 0 };
+      var m3 = makeMCQ("2 倍 (2×)", ["4 倍 (4×)", "π 倍 (π×)", "1.5 倍 (1.5×)"]);
       return {
         qZh: "🏆 方中圓與圓中方：一個圓的「外切正方形」面積，是這個圓的「內接正方形」面積的幾倍？",
         qEn: "🏆 Circumscribed vs Inscribed Square: The square OUTSIDE a circle has how many times the area of the square INSIDE the same circle?",
@@ -1018,7 +1035,7 @@
         // Painted n x n x n cube: 2-face painted = 12(n-2)
         var n = pick([3, 4, 5]);
         var twoFace = 12 * (n - 2);
-        var m = makeMCQ(twoFace, [8, 6 * (n - 2) * (n - 2), (n - 2) * (n - 2) * (n - 2)]);
+        var m = makeMCQ(twoFace, [8, 6 * (n - 2) * (n - 2), (n - 2) * (n - 2) * (n - 2), 12 * n]);
         return {
           qZh: "染色正方體奧數：把一個 " + n + "×" + n + "×" + n + " 大正方體的表面全部塗紅，再切成 " + (n * n * n) + " 塊小正方體。請問恰好有「2 面」塗紅的小正方體有幾塊？",
           qEn: "Painted Cube: A " + n + "×" + n + "×" + n + " cube is painted red outside and cut into unit cubes. How many unit cubes have EXACTLY 2 red faces?",
@@ -1097,7 +1114,7 @@
         };
       }
       // Tier 3: Bachet's Weighing Problem (1, 3, 9 g measure up to 13 g!)
-      var m3 = { opts: ["3 個 (1g, 3g, 9g)", "4 個 (1g, 2g, 4g, 8g)", "6 個", "13 個"], ansIdx: 0 };
+      var m3 = makeMCQ("3 個 (1g, 3g, 9g)", ["4 個 (1g, 2g, 4g, 8g)", "6 個", "13 個"]);
       return {
         qZh: "🏆 天平砝碼奧數：如果砝碼可以放在天平的「左右兩盤」，最少需要幾個砝碼就能稱出 1g 至 13g 的所有整數重量？",
         qEn: "🏆 Two-Pan Balance Olympiad: If weights may be placed on EITHER pan of a balance, what is the MINIMUM number of weights to measure every integer from 1g to 13g?",
@@ -1212,7 +1229,7 @@
     if (tier === 1) {
       var low = -ri(5, 14), high = ri(4, 15);
       var diff = high - low;
-      var m = makeMCQ(diff + "°C", [(high + low) + "°C", Math.abs(high + low) + "°C", (diff - 2) + "°C"]);
+      var m = makeMCQ(diff + "°C", [(high + low) + "°C", (diff - 2) + "°C", (diff + 2) + "°C", (Math.abs(low) + 1) + "°C"]);
       return {
         qZh: "有向數溫差：哈爾濱清晨氣溫是 " + low + "°C，中午升至 " + high + "°C。這半天溫差（最高減最低）是多少度？",
         qEn: "Signed Range: Morning temperature was " + low + "°C and noon reached " + high + "°C. What was the temperature rise?",
@@ -1241,11 +1258,10 @@
         expEn: "Grouping subtractive pairs gives " + rm.r + " = " + rm.v + "."
       };
     }
-    var a3 = ri(6, 12), b3 = ri(3, 8);
-    var ans3 = a3 - (-b3) - a3; // simple check -> let's do |x - 3| = 7 sum of solutions = 6!
     var c3 = ri(3, 9), d3 = ri(4, 10);
+    if (d3 === c3) d3 += 2;
     var sumSol = 2 * c3;
-    var m3 = makeMCQ(sumSol, [0, d3 * 2, c3 + d3]);
+    var m3 = makeMCQ(sumSol, [0, d3 * 2, c3 + d3, c3]);
     return {
       qZh: "絕對值對稱推理：在數線上，與點 " + c3 + " 距離剛好等於 " + d3 + " 的兩個數之和是多少？",
       qEn: "Absolute-Value Symmetry: On the number line, two numbers are at distance " + d3 + " from " + c3 + ". What is the SUM of those two numbers?",

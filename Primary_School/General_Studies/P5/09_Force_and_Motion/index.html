@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>General Studies - Force and Motion</title>
+    <title>小五常識 - 力與運動：斜面實驗 | Force &amp; Motion Ramp Lab</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -20,21 +20,13 @@
   <body>
     <div id="root"></div>
     <script>
-const {
-  useState,
-  useRef
-} = React;
-const {
-  motion
-} = window.Motion;
-const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
+const { useState, useEffect, useRef } = React;
+const { LanguageSelector } = window.MathI18n || { LanguageSelector: () => null };
+
 const t = {
   title: {
-    en: "Ramp Experiment",
-    zh: "斜面實驗",
+    en: "Ramp Experiment (Energy & Motion)",
+    zh: "斜面實驗（位能與動能）",
     ja: "斜面実験",
     ko: "경사면 실험",
     es: "Experimento de rampa",
@@ -45,177 +37,182 @@ const t = {
     it: "Esperimento della Rampa"
   },
   instruction: {
-    en: "Adjust ramp height and launch the car!",
-    zh: "調整斜面高度並發射汽車！",
+    en: "Adjust ramp height and launch the car! Higher ramp = more potential energy = further rolling distance.",
+    zh: "調整斜面高度並發射小車！斜面越高，位能越大，轉化成的動能越多，滑行距離越遠！",
     ja: "斜面の高さを調整して車を発車させよう！",
-    ko: "경사 높이를 조절하고 차를 출발시키세요!",
-    es: "¡Ajusta la altura de la rampa y lanza el coche!",
-    de: "Stelle die Rampenhöhe ein und starte das Auto!",
-    fi: "Säädä rampin korkeutta ja laukaise auto!",
-    fr: "Ajustez la hauteur de la rampe et lancez la voiture !",
-    ar: "اضبط ارتفاع المنحدر وأطلق السيارة!",
-    it: "Regola l'altezza della rampa e lancia l'auto!"
+    ko: "경사 높이를 조절하고 차를 출발시키세요!"
   },
-  height: {
-    en: "Ramp Height",
-    zh: "斜面高度",
-    ja: "斜面の高さ",
-    ko: "경사면 높이",
-    es: "Altura de la rampa",
-    de: "Rampenhöhe",
-    fi: "Rampin korkeus",
-    fr: "Hauteur de la rampe",
-    ar: "ارتفاع المنحدر",
-    it: "Altezza Rampa"
-  },
-  launch: {
-    en: "Launch!",
-    zh: "發射！",
-    ja: "発車！",
-    ko: "발사!",
-    es: "¡Lanzar!",
-    de: "Start!",
-    fi: "Laukaise!",
-    fr: "Lancer !",
-    ar: "إطلاق!",
-    it: "Lancia!"
-  },
-  reset: {
-    en: "Reset",
-    zh: "重置",
-    ja: "リセット",
-    ko: "초기화",
-    es: "Reiniciar",
-    de: "Zurücksetzen",
-    fi: "Nollaa",
-    fr: "Réinitialiser",
-    ar: "إعادة تعيين",
-    it: "Ripristina"
-  },
-  distance: {
-    en: "Distance:",
-    zh: "距離：",
-    ja: "距離：",
-    ko: "거리:",
-    es: "Distancia:",
-    de: "Distanz:",
-    fi: "Etäisyys:",
-    fr: "Distance :",
-    ar: "المسافة:",
-    it: "Distanza:"
-  }
+  height: { en: "Ramp Height", zh: "斜面高度", ja: "斜面の高さ", ko: "경사면 높이" },
+  launch: { en: "Launch!", zh: "發射小車！", ja: "発車！", ko: "발사!" },
+  reset: { en: "Reset", zh: "重置", ja: "リセット", ko: "초기화" },
+  distance: { en: "Distance:", zh: "滑行距離：", ja: "距離：", ko: "거리:" }
 };
+
 function App() {
   const [lang, setLang] = useState("zh");
-  const [height, setHeight] = useState(20); // 10 to 50
+  const [height, setHeight] = useState(30); // 10..60 cm
   const [launched, setLaunched] = useState(false);
-  const [distance, setDistance] = useState(0);
-  const getText = key => t[key][lang] || t[key]["en"];
-  const launch = () => {
-    setLaunched(true);
-    // Simple physics: Higher ramp = more potential energy = more kinetic energy = further distance.
-    // Distance ~ Height
-    const dist = height * 5;
-    setDistance(dist);
-  };
-  const reset = () => {
-    setLaunched(false);
-    setDistance(0);
-  };
+  const [progress, setProgress] = useState(0); // 0..1 animation progress
+  const rafRef = useRef(null);
+  const getText = key => (t[key] && (t[key][lang] || t[key].en)) || key;
 
-  // Ramp SVG Path calc
-  // Base is at (50, 250).
-  // New: High point at Left (50, top). Slopes down to Right (250, 250).
-  // Ramp Width = 200.
-  // Height factor = 3.
-  const rampHeightPx = height * 3;
-  const rampTopY = 250 - rampHeightPx;
+  const distanceCm = height * 5; // 50..300 cm
 
-  // Path: Start Bottom-Right(250,250) -> Top-Left(50, top) -> Bottom-Left(50,250) -> Close
-  const rampPath = `M250,250 L50,${rampTopY} L50,250 Z`;
+  // Unified SVG coords: viewBox="0 0 680 280"
+  // Floor at y = 230; Ramp from x=50 (top-left) to x=250 (bottom of ramp = 0 cm mark)
+  // Ruler spans x=250 (0 cm) to x=640 (300 cm) => 1.3 px per cm!
+  const floorY = 230;
+  const rampLeftX = 50;
+  const rampRightX = 250;
+  const rampHeightPx = height * 2.6; // 26..156 px
+  const rampTopY = floorY - rampHeightPx;
+  const slopeDeg = Math.atan2(rampHeightPx, rampRightX - rampLeftX) * (180 / Math.PI);
+  const stopX = rampRightX + distanceCm * 1.3;
 
-  // Car Rotation
-  // Slope is down-right. Angle is positive atan(opp/adj).
-  const angleDeg = Math.atan(rampHeightPx / 200) * (180 / Math.PI);
-  return /*#__PURE__*/React.createElement("div", {
+  useEffect(() => {
+    if (!launched) {
+      setProgress(0);
+      return;
+    }
+    const totalMs = 1900;
+    const start = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - start) / totalMs);
+      setProgress(p);
+      if (p < 1) rafRef.current = requestAnimationFrame(step);
+    };
+    rafRef.current = requestAnimationFrame(step);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+  }, [launched]);
+
+  // Compute physically smooth car position & tilt:
+  // Phase 1 (progress 0..0.4): Accelerating DOWN the ramp (quadratic ease-in)
+  // Phase 2 (progress 0.4..1.0): Decelerating ALONG the flat floor due to friction (quadratic ease-out)
+  let carX = rampLeftX + 18;
+  let carY = rampTopY + (18 / (rampRightX - rampLeftX)) * rampHeightPx;
+  let carAngle = slopeDeg;
+
+  if (launched) {
+    if (progress <= 0.4) {
+      const u = progress / 0.4;
+      const eased = u * u; // acceleration down ramp
+      carX = (rampLeftX + 18) + eased * (rampRightX - (rampLeftX + 18));
+      carY = rampTopY + ((carX - rampLeftX) / (rampRightX - rampLeftX)) * rampHeightPx;
+      carAngle = slopeDeg * (1 - Math.max(0, (u - 0.85) / 0.15));
+    } else {
+      const u = (progress - 0.4) / 0.6;
+      const eased = 1 - (1 - u) * (1 - u); // deceleration on flat floor
+      carX = rampRightX + eased * (stopX - rampRightX);
+      carY = floorY;
+      carAngle = 0;
+    }
+  }
+
+  return React.createElement("div", {
     className: "min-h-screen flex flex-col items-center p-4"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
-    lang: lang,
-    setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-bold mb-8 text-blue-800"
-  }, getText("title")), /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-4xl bg-white p-8 rounded-3xl shadow-xl overflow-hidden relative min-h-[400px]"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-full h-[300px] border-b-4 border-slate-400"
-  }, /*#__PURE__*/React.createElement("svg", {
-    width: "100%",
-    height: "100%",
-    className: "absolute inset-0 z-0"
-  }, /*#__PURE__*/React.createElement("path", {
-    d: rampPath,
-    fill: "#cbd5e1",
-    stroke: "#64748b",
-    strokeWidth: "2"
-  })), /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute text-5xl origin-bottom",
-    initial: {
-      x: 50,
-      y: rampTopY - 40,
-      // Sit on top
-      rotate: angleDeg
+  },
+    React.createElement(LanguageSelector, { lang: lang, setLang: setLang }),
+    React.createElement("h1", {
+      className: "text-3xl md:text-4xl font-black mb-2 text-blue-800 text-center"
+    }, "🏎️ ", getText("title")),
+    React.createElement("p", {
+      className: "mb-6 text-slate-600 font-bold text-center max-w-2xl text-sm md:text-base"
+    }, getText("instruction")),
+
+    React.createElement("div", {
+      className: "w-full max-w-4xl bg-white p-6 md:p-8 rounded-3xl shadow-xl border-2 border-slate-200"
     },
-    animate: launched ? {
-      x: [50, 250, 250 + distance],
-      // Down ramp (50->250), then floor (->250+dist)
-      y: [rampTopY - 40, 210, 210],
-      // Follow slope then flat
-      rotate: [angleDeg, 0, 0] // Rotate flat when on floor
-    } : {
-      x: 50,
-      y: rampTopY - 40,
-      rotate: angleDeg
-    },
-    transition: {
-      duration: 2,
-      ease: "easeIn"
-    } // Make it smooth
-  }, "🏎️"), /*#__PURE__*/React.createElement("div", {
-    className: "absolute bottom-0 left-[50px] right-0 h-4 bg-yellow-100 flex"
-  }, [...Array(10)].map((_, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "flex-1 border-r border-slate-300 text-[10px] text-slate-400"
-  }, i * 30)))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-8 flex gap-8 items-center justify-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col w-64"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "font-bold text-slate-500 mb-2"
-  }, getText("height"), ": ", height), /*#__PURE__*/React.createElement("input", {
-    type: "range",
-    min: "10",
-    max: "60",
-    value: height,
-    onChange: e => {
-      setHeight(Number(e.target.value));
-      reset();
-    },
-    className: "w-full h-4 bg-slate-200 rounded-lg appearance-none cursor-pointer disabled:opacity-50",
-    disabled: launched
-  })), /*#__PURE__*/React.createElement("button", {
-    onClick: launched ? reset : launch,
-    className: `px-10 py-4 rounded-full font-black text-xl shadow-lg transition-transform active:scale-95 text-white
-                         ${launched ? "bg-slate-500 hover:bg-slate-600" : "bg-blue-600 hover:bg-blue-500"}
-                      `
-  }, launched ? getText("reset") : getText("launch"))), launched && distance > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-8 right-8 bg-blue-100 text-blue-800 p-4 rounded-xl font-bold shadow animate-bounce"
-  }, getText("distance"), " ", distance, " cm")));
+      // Unified Responsive SVG (viewBox 0 0 680 280)
+      React.createElement("svg", {
+        viewBox: "0 0 680 280",
+        className: "w-full h-auto block bg-slate-50 rounded-2xl border border-slate-200"
+      },
+        // Height guide line
+        React.createElement("line", {
+          x1: 36, y1: rampTopY, x2: 36, y2: floorY,
+          stroke: "#3b82f6", strokeWidth: 2, strokeDasharray: "4 3"
+        }),
+        React.createElement("text", {
+          x: 28, y: (rampTopY + floorY) / 2 + 4, textAnchor: "end",
+          fill: "#1d4ed8", fontSize: "12", fontWeight: "900"
+        }, height + "cm"),
+
+        // Ramp Triangle
+        React.createElement("polygon", {
+          points: `${rampLeftX},${floorY} ${rampLeftX},${rampTopY} ${rampRightX},${floorY}`,
+          fill: "#cbd5e1", stroke: "#475569", strokeWidth: 2.5, strokeLinejoin: "round"
+        }),
+
+        // Flat Floor & cm Ruler (0 to 300 cm)
+        React.createElement("line", { x1: 20, y1: floorY, x2: 665, y2: floorY, stroke: "#334155", strokeWidth: 4 }),
+        [0, 50, 100, 150, 200, 250, 300].map(cm => {
+          const rx = rampRightX + cm * 1.3;
+          return React.createElement("g", { key: cm },
+            React.createElement("line", { x1: rx, y1: floorY, x2: rx, y2: floorY + 12, stroke: "#475569", strokeWidth: 2 }),
+            React.createElement("text", {
+              x: rx, y: floorY + 28, textAnchor: "middle", fill: "#64748b", fontSize: "11", fontWeight: "700"
+            }, cm + " cm")
+          );
+        }),
+
+        // Highlighted distance bar once launched
+        launched && progress > 0.4 && React.createElement("line", {
+          x1: rampRightX, y1: floorY + 3, x2: carX, y2: floorY + 3,
+          stroke: "#2563eb", strokeWidth: 5, strokeLinecap: "round"
+        }),
+
+        // Forward-Facing Vector Toy Car riding cleanly ON the ramp & floor!
+        React.createElement("g", {
+          transform: `translate(${carX}, ${carY}) rotate(${carAngle})`
+        },
+          // Car body (facing RIGHT!)
+          React.createElement("rect", { x: -24, y: -22, width: 48, height: 14, rx: 5, fill: "#ef4444", stroke: "#991b1b", strokeWidth: 2 }),
+          React.createElement("path", { d: "M -14,-22 L -6,-34 L 12,-34 L 18,-22 Z", fill: "#fca5a5", stroke: "#991b1b", strokeWidth: 2 }),
+          // Headlight on right front
+          React.createElement("circle", { cx: 23, cy: -15, r: 3, fill: "#fde047" }),
+          // Front & rear wheels resting right on y=0
+          React.createElement("circle", { cx: -14, cy: -6, r: 6, fill: "#1e293b", stroke: "#cbd5e1", strokeWidth: 2 }),
+          React.createElement("circle", { cx: 14, cy: -6, r: 6, fill: "#1e293b", stroke: "#cbd5e1", strokeWidth: 2 })
+        ),
+
+        // Distance badge inside SVG when finished
+        launched && progress >= 1 && React.createElement("g", null,
+          React.createElement("rect", { x: 460, y: 18, width: 196, height: 42, rx: 12, fill: "#dbeafe", stroke: "#3b82f6", strokeWidth: 2 }),
+          React.createElement("text", {
+            x: 558, y: 44, textAnchor: "middle", fill: "#1e40af", fontSize: "15", fontWeight: "900"
+          }, `${getText("distance")} ${distanceCm} cm`)
+        )
+      ),
+
+      // Controls
+      React.createElement("div", { className: "mt-6 flex flex-wrap gap-6 items-center justify-center" },
+        React.createElement("div", { className: "flex flex-col w-64" },
+          React.createElement("label", { className: "font-bold text-slate-700 mb-2 flex justify-between" },
+            React.createElement("span", null, getText("height")),
+            React.createElement("span", { className: "text-blue-700 font-mono" }, height, " cm")
+          ),
+          React.createElement("input", {
+            type: "range", min: "10", max: "60", step: "5", value: height,
+            disabled: launched,
+            onChange: e => setHeight(Number(e.target.value)),
+            className: "w-full h-4 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 disabled:opacity-50"
+          })
+        ),
+        React.createElement("button", {
+          onClick: () => setLaunched(l => !l),
+          className: `px-10 py-3.5 rounded-full font-black text-lg shadow-lg transition-transform active:scale-95 text-white ${
+            launched ? "bg-slate-600 hover:bg-slate-700" : "bg-blue-600 hover:bg-blue-500"
+          }`
+        }, launched ? getText("reset") : "🚀 " + getText("launch"))
+      )
+    )
+  );
 }
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
+root.render(React.createElement(App, null));
 </script>
-  
-      
+
       <!-- Footer -->
       <footer class="text-center py-4 text-slate-500 text-sm">
         <p class="italic mb-1">
@@ -229,5 +226,5 @@ root.render(/*#__PURE__*/React.createElement(App, null));
           @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
         </p>
       </footer>
-</body>
+  </body>
 </html>

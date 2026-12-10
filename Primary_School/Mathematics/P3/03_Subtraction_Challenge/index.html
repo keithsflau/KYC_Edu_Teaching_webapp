@@ -340,6 +340,42 @@ const t = {
     ar: "بدء الوضع المؤقت",
     it: "Avvia modalità a tempo"
   },
+  next: {
+    en: "Next Question",
+    zh: "下一題",
+    ja: "次の問題",
+    ko: "다음 문제",
+    es: "Siguiente pregunta",
+    de: "Nächste Frage",
+    fi: "Seuraava kysymys",
+    fr: "Question suivante",
+    ar: "السؤال التالي",
+    it: "Prossima domanda"
+  },
+  newQuestion: {
+    en: "New Question",
+    zh: "新題目",
+    ja: "新しい問題",
+    ko: "새 문제",
+    es: "Nueva pregunta",
+    de: "Neue Frage",
+    fi: "Uusi kysymys",
+    fr: "Nouvelle question",
+    ar: "سؤال جديد",
+    it: "Nuova domanda"
+  },
+  timeUp: {
+    en: "Time's Up!",
+    zh: "時間到！",
+    ja: "時間切れ！",
+    ko: "시간 종료!",
+    es: "¡Se acabó el tiempo!",
+    de: "Zeit abgelaufen!",
+    fi: "Aika loppui!",
+    fr: "Temps écoulé !",
+    ar: "انتهى الوقت!",
+    it: "Tempo scaduto!"
+  },
   storyTemplates: [{
     emoji: "📚",
     en: "Library has {num1} books, lent {num2}. How many left?",
@@ -380,15 +416,16 @@ function App() {
       setIsTimerActive(false);
     }
   }, [timeLeft, isTimerActive, mode]);
-  const generateQuestion = () => {
+  const generateQuestion = (targetMode) => {
+    const activeMode = targetMode || mode;
     let n1, n2;
-    if (mode === "story") {
-      n1 = Math.floor(Math.random() * 900) + 100;
+    if (activeMode === "story") {
+      n1 = Math.floor(Math.random() * 850) + 150;
       n2 = Math.floor(Math.random() * (n1 - 50)) + 50;
       setStoryIdx(Math.floor(Math.random() * t.storyTemplates.length));
     } else {
       n1 = Math.floor(Math.random() * 900) + 100;
-      n2 = Math.floor(Math.random() * n1);
+      n2 = Math.floor(Math.random() * (n1 - 1)) + 1;
     }
     setNum1(n1);
     setNum2(n2);
@@ -397,6 +434,8 @@ function App() {
     setFeedback(null);
   };
   const checkAnswer = () => {
+    if (feedback === "correct") return;
+    if (mode === "timed" && timeLeft <= 0) return;
     // Compare place by place so left-aligned wrong digits cannot pass
     const ansStr = String(correctAnswer).padStart(4, " ");
     const ok = userInputs.every((d, i) => {
@@ -412,12 +451,14 @@ function App() {
     }
   };
   const handleInput = (index, value) => {
+    value = value.replace(/[^0-9]/g, "");
     if (value.length > 1) value = value.slice(-1);
     const newInputs = [...userInputs];
     newInputs[index] = value;
     setUserInputs(newInputs);
   };
   const handleBorrow = (index, value) => {
+    value = value.replace(/[^0-9]/g, "");
     if (value.length > 1) value = value.slice(-1);
     const newBorrows = [...borrows];
     newBorrows[index] = value;
@@ -469,7 +510,10 @@ function App() {
     },
     className: `px-6 py-3 rounded-2xl font-bold transition-all ${mode === "timed" ? "bg-white text-red-600 shadow-lg scale-105" : "bg-white/50 text-amber-700 hover:bg-white/70"}`
   }, t.timed[lang] || t.timed["en"]), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setMode("story"),
+    onClick: () => {
+      setMode("story");
+      generateQuestion("story");
+    },
     className: `px-6 py-3 rounded-2xl font-bold transition-all ${mode === "story" ? "bg-white text-purple-600 shadow-lg scale-105" : "bg-white/50 text-amber-700 hover:bg-white/70"}`
   }, t.story[lang] || t.story["en"]))), /*#__PURE__*/React.createElement("main", {
     className: "w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8"
@@ -541,10 +585,14 @@ function App() {
     onChange: e => handleInput(idx, e.target.value)
   }))), /*#__PURE__*/React.createElement("button", {
     onClick: checkAnswer,
-    className: "w-full py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-bold text-xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 mb-4"
+    disabled: mode === "timed" && timeLeft <= 0,
+    className: `w-full py-4 text-white rounded-2xl font-bold text-xl shadow-lg transition-all flex items-center justify-center gap-2 mb-4 ${mode === "timed" && timeLeft <= 0 ? "bg-slate-400 cursor-not-allowed" : "bg-amber-500 hover:bg-amber-600 hover:shadow-xl"}`
   }, /*#__PURE__*/React.createElement(CheckCircle, {
     strokeWidth: 3
-  }), " ", t.check[lang] || t.check["en"]), feedback === "correct" && /*#__PURE__*/React.createElement(motion.div, {
+  }), " ", mode === "timed" && timeLeft <= 0 ? t.timeUp[lang] || t.timeUp["en"] : t.check[lang] || t.check["en"]), mode === "timed" && timeLeft <= 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: startTimedMode,
+    className: "w-full py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold text-lg mb-4"
+  }, t.startTimed[lang] || t.startTimed["en"]), feedback === "correct" && /*#__PURE__*/React.createElement(motion.div, {
     initial: {
       opacity: 0,
       y: 10
@@ -559,11 +607,11 @@ function App() {
   }), /*#__PURE__*/React.createElement("div", {
     className: "text-lg"
   }, t.correct[lang] || t.correct["en"], " ", correctAnswer), /*#__PURE__*/React.createElement("button", {
-    onClick: generateQuestion,
+    onClick: () => generateQuestion(),
     className: "px-6 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 flex items-center gap-2"
   }, /*#__PURE__*/React.createElement(ArrowRight, {
     size: 16
-  }), " 下一題")), feedback === "incorrect" && /*#__PURE__*/React.createElement(motion.div, {
+  }), " ", t.next[lang] || t.next["en"])), feedback === "incorrect" && /*#__PURE__*/React.createElement(motion.div, {
     initial: {
       opacity: 0,
       y: 10
@@ -602,11 +650,11 @@ function App() {
   }, /*#__PURE__*/React.createElement("strong", null, "Step 4:"), " Calculate digit by digit."))), mode === "practice" && /*#__PURE__*/React.createElement("div", {
     className: "bg-white/95 backdrop-blur-md rounded-3xl p-6 shadow-lg"
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: generateQuestion,
+    onClick: () => generateQuestion(),
     className: "w-full py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold transition-all flex items-center justify-center gap-2 mb-3"
   }, /*#__PURE__*/React.createElement(RotateCcw, {
     size: 20
-  }), " New Question"), /*#__PURE__*/React.createElement("div", {
+  }), " ", t.newQuestion[lang] || t.newQuestion["en"]), /*#__PURE__*/React.createElement("div", {
     className: "text-center text-green-600 font-black text-2xl"
   }, /*#__PURE__*/React.createElement(Trophy, {
     className: "inline mr-2"

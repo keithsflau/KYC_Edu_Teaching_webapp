@@ -91,6 +91,30 @@ const t = {
     ar: "انقر على التقويم للإجابة",
     it: "Fai clic sul calendario per rispondere"
   },
+  leapYear: {
+    en: "Leap Year · 366 days",
+    zh: "閏年・366日",
+    ja: "閏年・366日",
+    ko: "윤년 · 366일",
+    es: "Año bisiesto · 366 días",
+    de: "Schaltjahr · 366 Tage",
+    fi: "Karkausvuosi · 366 pv",
+    fr: "Année bissextile · 366 j",
+    ar: "سنة كبيسة · 366 يوماً",
+    it: "Anno bisestile · 366 giorni"
+  },
+  commonYear: {
+    en: "Common Year · 365 days",
+    zh: "平年・365日",
+    ja: "平年・365日",
+    ko: "평년 · 365일",
+    es: "Año común · 365 días",
+    de: "Gemeinjahr · 365 Tage",
+    fi: "Normaalivuosi · 365 pv",
+    fr: "Année commune · 365 j",
+    ar: "سنة بسيطة · 365 يوماً",
+    it: "Anno comune · 365 giorni"
+  },
   correct: {
     en: "Correct!",
     zh: "正確！",
@@ -109,13 +133,35 @@ const weekDays = {
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   ja: ["日", "月", "火", "水", "木", "金", "土"]
 };
+const monthNames = {
+  zh: ["", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+  en: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  ja: ["", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+};
+const sampleMonths = [{
+  year: 2024,
+  month: 2
+}, {
+  year: 2025,
+  month: 2
+}, {
+  year: 2025,
+  month: 3
+}, {
+  year: 2025,
+  month: 4
+}];
+const isLeapYear = y => y % 4 === 0 && y % 100 !== 0 || y % 400 === 0;
 function App() {
   const [lang, setLang] = useState("zh");
+  const [calYear, setCalYear] = useState(2024);
+  const [calMonth, setCalMonth] = useState(2);
+  const [daysInMonth, setDaysInMonth] = useState(29);
   const [today, setToday] = useState(10);
   const [qType, setQType] = useState(0); // 0: Yesterday, 1: Tomorrow, 2: Next Week
   const [targetDate, setTargetDate] = useState(11);
   const [feedback, setFeedback] = useState("");
-  const [offset, setOffset] = useState(2); // First day of month offset (e.g. starts on Tuesday)
+  const [offset, setOffset] = useState(4); // Real weekday of 1st of month
 
   const questions = [{
     label: {
@@ -148,17 +194,24 @@ function App() {
   }];
   const newProb = () => {
     setFeedback("");
-
-    // Generate random simple month (30 days)
-    // Ensure dates make sense for Qs (+/- 7 days should stay in month approx 1-30)
-    const t = Math.floor(Math.random() * 14) + 8; // 8 to 21
-    setToday(t);
+    const mCfg = sampleMonths[Math.floor(Math.random() * sampleMonths.length)];
+    const dim = new Date(mCfg.year, mCfg.month, 0).getDate(); // Exact 28/29/30/31
+    const firstDow = new Date(mCfg.year, mCfg.month - 1, 1).getDay();
+    setCalYear(mCfg.year);
+    setCalMonth(mCfg.month);
+    setDaysInMonth(dim);
+    setOffset(firstDow);
+    // Keep today in [8, dim - 7] so +/- 1 and +/- 7 always stay strictly inside 1..dim
+    const maxStart = dim - 7;
+    const tDay = Math.floor(Math.random() * (maxStart - 8 + 1)) + 8;
+    setToday(tDay);
     const qIdx = Math.floor(Math.random() * questions.length);
     setQType(qIdx);
-    setTargetDate(t + questions[qIdx].delta);
+    setTargetDate(tDay + questions[qIdx].delta);
   };
   useEffect(newProb, []);
   const check = d => {
+    if (feedback === "CORRECT") return;
     if (d === targetDate) {
       setFeedback("CORRECT");
       setTimeout(newProb, 1500);
@@ -174,8 +227,8 @@ function App() {
       className: "h-10 md:h-12"
     }));
 
-    // Days 1-30
-    for (let d = 1; d <= 30; d++) {
+    // Days 1..daysInMonth
+    for (let d = 1; d <= daysInMonth; d++) {
       let isToday = d === today;
       days.push(/*#__PURE__*/React.createElement("button", {
         key: d,
@@ -191,6 +244,12 @@ function App() {
   };
   const getWeekDays = () => weekDays[lang] || weekDays["en"];
   const getQuestionLabel = () => questions[qType].label[lang] || questions[qType].label["en"];
+  const getMonthHeader = () => {
+    const mList = monthNames[lang] || monthNames["en"];
+    const mStr = mList[calMonth];
+    return lang === "zh" || lang === "ja" ? `${calYear}年 ${mStr}` : `${mStr} ${calYear}`;
+  };
+  const yearBadge = isLeapYear(calYear) ? t.leapYear[lang] || t.leapYear["en"] : t.commonYear[lang] || t.commonYear["en"];
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen p-8 flex flex-col items-center justify-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
@@ -201,8 +260,15 @@ function App() {
   }, t.title[lang] || t.title["en"]), /*#__PURE__*/React.createElement("div", {
     className: "bg-white/90 rounded-3xl p-6 md:p-8 shadow-2xl w-full max-w-lg text-center border-4 border-pink-300"
   }, /*#__PURE__*/React.createElement("div", {
+    dir: "ltr",
     className: "bg-pink-50 rounded-2xl p-4 border-2 border-pink-200 mb-8 max-w-sm mx-auto"
   }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between mb-3 px-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-base font-black text-pink-900"
+  }, getMonthHeader()), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-bold bg-pink-200 text-pink-800 px-2 py-0.5 rounded-full"
+  }, yearBadge)), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-cols-7 gap-1 md:gap-2 mb-2"
   }, getWeekDays().map(w => /*#__PURE__*/React.createElement("div", {
     key: w,

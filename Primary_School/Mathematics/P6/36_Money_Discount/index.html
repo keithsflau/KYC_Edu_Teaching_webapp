@@ -138,10 +138,27 @@ function App() {
   const [pct, setPct] = useState(20);
   const [sale, setSale] = useState(400);
 
-  // Logic
-  const calculatedSale = original * ((100 - pct) / 100);
-  const calculatedPct = original > 0 ? (original - sale) / original * 100 : 0;
-  const diffAmount = mode === "findPrice" ? original - calculatedSale : original - sale;
+  // Logic (with IEEE 754 float safety & Hong Kong 折扣 conversion)
+  const calculatedSale = parseFloat((original * ((100 - pct) / 100)).toPrecision(12));
+  const calculatedPct = original > 0 ? parseFloat(((original - sale) / original * 100).toPrecision(12)) : 0;
+  const activeOffPct = mode === "findPrice" ? pct : calculatedPct;
+  const activePayPct = parseFloat((100 - activeOffPct).toFixed(1));
+  const diffAmount = mode === "findPrice" ? parseFloat((original - calculatedSale).toPrecision(12)) : parseFloat((original - sale).toPrecision(12));
+  const formatHkZhe = payP => {
+    if (payP >= 100) return payP > 100 ? "加價（高於原價）" : "原價（無折扣）";
+    if (payP <= 0) return "免費 (0 折)";
+    const rounded = Math.round(payP);
+    if (Math.abs(payP - rounded) > 0.05) return `約 ${(payP / 10).toFixed(1)} 折`;
+    if (rounded === 50) return "五折（半價）";
+    const digits = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    const tens = Math.floor(rounded / 10);
+    const ones = rounded % 10;
+    if (ones === 0) return `${digits[tens]}折`;
+    if (tens === 0) return `零${digits[ones]}折`;
+    return `${digits[tens]}${digits[ones]}折`;
+  };
+  const hkZheLabel = formatHkZhe(activePayPct);
+  const isMarkup = activeOffPct < 0;
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen flex flex-col items-center p-4 font-sans bg-slate-900 text-white"
   }, /*#__PURE__*/React.createElement("div", {
@@ -188,11 +205,13 @@ function App() {
   })), /*#__PURE__*/React.createElement("div", {
     className: "flex justify-center gap-4 items-end"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-rose-500 font-bold text-xl"
-  }, mode === "findPrice" ? `-${pct}%` : `-${calculatedPct.toFixed(1)}%`), /*#__PURE__*/React.createElement(motion.div, {
+    className: `font-bold text-xl ${isMarkup ? "text-amber-600" : "text-rose-500"}`
+  }, isMarkup ? `+${Math.abs(activeOffPct).toFixed(1)}%` : `-${parseFloat(activeOffPct.toFixed(1))}%`), /*#__PURE__*/React.createElement(motion.div, {
     className: "text-7xl font-black text-rose-600",
     layout: true
-  }, "$", mode === "findPrice" ? calculatedSale.toFixed(1) : sale))), /*#__PURE__*/React.createElement("div", {
+  }, "$", mode === "findPrice" ? parseFloat(calculatedSale.toFixed(2)) : sale)), /*#__PURE__*/React.createElement("div", {
+    className: "mt-3 inline-block px-4 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-bold text-sm"
+  }, isMarkup ? (lang === "zh" ? `售價高於原價 ${Math.abs(activeOffPct).toFixed(1)}%` : `Above original by ${Math.abs(activeOffPct).toFixed(1)}%`) : (lang === "zh" ? `🇭🇰 香港寫法：${hkZheLabel}（原價 × ${activePayPct}% ＝ 減價 ${parseFloat(activeOffPct.toFixed(1))}%）` : `HK: ${hkZheLabel} (Pay ${activePayPct}% = ${parseFloat(activeOffPct.toFixed(1))}% OFF)`))), /*#__PURE__*/React.createElement("div", {
     className: "absolute top-0 right-0 bg-rose-500 text-white px-12 py-2 rotate-45 translate-x-14 translate-y-8 font-black shadow-lg uppercase"
   }, "SALE")), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-8 rounded-3xl space-y-6"
@@ -200,12 +219,13 @@ function App() {
     className: "text-rose-300 font-bold uppercase mb-2 block"
   }, getText("original", lang), " ($)"), /*#__PURE__*/React.createElement("input", {
     type: "number",
+    min: "0",
     value: original,
-    onChange: e => setOriginal(parseFloat(e.target.value) || 0),
+    onChange: e => setOriginal(Math.max(0, parseFloat(e.target.value) || 0)),
     className: "w-full bg-slate-800 text-3xl font-black text-white p-3 rounded-xl border border-rose-500/30 outline-none focus:border-rose-500"
   })), mode === "findPrice" ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     className: "text-rose-300 font-bold uppercase mb-2 block"
-  }, getText("discount", lang), " (%)"), /*#__PURE__*/React.createElement("input", {
+  }, lang === "zh" ? "減價百分比 (% OFF) ／ 香港折數" : `${getText("discount", lang)} (% OFF)`), /*#__PURE__*/React.createElement("input", {
     type: "range",
     min: "0",
     max: "95",
@@ -214,21 +234,24 @@ function App() {
     onChange: e => setPct(parseInt(e.target.value, 10) || 0),
     className: "w-full accent-rose-500 h-3 bg-slate-700 rounded-lg cursor-pointer mb-2"
   }), /*#__PURE__*/React.createElement("div", {
-    className: "text-right text-rose-400 font-mono text-xl"
-  }, pct, "% OFF")) : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "flex justify-between items-center text-rose-400 font-mono text-lg"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-amber-300 font-sans font-bold text-base"
+  }, hkZheLabel, " (× ", 100 - pct, "%)"), /*#__PURE__*/React.createElement("span", null, pct, "% OFF"))) : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     className: "text-rose-300 font-bold uppercase mb-2 block"
   }, getText("salePrice", lang), " ($)"), /*#__PURE__*/React.createElement("input", {
     type: "number",
+    min: "0",
     value: sale,
-    onChange: e => setSale(parseFloat(e.target.value) || 0),
+    onChange: e => setSale(Math.max(0, parseFloat(e.target.value) || 0)),
     className: "w-full bg-slate-800 text-3xl font-black text-white p-3 rounded-xl border border-rose-500/30 outline-none focus:border-rose-500"
   })), /*#__PURE__*/React.createElement("div", {
     className: "bg-slate-800/50 p-4 rounded-xl text-center"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-slate-400"
-  }, getText("saved", lang), ":", " "), /*#__PURE__*/React.createElement("span", {
-    className: "text-green-400 font-black text-xl"
-  }, "$", diffAmount.toFixed(1))))));
+  }, isMarkup ? (lang === "zh" ? "加價金額：" : "Price Increase: ") : `${getText("saved", lang)}: `), /*#__PURE__*/React.createElement("span", {
+    className: `font-black text-xl ${isMarkup ? "text-amber-400" : "text-green-400"}`
+  }, "$", parseFloat(Math.abs(diffAmount).toFixed(2)))))));
 }
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(/*#__PURE__*/React.createElement(App, null));

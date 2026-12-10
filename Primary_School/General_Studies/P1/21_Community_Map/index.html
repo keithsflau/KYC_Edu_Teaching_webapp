@@ -212,6 +212,7 @@ function App() {
   const [lang, setLang] = useState("zh");
   const [placements, setPlacements] = useState({}); // slotId -> buildingId
   const [available, setAvailable] = useState([]);
+  const [selectedBId, setSelectedBId] = useState(null);
   const [status, setStatus] = useState(null);
   const getText = key => t[key][lang] || t[key]["en"];
   useEffect(() => {
@@ -220,24 +221,30 @@ function App() {
   const reset = () => {
     setPlacements({});
     setAvailable(buildings.map(b => b.id).sort(() => Math.random() - 0.5));
+    setSelectedBId(null);
     setStatus(null);
   };
   const handleDrop = (bId, slotId) => {
-    // Remove from available
-    setAvailable(prev => prev.filter(id => id !== bId));
-
-    // If slot occupied, return occupant
-    const occupant = placements[slotId];
-    if (occupant) {
-      setAvailable(prev => [...prev, occupant]);
-    }
+    setAvailable(prev => {
+      let next = prev.filter(id => id !== bId);
+      const occupant = placements[slotId];
+      if (occupant && occupant !== bId && !next.includes(occupant)) {
+        next = [...next, occupant];
+      }
+      return next;
+    });
     setPlacements(prev => ({
       ...prev,
       [slotId]: bId
     }));
+    setSelectedBId(null);
     setStatus(null);
   };
-  const handleRemove = slotId => {
+  const handleSlotClick = slotId => {
+    if (selectedBId) {
+      handleDrop(selectedBId, slotId);
+      return;
+    }
     const bId = placements[slotId];
     if (!bId) return;
     const next = {
@@ -245,7 +252,7 @@ function App() {
     };
     delete next[slotId];
     setPlacements(next);
-    setAvailable(prev => [...prev, bId]);
+    setAvailable(prev => prev.includes(bId) ? prev : [...prev, bId]);
     setStatus(null);
   };
   const check = () => {
@@ -273,14 +280,14 @@ function App() {
     const occupant = buildings.find(b => b.id === occupantId);
     return /*#__PURE__*/React.createElement("div", {
       key: slot.id,
-      className: `aspect-video rounded-xl border-4 border-dashed flex flex-col items-center justify-center relative transition-colors ${status === "correct" ? "border-green-400 bg-green-50" : occupant ? "border-sky-400 bg-white" : "border-slate-300 " + slot.color}`,
+      className: `aspect-video rounded-xl border-4 border-dashed flex flex-col items-center justify-center relative transition-colors cursor-pointer ${status === "correct" ? "border-green-400 bg-green-50" : occupant ? "border-sky-400 bg-white" : selectedBId ? "border-sky-500 bg-sky-50 animate-pulse" : "border-slate-300 " + slot.color}`,
       onDragOver: e => e.preventDefault(),
       onDrop: e => {
         e.preventDefault();
         const bId = e.dataTransfer.getData("bId");
         if (bId) handleDrop(bId, slot.id);
       },
-      onClick: () => handleRemove(slot.id)
+      onClick: () => handleSlotClick(slot.id)
     }, /*#__PURE__*/React.createElement("span", {
       className: "absolute top-2 left-2 text-xs font-black text-slate-400 uppercase tracking-widest"
     }, getText(slot.target)), occupant ? /*#__PURE__*/React.createElement(motion.div, {
@@ -312,11 +319,12 @@ function App() {
     className: "flex flex-wrap gap-4 justify-center bg-white/60 p-6 rounded-3xl shadow-inner w-full max-w-4xl min-h-[140px]"
   }, available.map(bId => {
     const b = buildings.find(x => x.id === bId);
-    return /*#__PURE__*/React.createElement("div", {
+    return /*#__PURE__*/React.createElement("button", {
       key: b.id,
       draggable: true,
+      onClick: () => setSelectedBId(selectedBId === b.id ? null : b.id),
       onDragStart: e => e.dataTransfer.setData("bId", b.id),
-      className: "w-24 h-32 bg-white rounded-xl border-2 border-sky-300 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing shadow-md hover:scale-105 transition-transform"
+      className: `w-24 h-32 rounded-xl border-4 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing shadow-md transition-transform ${selectedBId === b.id ? "bg-sky-100 border-sky-500 scale-105" : "bg-white border-sky-300 hover:scale-105"}`
     }, /*#__PURE__*/React.createElement("div", {
       className: "text-5xl mb-2"
     }, b.icon), /*#__PURE__*/React.createElement("div", {
