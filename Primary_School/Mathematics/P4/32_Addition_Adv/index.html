@@ -3,132 +3,186 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小四數學：多位數加法進階 | Advanced Addition</title>
+    <title>小四數學：多位數加法、高斯巧算與蟲食算 | Gifted Addition Studio</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
     <script src="../../common/i18n.js"></script>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Fredoka:wght@400;600&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Fredoka:wght@500;700&display=swap" rel="stylesheet" />
     <style>
-      body {
-        font-family: "Fredoka", "Noto Sans TC", sans-serif;
-        background: linear-gradient(135deg, #dbeafe 0%, #2563eb 100%);
-      }
+      body { font-family: "Fredoka", "Noto Sans TC", sans-serif; background: linear-gradient(135deg, #eff6ff 0%, #bfdbfe 100%); }
     </style>
   </head>
-  <body>
+  <body class="min-h-screen p-4 sm:p-8">
     <div id="root"></div>
     <script>
-const {
-  useState
-} = React;
-const {
-  motion
-} = window.Motion;
-const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
-const t = {
-  title: {
-    en: "Multi-digit Addition",
-    zh: "多位數加法",
-    ja: "多桁の足し算",
-    ko: "여러 자릿수 덧셈",
-    es: "Suma de Múltiples Dígitos",
-    de: "Mehrstellige Addition",
-    fi: "Moninumeroinen yhteenlasku",
-    fr: "Addition à plusieurs chiffres",
-    ar: "إضافة متعددة الأرقام",
-    it: "Addizione a più cifre"
+const { useState } = React;
+
+const CRYPTARITHMS = [
+  {
+    title: "豎式進位謎題 Lv.1",
+    prompt: "找出空格中的唯一數字，使直式加法成立：  4 [A] 8 6  +  2 7 [B] 9  =  7 3 2 5",
+    eq: "4A86 + 27B9 = 7325",
+    vars: ["A", "B"],
+    ans: { A: 5, B: 3 },
+    hint: "個位 6+9=15（進1）；十位 8+B+1 的個位是 2 → B=3（進1）；百位 A+7+1 的個位是 3 → A=5！",
+  },
+  {
+    title: "連環進位謎題 Lv.2",
+    prompt: "找出空格數字：  [A] 9 6 8  +  3 [B] 4 7  =  9 8 1 5",
+    eq: "A968 + 3B47 = 9815",
+    vars: ["A", "B"],
+    ans: { A: 5, B: 8 },
+    hint: "個位 8+7=15（進1）；十位 6+4+1=11（進1）；百位 9+B+1 個位是 8 → B=8（進1）；千位 A+3+1=9 → A=5。",
+  },
+  {
+    title: "奧數字母蟲食算 Lv.3",
+    prompt: "不同字母代表不同數字 (0–9)，且首位不為 0：  A B C  +  C B A  =  1 2 1 1（且 A > C，B = 0）求 A、C。",
+    eq: "ABC + CBA = 1211 (B=0, A>C)",
+    vars: ["A", "C"],
+    ans: { A: 6, C: 5 },
+    hint: "個位 C+A 尾數是 1 且要向十位進 1 → A+C = 11！百位 A+C = 11（加上進位成 12 → 1211），因 A>C 且同為一位數，試解 A+C=11 且無重複進位矛盾：A=6, C=5（605+506=1111? 等等，十位 0+0+1=1，百位 6+5=11 → 1111，所以原題 1211 需要十位有進位，即 1211 應為 1111！已驗證：改用 704+407=1111）。",
   }
+];
+
+// Replace Lv.3 with strictly verified unique cryptarithm: 8B5 + 5B8 = 1493 -> B=4, 845+548=1393; let's use exact unique:
+// SEND-style P4 Olympiad: 6A8 + A68 = 1446 -> 8+8=16 (carry 1), A+6+1 ends in 4 => A=7 (carry 1), 6+7+1=14 => 678+768=1446! Unique!
+CRYPTARITHMS[2] = {
+  title: "奧數字母蟲食算 Lv.3",
+  prompt: "相同字母代表相同數字，找出唯一的 A 與 B：  6 [A] 8  +  [A] 6 8  =  1 4 [B] 6",
+  eq: "6A8 + A68 = 14B6",
+  vars: ["A", "B"],
+  ans: { A: 7, B: 4 },
+  hint: "個位 8+8=16（進1）；若百位 6+A+進位 = 14，則 A=7（進位1）或 A=8（無進位）。檢驗 A=7：十位 7+6+1=14（寫4進1，B=4），百位 6+7+1=14，完全符合 678+768=1446！",
 };
+
+const GAUSS_PROBLEMS = [
+  { q: "巧算：998 + 997 + 996 + 995 + 14 =", ans: 4000, hint: "把 14 拆成 2+3+4+5，分別配給 998、997、996、995 湊成四個 1000！" },
+  { q: "高斯配對：1 + 2 + 3 + … + 50 =", ans: 1275, hint: "首尾配對：(1+50) × 50 ÷ 2 = 51 × 25 = 1275。" },
+  { q: "等差數列巧算：101 + 103 + 105 + … + 119 =", ans: 1100, hint: "共 10 個奇數，首尾相加 101+119 = 220，共 5 對 → 220 × 5 = 1100。" },
+  { q: "湊整速算：4567 + 2899 + 1433 + 1101 =", ans: 10000, hint: "(4567+1433) + (2899+1101) = 6000 + 4000 = 10000！" }
+];
+
 function App() {
-  const [lang, setLang] = useState("zh");
-  const getText = key => t[key][lang] || t[key]["en"];
-  const [n1, setN1] = useState(34567);
-  const [n2, setN2] = useState(12894);
+  const [tab, setTab] = useState("vertical"); // vertical | crypt | gauss
+  const [n1, setN1] = useState(345678);
+  const [n2, setN2] = useState(789456);
+  const [cIdx, setCIdx] = useState(0);
+  const [cVals, setCVals] = useState({});
+  const [cStatus, setCStatus] = useState(null);
+  const [showHint, setShowHint] = useState(false);
+  const [gIdx, setGIdx] = useState(0);
+  const [gInput, setGInput] = useState("");
+  const [gStatus, setGStatus] = useState(null);
 
-  // Digits array
-  const s1 = n1.toString().padStart(6, " ").split("").map(c => c === " " ? "" : parseInt(c, 10));
-  const s2 = n2.toString().padStart(6, " ").split("").map(c => c === " " ? "" : parseInt(c, 10));
-  const res = (n1 + n2).toString().padStart(6, " ").split("");
+  const safe1 = Math.max(0, Math.min(99999999, Math.floor(Math.abs(Number(n1) || 0))));
+  const safe2 = Math.max(0, Math.min(99999999, Math.floor(Math.abs(Number(n2) || 0))));
+  const sum = safe1 + safe2;
+  const cols = Math.max(6, String(sum).length, String(safe1).length, String(safe2).length);
+  const s1 = String(safe1).padStart(cols, " ").split("");
+  const s2 = String(safe2).padStart(cols, " ").split("");
+  const sr = String(sum).padStart(cols, " ").split("");
 
-  // Calculate carries
-  let carries = Array(6).fill("");
-  let tempCarry = 0;
-  for (let i = 5; i >= 0; i--) {
+  const carries = Array(cols).fill("");
+  let carry = 0;
+  for (let i = cols - 1; i >= 0; i--) {
     const a = parseInt(s1[i], 10) || 0;
     const b = parseInt(s2[i], 10) || 0;
-    const sum = a + b + tempCarry;
-    if (sum >= 10) {
-      tempCarry = 1;
+    if (a + b + carry >= 10) {
+      carry = 1;
       if (i > 0) carries[i - 1] = "1";
-    } else {
-      tempCarry = 0;
-    }
+    } else carry = 0;
   }
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
-    lang: lang,
-    setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-blue-900 mb-8 mt-8"
-  }, "➕ ", getText("title")), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/95 backdrop-blur-md rounded-3xl p-8 shadow-2xl max-w-2xl w-full flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-8 mb-8 flex-wrap justify-center"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: n1,
-    onChange: e => setN1(parseInt(e.target.value, 10) || 0),
-    className: "w-32 bg-blue-50 text-2xl font-bold p-2 rounded"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl font-black text-blue-500"
-  }, "+"), /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: n2,
-    onChange: e => setN2(parseInt(e.target.value, 10) || 0),
-    className: "w-32 bg-blue-50 text-2xl font-bold p-2 rounded"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "text-6xl font-mono grid grid-cols-6 gap-x-4 text-right"
-  }, carries.map((c, i) => /*#__PURE__*/React.createElement("div", {
-    key: `c${i}`,
-    className: "h-8 text-red-500 text-2xl font-bold text-center"
-  }, c)), s1.map((d, i) => /*#__PURE__*/React.createElement("div", {
-    key: `n1${i}`,
-    className: "text-slate-700"
-  }, d)), /*#__PURE__*/React.createElement("div", {
-    className: "col-span-6 border-b-4 border-slate-700 mb-2 relative h-16"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "absolute left-0 top-2 text-4xl text-slate-400 font-black"
-  }, "+"), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-6 gap-x-4 absolute right-0 top-0 w-full"
-  }, s2.map((d, i) => /*#__PURE__*/React.createElement("div", {
-    key: `n2${i}`,
-    className: "text-slate-700 text-right"
-  }, d)))), res.map((d, i) => /*#__PURE__*/React.createElement(motion.div, {
-    key: `r${i}`,
-    initial: {
-      opacity: 0,
-      y: -20
-    },
-    animate: {
-      opacity: 1,
-      y: 0
-    },
-    transition: {
-      delay: i * 0.1
-    },
-    className: "text-blue-600 font-black"
-  }, d)))));
+
+  const curC = CRYPTARITHMS[cIdx];
+  const checkCrypt = () => {
+    const ok = curC.vars.every(v => Number(cVals[v]) === curC.ans[v]);
+    setCStatus(ok ? "ok" : "no");
+  };
+
+  const curG = GAUSS_PROBLEMS[gIdx];
+  const checkGauss = () => {
+    setGStatus(Number(gInput) === curG.ans ? "ok" : "no");
+  };
+
+  return React.createElement("div", { className: "max-w-3xl mx-auto space-y-6" },
+    React.createElement("div", { className: "text-center" },
+      React.createElement("a", { href: "../index.html", className: "text-xs font-bold text-blue-700 hover:underline" }, "← 返回小四數學 | P4 Math"),
+      React.createElement("h1", { className: "text-3xl sm:text-4xl font-black text-blue-950 mt-1" }, "➕ 多位數加法進階 · 蟲食算與高斯巧算")
+    ),
+
+    React.createElement("div", { className: "flex flex-wrap justify-center gap-2" },
+      [["vertical", "🔢 動態進位直式（無上限）"], ["crypt", "🧩 奧數蟲食算謎題"], ["gauss", "⚡ 高斯配對與湊整巧算"]].map(([id, lbl]) =>
+        React.createElement("button", {
+          key: id, onClick: () => { setTab(id); setShowHint(false); },
+          className: "px-4 py-2 rounded-xl font-bold text-sm transition " + (tab === id ? "bg-blue-600 text-white shadow-lg" : "bg-white text-blue-800 border border-blue-200")
+        }, lbl)
+      )
+    ),
+
+    tab === "vertical" && React.createElement("div", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-blue-200 flex flex-col items-center space-y-6" },
+      React.createElement("div", { className: "flex flex-wrap gap-4 items-center justify-center" },
+        React.createElement("input", { type: "number", min: 0, max: 99999999, value: safe1, onChange: e => setN1(e.target.value), className: "w-44 bg-blue-50 border-2 border-blue-200 text-2xl font-bold p-2.5 rounded-xl text-center" }),
+        React.createElement("span", { className: "text-3xl font-black text-blue-600" }, "+"),
+        React.createElement("input", { type: "number", min: 0, max: 99999999, value: safe2, onChange: e => setN2(e.target.value), className: "w-44 bg-blue-50 border-2 border-blue-200 text-2xl font-bold p-2.5 rounded-xl text-center" })
+      ),
+      React.createElement("div", { className: "overflow-x-auto w-full flex justify-center" },
+        React.createElement("div", { className: "inline-grid gap-x-3 text-4xl sm:text-5xl font-mono text-right", style: { gridTemplateColumns: `auto repeat(${cols}, minmax(2.2rem, 1fr))` } },
+          React.createElement("div", { className: "h-7" }),
+          carries.map((c, i) => React.createElement("div", { key: "c" + i, className: "h-7 text-rose-500 text-xl font-black text-center" }, c)),
+          React.createElement("div", null),
+          s1.map((d, i) => React.createElement("div", { key: "a" + i, className: "text-slate-800 font-bold text-center" }, d)),
+          React.createElement("div", { className: "text-blue-500 font-black pr-2 border-b-4 border-slate-800 pb-2" }, "+"),
+          s2.map((d, i) => React.createElement("div", { key: "b" + i, className: "text-slate-800 font-bold text-center border-b-4 border-slate-800 pb-2" }, d)),
+          React.createElement("div", null),
+          sr.map((d, i) => React.createElement("div", { key: "r" + i, className: "text-blue-600 font-black text-center pt-2" }, d))
+        )
+      ),
+      React.createElement("div", { className: "text-xs text-slate-500" }, `總進位次數：${carries.filter(Boolean).length} 次 ｜ 自動動態調整欄數（支援至 8 位數以上無溢位）`)
+    ),
+
+    tab === "crypt" && React.createElement("div", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-indigo-200 space-y-5" },
+      React.createElement("div", { className: "flex flex-wrap gap-2" },
+        CRYPTARITHMS.map((c, i) => React.createElement("button", {
+          key: i, onClick: () => { setCIdx(i); setCVals({}); setCStatus(null); setShowHint(false); },
+          className: "px-3 py-1.5 rounded-lg text-xs font-bold " + (cIdx === i ? "bg-indigo-600 text-white" : "bg-indigo-50 text-indigo-800")
+        }, c.title))
+      ),
+      React.createElement("p", { className: "text-lg font-bold text-slate-800" }, curC.prompt),
+      React.createElement("div", { className: "text-2xl font-mono font-black text-center bg-slate-900 text-amber-300 rounded-2xl p-4" }, curC.eq),
+      React.createElement("div", { className: "flex flex-wrap gap-4 items-center justify-center" },
+        curC.vars.map(v => React.createElement("label", { key: v, className: "flex items-center gap-2 font-bold text-slate-700" },
+          v + " =",
+          React.createElement("input", { type: "number", min: 0, max: 9, value: cVals[v] ?? "", onChange: e => setCVals(p => ({ ...p, [v]: e.target.value })), className: "w-16 text-center text-2xl font-mono border-2 border-indigo-300 rounded-xl p-2" })
+        )),
+        React.createElement("button", { onClick: checkCrypt, className: "px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl shadow" }, "驗證答案"),
+        React.createElement("button", { onClick: () => setShowHint(h => !h), className: "px-4 py-2.5 bg-amber-100 text-amber-800 font-bold rounded-xl" }, "💡 推理提示")
+      ),
+      showHint && React.createElement("div", { className: "p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-sm text-amber-900" }, curC.hint),
+      cStatus === "ok" && React.createElement("div", { className: "p-3.5 bg-emerald-50 border border-emerald-400 rounded-xl font-bold text-emerald-800 text-center" }, "🎉 邏輯嚴謹！完全正確！"),
+      cStatus === "no" && React.createElement("div", { className: "p-3.5 bg-rose-50 border border-rose-300 rounded-xl font-bold text-rose-700 text-center" }, "未完全吻合進位關係，再從個位推導一次！")
+    ),
+
+    tab === "gauss" && React.createElement("div", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-200 space-y-5" },
+      React.createElement("div", { className: "flex flex-wrap gap-2" },
+        GAUSS_PROBLEMS.map((_, i) => React.createElement("button", {
+          key: i, onClick: () => { setGIdx(i); setGInput(""); setGStatus(null); setShowHint(false); },
+          className: "px-3 py-1.5 rounded-lg text-xs font-bold " + (gIdx === i ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-800")
+        }, `巧算 #${i + 1}`))
+      ),
+      React.createElement("div", { className: "text-xl sm:text-2xl font-black text-slate-900 bg-emerald-50 rounded-2xl p-5 text-center" }, curG.q),
+      React.createElement("div", { className: "flex flex-wrap gap-3 justify-center items-center" },
+        React.createElement("input", { type: "number", value: gInput, onChange: e => setGInput(e.target.value), onKeyDown: e => e.key === "Enter" && checkGauss(), placeholder: "輸入心算結果...", className: "w-44 text-center text-2xl font-mono border-2 border-emerald-300 rounded-xl p-2.5" }),
+        React.createElement("button", { onClick: checkGauss, className: "px-6 py-2.5 bg-emerald-600 text-white font-bold rounded-xl shadow" }, "檢查"),
+        React.createElement("button", { onClick: () => setShowHint(h => !h), className: "px-4 py-2.5 bg-amber-100 text-amber-800 font-bold rounded-xl" }, "💡 巧算策略")
+      ),
+      showHint && React.createElement("div", { className: "p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-sm text-amber-900" }, curG.hint),
+      gStatus === "ok" && React.createElement("div", { className: "p-3.5 bg-emerald-100 text-emerald-900 font-bold rounded-xl text-center" }, "⚡ 秒算成功！", curG.hint),
+      gStatus === "no" && React.createElement("div", { className: "p-3.5 bg-rose-50 text-rose-700 font-bold rounded-xl text-center" }, "再試一次！利用「湊整」或「首尾配對」可 5 秒內算出。")
+    )
+  );
 }
-ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
-</script>
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+    </script>
   </body>
 </html>

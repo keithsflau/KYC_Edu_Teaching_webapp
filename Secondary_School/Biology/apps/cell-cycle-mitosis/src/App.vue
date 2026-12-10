@@ -50,11 +50,14 @@ const store = useMitosisStore()
 const visits = ref(0) // Default 0
 
 onMounted(() => {
-    const key = window.location.pathname.replace(/\//g, '_') || 'home';
-    fetch(`https://api.countapi.xyz/hit/keithsflau-profile/${key}`)
-      .then(res => res.json())
-      .then(data => { if (data && typeof data.value === 'number') visits.value = data.value })
-      .catch(() => {});
+    const key = 'visits_' + (window.location.pathname.replace(/\//g, '_') || 'home');
+    try {
+      const next = (parseInt(localStorage.getItem(key) || '0', 10) || 0) + 1;
+      localStorage.setItem(key, String(next));
+      visits.value = next;
+    } catch {
+      visits.value = 1;
+    }
 });
 </script>
 

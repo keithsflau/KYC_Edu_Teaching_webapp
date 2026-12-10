@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小一數學：數數至50 | Numbers to 50</title>
+    <title>小一數學拔尖：50以內位值推理偵探 | Gifted Numbers to 50 Detective</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="../../common/i18n.js"></script>
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Outfit:wght@400;600;800&display=swap"
       rel="stylesheet"
@@ -14,75 +15,258 @@
     <style>
       body {
         font-family: "Outfit", "Noto Sans TC", sans-serif;
-        background: linear-gradient(135deg, #ecfdf5 0%, #34d399 100%);
+        background: linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 50%, #34d399 100%);
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <script>
-const {
-  useState,
-  useEffect
-} = React;
-function App() {
-  const [target, setTarget] = useState(1);
-  const [feedback, setFeedback] = useState("");
-  const next = () => {
-    setTarget(Math.floor(Math.random() * 50) + 1);
-    setFeedback("");
+const { useState } = React;
+const { LanguageSelector } = window.MathI18n;
+
+function generateMystery() {
+  // Generate a 2-digit number 11..49 with a UNIQUE 3-clue logical deduction signature
+  const candidates = [];
+  for (let n = 11; n <= 49; n++) candidates.push(n);
+  for (let tries = 0; tries < 200; tries++) {
+    const secret = candidates[Math.floor(Math.random() * candidates.length)];
+    const tens = Math.floor(secret / 10);
+    const ones = secret % 10;
+    const sum = tens + ones;
+    const isEven = secret % 2 === 0;
+    const low = Math.max(10, secret - Math.floor(Math.random() * 12) - 4);
+    const high = Math.min(50, secret + Math.floor(Math.random() * 12) + 4);
+
+    // Check which numbers in 1..50 satisfy all 3 clues:
+    // Clue 1: low <= n <= high
+    // Clue 2: parity (even/odd)
+    // Clue 3: tens + ones === sum AND comparison of tens vs ones
+    const cmp = tens > ones ? "gt" : tens < ones ? "lt" : "eq";
+    const matches = [];
+    for (let x = 1; x <= 50; x++) {
+      const xt = Math.floor(x / 10), xo = x % 10;
+      const xcmp = xt > xo ? "gt" : xt < xo ? "lt" : "eq";
+      if (x >= low && x <= high && (x % 2 === 0) === isEven && (xt + xo) === sum && xcmp === cmp) {
+        matches.push(x);
+      }
+    }
+    if (matches.length === 1 && matches[0] === secret) {
+      const cmpZh = cmp === "gt" ? "十位數字大於個位數字" : cmp === "lt" ? "個位數字大於十位數字" : "十位與個位數字相同";
+      const cmpEn = cmp === "gt" ? "Tens digit > Ones digit" : cmp === "lt" ? "Ones digit > Tens digit" : "Tens digit = Ones digit";
+      return {
+        secret,
+        cluesZh: [
+          `介乎 ${low} 至 ${high} 之間（包括頭尾）`,
+          isEven ? "是一個雙數 (Even)" : "是一個單數 (Odd)",
+          `十位與個位數字加起來等於 ${sum}，且${cmpZh}`
+        ],
+        cluesEn: [
+          `Between ${low} and ${high} (inclusive)`,
+          isEven ? "It is an EVEN number" : "It is an ODD number",
+          `Sum of its digits is ${sum}, and ${cmpEn}`
+        ],
+        expZh: `${secret} = ${tens} 個十 + ${ones} 個一：${tens} + ${ones} = ${sum}，符合${cmpZh}與${isEven ? "雙數" : "單數"}條件，是唯一解！`,
+        expEn: `${secret} = ${tens} tens + ${ones} ones: ${tens} + ${ones} = ${sum}, matching ${cmpEn} and ${isEven ? "even" : "odd"} — unique solution!`
+      };
+    }
+  }
+  return {
+    secret: 36,
+    cluesZh: ["介乎 25 至 45 之間", "是一個雙數", "十位與個位數字之和是 9，且個位大於十位"],
+    cluesEn: ["Between 25 and 45", "It is an EVEN number", "Digit sum is 9, and Ones digit > Tens digit"],
+    expZh: "3 + 6 = 9，個位 6 > 十位 3，且為雙數，故唯一解是 36！",
+    expEn: "3 + 6 = 9, 6 > 3, even → unique answer is 36!"
   };
-  useEffect(next, []);
-  const check = n => {
-    if (n === target) {
-      setFeedback("CORRECT");
-      setTimeout(next, 1000);
+}
+
+function App() {
+  const [lang, setLang] = useState("zh");
+  const isZh = lang === "zh";
+  const [mode, setMode] = useState("detective"); // detective | place
+  const [puzzle, setPuzzle] = useState(() => generateMystery());
+  const [eliminated, setEliminated] = useState({});
+  const [status, setStatus] = useState(""); // "" | "ok" | "wrong"
+  const [lastPick, setLastPick] = useState(null);
+  const [score, setScore] = useState(0);
+
+  // Mode 2: Base-10 Place Value Builder & Reverse
+  const [tens, setTens] = useState(3);
+  const [ones, setOnes] = useState(4);
+  const [targetSum, setTargetSum] = useState(7);
+
+  const nextPuzzle = () => {
+    setPuzzle(generateMystery());
+    setEliminated({});
+    setStatus("");
+    setLastPick(null);
+  };
+
+  const handleCell = n => {
+    if (status === "ok") return;
+    setLastPick(n);
+    if (n === puzzle.secret) {
+      setStatus("ok");
+      setScore(s => s + 1);
+    } else {
+      setStatus("wrong");
+      setEliminated(prev => ({ ...prev, [n]: true }));
     }
   };
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-black text-emerald-900 mb-4"
-  }, "5️⃣0️⃣ 數數至50"), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/95 rounded-3xl p-6 shadow-2xl w-full max-w-4xl text-center border-4 border-emerald-200"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-center mb-6 bg-emerald-50 p-4 rounded-xl"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl font-bold text-emerald-800"
-  }, "請找出 Find:", " ", /*#__PURE__*/React.createElement("span", {
-    className: "text-4xl font-black text-emerald-600 block"
-  }, target)), /*#__PURE__*/React.createElement("div", {
-    className: "text-3xl font-black text-green-500 h-10"
-  }, feedback === "CORRECT" ? "Good!" : ""), /*#__PURE__*/React.createElement("button", {
-    onClick: next,
-    className: "px-4 py-2 bg-emerald-200 rounded-lg text-emerald-700 font-bold hover:bg-emerald-300"
-  }, "跳過 Skip")), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-10 gap-2 md:gap-3"
-  }, Array.from({
-    length: 50
-  }, (_, i) => i + 1).map(n => /*#__PURE__*/React.createElement("button", {
-    key: n,
-    onClick: () => check(n),
-    className: `aspect-square rounded-lg flex items-center justify-center text-xl md:text-2xl font-bold transition-all hover:scale-105 active:scale-95
-                           ${n === target && feedback === "CORRECT" ? "bg-green-500 text-white shadow-lg scale-110 ring-4 ring-green-300" : "bg-white border-2 border-emerald-100 text-slate-600 hover:bg-emerald-50 hover:border-emerald-300"}`
-  }, n)))));
+
+  const validPairs = [];
+  for (let n = 10; n <= 49; n++) {
+    if (Math.floor(n / 10) + (n % 10) === targetSum) validPairs.push(n);
+  }
+
+  return React.createElement("div", { className: "min-h-screen p-4 md:p-6 flex flex-col items-center max-w-4xl mx-auto" },
+    React.createElement(LanguageSelector, { lang, setLang }),
+
+    React.createElement("div", { className: "text-center mb-5 mt-2" },
+      React.createElement("span", { className: "inline-block px-3 py-1 rounded-full bg-emerald-700 text-white text-xs font-black mb-2" },
+        isZh ? "小一數學・資優位值與邏輯推理" : "P1 GIFTED PLACE VALUE & LOGIC DEDUCTION"
+      ),
+      React.createElement("h1", { className: "text-3xl md:text-4xl font-black text-emerald-950" },
+        isZh ? "🕵️ 50以內數字推理偵探" : "🕵️ Numbers to 50 Logic Detective"
+      )
+    ),
+
+    React.createElement("div", { className: "flex gap-2 mb-5 bg-white/85 p-1.5 rounded-2xl shadow border border-emerald-200" },
+      React.createElement("button", {
+        onClick: () => setMode("detective"),
+        className: `px-5 py-2 rounded-xl font-bold text-sm ${mode === "detective" ? "bg-emerald-600 text-white shadow" : "text-emerald-900 hover:bg-emerald-50"}`
+      }, isZh ? `🔍 多重線索推理 (${score}題)` : `🔍 Clue Detective (${score})`),
+      React.createElement("button", {
+        onClick: () => setMode("place"),
+        className: `px-5 py-2 rounded-xl font-bold text-sm ${mode === "place" ? "bg-emerald-600 text-white shadow" : "text-emerald-900 hover:bg-emerald-50"}`
+      }, isZh ? "🧱 位值拼裝與枚舉奧數" : "🧱 Base-10 & Enumeration Lab")
+    ),
+
+    mode === "detective" ? React.createElement("div", { className: "bg-white/95 rounded-3xl p-5 md:p-6 shadow-2xl w-full border-4 border-emerald-200" },
+      // Clue card
+      React.createElement("div", { className: "bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 mb-5" },
+        React.createElement("div", { className: "flex justify-between items-center mb-2" },
+          React.createElement("div", { className: "font-black text-emerald-900 text-base" },
+            isZh ? "🎯 運用全部 3 條線索，在下方 1–50 表找出唯一的神秘數字：" : "🎯 Combine all 3 clues to deduce the unique mystery number (1–50):"
+          ),
+          React.createElement("button", {
+            onClick: nextPuzzle,
+            className: "px-3.5 py-1.5 bg-emerald-200 hover:bg-emerald-300 text-emerald-900 font-bold text-xs rounded-xl"
+          }, isZh ? "換一題 ↻" : "New Puzzle ↻")
+        ),
+        React.createElement("ul", { className: "space-y-1.5 text-sm md:text-base font-bold text-slate-800" },
+          (isZh ? puzzle.cluesZh : puzzle.cluesEn).map((c, idx) =>
+            React.createElement("li", { key: idx, className: "flex items-center gap-2" },
+              React.createElement("span", { className: "w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0" }, idx + 1),
+              c
+            )
+          )
+        )
+      ),
+
+      status === "ok" && React.createElement("div", { className: "mb-4 p-4 rounded-2xl bg-emerald-600 text-white flex flex-wrap items-center justify-between gap-3" },
+        React.createElement("div", null,
+          React.createElement("div", { className: "font-black text-lg" }, isZh ? `🎉 破案成功！神秘數字正是 ${puzzle.secret}！` : `🎉 Case Solved! Mystery number is ${puzzle.secret}!`),
+          React.createElement("div", { className: "text-xs md:text-sm text-emerald-100 mt-0.5" }, isZh ? puzzle.expZh : puzzle.expEn)
+        ),
+        React.createElement("button", {
+          onClick: nextPuzzle,
+          className: "px-4 py-2 rounded-xl bg-white text-emerald-800 font-black text-sm shadow"
+        }, isZh ? "下一案 →" : "Next Case →")
+      ),
+
+      status === "wrong" && React.createElement("div", { className: "mb-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold text-sm" },
+        isZh ? `🔎 ${lastPick} 已排除（十位=${Math.floor(lastPick/10)}，個位=${lastPick%10}，和=${Math.floor(lastPick/10)+(lastPick%10)}）——再對照 3 條線索！` : `🔎 Eliminated ${lastPick} (tens=${Math.floor(lastPick/10)}, ones=${lastPick%10}, sum=${Math.floor(lastPick/10)+(lastPick%10)}) — check all 3 clues!`
+      ),
+
+      // 1-50 Grid
+      React.createElement("div", { className: "grid grid-cols-10 gap-1.5 md:gap-2" },
+        Array.from({ length: 50 }, (_, i) => i + 1).map(n => {
+          const isSolved = status === "ok" && n === puzzle.secret;
+          const isOut = eliminated[n];
+          return React.createElement("button", {
+            key: n, onClick: () => handleCell(n),
+            className: `aspect-square rounded-lg flex items-center justify-center text-base md:text-xl font-black transition-all ${
+              isSolved ? "bg-emerald-500 text-white ring-4 ring-emerald-300 scale-110 shadow-lg" :
+              isOut ? "bg-slate-100 text-slate-300 line-through border border-slate-200" :
+              "bg-white border-2 border-emerald-100 text-slate-700 hover:bg-emerald-50 hover:border-emerald-400"
+            }`
+          }, n);
+        })
+      )
+    ) : (
+      // Mode 2: Place value & Digit-Sum Enumeration
+      React.createElement("div", { className: "bg-white/95 rounded-3xl p-6 shadow-2xl w-full border-4 border-emerald-200 space-y-6" },
+        React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6 items-center" },
+          React.createElement("div", { className: "bg-emerald-50 rounded-2xl p-5 border border-emerald-200" },
+            React.createElement("div", { className: "text-xs font-black text-emerald-700 uppercase mb-2" }, isZh ? "十進制積木視覺化 (10–49)" : "Base-10 Blocks (10–49)"),
+            React.createElement("div", { className: "flex items-end gap-4 min-h-[120px]" },
+              React.createElement("div", { className: "flex gap-1.5 items-end" },
+                Array.from({ length: tens }, (_, i) =>
+                  React.createElement("div", { key: i, className: "w-5 h-24 rounded bg-emerald-600 border border-emerald-800 flex flex-col justify-between p-0.5" },
+                    Array.from({ length: 5 }, (_, j) => React.createElement("div", { key: j, className: "h-1 bg-emerald-300/60 rounded" }))
+                  )
+                )
+              ),
+              React.createElement("div", { className: "grid grid-cols-3 gap-1.5" },
+                Array.from({ length: ones }, (_, i) =>
+                  React.createElement("div", { key: i, className: "w-5 h-5 rounded bg-amber-400 border border-amber-600" })
+                )
+              )
+            ),
+            React.createElement("div", { className: "mt-4 text-3xl font-black text-emerald-900" },
+              `${tens * 10 + ones} = ${tens} × 10 + ${ones}`
+            )
+          ),
+          React.createElement("div", { className: "space-y-4" },
+            React.createElement("div", null,
+              React.createElement("label", { className: "font-bold text-sm text-emerald-900 block mb-1" }, isZh ? `十位棒 (Tens)：${tens} 條 (= ${tens * 10})` : `Ten-Rods: ${tens} (= ${tens * 10})`),
+              React.createElement("input", { type: "range", min: 0, max: 4, value: tens, onChange: e => setTens(Number(e.target.value)), className: "w-full accent-emerald-600" })
+            ),
+            React.createElement("div", null,
+              React.createElement("label", { className: "font-bold text-sm text-amber-800 block mb-1" }, isZh ? `個位粒 (Ones)：${ones} 粒` : `Unit-Cubes: ${ones}`),
+              React.createElement("input", { type: "range", min: 0, max: 9, value: ones, onChange: e => setOnes(Number(e.target.value)), className: "w-full accent-amber-500" })
+            )
+          )
+        ),
+
+        // Olympiad enumeration insight
+        React.createElement("div", { className: "bg-amber-50 rounded-2xl p-5 border border-amber-200" },
+          React.createElement("div", { className: "flex flex-wrap justify-between items-center gap-2 mb-3" },
+            React.createElement("div", { className: "font-black text-amber-950" },
+              isZh ? `🏆 有序枚舉探究：在 10 至 49 中，十位＋個位 = ${targetSum} 的數共有幾個？` : `🏆 Ordered Enumeration: How many numbers in 10..49 have digit sum = ${targetSum}?`
+            ),
+            React.createElement("input", { type: "range", min: 2, max: 12, value: targetSum, onChange: e => setTargetSum(Number(e.target.value)), className: "w-36 accent-amber-500" })
+          ),
+          React.createElement("div", { className: "flex flex-wrap gap-2" },
+            validPairs.map(n =>
+              React.createElement("span", { key: n, className: "px-3.5 py-1.5 rounded-xl bg-white border-2 border-amber-300 font-black text-amber-900" }, n)
+            ),
+            React.createElement("span", { className: "px-3 py-1.5 text-sm font-bold text-amber-800" },
+              isZh ? `→ 共 ${validPairs.length} 個（按十位 1→4 順序排列，不重複也不遺漏！）` : `→ ${validPairs.length} numbers (list systematically by tens 1→4!)`
+            )
+          )
+        )
+      )
+    )
+  );
 }
-ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
-</script>
-  
-      
-      <!-- Footer -->
-      <footer class="text-center py-4 text-slate-500 text-sm">
-        <p class="italic mb-1">
-          But God made the earth by his power; he founded the world by his wisdom and stretched out the heavens by his
-          understanding. Jeremiah 10:12
-        </p>
-        <p class="text-xs mb-1 mt-2">
-          「耶和華用能力創造大地，用智慧建立世界，用聰明鋪張穹蒼。」 耶利米書 10:12
-        </p>
-        <p class="text-xs mt-2 pt-2 border-t border-slate-300">
-          @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
-        </p>
-      </footer>
-</body>
+
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
+    </script>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 text-slate-600 text-sm mt-6">
+      <p class="italic mb-1">
+        But God made the earth by his power; he founded the world by his wisdom and stretched out the heavens by his
+        understanding. Jeremiah 10:12
+      </p>
+      <p class="text-xs mb-1 mt-2">
+        「耶和華用能力創造大地，用智慧建立世界，用聰明鋪張穹蒼。」 耶利米書 10:12
+      </p>
+      <p class="text-xs mt-2 pt-2 border-t border-emerald-300">
+        @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
+      </p>
+    </footer>
+  </body>
 </html>

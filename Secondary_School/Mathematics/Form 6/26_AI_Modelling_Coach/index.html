@@ -17,7 +17,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" />
   <style>
@@ -28,433 +27,287 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
   <div id="root"></div>
-  <script type="text/babel">
-    const { useState, useMemo, useEffect, useRef } = React;
-
-    const SCENARIOS = {
-      mtr: {
-        id: "mtr",
-        ns: { en: "Societal resilience", zh: "社會韌性" },
-        en: { name: "MTR Peak Queue", blurb: "Linear rate model for passenger queues", level: "F2+" },
-        zh: { name: "港鐵高峰人龍", blurb: "乘客排隊的線性速率模型", level: "中二+" },
-        params: [
-          { key: "rin", label: { en: "Arrival / min", zh: "到達／分" }, min: 20, max: 80, def: 53 },
-          { key: "rout", label: { en: "Exit / min", zh: "離開／分" }, min: 20, max: 80, def: 41 },
-          { key: "q0", label: { en: "Initial queue", zh: "初始排隊" }, min: 0, max: 120, def: 14 },
-          { key: "t", label: { en: "Minutes", zh: "分鐘" }, min: 5, max: 40, def: 18 }
+  <script>
+const { useState, useMemo, useEffect, useRef } = React;
+const SCENARIOS = {
+  mtr: {
+    id: "mtr",
+    ns: { en: "Societal resilience", zh: "\u793E\u6703\u97CC\u6027" },
+    en: { name: "MTR Peak Queue", blurb: "Linear rate model for passenger queues", level: "F2+" },
+    zh: { name: "\u6E2F\u9435\u9AD8\u5CF0\u4EBA\u9F8D", blurb: "\u4E58\u5BA2\u6392\u968A\u7684\u7DDA\u6027\u901F\u7387\u6A21\u578B", level: "\u4E2D\u4E8C+" },
+    params: [
+      { key: "rin", label: { en: "Arrival / min", zh: "\u5230\u9054\uFF0F\u5206" }, min: 20, max: 80, def: 53 },
+      { key: "rout", label: { en: "Exit / min", zh: "\u96E2\u958B\uFF0F\u5206" }, min: 20, max: 80, def: 41 },
+      { key: "q0", label: { en: "Initial queue", zh: "\u521D\u59CB\u6392\u968A" }, min: 0, max: 120, def: 14 },
+      { key: "t", label: { en: "Minutes", zh: "\u5206\u9418" }, min: 5, max: 40, def: 18 }
+    ],
+    solve: (p) => {
+      const net = p.rin - p.rout;
+      const q = Math.max(0, p.q0 + net * p.t);
+      return {
+        headline: { en: `Queue after ${p.t} min \u2248 ${Math.round(q)}`, zh: `${p.t} \u5206\u9418\u5F8C\u6392\u968A \u2248 ${Math.round(q)}` },
+        metrics: [
+          { en: `Net rate ${net}/min`, zh: `\u6DE8\u901F\u7387 ${net}/\u5206` },
+          { en: `Model Q=Q\u2080+(r_in\u2212r_out)t`, zh: `\u6A21\u578B Q=Q\u2080+(r_\u5165\u2212r_\u51FA)t` }
         ],
-        solve: (p) => {
-          const net = p.rin - p.rout;
-          const q = Math.max(0, p.q0 + net * p.t);
-          return {
-            headline: { en: `Queue after ${p.t} min ≈ ${Math.round(q)}`, zh: `${p.t} 分鐘後排隊 ≈ ${Math.round(q)}` },
-            metrics: [
-              { en: `Net rate ${net}/min`, zh: `淨速率 ${net}/分` },
-              { en: `Model Q=Q₀+(r_in−r_out)t`, zh: `模型 Q=Q₀+(r_入−r_出)t` }
-            ],
-            ok: q <= 100,
-            tags: ["linear", "rates"]
-          };
-        },
-        coach: (p, r, lang) => {
-          const steps = [];
-          steps.push(lang === "en" ? "① Assumptions: constant rates, single gate bank." : "① 假設：速率恆定、單組閘機。");
-          steps.push(lang === "en" ? `② Model: Q(t)=${p.q0}+(${p.rin}−${p.rout})t` : `② 模型：Q(t)=${p.q0}+(${p.rin}−${p.rout})t`);
-          steps.push(lang === "en" ? `③ Solve: Q(${p.t})≈${Math.round(Math.max(0, p.q0+(p.rin-p.rout)*p.t))}` : `③ 求解：Q(${p.t})≈${Math.round(Math.max(0, p.q0+(p.rin-p.rout)*p.t))}`);
-          if (p.rin > p.rout) steps.push(lang === "en" ? "④ Risk: queue grows — refine capacity or stagger arrivals." : "④ 風險：人龍增長——修正容量或錯峰。");
-          else steps.push(lang === "en" ? "④ Queue drains — check if surge arrivals break the assumption." : "④ 人龍消散——檢查突增會否打破假設。");
-          return steps;
-        }
-      },
-      water: {
-        id: "water",
-        ns: { en: "Resource security", zh: "資源安全" },
-        en: { name: "Reservoir Balance", blurb: "Weekly storage recursion (Mm³)", level: "F3+" },
-        zh: { name: "水塘平衡", blurb: "每週存量遞推（10⁶ m³）", level: "中三+" },
-        // Aligned with Form 3 Reservoir Security: absolute Mm³ flows + capacity, report %.
-        params: [
-          { key: "cap", label: { en: "Capacity (10⁶ m³)", zh: "容量（10⁶ m³）" }, min: 200, max: 800, def: 473 },
-          { key: "startPct", label: { en: "Start %", zh: "起始 %" }, min: 20, max: 100, def: 58 },
-          { key: "rain", label: { en: "Rain (10⁶ m³)/wk", zh: "雨量（10⁶ m³）／週" }, min: 0, max: 25, def: 5 },
-          { key: "demand", label: { en: "Demand/wk", zh: "需求／週" }, min: 10, max: 35, def: 17 },
-          { key: "imp", label: { en: "Import/wk", zh: "輸入／週" }, min: 0, max: 30, def: 11 },
-          { key: "w", label: { en: "Weeks", zh: "週數" }, min: 4, max: 20, def: 12 }
-        ],
-        solve: (p) => {
-          const cap = Math.max(Number(p.cap) || 0, 1);
-          const weeks = Number(p.w) || 0;
-          const rain = Number(p.rain) || 0;
-          const imp = Number(p.imp) || 0;
-          const demand = Number(p.demand) || 0;
-          let s = Math.max(0, Math.min(cap, ((Number(p.startPct) || 0) / 100) * cap));
-          let minS = s;
-          for (let i = 0; i < weeks; i++) {
-            s = Math.max(0, Math.min(cap, s + rain + imp - demand));
-            minS = Math.min(minS, s);
-          }
-          const finalPct = (s / cap) * 100;
-          const minPct = (minS / cap) * 100;
-          return {
-            headline: { en: `Final storage ≈ ${finalPct.toFixed(0)}% (min ${minPct.toFixed(0)}%)`, zh: `最終存量 ≈ ${finalPct.toFixed(0)}%（最低 ${minPct.toFixed(0)}%）` },
-            metrics: [
-              { en: `Net ${rain + imp - demand} ×10⁶ m³/wk`, zh: `淨 ${rain + imp - demand} ×10⁶ m³／週` },
-              { en: `Sₙ₊₁ = min(C, max(0, Sₙ + rain + import − demand))`, zh: `Sₙ₊₁ = min(C, max(0, Sₙ + 雨 + 輸入 − 需求))` }
-            ],
-            ok: minPct >= 35,
-            tags: ["recursion", "resource"]
-          };
-        },
-        coach: (p, r, lang) => {
-          const net = p.rain + p.imp - p.demand;
-          return [
-            lang === "en" ? "① Real problem: keep strategic freshwater buffer." : "① 現實問題：維持戰略淡水緩衝。",
-            lang === "en" ? `② Model (Mm³): Sₙ₊₁ = clamp(Sₙ + rain + import − demand); net/wk = ${net}.` : `② 模型（10⁶ m³）：Sₙ₊₁ = clamp(Sₙ + 雨 + 輸入 − 需求)；淨／週 = ${net}。`,
-            net < 0
-              ? (lang === "en" ? "③ Dry trajectory — raise import or cut demand; rain is uncertain." : "③ 乾燥軌跡——增輸入或減需求；雨量不確定。")
-              : net > 0
-                ? (lang === "en" ? "③ Buffer recovers — still stress-test rain = 0." : "③ 緩衝回升——仍應壓力測試雨量=0。")
-                : (lang === "en" ? "③ Net = 0 — level stable; still stress-test rain = 0." : "③ 淨變=0——水位穩定；仍應壓力測試雨量=0。"),
-            lang === "en" ? "④ NSE lens: resource security via quantitative planning." : "④ 國安視角：以量化規劃談資源安全。"
-          ];
-        }
-      },
-      cyber: {
-        id: "cyber",
-        ns: { en: "Data / tech security", zh: "數據／科技安全" },
-        en: { name: "Phishing Risk Tree", blurb: "Compound probability of compromise", level: "F4+" },
-        zh: { name: "釣魚風險樹", blurb: "入侵的複合概率", level: "中四+" },
-        params: [
-          { key: "pp", label: { en: "P(phish)%", zh: "P(釣魚)%" }, min: 5, max: 80, def: 42 },
-          { key: "pc", label: { en: "P(click|phish)%", zh: "P(點擊|釣魚)%" }, min: 5, max: 70, def: 22 },
-          { key: "pr", label: { en: "P(cred|click)%", zh: "P(憑證|點擊)%" }, min: 5, max: 70, def: 38 },
-          { key: "mfa", label: { en: "MFA strength %", zh: "MFA 強度 %" }, min: 0, max: 95, def: 0 }
-        ],
-        solve: (p) => {
-          const breach = (p.pp / 100) * (p.pc / 100) * (p.pr / 100) * (1 - p.mfa / 100);
-          return {
-            headline: { en: `P(breach) ≈ ${(breach * 100).toFixed(2)}%`, zh: `P(入侵) ≈ ${(breach * 100).toFixed(2)}%` },
-            metrics: [
-              { en: "Path product of conditionals", zh: "條件概率路徑乘積" }
-            ],
-            ok: breach < 0.045,
-            tags: ["probability", "cyber"]
-          };
-        },
-        coach: (p, r, lang) => [
-          lang === "en" ? "① Model: P = P(phish)·P(click|phish)·P(cred|click)·(1−MFA)." : "① 模型：P = P(釣魚)·P(點擊|…)·P(憑證|…)·(1−MFA)。",
-          lang === "en" ? "② Defence multiplies onto one factor — layered controls beat single tweaks." : "② 防衛作用於單一因子——分層控制優於單點微調。",
-          lang === "en" ? "③ Attitude: probability literacy supports data security habits." : "③ 態度：概率素養支持數據安全習慣。",
-          r.ok
-            ? (lang === "en" ? "④ Risk under 4.5% — document assumptions for your report." : "④ 風險低於 4.5%——報告中寫明假設。")
-            : (lang === "en" ? "④ Risk high — increase MFA or cut click rate via training." : "④ 風險偏高——提高 MFA 或經培訓降低點擊率。")
-        ]
-      },
-      energy: {
-        id: "energy",
-        ns: { en: "Energy / economic security", zh: "能源／經濟安全" },
-        en: { name: "Grid Reserve Margin", blurb: "Supply mix vs peak demand", level: "F5+" },
-        zh: { name: "電網備用率", blurb: "供應組合對高峰需求", level: "中五+" },
-        params: [
-          { key: "D", label: { en: "Demand GW", zh: "需求 GW" }, min: 5, max: 12, def: 9.2 },
-          { key: "firm", label: { en: "Firm GW", zh: "穩定電源 GW" }, min: 3, max: 12, def: 9.1 },
-          { key: "var", label: { en: "Variable GW", zh: "變動電源 GW" }, min: 0, max: 6, def: 2.4 },
-          { key: "stress", label: { en: "Variable haircut %", zh: "變動折減 %" }, min: 0, max: 80, def: 30 }
-        ],
-        solve: (p) => {
-          const Seff = p.firm + p.var * (1 - p.stress / 100);
-          const margin = (Seff - p.D) / p.D;
-          return {
-            headline: { en: `Reserve ≈ ${(margin * 100).toFixed(1)}% (S_eff=${Seff.toFixed(2)})`, zh: `備用 ≈ ${(margin * 100).toFixed(1)}%（S_eff=${Seff.toFixed(2)}）` },
-            metrics: [{ en: "Stress-tested variable output", zh: "經壓力測試的變動輸出" }],
-            ok: margin >= 0.15,
-            tags: ["optimisation", "energy"]
-          };
-        },
-        coach: (p, r, lang) => [
-          lang === "en" ? "① Effective supply discounts variable sources under stress." : "① 有效供應在壓力下折減變動電源。",
-          lang === "en" ? `② Margin target 15%: currently ${(r.ok ? "met" : "missed")}.` : `② 備用目標 15%：目前${r.ok ? "達標" : "未達標"}。`,
-          lang === "en" ? "③ Refine: diversify firm capacity; do not treat weather-dependent output as guaranteed." : "③ 修正：多元化穩定容量；勿把天氣依賴輸出視為保證。",
-          lang === "en" ? "④ NSE: energy security framed as constraint satisfaction." : "④ 國安：能源安全以約束滿足來表述。"
-        ]
-      },
-      misinfo: {
-        id: "misinfo",
-        ns: { en: "Information literacy", zh: "資訊素養" },
-        en: { name: "Misleading Chart Detector", blurb: "Truncated axes exaggerate differences", level: "F6" },
-        zh: { name: "誤導圖表偵察", blurb: "截斷軸誇大差異", level: "中六" },
-        params: [
-          { key: "a", label: { en: "Series A", zh: "數列 A" }, min: 50, max: 150, def: 87 },
-          { key: "b", label: { en: "Series B", zh: "數列 B" }, min: 50, max: 150, def: 94 },
-          { key: "trunc", label: { en: "Truncate axis (0/1)", zh: "截斷軸 (0/1)" }, min: 0, max: 1, def: 1 }
-        ],
-        solve: (p) => {
-          const truePct = Math.abs(p.b - p.a) / Math.max(p.a, 1) * 100;
-          const min = Math.min(p.a, p.b);
-          const max = Math.max(p.a, p.b);
-          const visual = p.trunc
-            ? Math.abs(p.b - p.a) / Math.max(0.01, max - min * 0.95) * 100
-            : truePct;
-          const exaggerate = visual / Math.max(truePct, 0.01);
-          return {
-            headline: { en: `True Δ ${truePct.toFixed(1)}% · Visual ≈ ${visual.toFixed(0)} (×${exaggerate.toFixed(1)})`, zh: `真實差 ${truePct.toFixed(1)}% · 視覺 ≈ ${visual.toFixed(0)}（×${exaggerate.toFixed(1)}）` },
-            metrics: [{ en: "Compare honest vs truncated scales", zh: "比較誠實與截斷刻度" }],
-            ok: !p.trunc || exaggerate < 1.5,
-            tags: ["statistics", "misinfo"]
-          };
-        },
-        coach: (p, r, lang) => [
-          lang === "en" ? "① Always ask: does the axis start at zero?" : "① 常問：座標軸是否從 0 開始？",
-          lang === "en" ? "② Compute relative change (B−A)/A — do not trust bar height alone." : "② 計算相對變化 (B−A)/A——勿只信柱高。",
-          lang === "en" ? "③ Attitude: resist sharing charts that fail basic integrity checks." : "③ 態度：拒絕分享未通過基本誠信檢查的圖表。",
-          lang === "en" ? "④ NSE link: information literacy protects public decision-making." : "④ 國安連結：資訊素養保障公眾決策品質。"
-        ]
-      }
-    };
-
-    const UI = {
-      en: {
-        back: "← Form 6", lang: "中文",
-        title: "AI Mathematical Modelling Coach",
-        sub: "Offline heuristic coach · transparent reasoning · no API keys",
-        pick: "Choose a scenario",
-        cycle: "Modelling cycle",
-        stages: ["Problem", "Assumptions", "Model", "Solve", "Interpret", "Refine"],
-        params: "Your parameters",
-        result: "Model output",
-        coach: "AI Coach reasoning",
-        ask: "Ask coach…",
-        send: "Analyse",
-        presets: ["Why this model?", "What if stress-test?", "NSE angle?", "Improve assumptions"],
-        offline: "100% offline — rule-based tutor with visible steps",
-        obj: "Objectives: apply the cycle · critique assumptions · link maths to civic data literacy",
-        links: "Related labs",
-        stageHelp: [
-          "Clarify the real-world question and constraints.",
-          "List what you include, ignore, and hold constant.",
-          "Write the equation / tree / recursion you will use.",
-          "Compute outputs from your current parameters.",
-          "Explain results in context — who is affected?",
-          "Change one assumption and compare the new outcome."
-        ]
-      },
-      zh: {
-        back: "← 中六", lang: "ENG",
-        title: "AI 數學建模教練",
-        sub: "離線啟發式教練 · 透明推理 · 無需 API",
-        pick: "選擇情境",
-        cycle: "建模循環",
-        stages: ["問題", "假設", "模型", "求解", "詮釋", "修正"],
-        params: "你的參數",
-        result: "模型輸出",
-        coach: "AI 教練推理",
-        ask: "向教練提問…",
-        send: "分析",
-        presets: ["為何用此模型？", "壓力測試？", "國安角度？", "改進假設"],
-        offline: "完全離線——規則式導師，步驟可見",
-        obj: "目標：運用循環 · 批判假設 · 連結數學與公民數據素養",
-        links: "相關實驗室",
-        stageHelp: [
-          "釐清現實問題與限制條件。",
-          "列出納入、忽略與保持不變的量。",
-          "寫下將使用的方程／樹形圖／遞推。",
-          "用目前參數計算輸出。",
-          "在情境中詮釋結果——誰受影響？",
-          "改變一個假設並比較新結果。"
-        ]
-      }
-    };
-
-    function heuristicReply(q, scenario, params, result, lang) {
-      const ql = q.toLowerCase();
-      const base = scenario.coach(params, result, lang);
-      if (/stress|壓力|what if|如果/.test(ql)) {
-        return lang === "en"
-          ? [...base, "⑤ Stress tip: worsen one parameter by ~30% and recompute — note which assumption breaks first."]
-          : [...base, "⑤ 壓力提示：把某一參數惡化約 30% 再算——留意哪個假設最先失效。"];
-      }
-      if (/nse|國安|security|安全/.test(ql)) {
-        return lang === "en"
-          ? [...base, `⑤ NSE field for this lab: ${scenario.ns.en}. Keep the discussion mathematical and evidence-based.`]
-          : [...base, `⑤ 本實驗國安範疇：${scenario.ns.zh}。討論保持數學與實證。`];
-      }
-      if (/assum|假設|why|為何|模型/.test(ql)) {
-        return lang === "en"
-          ? ["Assumptions drive validity.", ...base, "⑤ Write assumptions explicitly in your solution script."]
-          : ["假設決定模型有效性。", ...base, "⑤ 在解題過程清楚寫出假設。"];
-      }
-      return base;
-    }
-
-    function defaultParams(id) {
-      return Object.fromEntries(SCENARIOS[id].params.map(p => [p.key, p.def]));
-    }
-
-    function App() {
-      const [lang, setLang] = useState("en");
-      const t = UI[lang];
-      const [sid, setSid] = useState("mtr");
-      const scenario = SCENARIOS[sid];
-      const [params, setParams] = useState(() => defaultParams("mtr"));
-      const [step, setStep] = useState(3);
-      const [chat, setChat] = useState([]);
-      const [draft, setDraft] = useState("");
-      const endRef = useRef(null);
-
-      // Reset params in the same event as sid so solve never runs with a stale param set
-      // (useEffect was one render too late — Reservoir called .toFixed on undefined).
-      const selectScenario = (id) => {
-        setSid(id);
-        setParams(defaultParams(id));
-        setChat([]);
-        setStep(0);
+        ok: q <= 100,
+        tags: ["linear", "rates"]
       };
-
-      const result = useMemo(() => {
-        const clean = Object.fromEntries(
-          scenario.params.map(p => [p.key, params[p.key] ?? p.def])
-        );
-        return scenario.solve(clean);
-      }, [scenario, params]);
-
-      useEffect(() => {
-        endRef.current?.scrollIntoView({ behavior: "smooth" });
-      }, [chat]);
-
-      const runCoach = (q) => {
-        const steps = heuristicReply(q || "analyse", scenario, params, result, lang);
-        setChat(c => [...c, { role: "user", text: q || t.presets[0] }, { role: "ai", steps }]);
-      };
-
-      const meta = scenario[lang];
-
-      return (
-        <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#1e293b_0%,_#020617_55%)]">
-          <a href="../index.html" className="fixed top-4 left-4 z-50 text-sm text-slate-300 hover:text-sky-300 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-700">{t.back}</a>
-          <button onClick={() => setLang(lang === "en" ? "zh" : "en")} className="fixed top-4 right-4 z-50 text-sm font-bold text-sky-300 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-sky-800">{t.lang}</button>
-
-          <header className="max-w-6xl mx-auto pt-16 px-4 text-center">
-            <div className="inline-flex items-center gap-2 text-sky-400 text-xs font-bold tracking-widest uppercase mb-3">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />{t.offline}
-            </div>
-            <h1 className="text-3xl md:text-5xl font-extrabold text-white mb-2">{t.title}</h1>
-            <p className="text-slate-400 max-w-2xl mx-auto">{t.sub}</p>
-            <p className="text-xs text-slate-500 mt-3">{t.obj}</p>
-          </header>
-
-          <div className="max-w-6xl mx-auto px-4 mt-8">
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">{t.pick}</div>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-              {Object.values(SCENARIOS).map(sc => (
-                <button key={sc.id} onClick={() => selectScenario(sc.id)} className={`text-left p-3 rounded-2xl border transition ${sid === sc.id ? "bg-sky-600 border-sky-400 text-white" : "bg-slate-900/70 border-slate-700 hover:border-sky-700"}`}>
-                  <div className="font-bold text-sm">{sc[lang].name}</div>
-                  <div className="text-[10px] opacity-70 mt-1">{sc[lang].level} · {sc.ns[lang]}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="max-w-6xl mx-auto px-4 mt-6">
-            <div className="flex flex-wrap gap-2 justify-center mb-3">
-              {t.stages.map((s, i) => (
-                <button key={s} onClick={() => setStep(i)} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${step === i ? "bg-emerald-500 text-slate-900 border-emerald-400" : "bg-slate-900 text-slate-400 border-slate-700"}`}>{i + 1}. {s}</button>
-              ))}
-            </div>
-            <p className="text-center text-sm text-slate-400 max-w-2xl mx-auto bg-slate-900/60 border border-slate-700 rounded-2xl px-4 py-3">
-              <span className="font-bold text-emerald-400">{t.cycle}: {t.stages[step]}</span>
-              <span className="mx-2 text-slate-600">·</span>
-              {t.stageHelp[step]}
-            </p>
-          </div>
-
-          <main className="max-w-6xl mx-auto px-4 py-8 grid lg:grid-cols-2 gap-6">
-            <section className="bg-slate-900/80 rounded-3xl border border-slate-700 p-6 shadow-2xl">
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div>
-                  <h2 className="text-xl font-bold text-white">{meta.name}</h2>
-                  <p className="text-sm text-slate-400">{meta.blurb}</p>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30">{scenario.ns[lang]}</span>
-              </div>
-
-              <div className="text-xs font-bold text-slate-500 uppercase mb-3">{t.params}</div>
-              <div className="space-y-3 mb-6">
-                {scenario.params.map(p => (
-                  <div key={p.key}>
-                    <div className="flex justify-between text-sm mb-1"><span className="text-slate-400">{p.label[lang]}</span><span className="font-mono text-sky-300">{params[p.key]}</span></div>
-                    <input type="range" min={p.min} max={p.max} value={params[p.key]} onChange={e => setParams({ ...params, [p.key]: +e.target.value })} className="w-full accent-sky-500" />
-                  </div>
-                ))}
-              </div>
-
-              <div className={`rounded-2xl p-5 border-2 ${result.ok ? "bg-emerald-950/40 border-emerald-500/40" : "bg-rose-950/40 border-rose-500/40"}`}>
-                <div className="text-xs uppercase tracking-widest text-slate-400 mb-1">{t.result}</div>
-                <div className="text-lg font-bold text-white">{result.headline[lang]}</div>
-                <ul className="mt-2 text-sm text-slate-300 space-y-1">
-                  {result.metrics.map((m, i) => <li key={i}>• {m[lang]}</li>)}
-                </ul>
-              </div>
-
-              <div className="mt-4 text-xs text-slate-500">
-                {t.links}:{" "}
-                <a className="text-sky-400 underline" href="../../Form%202/41_Modelling_Cycle/index.html">Modelling Cycle</a>
-                {" · "}
-                <a className="text-sky-400 underline" href="../../Form%203/42_Reservoir_Security/index.html">Reservoir</a>
-                {" · "}
-                <a className="text-sky-400 underline" href="../../Form%204/39_Cyber_Risk_Model/index.html">Cyber</a>
-                {" · "}
-                <a className="text-sky-400 underline" href="../../Form%205/31_Energy_Grid_Model/index.html">Energy</a>
-              </div>
-            </section>
-
-            <section className="bg-slate-900/80 rounded-3xl border border-slate-700 p-6 shadow-2xl flex flex-col min-h-[520px]">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-violet-600 flex items-center justify-center"><i className="fa-solid fa-robot" /></div>
-                <div>
-                  <div className="font-bold">{t.coach}</div>
-                  <div className="text-[10px] text-slate-500">Transparent · local heuristics</div>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto space-y-3 mb-4 max-h-[360px] pr-1">
-                {chat.length === 0 && (
-                  <div className="text-sm text-slate-500 border border-dashed border-slate-700 rounded-2xl p-4">
-                    {lang === "en"
-                      ? "Press Analyse or a preset. The coach shows numbered reasoning steps — not a black box."
-                      : "按「分析」或預設問題。教練會顯示編號推理步驟——非黑箱。"}
-                  </div>
-                )}
-                {chat.map((m, i) => (
-                  <div key={i} className={`chat-bubble ${m.role === "user" ? "text-right" : ""}`}>
-                    {m.role === "user" ? (
-                      <span className="inline-block bg-sky-600/30 border border-sky-500/40 text-sky-100 text-sm px-3 py-2 rounded-2xl rounded-br-sm">{m.text}</span>
-                    ) : (
-                      <div className="bg-slate-800/80 border border-slate-600 rounded-2xl rounded-bl-sm p-3 text-sm space-y-1.5 text-left">
-                        {m.steps.map((s, j) => <div key={j} className="text-slate-200">{s}</div>)}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                <div ref={endRef} />
-              </div>
-
-              <div className="flex flex-wrap gap-2 mb-3">
-                {t.presets.map(p => (
-                  <button key={p} onClick={() => runCoach(p)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-300 hover:border-sky-500">{p}</button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === "Enter" && (runCoach(draft), setDraft(""))} placeholder={t.ask} className="flex-1 bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
-                <button onClick={() => { runCoach(draft); setDraft(""); }} className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-900 font-bold text-sm">{t.send}</button>
-              </div>
-            </section>
-          </main>
-
-          <footer className="text-center py-6 text-slate-600 text-xs border-t border-slate-800">Jeremiah 10:12 · SF Lau · Offline AI modelling suite</footer>
-        </div>
-      );
+    },
+    coach: (p, r, lang) => {
+      const steps = [];
+      steps.push(lang === "en" ? "\u2460 Assumptions: constant rates, single gate bank." : "\u2460 \u5047\u8A2D\uFF1A\u901F\u7387\u6046\u5B9A\u3001\u55AE\u7D44\u9598\u6A5F\u3002");
+      steps.push(lang === "en" ? `\u2461 Model: Q(t)=${p.q0}+(${p.rin}\u2212${p.rout})t` : `\u2461 \u6A21\u578B\uFF1AQ(t)=${p.q0}+(${p.rin}\u2212${p.rout})t`);
+      steps.push(lang === "en" ? `\u2462 Solve: Q(${p.t})\u2248${Math.round(Math.max(0, p.q0 + (p.rin - p.rout) * p.t))}` : `\u2462 \u6C42\u89E3\uFF1AQ(${p.t})\u2248${Math.round(Math.max(0, p.q0 + (p.rin - p.rout) * p.t))}`);
+      if (p.rin > p.rout) steps.push(lang === "en" ? "\u2463 Risk: queue grows \u2014 refine capacity or stagger arrivals." : "\u2463 \u98A8\u96AA\uFF1A\u4EBA\u9F8D\u589E\u9577\u2014\u2014\u4FEE\u6B63\u5BB9\u91CF\u6216\u932F\u5CF0\u3002");
+      else steps.push(lang === "en" ? "\u2463 Queue drains \u2014 check if surge arrivals break the assumption." : "\u2463 \u4EBA\u9F8D\u6D88\u6563\u2014\u2014\u6AA2\u67E5\u7A81\u589E\u6703\u5426\u6253\u7834\u5047\u8A2D\u3002");
+      return steps;
     }
+  },
+  water: {
+    id: "water",
+    ns: { en: "Resource security", zh: "\u8CC7\u6E90\u5B89\u5168" },
+    en: { name: "Reservoir Balance", blurb: "Weekly storage recursion (Mm\xB3)", level: "F3+" },
+    zh: { name: "\u6C34\u5858\u5E73\u8861", blurb: "\u6BCF\u9031\u5B58\u91CF\u905E\u63A8\uFF0810\u2076 m\xB3\uFF09", level: "\u4E2D\u4E09+" },
+    // Aligned with Form 3 Reservoir Security: absolute Mm³ flows + capacity, report %.
+    params: [
+      { key: "cap", label: { en: "Capacity (10\u2076 m\xB3)", zh: "\u5BB9\u91CF\uFF0810\u2076 m\xB3\uFF09" }, min: 200, max: 800, def: 473 },
+      { key: "startPct", label: { en: "Start %", zh: "\u8D77\u59CB %" }, min: 20, max: 100, def: 58 },
+      { key: "rain", label: { en: "Rain (10\u2076 m\xB3)/wk", zh: "\u96E8\u91CF\uFF0810\u2076 m\xB3\uFF09\uFF0F\u9031" }, min: 0, max: 25, def: 5 },
+      { key: "demand", label: { en: "Demand/wk", zh: "\u9700\u6C42\uFF0F\u9031" }, min: 10, max: 35, def: 17 },
+      { key: "imp", label: { en: "Import/wk", zh: "\u8F38\u5165\uFF0F\u9031" }, min: 0, max: 30, def: 11 },
+      { key: "w", label: { en: "Weeks", zh: "\u9031\u6578" }, min: 4, max: 20, def: 12 }
+    ],
+    solve: (p) => {
+      const cap = Math.max(Number(p.cap) || 0, 1);
+      const weeks = Number(p.w) || 0;
+      const rain = Number(p.rain) || 0;
+      const imp = Number(p.imp) || 0;
+      const demand = Number(p.demand) || 0;
+      let s = Math.max(0, Math.min(cap, (Number(p.startPct) || 0) / 100 * cap));
+      let minS = s;
+      for (let i = 0; i < weeks; i++) {
+        s = Math.max(0, Math.min(cap, s + rain + imp - demand));
+        minS = Math.min(minS, s);
+      }
+      const finalPct = s / cap * 100;
+      const minPct = minS / cap * 100;
+      return {
+        headline: { en: `Final storage \u2248 ${finalPct.toFixed(0)}% (min ${minPct.toFixed(0)}%)`, zh: `\u6700\u7D42\u5B58\u91CF \u2248 ${finalPct.toFixed(0)}%\uFF08\u6700\u4F4E ${minPct.toFixed(0)}%\uFF09` },
+        metrics: [
+          { en: `Net ${rain + imp - demand} \xD710\u2076 m\xB3/wk`, zh: `\u6DE8 ${rain + imp - demand} \xD710\u2076 m\xB3\uFF0F\u9031` },
+          { en: `S\u2099\u208A\u2081 = min(C, max(0, S\u2099 + rain + import \u2212 demand))`, zh: `S\u2099\u208A\u2081 = min(C, max(0, S\u2099 + \u96E8 + \u8F38\u5165 \u2212 \u9700\u6C42))` }
+        ],
+        ok: minPct >= 35,
+        tags: ["recursion", "resource"]
+      };
+    },
+    coach: (p, r, lang) => {
+      const net = p.rain + p.imp - p.demand;
+      return [
+        lang === "en" ? "\u2460 Real problem: keep strategic freshwater buffer." : "\u2460 \u73FE\u5BE6\u554F\u984C\uFF1A\u7DAD\u6301\u6230\u7565\u6DE1\u6C34\u7DE9\u885D\u3002",
+        lang === "en" ? `\u2461 Model (Mm\xB3): S\u2099\u208A\u2081 = clamp(S\u2099 + rain + import \u2212 demand); net/wk = ${net}.` : `\u2461 \u6A21\u578B\uFF0810\u2076 m\xB3\uFF09\uFF1AS\u2099\u208A\u2081 = clamp(S\u2099 + \u96E8 + \u8F38\u5165 \u2212 \u9700\u6C42)\uFF1B\u6DE8\uFF0F\u9031 = ${net}\u3002`,
+        net < 0 ? lang === "en" ? "\u2462 Dry trajectory \u2014 raise import or cut demand; rain is uncertain." : "\u2462 \u4E7E\u71E5\u8ECC\u8DE1\u2014\u2014\u589E\u8F38\u5165\u6216\u6E1B\u9700\u6C42\uFF1B\u96E8\u91CF\u4E0D\u78BA\u5B9A\u3002" : net > 0 ? lang === "en" ? "\u2462 Buffer recovers \u2014 still stress-test rain = 0." : "\u2462 \u7DE9\u885D\u56DE\u5347\u2014\u2014\u4ECD\u61C9\u58D3\u529B\u6E2C\u8A66\u96E8\u91CF=0\u3002" : lang === "en" ? "\u2462 Net = 0 \u2014 level stable; still stress-test rain = 0." : "\u2462 \u6DE8\u8B8A=0\u2014\u2014\u6C34\u4F4D\u7A69\u5B9A\uFF1B\u4ECD\u61C9\u58D3\u529B\u6E2C\u8A66\u96E8\u91CF=0\u3002",
+        lang === "en" ? "\u2463 NSE lens: resource security via quantitative planning." : "\u2463 \u570B\u5B89\u8996\u89D2\uFF1A\u4EE5\u91CF\u5316\u898F\u5283\u8AC7\u8CC7\u6E90\u5B89\u5168\u3002"
+      ];
+    }
+  },
+  cyber: {
+    id: "cyber",
+    ns: { en: "Data / tech security", zh: "\u6578\u64DA\uFF0F\u79D1\u6280\u5B89\u5168" },
+    en: { name: "Phishing Risk Tree", blurb: "Compound probability of compromise", level: "F4+" },
+    zh: { name: "\u91E3\u9B5A\u98A8\u96AA\u6A39", blurb: "\u5165\u4FB5\u7684\u8907\u5408\u6982\u7387", level: "\u4E2D\u56DB+" },
+    params: [
+      { key: "pp", label: { en: "P(phish)%", zh: "P(\u91E3\u9B5A)%" }, min: 5, max: 80, def: 42 },
+      { key: "pc", label: { en: "P(click|phish)%", zh: "P(\u9EDE\u64CA|\u91E3\u9B5A)%" }, min: 5, max: 70, def: 22 },
+      { key: "pr", label: { en: "P(cred|click)%", zh: "P(\u6191\u8B49|\u9EDE\u64CA)%" }, min: 5, max: 70, def: 38 },
+      { key: "mfa", label: { en: "MFA strength %", zh: "MFA \u5F37\u5EA6 %" }, min: 0, max: 95, def: 0 }
+    ],
+    solve: (p) => {
+      const breach = p.pp / 100 * (p.pc / 100) * (p.pr / 100) * (1 - p.mfa / 100);
+      return {
+        headline: { en: `P(breach) \u2248 ${(breach * 100).toFixed(2)}%`, zh: `P(\u5165\u4FB5) \u2248 ${(breach * 100).toFixed(2)}%` },
+        metrics: [
+          { en: "Path product of conditionals", zh: "\u689D\u4EF6\u6982\u7387\u8DEF\u5F91\u4E58\u7A4D" }
+        ],
+        ok: breach < 0.045,
+        tags: ["probability", "cyber"]
+      };
+    },
+    coach: (p, r, lang) => [
+      lang === "en" ? "\u2460 Model: P = P(phish)\xB7P(click|phish)\xB7P(cred|click)\xB7(1\u2212MFA)." : "\u2460 \u6A21\u578B\uFF1AP = P(\u91E3\u9B5A)\xB7P(\u9EDE\u64CA|\u2026)\xB7P(\u6191\u8B49|\u2026)\xB7(1\u2212MFA)\u3002",
+      lang === "en" ? "\u2461 Defence multiplies onto one factor \u2014 layered controls beat single tweaks." : "\u2461 \u9632\u885B\u4F5C\u7528\u65BC\u55AE\u4E00\u56E0\u5B50\u2014\u2014\u5206\u5C64\u63A7\u5236\u512A\u65BC\u55AE\u9EDE\u5FAE\u8ABF\u3002",
+      lang === "en" ? "\u2462 Attitude: probability literacy supports data security habits." : "\u2462 \u614B\u5EA6\uFF1A\u6982\u7387\u7D20\u990A\u652F\u6301\u6578\u64DA\u5B89\u5168\u7FD2\u6163\u3002",
+      r.ok ? lang === "en" ? "\u2463 Risk under 4.5% \u2014 document assumptions for your report." : "\u2463 \u98A8\u96AA\u4F4E\u65BC 4.5%\u2014\u2014\u5831\u544A\u4E2D\u5BEB\u660E\u5047\u8A2D\u3002" : lang === "en" ? "\u2463 Risk high \u2014 increase MFA or cut click rate via training." : "\u2463 \u98A8\u96AA\u504F\u9AD8\u2014\u2014\u63D0\u9AD8 MFA \u6216\u7D93\u57F9\u8A13\u964D\u4F4E\u9EDE\u64CA\u7387\u3002"
+    ]
+  },
+  energy: {
+    id: "energy",
+    ns: { en: "Energy / economic security", zh: "\u80FD\u6E90\uFF0F\u7D93\u6FDF\u5B89\u5168" },
+    en: { name: "Grid Reserve Margin", blurb: "Supply mix vs peak demand", level: "F5+" },
+    zh: { name: "\u96FB\u7DB2\u5099\u7528\u7387", blurb: "\u4F9B\u61C9\u7D44\u5408\u5C0D\u9AD8\u5CF0\u9700\u6C42", level: "\u4E2D\u4E94+" },
+    params: [
+      { key: "D", label: { en: "Demand GW", zh: "\u9700\u6C42 GW" }, min: 5, max: 12, def: 9.2 },
+      { key: "firm", label: { en: "Firm GW", zh: "\u7A69\u5B9A\u96FB\u6E90 GW" }, min: 3, max: 12, def: 9.1 },
+      { key: "var", label: { en: "Variable GW", zh: "\u8B8A\u52D5\u96FB\u6E90 GW" }, min: 0, max: 6, def: 2.4 },
+      { key: "stress", label: { en: "Variable haircut %", zh: "\u8B8A\u52D5\u6298\u6E1B %" }, min: 0, max: 80, def: 30 }
+    ],
+    solve: (p) => {
+      const Seff = p.firm + p.var * (1 - p.stress / 100);
+      const margin = (Seff - p.D) / p.D;
+      return {
+        headline: { en: `Reserve \u2248 ${(margin * 100).toFixed(1)}% (S_eff=${Seff.toFixed(2)})`, zh: `\u5099\u7528 \u2248 ${(margin * 100).toFixed(1)}%\uFF08S_eff=${Seff.toFixed(2)}\uFF09` },
+        metrics: [{ en: "Stress-tested variable output", zh: "\u7D93\u58D3\u529B\u6E2C\u8A66\u7684\u8B8A\u52D5\u8F38\u51FA" }],
+        ok: margin >= 0.15,
+        tags: ["optimisation", "energy"]
+      };
+    },
+    coach: (p, r, lang) => [
+      lang === "en" ? "\u2460 Effective supply discounts variable sources under stress." : "\u2460 \u6709\u6548\u4F9B\u61C9\u5728\u58D3\u529B\u4E0B\u6298\u6E1B\u8B8A\u52D5\u96FB\u6E90\u3002",
+      lang === "en" ? `\u2461 Margin target 15%: currently ${r.ok ? "met" : "missed"}.` : `\u2461 \u5099\u7528\u76EE\u6A19 15%\uFF1A\u76EE\u524D${r.ok ? "\u9054\u6A19" : "\u672A\u9054\u6A19"}\u3002`,
+      lang === "en" ? "\u2462 Refine: diversify firm capacity; do not treat weather-dependent output as guaranteed." : "\u2462 \u4FEE\u6B63\uFF1A\u591A\u5143\u5316\u7A69\u5B9A\u5BB9\u91CF\uFF1B\u52FF\u628A\u5929\u6C23\u4F9D\u8CF4\u8F38\u51FA\u8996\u70BA\u4FDD\u8B49\u3002",
+      lang === "en" ? "\u2463 NSE: energy security framed as constraint satisfaction." : "\u2463 \u570B\u5B89\uFF1A\u80FD\u6E90\u5B89\u5168\u4EE5\u7D04\u675F\u6EFF\u8DB3\u4F86\u8868\u8FF0\u3002"
+    ]
+  },
+  misinfo: {
+    id: "misinfo",
+    ns: { en: "Information literacy", zh: "\u8CC7\u8A0A\u7D20\u990A" },
+    en: { name: "Misleading Chart Detector", blurb: "Truncated axes exaggerate differences", level: "F6" },
+    zh: { name: "\u8AA4\u5C0E\u5716\u8868\u5075\u5BDF", blurb: "\u622A\u65B7\u8EF8\u8A87\u5927\u5DEE\u7570", level: "\u4E2D\u516D" },
+    params: [
+      { key: "a", label: { en: "Series A", zh: "\u6578\u5217 A" }, min: 50, max: 150, def: 87 },
+      { key: "b", label: { en: "Series B", zh: "\u6578\u5217 B" }, min: 50, max: 150, def: 94 },
+      { key: "trunc", label: { en: "Truncate axis (0/1)", zh: "\u622A\u65B7\u8EF8 (0/1)" }, min: 0, max: 1, def: 1 }
+    ],
+    solve: (p) => {
+      const truePct = Math.abs(p.b - p.a) / Math.max(p.a, 1) * 100;
+      const min = Math.min(p.a, p.b);
+      const max = Math.max(p.a, p.b);
+      const visual = p.trunc ? Math.abs(p.b - p.a) / Math.max(0.01, max - min * 0.95) * 100 : truePct;
+      const exaggerate = visual / Math.max(truePct, 0.01);
+      return {
+        headline: { en: `True \u0394 ${truePct.toFixed(1)}% \xB7 Visual \u2248 ${visual.toFixed(0)} (\xD7${exaggerate.toFixed(1)})`, zh: `\u771F\u5BE6\u5DEE ${truePct.toFixed(1)}% \xB7 \u8996\u89BA \u2248 ${visual.toFixed(0)}\uFF08\xD7${exaggerate.toFixed(1)}\uFF09` },
+        metrics: [{ en: "Compare honest vs truncated scales", zh: "\u6BD4\u8F03\u8AA0\u5BE6\u8207\u622A\u65B7\u523B\u5EA6" }],
+        ok: !p.trunc || exaggerate < 1.5,
+        tags: ["statistics", "misinfo"]
+      };
+    },
+    coach: (p, r, lang) => [
+      lang === "en" ? "\u2460 Always ask: does the axis start at zero?" : "\u2460 \u5E38\u554F\uFF1A\u5EA7\u6A19\u8EF8\u662F\u5426\u5F9E 0 \u958B\u59CB\uFF1F",
+      lang === "en" ? "\u2461 Compute relative change (B\u2212A)/A \u2014 do not trust bar height alone." : "\u2461 \u8A08\u7B97\u76F8\u5C0D\u8B8A\u5316 (B\u2212A)/A\u2014\u2014\u52FF\u53EA\u4FE1\u67F1\u9AD8\u3002",
+      lang === "en" ? "\u2462 Attitude: resist sharing charts that fail basic integrity checks." : "\u2462 \u614B\u5EA6\uFF1A\u62D2\u7D55\u5206\u4EAB\u672A\u901A\u904E\u57FA\u672C\u8AA0\u4FE1\u6AA2\u67E5\u7684\u5716\u8868\u3002",
+      lang === "en" ? "\u2463 NSE link: information literacy protects public decision-making." : "\u2463 \u570B\u5B89\u9023\u7D50\uFF1A\u8CC7\u8A0A\u7D20\u990A\u4FDD\u969C\u516C\u773E\u6C7A\u7B56\u54C1\u8CEA\u3002"
+    ]
+  }
+};
+const UI = {
+  en: {
+    back: "\u2190 Form 6",
+    lang: "\u4E2D\u6587",
+    title: "AI Mathematical Modelling Coach",
+    sub: "Offline heuristic coach \xB7 transparent reasoning \xB7 no API keys",
+    pick: "Choose a scenario",
+    cycle: "Modelling cycle",
+    stages: ["Problem", "Assumptions", "Model", "Solve", "Interpret", "Refine"],
+    params: "Your parameters",
+    result: "Model output",
+    coach: "AI Coach reasoning",
+    ask: "Ask coach\u2026",
+    send: "Analyse",
+    presets: ["Why this model?", "What if stress-test?", "NSE angle?", "Improve assumptions"],
+    offline: "100% offline \u2014 rule-based tutor with visible steps",
+    obj: "Objectives: apply the cycle \xB7 critique assumptions \xB7 link maths to civic data literacy",
+    links: "Related labs",
+    stageHelp: [
+      "Clarify the real-world question and constraints.",
+      "List what you include, ignore, and hold constant.",
+      "Write the equation / tree / recursion you will use.",
+      "Compute outputs from your current parameters.",
+      "Explain results in context \u2014 who is affected?",
+      "Change one assumption and compare the new outcome."
+    ]
+  },
+  zh: {
+    back: "\u2190 \u4E2D\u516D",
+    lang: "ENG",
+    title: "AI \u6578\u5B78\u5EFA\u6A21\u6559\u7DF4",
+    sub: "\u96E2\u7DDA\u555F\u767C\u5F0F\u6559\u7DF4 \xB7 \u900F\u660E\u63A8\u7406 \xB7 \u7121\u9700 API",
+    pick: "\u9078\u64C7\u60C5\u5883",
+    cycle: "\u5EFA\u6A21\u5FAA\u74B0",
+    stages: ["\u554F\u984C", "\u5047\u8A2D", "\u6A21\u578B", "\u6C42\u89E3", "\u8A6E\u91CB", "\u4FEE\u6B63"],
+    params: "\u4F60\u7684\u53C3\u6578",
+    result: "\u6A21\u578B\u8F38\u51FA",
+    coach: "AI \u6559\u7DF4\u63A8\u7406",
+    ask: "\u5411\u6559\u7DF4\u63D0\u554F\u2026",
+    send: "\u5206\u6790",
+    presets: ["\u70BA\u4F55\u7528\u6B64\u6A21\u578B\uFF1F", "\u58D3\u529B\u6E2C\u8A66\uFF1F", "\u570B\u5B89\u89D2\u5EA6\uFF1F", "\u6539\u9032\u5047\u8A2D"],
+    offline: "\u5B8C\u5168\u96E2\u7DDA\u2014\u2014\u898F\u5247\u5F0F\u5C0E\u5E2B\uFF0C\u6B65\u9A5F\u53EF\u898B",
+    obj: "\u76EE\u6A19\uFF1A\u904B\u7528\u5FAA\u74B0 \xB7 \u6279\u5224\u5047\u8A2D \xB7 \u9023\u7D50\u6578\u5B78\u8207\u516C\u6C11\u6578\u64DA\u7D20\u990A",
+    links: "\u76F8\u95DC\u5BE6\u9A57\u5BA4",
+    stageHelp: [
+      "\u91D0\u6E05\u73FE\u5BE6\u554F\u984C\u8207\u9650\u5236\u689D\u4EF6\u3002",
+      "\u5217\u51FA\u7D0D\u5165\u3001\u5FFD\u7565\u8207\u4FDD\u6301\u4E0D\u8B8A\u7684\u91CF\u3002",
+      "\u5BEB\u4E0B\u5C07\u4F7F\u7528\u7684\u65B9\u7A0B\uFF0F\u6A39\u5F62\u5716\uFF0F\u905E\u63A8\u3002",
+      "\u7528\u76EE\u524D\u53C3\u6578\u8A08\u7B97\u8F38\u51FA\u3002",
+      "\u5728\u60C5\u5883\u4E2D\u8A6E\u91CB\u7D50\u679C\u2014\u2014\u8AB0\u53D7\u5F71\u97FF\uFF1F",
+      "\u6539\u8B8A\u4E00\u500B\u5047\u8A2D\u4E26\u6BD4\u8F03\u65B0\u7D50\u679C\u3002"
+    ]
+  }
+};
+function heuristicReply(q, scenario, params, result, lang) {
+  const ql = q.toLowerCase();
+  const base = scenario.coach(params, result, lang);
+  if (/stress|壓力|what if|如果/.test(ql)) {
+    return lang === "en" ? [...base, "\u2464 Stress tip: worsen one parameter by ~30% and recompute \u2014 note which assumption breaks first."] : [...base, "\u2464 \u58D3\u529B\u63D0\u793A\uFF1A\u628A\u67D0\u4E00\u53C3\u6578\u60E1\u5316\u7D04 30% \u518D\u7B97\u2014\u2014\u7559\u610F\u54EA\u500B\u5047\u8A2D\u6700\u5148\u5931\u6548\u3002"];
+  }
+  if (/nse|國安|security|安全/.test(ql)) {
+    return lang === "en" ? [...base, `\u2464 NSE field for this lab: ${scenario.ns.en}. Keep the discussion mathematical and evidence-based.`] : [...base, `\u2464 \u672C\u5BE6\u9A57\u570B\u5B89\u7BC4\u7587\uFF1A${scenario.ns.zh}\u3002\u8A0E\u8AD6\u4FDD\u6301\u6578\u5B78\u8207\u5BE6\u8B49\u3002`];
+  }
+  if (/assum|假設|why|為何|模型/.test(ql)) {
+    return lang === "en" ? ["Assumptions drive validity.", ...base, "\u2464 Write assumptions explicitly in your solution script."] : ["\u5047\u8A2D\u6C7A\u5B9A\u6A21\u578B\u6709\u6548\u6027\u3002", ...base, "\u2464 \u5728\u89E3\u984C\u904E\u7A0B\u6E05\u695A\u5BEB\u51FA\u5047\u8A2D\u3002"];
+  }
+  return base;
+}
+function defaultParams(id) {
+  return Object.fromEntries(SCENARIOS[id].params.map((p) => [p.key, p.def]));
+}
+function App() {
+  const [lang, setLang] = useState("en");
+  const t = UI[lang];
+  const [sid, setSid] = useState("mtr");
+  const scenario = SCENARIOS[sid];
+  const [params, setParams] = useState(() => defaultParams("mtr"));
+  const [step, setStep] = useState(3);
+  const [chat, setChat] = useState([]);
+  const [draft, setDraft] = useState("");
+  const endRef = useRef(null);
+  const selectScenario = (id) => {
+    setSid(id);
+    setParams(defaultParams(id));
+    setChat([]);
+    setStep(0);
+  };
+  const result = useMemo(() => {
+    const clean = Object.fromEntries(
+      scenario.params.map((p) => [p.key, params[p.key] ?? p.def])
+    );
+    return scenario.solve(clean);
+  }, [scenario, params]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chat]);
+  const runCoach = (q) => {
+    const steps = heuristicReply(q || "analyse", scenario, params, result, lang);
+    setChat((c) => [...c, { role: "user", text: q || t.presets[0] }, { role: "ai", steps }]);
+  };
+  const meta = scenario[lang];
+  return /* @__PURE__ */ React.createElement("div", { className: "min-h-screen bg-[radial-gradient(ellipse_at_top,_#1e293b_0%,_#020617_55%)]" }, /* @__PURE__ */ React.createElement("a", { href: "../index.html", className: "fixed top-4 left-4 z-50 text-sm text-slate-300 hover:text-sky-300 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-700" }, t.back), /* @__PURE__ */ React.createElement("button", { onClick: () => setLang(lang === "en" ? "zh" : "en"), className: "fixed top-4 right-4 z-50 text-sm font-bold text-sky-300 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-sky-800" }, t.lang), /* @__PURE__ */ React.createElement("header", { className: "max-w-6xl mx-auto pt-16 px-4 text-center" }, /* @__PURE__ */ React.createElement("div", { className: "inline-flex items-center gap-2 text-sky-400 text-xs font-bold tracking-widest uppercase mb-3" }, /* @__PURE__ */ React.createElement("span", { className: "w-2 h-2 rounded-full bg-emerald-400 animate-pulse" }), t.offline), /* @__PURE__ */ React.createElement("h1", { className: "text-3xl md:text-5xl font-extrabold text-white mb-2" }, t.title), /* @__PURE__ */ React.createElement("p", { className: "text-slate-400 max-w-2xl mx-auto" }, t.sub), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-3" }, t.obj)), /* @__PURE__ */ React.createElement("div", { className: "max-w-6xl mx-auto px-4 mt-8" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-500 uppercase tracking-widest mb-2" }, t.pick), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-5 gap-2" }, Object.values(SCENARIOS).map((sc) => /* @__PURE__ */ React.createElement("button", { key: sc.id, onClick: () => selectScenario(sc.id), className: `text-left p-3 rounded-2xl border transition ${sid === sc.id ? "bg-sky-600 border-sky-400 text-white" : "bg-slate-900/70 border-slate-700 hover:border-sky-700"}` }, /* @__PURE__ */ React.createElement("div", { className: "font-bold text-sm" }, sc[lang].name), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] opacity-70 mt-1" }, sc[lang].level, " \xB7 ", sc.ns[lang]))))), /* @__PURE__ */ React.createElement("div", { className: "max-w-6xl mx-auto px-4 mt-6" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 justify-center mb-3" }, t.stages.map((s, i) => /* @__PURE__ */ React.createElement("button", { key: s, onClick: () => setStep(i), className: `px-3 py-1.5 rounded-full text-xs font-bold border ${step === i ? "bg-emerald-500 text-slate-900 border-emerald-400" : "bg-slate-900 text-slate-400 border-slate-700"}` }, i + 1, ". ", s))), /* @__PURE__ */ React.createElement("p", { className: "text-center text-sm text-slate-400 max-w-2xl mx-auto bg-slate-900/60 border border-slate-700 rounded-2xl px-4 py-3" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-emerald-400" }, t.cycle, ": ", t.stages[step]), /* @__PURE__ */ React.createElement("span", { className: "mx-2 text-slate-600" }, "\xB7"), t.stageHelp[step])), /* @__PURE__ */ React.createElement("main", { className: "max-w-6xl mx-auto px-4 py-8 grid lg:grid-cols-2 gap-6" }, /* @__PURE__ */ React.createElement("section", { className: "bg-slate-900/80 rounded-3xl border border-slate-700 p-6 shadow-2xl" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start justify-between gap-3 mb-4" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-xl font-bold text-white" }, meta.name), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-400" }, meta.blurb)), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30" }, scenario.ns[lang])), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-500 uppercase mb-3" }, t.params), /* @__PURE__ */ React.createElement("div", { className: "space-y-3 mb-6" }, scenario.params.map((p) => /* @__PURE__ */ React.createElement("div", { key: p.key }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-sm mb-1" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, p.label[lang]), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-sky-300" }, params[p.key])), /* @__PURE__ */ React.createElement("input", { type: "range", min: p.min, max: p.max, value: params[p.key], onChange: (e) => setParams({ ...params, [p.key]: +e.target.value }), className: "w-full accent-sky-500" })))), /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl p-5 border-2 ${result.ok ? "bg-emerald-950/40 border-emerald-500/40" : "bg-rose-950/40 border-rose-500/40"}` }, /* @__PURE__ */ React.createElement("div", { className: "text-xs uppercase tracking-widest text-slate-400 mb-1" }, t.result), /* @__PURE__ */ React.createElement("div", { className: "text-lg font-bold text-white" }, result.headline[lang]), /* @__PURE__ */ React.createElement("ul", { className: "mt-2 text-sm text-slate-300 space-y-1" }, result.metrics.map((m, i) => /* @__PURE__ */ React.createElement("li", { key: i }, "\u2022 ", m[lang])))), /* @__PURE__ */ React.createElement("div", { className: "mt-4 text-xs text-slate-500" }, t.links, ":", " ", /* @__PURE__ */ React.createElement("a", { className: "text-sky-400 underline", href: "../../Form%202/41_Modelling_Cycle/index.html" }, "Modelling Cycle"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "text-sky-400 underline", href: "../../Form%203/42_Reservoir_Security/index.html" }, "Reservoir"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "text-sky-400 underline", href: "../../Form%204/39_Cyber_Risk_Model/index.html" }, "Cyber"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "text-sky-400 underline", href: "../../Form%205/31_Energy_Grid_Model/index.html" }, "Energy"))), /* @__PURE__ */ React.createElement("section", { className: "bg-slate-900/80 rounded-3xl border border-slate-700 p-6 shadow-2xl flex flex-col min-h-[520px]" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-violet-600 flex items-center justify-center" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-robot" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-bold" }, t.coach), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500" }, "Transparent \xB7 local heuristics"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 overflow-y-auto space-y-3 mb-4 max-h-[360px] pr-1" }, chat.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "text-sm text-slate-500 border border-dashed border-slate-700 rounded-2xl p-4" }, lang === "en" ? "Press Analyse or a preset. The coach shows numbered reasoning steps \u2014 not a black box." : "\u6309\u300C\u5206\u6790\u300D\u6216\u9810\u8A2D\u554F\u984C\u3002\u6559\u7DF4\u6703\u986F\u793A\u7DE8\u865F\u63A8\u7406\u6B65\u9A5F\u2014\u2014\u975E\u9ED1\u7BB1\u3002"), chat.map((m, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: `chat-bubble ${m.role === "user" ? "text-right" : ""}` }, m.role === "user" ? /* @__PURE__ */ React.createElement("span", { className: "inline-block bg-sky-600/30 border border-sky-500/40 text-sky-100 text-sm px-3 py-2 rounded-2xl rounded-br-sm" }, m.text) : /* @__PURE__ */ React.createElement("div", { className: "bg-slate-800/80 border border-slate-600 rounded-2xl rounded-bl-sm p-3 text-sm space-y-1.5 text-left" }, m.steps.map((s, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "text-slate-200" }, s))))), /* @__PURE__ */ React.createElement("div", { ref: endRef })), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 mb-3" }, t.presets.map((p) => /* @__PURE__ */ React.createElement("button", { key: p, onClick: () => runCoach(p), className: "text-[11px] px-2.5 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-300 hover:border-sky-500" }, p))), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ React.createElement("input", { value: draft, onChange: (e) => setDraft(e.target.value), onKeyDown: (e) => e.key === "Enter" && (runCoach(draft), setDraft("")), placeholder: t.ask, className: "flex-1 bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-sky-500" }), /* @__PURE__ */ React.createElement("button", { onClick: () => {
+    runCoach(draft);
+    setDraft("");
+  }, className: "px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-900 font-bold text-sm" }, t.send)))), /* @__PURE__ */ React.createElement("footer", { className: "text-center py-6 text-slate-600 text-xs border-t border-slate-800" }, "Jeremiah 10:12 \xB7 SF Lau \xB7 Offline AI modelling suite"));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
 
-    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
-  </script>
+</script>
 </body>
 </html>

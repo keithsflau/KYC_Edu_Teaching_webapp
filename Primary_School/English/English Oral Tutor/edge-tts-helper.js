@@ -261,7 +261,19 @@
     });
   }
 
+  function isLocalHost() {
+    if (typeof location === "undefined") return false;
+    const h = location.hostname || "";
+    return h === "localhost" || h === "127.0.0.1" || h === "::1";
+  }
+
+  function isEdgeBrowser() {
+    if (typeof navigator === "undefined") return false;
+    return /Edg\//i.test(navigator.userAgent || "");
+  }
+
   async function proxyAvailable() {
+    if (!isLocalHost()) return false;
     try {
       const res = await fetch(PROXY_PATH + "/health", {
         method: "GET",
@@ -303,6 +315,11 @@
       }
     }
 
+    if (!isEdgeBrowser()) {
+      transport = "none";
+      throw new Error("Direct Edge neural TTS requires Microsoft Edge or local proxy");
+    }
+
     const data = await synthesizeViaWebSocket(text, v, timeoutMs);
     transport = "direct";
     return data;
@@ -313,6 +330,10 @@
   function probe() {
     if (probePromise) return probePromise;
     probePromise = (async () => {
+      if (!isLocalHost() && !isEdgeBrowser()) {
+        transport = "none";
+        return false;
+      }
       try {
         const data = await synthesize("Hi.", DEFAULT_VOICE, 10000);
         return !!(data && data.length > 100);

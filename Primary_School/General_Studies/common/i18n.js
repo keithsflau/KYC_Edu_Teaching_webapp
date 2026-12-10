@@ -143,4 +143,16 @@
       );
     },
   };
+
+  // Auto-load Gifted STEM & Critical Inquiry Lab inside P1-P6 topic pages
+  try {
+    if (/\/Primary_School\/General_Studies\/P[1-6]\/[^/]+\//i.test(decodeURIComponent(window.location.pathname))) {
+      var cur = document.currentScript && document.currentScript.src;
+      var giftedSrc = cur ? cur.replace(/i18n\.js(\?.*)?$/, "gifted-inquiry.js") : "../../common/gifted-inquiry.js";
+      var s = document.createElement("script");
+      s.src = giftedSrc;
+      s.defer = true;
+      document.head.appendChild(s);
+    }
+  } catch (e) {}
 })();

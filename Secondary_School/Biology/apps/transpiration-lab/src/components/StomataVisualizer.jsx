@@ -171,39 +171,25 @@ const GuardCell = ({ side, step, cellColor, borderColor }) => {
     // or just use Motion animate on the 'd' attribute? 
     // Framer motion 'd' requires same number of points.
 
-    const pathD = `
-    M ${centerX} ${topY}
-    Q ${currentOuterX} ${midY} ${centerX} ${bottomY}
-    Q ${currentInnerX} ${midY} ${centerX} ${topY}
-    Z
-  `;
+    const pathD = `M ${centerX} ${topY} Q ${currentOuterX} ${midY} ${centerX} ${bottomY} Q ${currentInnerX} ${midY} ${centerX} ${topY} Z`;
 
     // Inner Wall Overlay (Thicker)
-    // Just the inner curve
-    const innerWallD = `
-    M ${centerX} ${topY}
-    Q ${currentInnerX} ${midY} ${centerX} ${bottomY}
-  `;
+    const innerWallD = `M ${centerX} ${topY} Q ${currentInnerX} ${midY} ${centerX} ${bottomY}`;
 
     return (
-        <motion.g
-            initial={false}
-            animate={{
-                // We can just animate the path string if using Framer Motion 
-                d: pathD
-            }}
-            transition={{ duration: 1, ease: "easeInOut" }}
-        >
+        <g>
             <motion.path
+                initial={{ d: pathD }}
                 d={pathD}
                 fill={cellColor}
                 stroke={borderColor}
                 strokeWidth="2"
                 animate={{ d: pathD }}
-                transition={{ duration: 2, ease: "easeInOut" }} // Slow turgidity visual
+                transition={{ duration: 2, ease: "easeInOut" }}
             />
             {/* Thick Inner Wall */}
             <motion.path
+                initial={{ d: innerWallD }}
                 d={innerWallD}
                 fill="none"
                 stroke={borderColor}
@@ -212,7 +198,7 @@ const GuardCell = ({ side, step, cellColor, borderColor }) => {
                 animate={{ d: innerWallD }}
                 transition={{ duration: 2, ease: "easeInOut" }}
             />
-        </motion.g>
+        </g>
     );
 };
 

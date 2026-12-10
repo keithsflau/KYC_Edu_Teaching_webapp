@@ -14,7 +14,12 @@ import {
   RefreshCw,
   Home,
   Volume2,
-  Mic
+  Mic,
+  Flame,
+  BookOpen,
+  GraduationCap,
+  EyeOff,
+  Eye
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -23,97 +28,110 @@ const LEVELS = [
   {
     id: 'entrance',
     title: 'Arrival',
+    tier: 'Core',
     color: 'bg-blue-500',
     words: [
-      { word: 'supermarket', hint: 'A very big shop', icon: <span className="text-6xl">🏪</span> },
-      { word: 'entrance', hint: 'The way in', icon: <DoorOpen size={64} className="text-blue-600" /> },
-      { word: 'trolley', hint: 'Cart with wheels', icon: <span className="text-6xl">🛒</span> },
-      { word: 'customer', hint: 'Person buying things', icon: <span className="text-6xl">👤</span> },
-      { word: 'receipt', hint: 'Paper showing what you paid', icon: <List size={64} className="text-white" /> },
-      { word: 'wallet', hint: 'Where you keep money', icon: <span className="text-6xl">👛</span> },
+      { word: 'supermarket', hint: 'A very big self-service shop', context: 'We pushed a cart down every aisle of the ______ to buy groceries.', root: 'super- (above/great) + market', icon: <span className="text-6xl">🏪</span> },
+      { word: 'entrance', hint: 'The way into a building or venue', context: 'Meet me by the main ______ before the concert begins.', root: 'enter + -ance (noun)', icon: <DoorOpen size={64} className="text-blue-600" /> },
+      { word: 'trolley', hint: 'Wheeled cart used for carrying groceries', context: 'She loaded fruit and cereal into the shopping ______.', root: 'British English term (US: cart)', icon: <span className="text-6xl">🛒</span> },
+      { word: 'customer', hint: 'A person who buys goods or services', context: 'The store clerk greeted every ______ politely.', root: 'custom (habit) + -er', icon: <span className="text-6xl">👤</span> },
+      { word: 'receipt', hint: 'Printed proof showing what you paid', context: 'Keep your ______ in case you need to exchange the item.', root: 'Latin recipere (to receive); silent "p"', icon: <List size={64} className="text-indigo-600" /> },
+      { word: 'wallet', hint: 'A small folding case for money and cards', context: 'He checked his ______ to make sure he had his Octopus card.', root: 'Middle English walet (bag)', icon: <span className="text-6xl">👛</span> },
     ]
   },
   {
     id: 'produce',
     title: 'Fresh Market',
+    tier: 'Core',
     color: 'bg-green-600',
     words: [
-      { word: 'vegetable', hint: 'Healthy plant food', icon: <span className="text-6xl">🥦</span> },
-      { word: 'broccoli', hint: 'Green tree-like veg', icon: <span className="text-6xl">🥦</span> },
-      { word: 'cucumber', hint: 'Long green salad veg', icon: <span className="text-6xl">🥒</span> },
-      { word: 'cauliflower', hint: 'White tree-like veg', icon: <span className="text-6xl">🥬</span> },
-      { word: 'pineapple', hint: 'Spiky tropical fruit', icon: <span className="text-6xl">🍍</span> },
-      { word: 'strawberry', hint: 'Red berry with seeds', icon: <span className="text-6xl">🍓</span> },
-      { word: 'watermelon', hint: 'Big fruit, red inside', icon: <span className="text-6xl">🍉</span> },
-      { word: 'mushroom', hint: 'A fungus we eat', icon: <span className="text-6xl">🍄</span> },
+      { word: 'vegetable', hint: 'Edible plant food rich in fibre and vitamins', context: 'Spinach is a leafy green ______ packed with iron.', root: 'Latin vegetare (to grow)', icon: <span className="text-6xl">🥦</span> },
+      { word: 'broccoli', hint: 'Green tree-like cruciferous vegetable', context: 'Steamed ______ retains more vitamin C than boiled.', root: 'Italian brocco (sprout)', icon: <span className="text-6xl">🥦</span> },
+      { word: 'cucumber', hint: 'Crisp, long green salad vegetable', context: 'Thin slices of ______ made the sandwich refreshing.', root: 'Latin cucumis', icon: <span className="text-6xl">🥒</span> },
+      { word: 'cauliflower', hint: 'White flowering-head vegetable', context: 'Roasted ______ has a mildly sweet, nutty flavour.', root: 'Latin caulis (cabbage) + flower', icon: <span className="text-6xl">🥬</span> },
+      { word: 'pineapple', hint: 'Spiky tropical fruit with tangy yellow flesh', context: 'Hong Kong ______ buns are named after their criss-cross crust.', root: 'pine (cone) + apple', icon: <span className="text-6xl">🍍</span> },
+      { word: 'strawberry', hint: 'Fragrant red berry dotted with tiny seeds', context: 'Fresh ______ jam was spread on warm toast.', root: 'straw + berry', icon: <span className="text-6xl">🍓</span> },
+      { word: 'watermelon', hint: 'Large summer fruit with juicy red flesh', context: 'Chilled ______ is over ninety percent water.', root: 'water + melon', icon: <span className="text-6xl">🍉</span> },
+      { word: 'mushroom', hint: 'An edible fungus grown in damp shade', context: 'Shiitake ______s add umami depth to soup.', root: 'Old French mousseron', icon: <span className="text-6xl">🍄</span> },
     ]
   },
   {
     id: 'bakery',
     title: 'The Bakery',
+    tier: 'Core',
     color: 'bg-amber-500',
     words: [
-      { word: 'bakery', hint: 'Shop for bread and cakes', icon: <span className="text-6xl">🥐</span> },
-      { word: 'croissant', hint: 'French pastry shaped like a moon', icon: <span className="text-6xl">🥐</span> },
-      { word: 'sandwich', hint: 'Bread with filling', icon: <span className="text-6xl">🥪</span> },
-      { word: 'biscuit', hint: 'Crunchy cookie', icon: <span className="text-6xl">🍪</span> },
-      { word: 'doughnut', hint: 'Sweet ring with a hole', icon: <span className="text-6xl">🍩</span> },
-      { word: 'baguette', hint: 'Long French bread', icon: <span className="text-6xl">🥖</span> },
-      { word: 'delicious', hint: 'Tastes very good', icon: <span className="text-6xl">😋</span> },
-      { word: 'pastries', hint: 'Sweet baked goods', icon: <span className="text-6xl">🥧</span> },
+      { word: 'bakery', hint: 'Shop where bread, tarts, and pastries are baked', context: 'The aroma of freshly baked bread drifted from the ______.', root: 'bake + -ery (place)', icon: <span className="text-6xl">🥐</span> },
+      { word: 'croissant', hint: 'Flaky French pastry shaped like a crescent moon', context: 'Layers of butter give a ______ its crisp golden crust.', root: 'French croissant (crescent)', icon: <span className="text-6xl">🥐</span> },
+      { word: 'sandwich', hint: 'Two slices of bread with savoury filling between', context: 'He packed a tuna ______ for the school picnic.', root: 'Named after the 4th Earl of Sandwich', icon: <span className="text-6xl">🥪</span> },
+      { word: 'biscuit', hint: 'Small flat crisp baked treat', context: 'Grandma offered us tea and a ginger ______.', root: 'French bis (twice) + cuit (cooked)', icon: <span className="text-6xl">🍪</span> },
+      { word: 'doughnut', accept: ['doughnut', 'donut'], hint: 'Ring-shaped fried or baked sweet cake', context: 'The glazed ______ had a soft, airy centre.', root: 'dough + nut', icon: <span className="text-6xl">🍩</span> },
+      { word: 'baguette', hint: 'Long narrow French loaf with a crisp crust', context: 'They tore pieces off a warm ______ to dip in olive oil.', root: 'French baguette (wand/rod)', icon: <span className="text-6xl">🥖</span> },
+      { word: 'delicious', hint: 'Highly pleasant to the sense of taste', context: 'The chef prepared a ______ three-course meal.', root: 'Latin deliciae (delight) + -ous', icon: <span className="text-6xl">😋</span> },
+      { word: 'pastries', hint: 'Sweet or savoury baked goods made from dough', context: 'The display case was filled with flaky egg tarts and ______.', root: 'paste + -ry (plural -ies)', icon: <span className="text-6xl">🥧</span> },
     ]
   },
   {
     id: 'fridge',
     title: 'Cold Storage',
+    tier: 'Core',
     color: 'bg-cyan-600',
     words: [
-      { word: 'refrigerator', hint: 'Keeps food cold', icon: <span className="text-6xl">❄️</span> },
-      { word: 'yoghurt', hint: 'Thick milk snack', icon: <span className="text-6xl">🥣</span> },
-      { word: 'margarine', hint: 'Yellow spread like butter', icon: <span className="text-6xl">🧈</span> },
-      { word: 'sausage', hint: 'Meat in a tube shape', icon: <span className="text-6xl">🌭</span> },
-      { word: 'cheese', hint: 'Made from milk, often yellow', icon: <span className="text-6xl">🧀</span> },
-      { word: 'smoothie', hint: 'Blended fruit drink', icon: <span className="text-6xl">🥤</span> },
-      { word: 'frozen', hint: 'Ice cold', icon: <span className="text-6xl">🧊</span> },
+      { word: 'refrigerator', hint: 'Electrical appliance that keeps perishable food cold', context: 'Store fresh milk in the ______ below 4 degrees Celsius.', root: 're- + Latin frigus (cold) + -ator', icon: <span className="text-6xl">❄️</span> },
+      { word: 'yoghurt', accept: ['yoghurt', 'yogurt'], hint: 'Thick cultured dairy food made by fermenting milk', context: 'Beneficial bacteria turn warm milk into creamy ______.', root: 'Turkish yoğurt', icon: <span className="text-6xl">🥣</span> },
+      { word: 'margarine', hint: 'Plant-oil spread used as a butter substitute', context: 'Vegan bakers often choose plant-based ______ over butter.', root: 'Greek margaron (pearl)', icon: <span className="text-6xl">🧈</span> },
+      { word: 'sausage', hint: 'Seasoned minced meat encased in a cylindrical skin', context: 'Processed meats like ______ are high in sodium.', root: 'Latin salsus (salted)', icon: <span className="text-6xl">🌭</span> },
+      { word: 'cheese', hint: 'Dairy food formed from pressed curds of milk', context: 'Aged cheddar ______ develops a sharp flavour.', root: 'Latin caseus', icon: <span className="text-6xl">🧀</span> },
+      { word: 'smoothie', hint: 'Thick beverage made from blended fruit and milk', context: 'A mango-banana ______ gives quick energy after sports.', root: 'smooth + -ie', icon: <span className="text-6xl">🥤</span> },
+      { word: 'frozen', hint: 'Preserved below zero degrees Celsius as solid ice', context: 'Flash-______ peas lock in nutrients immediately after harvest.', root: 'Past participle of freeze', icon: <span className="text-6xl">🧊</span> },
     ]
   },
   {
     id: 'pantry',
-    title: 'Pantry Shelves',
-    color: 'bg-orange-500',
+    title: 'Pantry & Household',
+    tier: 'Core',
+    color: 'bg-purple-600',
     words: [
-      { word: 'spaghetti', hint: 'Long Italian noodles', icon: <span className="text-6xl">🍝</span> },
-      { word: 'cereal', hint: 'Breakfast from a box', icon: <span className="text-6xl">🥣</span> },
-      { word: 'chocolate', hint: 'Sweet cocoa treat', icon: <span className="text-6xl">🍫</span> },
-      { word: 'mayonnaise', hint: 'White creamy sauce', icon: <span className="text-6xl">🏺</span> },
-      { word: 'ketchup', hint: 'Red tomato sauce', icon: <span className="text-6xl">🍅</span> },
-      { word: 'vinegar', hint: 'Sour liquid for cooking', icon: <span className="text-6xl">🍶</span> },
-      { word: 'noodles', hint: 'Stringy food', icon: <span className="text-6xl">🍜</span> },
+      { word: 'spaghetti', hint: 'Long slender cylindrical Italian pasta', context: 'Boil the ______ until it is al dente, or firm to the bite.', root: 'Italian spago (twine) + -etti', icon: <span className="text-6xl">🍝</span> },
+      { word: 'mayonnaise', hint: 'Creamy emulsion sauce made from egg yolk and oil', context: 'Whisking oil slowly into egg yolk forms smooth ______.', root: 'French mayonnaise', icon: <span className="text-6xl">🏺</span> },
+      { word: 'vinegar', hint: 'Acidic fermented liquid used in cooking and pickling', context: 'Adding ______ to baking soda causes a vigorous fizz.', root: 'French vin (wine) + aigre (sour)', icon: <span className="text-6xl">🍶</span> },
+      { word: 'detergent', hint: 'Cleaning agent that lifts grease and dirt from fabrics', context: 'Biodegradable laundry ______ is gentler on waterways.', root: 'Latin detergere (to wipe away)', icon: <span className="text-6xl">🧼</span> },
+      { word: 'cashier', hint: 'Staff member who scans purchases and handles payment', context: 'The ______ thanked us and handed back our change.', root: 'French caissier (treasurer/cash-box)', icon: <span className="text-6xl">👩‍💼</span> },
+      { word: 'medicine', hint: 'Substance prescribed to treat or prevent illness', context: 'Always follow the dosage instructions on your ______ label.', root: 'Latin medicina (healing art)', icon: <span className="text-6xl">💊</span> },
+      { word: 'necessary', hint: 'Essential and impossible to do without', context: 'Comparing unit prices is ______ for budgeting wisely.', root: 'Latin necesse (unavoidable); one c, two s', icon: <Check size={64} className="text-green-600" /> },
+      { word: 'nutrition', hint: 'The process of obtaining food needed for health and growth', context: 'Reading the ______ label reveals hidden sugar and trans fats.', root: 'Latin nutrire (to nourish) + -tion', icon: <span className="text-6xl">🥗</span> },
     ]
   },
   {
-    id: 'household',
-    title: 'Household',
-    color: 'bg-purple-500',
+    id: 'gifted_stem',
+    title: 'Gifted STEM & Science',
+    tier: 'Gifted',
+    color: 'bg-emerald-600',
     words: [
-      { word: 'detergent', hint: 'Washes clothes', icon: <span className="text-6xl">🧼</span> },
-      { word: 'shampoo', hint: 'Washes hair', icon: <span className="text-6xl">🧴</span> },
-      { word: 'tissue', hint: 'Wipe your nose', icon: <span className="text-6xl">🤧</span> },
-      { word: 'expensive', hint: 'Costs a lot of money', icon: <span className="text-6xl">💰</span> },
-      { word: 'cashier', hint: 'Person exploring money', icon: <span className="text-6xl">👩‍💼</span> },
-      { word: 'medicine', hint: 'Take when sick', icon: <span className="text-6xl">💊</span> },
+      { word: 'hypothesis', hint: 'A testable scientific prediction before an experiment', context: 'Before heating the solution, the team wrote a clear ______.', root: 'Greek hypo- (under) + thesis (placing)', icon: <span className="text-6xl">🔬</span> },
+      { word: 'photosynthesis', hint: 'Process by which green plants convert light into glucose', context: 'Chlorophyll absorbs sunlight to drive ______ in leaves.', root: 'Greek photo- (light) + synthesis (putting together)', icon: <span className="text-6xl">🌿</span> },
+      { word: 'sustainability', hint: 'Meeting present needs without harming future generations', context: 'Solar microgrids improve long-term urban ______.', root: 'sustain + -able + -ity', icon: <span className="text-6xl">♻️</span> },
+      { word: 'equilibrium', hint: 'A state of physical or chemical balance between opposing forces', context: 'The seesaw reached ______ when clockwise and anticlockwise moments matched.', root: 'Latin aequi- (equal) + libra (balance)', icon: <span className="text-6xl">⚖️</span> },
+      { word: 'biodiversity', hint: 'The variety of living species within an ecosystem', context: 'Protecting Hong Kong wetlands preserves vital coastal ______.', root: 'Greek bio- (life) + Latin diversus (varied)', icon: <span className="text-6xl">🦋</span> },
+      { word: 'phenomenon', hint: 'An observable event or fact, especially a remarkable one', context: 'A total solar eclipse is a rare astronomical ______.', root: 'Greek phainomenon (thing appearing to view)', icon: <span className="text-6xl">🌌</span> },
+      { word: 'evaporation', hint: 'Phase change from liquid to vapour below boiling point', context: 'Warm winds accelerate ______ from the reservoir surface.', root: 'e- (out) + Latin vapor (steam) + -ation', icon: <span className="text-6xl">💧</span> },
+      { word: 'algorithm', hint: 'A finite step-by-step procedure for solving a problem', context: 'Binary search is a faster ______ than checking items one by one.', root: 'Named after Persian mathematician al-Khwarizmi', icon: <span className="text-6xl">💻</span> },
     ]
   },
   {
-    id: 'expert',
-    title: 'Expert Level',
+    id: 'gifted_literary',
+    title: 'Gifted Literary & Debate',
+    tier: 'Gifted',
     color: 'bg-rose-600',
     words: [
-      { word: 'favourite', hint: 'Best liked', icon: <Star size={64} className="text-yellow-400" /> },
-      { word: 'sensible', hint: 'Making smart choices', icon: <Sparkles size={64} className="text-blue-400" /> },
-      { word: 'necessary', hint: 'Need to have', icon: <Check size={64} className="text-green-400" /> },
-      { word: 'nutrition', hint: 'Health in food', icon: <span className="text-6xl">🥗</span> },
-      { word: 'shopper', hint: 'One who shops', icon: <ShoppingBag size={64} className="text-purple-300" /> },
+      { word: 'perspective', hint: 'A particular attitude toward or way of regarding something', context: 'Reading primary sources from both sides broadened our historical ______.', root: 'Latin per- (through) + specere (to look)', icon: <span className="text-6xl">🔭</span> },
+      { word: 'perseverance', hint: 'Steadfast determination despite difficulty or delay', context: 'Winning the Olympiad required months of quiet ______.', root: 'Latin perseverare (persist strictly)', icon: <span className="text-6xl">🏔️</span> },
+      { word: 'ambiguous', hint: 'Open to more than one interpretation; unclear in meaning', context: 'A well-written law avoids ______ wording that causes disputes.', root: 'Latin ambi- (both ways) + agere (drive)', icon: <span className="text-6xl">❓</span> },
+      { word: 'eloquent', hint: 'Fluent, expressive, and persuasive in speaking or writing', context: 'Her ______ speech convinced the judges to support the motion.', root: 'Latin e- (out) + loqui (to speak)', icon: <span className="text-6xl">🎙️</span> },
+      { word: 'consequence', hint: 'A result or effect of an earlier action or decision', context: 'Deforestation has a devastating ______ on local rainfall.', root: 'Latin con- (together) + sequi (to follow)', icon: <span className="text-6xl">🎯</span> },
+      { word: 'metaphor', hint: 'Figure of speech describing one thing directly as another', context: '"Time is a thief" is a classic literary ______.', root: 'Greek meta- (across) + pherein (to carry)', icon: <span className="text-6xl">✒️</span> },
+      { word: 'resilience', hint: 'The capacity to recover quickly from setbacks or adversity', context: 'After the typhoon, the community showed remarkable ______.', root: 'Latin re- (back) + salire (to leap)', icon: <span className="text-6xl">🌱</span> },
+      { word: 'collaborate', hint: 'To work jointly with others toward a shared intellectual goal', context: 'Engineers and biologists ______ to design coral reef tiles.', root: 'Latin col- (together) + laborare (to work)', icon: <span className="text-6xl">🤝</span> },
     ]
   }
 ];
@@ -127,12 +145,13 @@ const Card = ({ children, className = "" }) => (
 );
 
 const Button = ({ onClick, children, className = "", variant = "primary", disabled = false }) => {
-  const baseStyle = "px-6 py-3 rounded-xl font-bold text-lg flex items-center justify-center gap-2 transition-all";
+  const baseStyle = "px-5 py-3 rounded-xl font-bold text-base sm:text-lg flex items-center justify-center gap-2 transition-all";
   const variants = {
     primary: "bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-200",
     secondary: "bg-white text-indigo-600 border-2 border-indigo-100 hover:bg-indigo-50",
     success: "bg-green-500 text-white hover:bg-green-600 shadow-lg shadow-green-200",
     danger: "bg-red-500 text-white hover:bg-red-600",
+    gifted: "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700 shadow-lg shadow-emerald-200",
   };
 
   return (
@@ -157,8 +176,13 @@ export default function App() {
   const [userInput, setUserInput] = useState('');
   const [feedback, setFeedback] = useState(null); // 'correct', 'incorrect'
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [eliteMode, setEliteMode] = useState(false); // Hides letter count boxes & shows academic cloze sentence
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [showRoot, setShowRoot] = useState(false);
 
   const inputRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -167,12 +191,14 @@ export default function App() {
   const currentWord = currentLevel?.words?.[currentWordIdx] || currentLevel?.words?.[0];
 
   const speak = (text) => {
-    if (!text) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-GB';
-    utterance.rate = 0.8;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-GB';
+      utterance.rate = 0.85;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    } catch (_) {}
   };
 
   const startListening = () => {
@@ -188,23 +214,19 @@ export default function App() {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
+    recognition.lang = 'en-GB';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => setIsListening(true);
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = (event) => {
-      console.error("Speech error", event.error);
-      setIsListening(false);
-    };
+    recognition.onerror = () => setIsListening(false);
 
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       const cleanTranscript = transcript.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "").trim();
       setUserInput(cleanTranscript);
-      // Auto submit if comfortable
-      setTimeout(() => checkAnswer(cleanTranscript), 500);
+      setTimeout(() => checkAnswer(cleanTranscript), 450);
     };
 
     recognitionRef.current = recognition;
@@ -218,55 +240,79 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (gameState === 'playing' && !isTransitioning) {
-      setTimeout(() => {
+    if (gameState === 'playing' && !isTransitioning && currentWord) {
+      const t = setTimeout(() => {
         if (!isListening) inputRef.current?.focus();
         speak(currentWord.word);
-      }, 500);
+      }, 400);
+      return () => clearTimeout(t);
     }
-  }, [currentWordIdx, gameState, isTransitioning]);
+  }, [currentWordIdx, currentLevelIdx, gameState, isTransitioning]);
 
   const playSuccess = () => {
     try {
       confetti({
-        particleCount: 100,
+        particleCount: 90,
         spread: 70,
         origin: { y: 0.6 },
         colors: ['#10B981', '#F59E0B', '#3B82F6']
       });
       speak("Excellent!");
-    } catch (e) {
-      console.error("Confetti error", e);
-    }
+    } catch (_) {}
   };
 
   const checkAnswer = (overrideInput = null) => {
-    if (isTransitioning) return;
-    if (!currentWord) return;
+    if (isTransitioning || !currentWord) return;
 
-    const target = currentWord.word.toLowerCase();
-    const inputToCheck = (overrideInput || userInput).toLowerCase().trim();
+    const accepted = (currentWord.accept || [currentWord.word]).map(w => w.toLowerCase());
+    const inputToCheck = (overrideInput ?? userInput).toLowerCase().trim();
 
-    if (inputToCheck === target) {
+    if (accepted.includes(inputToCheck)) {
+      const nextStreak = streak + 1;
+      const basePts = eliteMode ? 20 : 10;
+      const bonus = Math.min(20, Math.floor(nextStreak / 3) * 5);
+      const penalty = Math.min(basePts - 5, hintsUsed * 2);
       setFeedback('correct');
-      setScore(s => s + 10);
+      setScore(s => s + Math.max(5, basePts + bonus - penalty));
+      setStreak(nextStreak);
+      setBestStreak(b => Math.max(b, nextStreak));
       playSuccess();
       setIsTransitioning(true);
 
       setTimeout(() => {
         nextWord();
-      }, 1500);
+      }, 1400);
     } else {
       setFeedback('incorrect');
-      setTimeout(() => setFeedback(null), 1000);
+      setStreak(0);
+      setTimeout(() => setFeedback(null), 900);
       if (!overrideInput) inputRef.current?.select();
       speak("Try again");
     }
   };
 
+  const revealProgressiveHint = () => {
+    if (isTransitioning || !currentWord) return;
+    const target = currentWord.word;
+    // Find longest matching prefix of userInput
+    let matchLen = 0;
+    const lowerIn = userInput.toLowerCase();
+    const lowerTarget = target.toLowerCase();
+    while (matchLen < lowerIn.length && matchLen < lowerTarget.length && lowerIn[matchLen] === lowerTarget[matchLen]) {
+      matchLen++;
+    }
+    const nextLen = Math.min(target.length - 1, Math.max(1, matchLen + 1));
+    setUserInput(target.slice(0, nextLen));
+    setHintsUsed(h => h + 1);
+    setShowRoot(true);
+    inputRef.current?.focus();
+  };
+
   const nextWord = () => {
     setFeedback(null);
     setUserInput('');
+    setHintsUsed(0);
+    setShowRoot(false);
     setIsTransitioning(false);
 
     if (currentWordIdx + 1 < currentLevel.words.length) {
@@ -277,14 +323,28 @@ export default function App() {
         speak(`Level Complete! Next is ${LEVELS[currentLevelIdx + 1].title}`);
       } else {
         setGameState('victory');
-        speak("You are a super shopper!");
+        speak("Congratulations! You mastered every vocabulary tier!");
       }
     }
+  };
+
+  const startAtLevel = (idx, gifted = false) => {
+    setCurrentLevelIdx(idx);
+    setCurrentWordIdx(0);
+    setUserInput('');
+    setFeedback(null);
+    setHintsUsed(0);
+    setShowRoot(false);
+    setIsTransitioning(false);
+    setEliteMode(gifted);
+    setGameState('playing');
   };
 
   const nextLevel = () => {
     setCurrentLevelIdx(c => c + 1);
     setCurrentWordIdx(0);
+    setHintsUsed(0);
+    setShowRoot(false);
     setGameState('playing');
   };
 
@@ -293,8 +353,11 @@ export default function App() {
     setCurrentLevelIdx(0);
     setCurrentWordIdx(0);
     setScore(0);
+    setStreak(0);
     setUserInput('');
     setFeedback(null);
+    setHintsUsed(0);
+    setShowRoot(false);
     setIsTransitioning(false);
   };
 
@@ -303,18 +366,67 @@ export default function App() {
   if (gameState === 'menu') {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-100 via-slate-100 to-slate-200">
-        <Card className="max-w-md w-full p-8 text-center space-y-6 bg-white/80 backdrop-blur-sm border border-white/20">
-          <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center mx-auto text-indigo-600 mb-4 shadow-inner">
-            <ShoppingBasket size={48} />
-          </div>
-          <div>
-            <h1 className="text-4xl font-black text-slate-800 mb-2 tracking-tight">Shopping Quest</h1>
-            <p className="text-slate-500 text-lg">Help Fiona become a <span className="font-bold text-indigo-600">Sensible Shopper</span>!</p>
+        <Card className="max-w-2xl w-full p-6 sm:p-8 text-center space-y-6 bg-white/90 backdrop-blur-sm border border-white/40">
+          <div className="flex justify-between items-center text-xs font-bold text-slate-500">
+            <a href="../../index.html" className="hover:text-indigo-600 transition-colors">← Primary English</a>
+            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">Gifted &amp; Elite Edition</span>
           </div>
 
-          <Button onClick={() => setGameState('playing')} className="w-full text-xl py-4 shadow-xl shadow-indigo-200">
-            <Play size={24} fill="currentColor" /> Start Adventure
-          </Button>
+          <div className="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center mx-auto text-indigo-600 shadow-inner">
+            <GraduationCap size={44} />
+          </div>
+          <div>
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-800 mb-2 tracking-tight">English Vocabulary Studio</h1>
+            <p className="text-slate-600 text-base sm:text-lg">
+              Choose a themed track — from <span className="font-bold text-indigo-600">Core Everyday</span> to <span className="font-bold text-emerald-700">Gifted STEM &amp; Literary Debate</span> with cloze context &amp; Greek/Latin roots!
+            </p>
+          </div>
+
+          {/* Elite Blind Spelling Toggle */}
+          <div className="flex items-center justify-center gap-3 bg-slate-100 p-3 rounded-xl text-sm">
+            <button
+              onClick={() => setEliteMode(e => !e)}
+              className={`px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-all ${eliteMode ? 'bg-rose-600 text-white shadow' : 'bg-white text-slate-700 border border-slate-200'}`}
+            >
+              {eliteMode ? <EyeOff size={16} /> : <Eye size={16} />}
+              {eliteMode ? 'Elite Blind Mode ON (No Letter Boxes, 2× Pts)' : 'Standard Mode (Show Letter Boxes)'}
+            </button>
+          </div>
+
+          {/* Level Picker Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            {LEVELS.map((lvl, idx) => (
+              <button
+                key={lvl.id}
+                onClick={() => startAtLevel(idx, eliteMode || lvl.tier === 'Gifted')}
+                className={`p-4 rounded-xl border-2 transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-between ${
+                  lvl.tier === 'Gifted'
+                    ? 'border-emerald-200 bg-emerald-50/70 hover:border-emerald-500'
+                    : 'border-slate-200 bg-white hover:border-indigo-400'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full text-white ${lvl.color}`}>
+                      {lvl.tier}
+                    </span>
+                    <span className="text-xs text-slate-400 font-semibold">{lvl.words.length} words</span>
+                  </div>
+                  <div className="font-bold text-slate-800 text-base mt-1">{lvl.title}</div>
+                </div>
+                <Play size={20} className={lvl.tier === 'Gifted' ? 'text-emerald-600' : 'text-indigo-500'} />
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <Button onClick={() => startAtLevel(0, false)} className="w-full py-3.5">
+              <Play size={20} fill="currentColor" /> Full Quest (Core → Gifted)
+            </Button>
+            <Button variant="gifted" onClick={() => startAtLevel(5, true)} className="w-full py-3.5">
+              <Sparkles size={20} /> Jump to Gifted STEM &amp; Literary
+            </Button>
+          </div>
         </Card>
       </div>
     );
@@ -337,8 +449,8 @@ export default function App() {
           </div>
 
           <div>
-            <h1 className="text-5xl font-black mb-2">Amazing Job!</h1>
-            <p className="text-2xl text-indigo-100">You are a Master Shopper!</p>
+            <h1 className="text-5xl font-black mb-2">Master Lexicographer!</h1>
+            <p className="text-xl text-indigo-100">Best Streak: {bestStreak} in a row</p>
           </div>
 
           <div className="bg-white/10 p-8 rounded-3xl backdrop-blur-md border border-white/20 shadow-2xl">
@@ -347,7 +459,7 @@ export default function App() {
           </div>
 
           <Button onClick={resetGame} variant="secondary" className="w-full py-4 text-xl font-bold">
-            <RefreshCw size={24} /> Play Again
+            <RefreshCw size={24} /> Choose Another Track
           </Button>
         </motion.div>
       </div>
@@ -362,16 +474,16 @@ export default function App() {
           animate={{ scale: 1, opacity: 1 }}
           className="w-full max-w-sm"
         >
-          <Card className="p-8 text-center space-y-8 bg-white/95 backdrop-blur shadow-2xl">
+          <Card className="p-8 text-center space-y-6 bg-white/95 backdrop-blur shadow-2xl">
             <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto text-green-600 shadow-inner">
               <Check size={48} strokeWidth={4} />
             </div>
             <div>
               <h2 className="text-3xl font-bold text-slate-800 mb-2">{currentLevel.title} Clear!</h2>
-              <p className="text-slate-500">Keep going!</p>
+              <p className="text-slate-500">Score: {score} · Streak: {streak}</p>
             </div>
             <Button onClick={nextLevel} variant="success" className="w-full py-4 text-xl">
-              Next Section <ArrowRight size={24} />
+              Next: {LEVELS[currentLevelIdx + 1]?.title} <ArrowRight size={24} />
             </Button>
           </Card>
         </motion.div>
@@ -389,7 +501,10 @@ export default function App() {
             <Home size={20} />
           </Button>
           <div>
-            <h2 className="font-bold text-slate-800 leading-tight text-sm sm:text-base">{currentLevel.title}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-bold text-slate-800 leading-tight text-sm sm:text-base">{currentLevel.title}</h2>
+              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full text-white ${currentLevel.color}`}>{currentLevel.tier}</span>
+            </div>
             <div className="flex gap-1 mt-1">
               {currentLevel.words.map((_, idx) => (
                 <div
@@ -401,31 +516,40 @@ export default function App() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 font-mono font-bold text-indigo-600 bg-indigo-50 px-4 py-2 rounded-full border border-indigo-100 shadow-sm">
-          <Star size={18} fill="currentColor" className="text-amber-400" />
-          <span className="text-lg">{score}</span>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setEliteMode(e => !e)}
+            className={`hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border ${eliteMode ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
+            title="Toggle Elite Blind Mode (hides letter count boxes)"
+          >
+            {eliteMode ? <EyeOff size={14} /> : <Eye size={14} />}
+            {eliteMode ? 'Elite' : 'Standard'}
+          </button>
+          {streak > 1 && (
+            <div className="flex items-center gap-1 font-mono font-bold text-orange-600 bg-orange-50 px-3 py-1.5 rounded-full border border-orange-200 text-sm">
+              <Flame size={16} /> {streak}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 font-mono font-bold text-indigo-600 bg-indigo-50 px-3.5 py-1.5 rounded-full border border-indigo-100 shadow-sm">
+            <Star size={18} fill="currentColor" className="text-amber-400" />
+            <span className="text-base sm:text-lg">{score}</span>
+          </div>
         </div>
       </div>
 
       {/* Main Game Area */}
-      <div className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col items-center justify-center gap-6 sm:gap-10">
-
-        {/* Helper/Status Text */}
-        <div className="text-center">
-          <p className="text-slate-400 font-bold uppercase tracking-widest text-xs mb-2">Current Item</p>
-        </div>
-
+      <div className="flex-1 max-w-2xl w-full mx-auto p-4 flex flex-col items-center justify-center gap-6">
         {/* Card */}
         <AnimatePresence mode='wait'>
           <motion.div
-            key={currentWord.word}
-            initial={{ y: 20, opacity: 0, scale: 0.95 }}
+            key={`${currentLevel.id}-${currentWord.word}`}
+            initial={{ y: 20, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -20, opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.3 }}
+            exit={{ y: -20, opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.25 }}
             className="w-full relative"
           >
-            <Card className="p-6 sm:p-10 flex flex-col items-center gap-6 sm:gap-8 border-b-8 border-slate-200 shadow-xl relative">
+            <Card className="p-6 sm:p-8 flex flex-col items-center gap-5 border-b-8 border-slate-200 shadow-xl relative">
               {/* Sound Button */}
               <motion.button
                 whileHover={{ scale: 1.1 }}
@@ -437,30 +561,48 @@ export default function App() {
                 <Volume2 size={24} />
               </motion.button>
 
-              <div className="w-32 h-32 sm:w-48 sm:h-48 bg-slate-50 rounded-full flex items-center justify-center shadow-inner border-2 border-slate-100 overflow-hidden relative" onClick={() => speak(currentWord.word)}>
+              <div
+                className="w-28 h-28 sm:w-36 sm:h-36 bg-slate-50 rounded-full flex items-center justify-center shadow-inner border-2 border-slate-100 overflow-hidden relative cursor-pointer"
+                onClick={() => speak(currentWord.word)}
+              >
                 <div className="absolute inset-0 bg-blue-500/5 rounded-full" />
                 {currentWord.icon}
               </div>
 
-              <div className="space-y-2 text-center w-full">
-                <p className="text-slate-500 text-lg sm:text-2xl font-medium leading-relaxed">"{currentWord.hint}"</p>
+              <div className="space-y-3 text-center w-full">
+                <p className="text-slate-700 text-lg sm:text-xl font-bold leading-snug">"{currentWord.hint}"</p>
+                {currentWord.context && (
+                  <p className="text-sm sm:text-base text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 leading-relaxed">
+                    <span className="font-bold text-indigo-600 mr-1.5">Context:</span>
+                    {currentWord.context}
+                  </p>
+                )}
+                {(showRoot || feedback === 'correct') && currentWord.root && (
+                  <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full font-medium">
+                    <BookOpen size={14} /> Etymology: {currentWord.root}
+                  </div>
+                )}
               </div>
 
-              {/* Word Placeholder */}
-              <div className={`flex flex-wrap justify-center gap-2 sm:gap-3 text-3xl sm:text-5xl font-mono font-bold uppercase`}>
+              {/* Word Placeholder (hidden in Elite Blind Mode until correct) */}
+              <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 text-2xl sm:text-4xl font-mono font-bold uppercase min-h-[3.5rem] items-center">
                 {feedback === 'correct' ? (
                   <motion.div
-                    initial={{ scale: 0.8 }} animate={{ scale: 1.1 }}
-                    className="text-green-500 tracking-wide"
+                    initial={{ scale: 0.8 }} animate={{ scale: 1.08 }}
+                    className="text-green-600 tracking-wide"
                   >
                     {currentWord.word}
                   </motion.div>
+                ) : eliteMode ? (
+                  <div className="text-sm font-sans font-semibold text-rose-500 bg-rose-50 px-4 py-2 rounded-full border border-rose-200">
+                    Elite Blind Mode — spell from audio, definition &amp; context
+                  </div>
                 ) : (
-                  currentWord.word.split('').map((char, i) => (
+                  currentWord.word.split('').map((_, i) => (
                     <div key={i} className="flex flex-col items-center gap-1">
-                      <span className={`w-8 sm:w-10 h-12 sm:h-14 flex items-center justify-center rounded-lg border-2 
-                          ${userInput[i] ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-slate-50 text-slate-300'}
-                          transition-all duration-200
+                      <span className={`w-7 sm:w-9 h-10 sm:h-12 flex items-center justify-center rounded-lg border-2 
+                          ${userInput[i] ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-slate-50 text-slate-300'}
+                          transition-all duration-150
                         `}>
                         {userInput[i] || ''}
                       </span>
@@ -487,10 +629,10 @@ export default function App() {
                 if (e.key === 'Enter') checkAnswer();
               }}
               disabled={isTransitioning}
-              placeholder="Type or Say the word..."
+              placeholder="Type or say the word..."
               className={`w-full text-center text-2xl p-4 pr-14 rounded-2xl border-4 focus:outline-none transition-all shadow-sm
                 ${feedback === 'incorrect'
-                  ? 'border-red-300 bg-red-50 text-red-600 animate-shake placeholder-red-300'
+                  ? 'border-red-300 bg-red-50 text-red-600 placeholder-red-300'
                   : feedback === 'correct'
                     ? 'border-green-300 bg-green-50 text-green-600'
                     : isListening
@@ -518,7 +660,7 @@ export default function App() {
             {isListening && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-                className="absolute -bottom-8 left-0 right-0 text-center text-red-500 font-bold flex items-center justify-center gap-2"
+                className="absolute -bottom-7 left-0 right-0 text-center text-red-500 font-bold flex items-center justify-center gap-2 text-sm"
               >
                 <div className="w-2 h-2 bg-red-500 rounded-full animate-ping" /> Listening...
               </motion.div>
@@ -526,24 +668,23 @@ export default function App() {
 
             {feedback === 'incorrect' && (
               <motion.div
-                initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-                className="absolute -bottom-8 left-0 right-0 text-center text-red-500 font-bold"
+                initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+                className="absolute -bottom-7 left-0 right-0 text-center text-red-500 font-bold text-sm"
               >
-                Try again!
+                Not quite — check the spelling or click Hint for etymology!
               </motion.div>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4 mt-4">
-            <Button variant="secondary" onClick={() => setUserInput(currentWord.word.slice(0, 1))} disabled={isTransitioning} className="py-4">
-              Hint 💡
+          <div className="grid grid-cols-2 gap-4 pt-2">
+            <Button variant="secondary" onClick={revealProgressiveHint} disabled={isTransitioning} className="py-3.5">
+              Hint + Root 💡
             </Button>
-            <Button onClick={() => checkAnswer()} disabled={isTransitioning || !userInput} className="py-4">
+            <Button onClick={() => checkAnswer()} disabled={isTransitioning || !userInput.trim()} className="py-3.5">
               Check It! ✨
             </Button>
           </div>
         </div>
-
       </div>
     </div>
   );

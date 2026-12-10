@@ -1,10 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-HK">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Education Engineering Portfolio | 教育工程作品集</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230891b2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='32' font-family='serif' fill='white'%3E教%3C/text%3E%3C/svg%3E">
   <meta name="description" content="Interactive learning experiences and web applications for Hong Kong education">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -313,10 +314,10 @@
 
   <div class="grain" aria-hidden="true"></div>
 
-  <nav class="nav-blur fixed top-0 inset-x-0 z-50 px-6 py-4">
-    <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <a href="#" class="text-sm font-semibold tracking-wide text-slate-800">Education Engineering Portfolio - By Lau Siu Fung (Kau Yan College)</a>
-      <div class="hidden sm:flex gap-6 text-xs text-slate-600">
+  <nav class="nav-blur fixed top-0 inset-x-0 z-50 px-4 sm:px-6 py-3 sm:py-4">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <a href="#" class="text-xs sm:text-sm font-semibold tracking-wide text-slate-800 truncate max-w-[65%] sm:max-w-none">Education Engineering Portfolio - By Lau Siu Fung (Kau Yan College)</a>
+      <div class="flex gap-4 sm:gap-6 text-xs font-medium text-slate-600 shrink-0">
         <a href="Secondary_School/index.html" class="hover:text-cyan-700 transition-colors">中學</a>
         <a href="Primary_School/index.html" class="hover:text-cyan-700 transition-colors">小學</a>
         <a href="https://keithsflau.github.io/studybible/" class="hover:text-cyan-700 transition-colors">聖經</a>
@@ -356,7 +357,7 @@
         <a href="Primary_School/index.html" class="scroll-item block group">
           <p class="scroll-item__tag text-amber-700">香島道官立小學 · 2024 停辦</p>
           <h2 class="text-2xl sm:text-4xl font-bold serif mt-2 leading-snug text-slate-900">小學教材</h2>
-          <p class="text-sm text-slate-600 mt-2 leading-relaxed">P1–P6 常識、中文、英文 — 為現役小學而建的互動課堂資源</p>
+          <p class="text-sm text-slate-600 mt-2 leading-relaxed">P1–P6 數學、常識、中文、英文 — 為高階思維及拔尖學生而建的互動課堂資源</p>
           <span class="scroll-item__cta text-amber-700 group-hover:text-amber-800">進入小學資源 →</span>
         </a>
       </div>
@@ -477,6 +478,9 @@ gsap.registerPlugin(ScrollTrigger);
       const seg = 1 / total;
       const start = index * seg;
       const end = (index + 1) * seg;
+      if (index === total - 1 && p >= start && p <= 1) {
+        return Math.min(1, (p - start) / seg);
+      }
       if (p < start || p >= end) return null;
       return (p - start) / seg;
     }
@@ -496,6 +500,8 @@ gsap.registerPlugin(ScrollTrigger);
       const local = segmentLocal(p, index, total);
       if (local === null) return 0;
       const trans = 1 - SCRUB_HOLD;
+      if (index === 0 && local < trans) return 1;
+      if (index === total - 1 && local > SCRUB_HOLD) return 1;
       if (local < trans) return local / trans;
       if (local <= SCRUB_HOLD) return 1;
       return Math.max(0, 1 - (local - SCRUB_HOLD) / trans);
@@ -535,7 +541,6 @@ gsap.registerPlugin(ScrollTrigger);
 
     function initScrollScrub() {
       resizeCanvas();
-      renderScrub(0);
 
       const total = FRAME_PATHS.length;
       const chapters = FRAME_PATHS.map((_, i) => ({
@@ -544,35 +549,38 @@ gsap.registerPlugin(ScrollTrigger);
       }));
       const frameDots = document.querySelectorAll('.frame-dot');
 
+      function applyProgress(p) {
+        renderScrub(p);
+        progressBar.style.width = (p * 100) + '%';
+
+        const { idx: activeFrame } = getScrubFrame(p);
+        frameDots.forEach((dot, i) => {
+          dot.classList.toggle('is-active', i === activeFrame);
+        });
+
+        chapters.forEach(({ el, index }) => {
+          const node = document.querySelector(el);
+          if (!node) return;
+          const opacity = chapterOpacity(p, index, total);
+          const y = (1 - opacity) * 36;
+          const visible = opacity > 0.15;
+          gsap.set(node, { opacity: Math.max(0, opacity), y });
+          node.style.pointerEvents = visible && index > 0 ? 'auto' : 'none';
+        });
+
+        if (p > 0.04) {
+          gsap.to(scrollHint, { opacity: 0, duration: 0.3 });
+        }
+      }
+
+      applyProgress(0);
+
       ScrollTrigger.create({
         trigger: '#scroll-experience',
         start: 'top top',
         end: 'bottom bottom',
         scrub: 0.65,
-        onUpdate: (self) => {
-          const p = self.progress;
-          renderScrub(p);
-          progressBar.style.width = (p * 100) + '%';
-
-          const { idx: activeFrame } = getScrubFrame(p);
-          frameDots.forEach((dot, i) => {
-            dot.classList.toggle('is-active', i === activeFrame);
-          });
-
-          chapters.forEach(({ el, index }) => {
-            const node = document.querySelector(el);
-            if (!node) return;
-            const opacity = chapterOpacity(p, index, total);
-            const y = (1 - opacity) * 36;
-            const visible = opacity > 0.15;
-            gsap.set(node, { opacity: Math.max(0, opacity), y });
-            node.style.pointerEvents = visible && index > 0 ? 'auto' : 'none';
-          });
-
-          if (p > 0.04) {
-            gsap.to(scrollHint, { opacity: 0, duration: 0.3 });
-          }
-        }
+        onUpdate: (self) => applyProgress(self.progress)
       });
 
       window.addEventListener('resize', () => {
@@ -588,15 +596,6 @@ gsap.registerPlugin(ScrollTrigger);
         duration: 0.9,
         ease: 'power3.out',
         scrollTrigger: { trigger: '#more', start: 'top 80%' }
-      });
-
-      gsap.from('#featured .card-glass', {
-        opacity: 0,
-        y: 50,
-        duration: 0.8,
-        stagger: 0.08,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: '#featured', start: 'top 85%' }
       });
     }
 

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -238,11 +238,87 @@
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true; controls.minDistance = 10; controls.maxDistance = 600;
 
-        // --- 2. ASSETS ---
-        const manager = new THREE.LoadingManager(() => { document.getElementById('loading').style.display = 'none'; });
-        const texLoader = new THREE.TextureLoader(manager);
-        const texExt = "https://raw.githubusercontent.com/simondevyoutube/ThreeJS_Tutorial_Textures/main/solar_system_textures/";
-        const texBase = "https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/";
+        // --- 2. ASSETS (Procedural High-Detail Planet Textures - Zero External 404s) ---
+        function createPlanetTexture(d) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 256;
+            const ctx = c.getContext('2d');
+            const hex = '#' + d.col.toString(16).padStart(6, '0');
+            ctx.fillStyle = hex;
+            ctx.fillRect(0, 0, 512, 256);
+
+            // Deterministic pseudo-random helper per planet
+            let seed = d.name.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
+            const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+            if (d.name === 'Jupiter' || d.name === 'Saturn') {
+                const bands = d.name === 'Jupiter'
+                    ? ['#c99e7a', '#e8d5c0', '#b56e45', '#dfc6a8', '#a85f3b', '#e3cfb4', '#c18d65']
+                    : ['#f5d98c', '#e6c575', '#d9b566', '#f2da96', '#cca95d', '#ecd28b'];
+                for (let y = 0; y < 256; y += 8) {
+                    ctx.fillStyle = bands[(y / 8) % bands.length];
+                    ctx.globalAlpha = 0.65 + rand() * 0.25;
+                    ctx.fillRect(0, y, 512, 8 + rand() * 6);
+                }
+                if (d.name === 'Jupiter') {
+                    ctx.globalAlpha = 0.85;
+                    ctx.fillStyle = '#c84b31';
+                    ctx.beginPath(); ctx.ellipse(310, 152, 34, 18, 0.1, 0, Math.PI * 2); ctx.fill();
+                }
+            } else if (d.name === 'Earth') {
+                const g = ctx.createLinearGradient(0, 0, 0, 256);
+                g.addColorStop(0, '#eef7ff'); g.addColorStop(0.12, '#1d4ed8');
+                g.addColorStop(0.5, '#0284c7'); g.addColorStop(0.88, '#1d4ed8'); g.addColorStop(1, '#eef7ff');
+                ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+                ctx.fillStyle = '#22c55e';
+                for (let i = 0; i < 24; i++) {
+                    ctx.globalAlpha = 0.78;
+                    ctx.beginPath();
+                    ctx.ellipse(rand() * 512, 40 + rand() * 176, 18 + rand() * 44, 10 + rand() * 24, rand() * Math.PI, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = '#ffffff';
+                for (let i = 0; i < 18; i++) {
+                    ctx.globalAlpha = 0.35;
+                    ctx.beginPath();
+                    ctx.ellipse(rand() * 512, 25 + rand() * 206, 20 + rand() * 50, 5 + rand() * 10, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (d.name === 'Uranus' || d.name === 'Neptune') {
+                const g = ctx.createLinearGradient(0, 0, 0, 256);
+                if (d.name === 'Uranus') {
+                    g.addColorStop(0, '#c8f7ff'); g.addColorStop(0.5, '#67e8f9'); g.addColorStop(1, '#22d3ee');
+                } else {
+                    g.addColorStop(0, '#60a5fa'); g.addColorStop(0.5, '#2563eb'); g.addColorStop(1, '#1e3a8a');
+                }
+                ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+                for (let i = 0; i < 14; i++) {
+                    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+                    ctx.fillRect(0, rand() * 256, 512, 4 + rand() * 8);
+                }
+            } else {
+                // Rocky / cratered worlds (Mercury, Venus, Mars, Pluto)
+                const g = ctx.createLinearGradient(0, 0, 0, 256);
+                g.addColorStop(0, d.name === 'Mars' ? '#f8fafc' : hex);
+                g.addColorStop(0.1, hex);
+                g.addColorStop(0.9, hex);
+                g.addColorStop(1, d.name === 'Mars' ? '#f8fafc' : hex);
+                ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+                for (let i = 0; i < 65; i++) {
+                    ctx.globalAlpha = 0.14 + rand() * 0.22;
+                    ctx.fillStyle = rand() > 0.5 ? '#000000' : '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(rand() * 512, 16 + rand() * 224, 3 + rand() * 16, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+            const tex = new THREE.CanvasTexture(c);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+        const loadingEl = document.getElementById('loading');
+        if (loadingEl) loadingEl.style.display = 'none';
 
         // --- 3. SCENE OBJECTS ---
         
@@ -258,7 +334,7 @@
 
         const sunLight = new THREE.PointLight(0xffffff, 2.5, 2000);
         sunLight.castShadow = true; scene.add(sunLight);
-        scene.add(new THREE.AmbientLight(0xffffff, 0.15));
+        scene.add(new THREE.AmbientLight(0xffffff, 0.25));
         
         // Sun Glow (Make sure it doesn't block raycast)
         const glowTex = (() => {
@@ -294,47 +370,47 @@
         // PLANET DATA (Fully Restored)
         const planetsData = [
             {
-                name:"Mercury", size:0.8, xR:14, zR:12, speed:0.04, incl:7, node:48, col:0xaaaaaa, url:texExt+'mercury.jpg', 
+                name:"Mercury", size:0.8, xR:14, zR:12, speed:0.04, incl:7, node:48, col:0xaaaaaa,
                 type:"Rocky Planet", diameter:"4,880 km", temp:"167°C", period:"88 Days",
                 desc:"The smallest planet in the Solar System and closest to the Sun."
             },
             {
-                name:"Venus", size:1.2, xR:20, zR:19, speed:0.025, incl:3.4, node:76, col:0xeebb88, url:texExt+'venus_surface.jpg', 
+                name:"Venus", size:1.2, xR:20, zR:19, speed:0.025, incl:3.4, node:76, col:0xeebb88,
                 type:"Rocky Planet", diameter:"12,104 km", temp:"464°C", period:"225 Days",
                 desc:"The hottest planet due to a runaway greenhouse effect."
             },
             {
-                name:"Earth", size:1.3, xR:28, zR:27, speed:0.02, incl:0, node:0, col:0x2233ff, url:texBase+'earth_atmos_2048.jpg', 
+                name:"Earth", size:1.3, xR:28, zR:27, speed:0.02, incl:0, node:0, col:0x2233ff,
                 type:"Rocky Planet", diameter:"12,742 km", temp:"15°C", period:"365.2 Days",
                 desc:"Our home planet. The only place known to harbor life.", moons:[{name:"Moon"}]
             },
             {
-                name:"Mars", size:1.0, xR:38, zR:36, speed:0.016, incl:1.9, node:49, col:0xff3300, url:texBase+'mars_1k.jpg', 
+                name:"Mars", size:1.0, xR:38, zR:36, speed:0.016, incl:1.9, node:49, col:0xd94e2a,
                 type:"Rocky Planet", diameter:"6,779 km", temp:"-65°C", period:"687 Days",
                 desc:"The Red Planet. Home to Olympus Mons, the largest volcano.", moons:[{name:"Phobos"}, {name:"Deimos"}]
             },
             {
-                name:"Jupiter", size:4.5, xR:65, zR:62, speed:0.008, incl:1.3, node:100, col:0xdcae96, url:texBase+'jupiter_2k.jpg', 
+                name:"Jupiter", size:4.5, xR:65, zR:62, speed:0.008, incl:1.3, node:100, col:0xdcae96,
                 type:"Gas Giant", diameter:"139,820 km", temp:"-110°C", period:"11.9 Years",
                 desc:"The largest planet in the Solar System.", moons:[{name:"Io"}, {name:"Europa"}, {name:"Ganymede"}, {name:"Callisto"}]
             },
             {
-                name:"Saturn", size:3.8, xR:90, zR:85, speed:0.006, incl:2.5, node:113, col:0xf5d376, url:texBase+'saturn_2k.jpg', 
+                name:"Saturn", size:3.8, xR:90, zR:85, speed:0.006, incl:2.5, node:113, col:0xf5d376,
                 type:"Gas Giant", diameter:"116,460 km", temp:"-140°C", period:"29.5 Years",
                 desc:"Adorned with a complex ring system.", moons:[{name:"Titan"}, {name:"Rhea"}]
             },
             {
-                name:"Uranus", size:2.5, xR:115, zR:110, speed:0.004, incl:0.8, node:74, col:0x88ffff, url:texBase+'uranus_2k.jpg', 
+                name:"Uranus", size:2.5, xR:115, zR:110, speed:0.004, incl:0.8, node:74, col:0x88ffff,
                 type:"Ice Giant", diameter:"50,724 km", temp:"-195°C", period:"84 Years",
                 desc:"Tilted on its side, making it roll around the Sun."
             },
             {
-                name:"Neptune", size:2.5, xR:140, zR:135, speed:0.003, incl:1.8, node:131, col:0x3344ff, url:texBase+'neptune_2k.jpg', 
+                name:"Neptune", size:2.5, xR:140, zR:135, speed:0.003, incl:1.8, node:131, col:0x3344ff,
                 type:"Ice Giant", diameter:"49,244 km", temp:"-200°C", period:"165 Years",
                 desc:"The furthest known major planet. Windy and cold."
             },
             {
-                name:"Pluto", size:0.6, xR:170, zR:150, speed:0.002, incl:17, node:110, col:0x998877, url:texExt+'pluto.jpg', 
+                name:"Pluto", size:0.6, xR:170, zR:150, speed:0.002, incl:17, node:110, col:0x998877,
                 type:"Dwarf Planet", diameter:"2,376 km", temp:"-225°C", period:"248 Years",
                 desc:"A small world in the Kuiper belt with a tilted orbit."
             }
@@ -350,9 +426,8 @@
             const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(curve.getPoints(128)), new THREE.LineBasicMaterial({color:0x444444, transparent:true, opacity:0.3}));
             line.rotation.x = -Math.PI/2; grp.add(line);
 
-            const mat = new THREE.MeshStandardMaterial({color:d.col, roughness:0.7, metalness:0.2});
-            texLoader.load(d.url, (t)=>{mat.map=t; mat.color.setHex(0xffffff); mat.needsUpdate=true;});
-            const mesh = new THREE.Mesh(new THREE.SphereGeometry(d.size,64,64), mat);
+            const mat = new THREE.MeshStandardMaterial({map:createPlanetTexture(d), roughness:0.75, metalness:0.1});
+            const mesh = new THREE.Mesh(new THREE.SphereGeometry(d.size,48,48), mat);
             mesh.castShadow=true; mesh.receiveShadow=true; 
             
             // Attach DATA to mesh
@@ -388,6 +463,7 @@
         // RAYCASTER (Interaction)
         const raycaster = new THREE.Raycaster(); const mouse = new THREE.Vector2();
         window.addEventListener('click', (e) => {
+            if (e.target.closest('#controls-panel, #guide-panel, #info-popup, #cam-wrapper')) return;
             mouse.x=(e.clientX/window.innerWidth)*2-1; mouse.y=-(e.clientY/window.innerHeight)*2+1;
             raycaster.setFromCamera(mouse, camera);
             const hits = raycaster.intersectObjects(CLICKABLE_OBJECTS);
@@ -410,22 +486,25 @@
         window.closePopup = () => document.getElementById('info-popup').classList.remove('visible');
 
         // --- 5. ANIMATION ---
+        let gestureActive = false;
         function animate() {
             requestAnimationFrame(animate);
 
-            // Smooth Cam Zoom
-            if(Math.abs(currentCamDist - targetCamDist) > 0.1) {
+            // Smooth Cam Zoom (only override OrbitControls when gesture zoom is active)
+            if(gestureActive && Math.abs(currentCamDist - targetCamDist) > 0.1) {
                 currentCamDist += (targetCamDist - currentCamDist) * 0.05;
                 const dir = new THREE.Vector3().copy(camera.position).sub(controls.target).normalize();
                 camera.position.copy(controls.target).add(dir.multiplyScalar(currentCamDist));
             }
             
-            // Smooth Rotation (One hand)
+            // Smooth Rotation (One hand or gentle idle drift)
             currentRotSpeed += (targetRotSpeed - currentRotSpeed) * 0.05;
-            const x = camera.position.x; const z = camera.position.z;
-            const cos = Math.cos(currentRotSpeed); const sin = Math.sin(currentRotSpeed);
-            camera.position.x = x * cos - z * sin; camera.position.z = x * sin + z * cos;
-            camera.lookAt(0,0,0);
+            if (Math.abs(currentRotSpeed) > 0.0001) {
+                const x = camera.position.x; const z = camera.position.z;
+                const cos = Math.cos(currentRotSpeed); const sin = Math.sin(currentRotSpeed);
+                camera.position.x = x * cos - z * sin; camera.position.z = x * sin + z * cos;
+                camera.lookAt(0,0,0);
+            }
 
             // Time Speed
             const s = baseSpeed * handSpeedFactor;
@@ -455,6 +534,7 @@
 
         // MEDIAPIPE LOGIC BRIDGE
         window.processGestures = (type, value) => {
+            gestureActive = true;
             const txt = document.getElementById('gesture-text');
             const bar = document.getElementById('tension-fill');
             document.getElementById('dot').classList.add('active');
@@ -487,7 +567,8 @@
             }
         };
         window.resetGesture = () => {
-            document.getElementById('gesture-text').innerText = "Waiting...";
+            gestureActive = false;
+            document.getElementById('gesture-text').innerText = "Orbit Mode (Drag / Scroll / Click Planets)";
             document.getElementById('dot').classList.remove('active');
             targetRotSpeed = 0.001; handSpeedFactor = 1.0; 
             document.getElementById('tension-fill').style.width = '0%';
@@ -500,6 +581,7 @@
         const videoElement = document.getElementById('input_video');
         const canvasElement = document.getElementById('output_canvas');
         const canvasCtx = canvasElement.getContext('2d');
+        const camWrapper = document.getElementById('cam-wrapper');
 
         function calculateOpenness(landmarks) {
             const wrist = landmarks[0];
@@ -537,15 +619,36 @@
             canvasCtx.restore();
         }
 
-        const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
-        hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-        hands.onResults(onResults);
+        async function initHandCamera() {
+            const statusEl = document.getElementById('gesture-text');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices || typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+                if (statusEl) statusEl.innerText = 'Mouse Orbit Mode (Drag to Rotate • Click Planets)';
+                if (camWrapper) camWrapper.style.display = 'none';
+                return;
+            }
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const hasVideo = devices.some(d => d.kind === 'videoinput');
+                if (!hasVideo) {
+                    if (statusEl) statusEl.innerText = 'Mouse Orbit Mode (No Camera Detected)';
+                    if (camWrapper) camWrapper.style.display = 'none';
+                    return;
+                }
+                const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+                hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+                hands.onResults(onResults);
 
-        const cam = new Camera(videoElement, {
-            onFrame: async () => { await hands.send({image: videoElement}); },
-            width: 320, height: 240
-        });
-        cam.start();
+                const cam = new Camera(videoElement, {
+                    onFrame: async () => { await hands.send({image: videoElement}); },
+                    width: 320, height: 240
+                });
+                await cam.start();
+            } catch (err) {
+                if (statusEl) statusEl.innerText = 'Mouse Orbit Mode (Drag to Rotate • Click Planets)';
+                if (camWrapper) camWrapper.style.display = 'none';
+            }
+        }
+        initHandCamera();
     </script>
 
 </body>
