@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四常識 17 · 八個羅盤方位與香港行程導航</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230e7490'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='25' r='12' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/gs-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 45%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var GS = window.GSCoreCommon;
+
+      var DIRECTIONS = [
+        { id: "N", zh: "北", en: "North", deg: 0, dx: 0, dy: -1 },
+        { id: "NE", zh: "東北", en: "North-East", deg: 45, dx: 0.707, dy: -0.707 },
+        { id: "E", zh: "東", en: "East", deg: 90, dx: 1, dy: 0 },
+        { id: "SE", zh: "東南", en: "South-East", deg: 135, dx: 0.707, dy: 0.707 },
+        { id: "S", zh: "南", en: "South", deg: 180, dx: 0, dy: 1 },
+        { id: "SW", zh: "西南", en: "South-West", deg: 225, dx: -0.707, dy: 0.707 },
+        { id: "W", zh: "西", en: "West", deg: 270, dx: -1, dy: 0 },
+        { id: "NW", zh: "西北", en: "North-West", deg: 315, dx: -0.707, dy: -0.707 }
+      ];
+
+      var MAPS = {
+        harbour: {
+          title: "維多利亞港導航圖（以尖沙咀天星碼頭為中心）",
+          center: "尖沙咀碼頭",
+          places: {
+            N: "旺角",
+            NE: "獅子山",
+            E: "啟德郵輪碼頭",
+            SE: "北角",
+            S: "中環／灣仔",
+            SW: "太平山頂",
+            W: "昂船洲",
+            NW: "美孚"
+          }
+        },
+        shatin: {
+          title: "沙田與城門河導航圖（以沙田大會堂為中心）",
+          center: "沙田大會堂",
+          places: {
+            N: "火炭",
+            NE: "馬鞍山／吐露港",
+            E: "沙田第一城",
+            SE: "沙田圍",
+            S: "獅子山隧道",
+            SW: "城門水塘",
+            W: "大帽山",
+            NW: "大埔／中大"
+          }
+        }
+      };
+
+      var MISSIONS = [
+        { map: "harbour", targetDir: "S", q: "從「尖沙咀天星碼頭」乘天星小輪渡過維港往「中環／灣仔」，船隻應朝哪個方位行駛？" },
+        { map: "harbour", targetDir: "SW", q: "站在「尖沙咀碼頭」望向香港島「太平山頂」，太平山頂位於尖沙咀的哪個方位？" },
+        { map: "harbour", targetDir: "NE", q: "在「尖沙咀」向哪個方位眺望，可以欣賞到九龍半島著名的「獅子山」？" },
+        { map: "shatin", targetDir: "NE", q: "從「沙田大會堂」沿城門河畔踏單車前往「馬鞍山／吐露港」，應朝哪個方位前進？" },
+        { map: "shatin", targetDir: "NW", q: "從「沙田大會堂」乘東鐵綫前往「大埔／香港中文大學」，列車大致向哪個方位行駛？" },
+        { map: "shatin", targetDir: "SW", q: "在「沙田大會堂」出發往「城門水塘」郊遊，城門水塘位於沙田市中心的哪個方位？" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "四個基本方位（東、南、西、北）加上四個居間方位，合共組成「八個羅盤方位」。以下哪組居間方位的中文與英文名稱完全正確？",
+          options: ["東北（NE）、東南（SE）、西南（SW）、西北（NW）", "北東、南東、南西、北西", "上下、左右、前後、中間", "東東、南南、西西、北北"],
+          ans: 0,
+          tip: "中文習慣先讀「東／西」再讀「南／北」（東北、東南、西南、西北）；英文則先寫 N/S 再寫 E/W（NE, SE, SW, NW）！"
+        },
+        {
+          q: "當我們在九龍「尖沙咀天星碼頭」乘天星小輪橫渡維多利亞港前往香港島「中環」時，船隻主要向哪一個方位航行？",
+          options: ["南方（S）", "北方（N）", "東方（E）", "西方（W）"],
+          ans: 0,
+          tip: "九龍半島在北，香港島在南，因此由尖沙咀去中環是向南航行；回程由中環返尖沙咀則是向北！"
+        },
+        {
+          q: "從沙田市中心（沙田大會堂）沿吐露港海濱前往「馬鞍山」，馬鞍山大約位於沙田市中心的哪一個方位？",
+          options: ["東北方（NE）", "正南方（S）", "西南方（SW）", "正西方（W）"],
+          ans: 0,
+          tip: "查看沙田地圖：吐露港與馬鞍山位於沙田大會堂的右上方，即東北方（NE）！"
+        },
+        {
+          q: "如果小明站在操場中央，面向「正北方（N）」，那麼他的「右手邊」和「左手邊」分別指向哪兩個方位？",
+          options: ["右手邊是東方（E），左手邊是西方（W）", "右手邊是西方，左手邊是東方", "右手邊是南方，左手邊是北方", "兩手都是北方"],
+          ans: 0,
+          tip: "順時針口訣「北 → 東 → 南 → 西」：面朝北時，右東、左西、背後是南！"
+        },
+        {
+          q: "如果小怡面向「東北方（NE）」站立，她原地轉身向後轉 180° 後，現在會面向哪一個相反方位？",
+          options: ["西南方（SW）", "東南方（SE）", "西北方（NW）", "正南方（S）"],
+          ans: 0,
+          tip: "相反方位規律：東對西、南對北；因此「東北」的相反是「西南」，「東南」的相反是「西北」！"
+        },
+        {
+          q: "如果「學校」位於「公園」的「西北方（NW）」，那麼以「學校」為中心觀察，「公園」位於學校的哪個方位？",
+          options: ["東南方（SE）", "西北方（NW）", "東北方（NE）", "正東方（E）"],
+          ans: 0,
+          tip: "相對方位必定互換相反！A 在 B 的西北方 ⇔ B 在 A 的東南方！"
+        },
+        {
+          q: "使用指南針（羅盤）辨認戶外方向時，應該怎樣持握與讀數才最準確？",
+          options: ["遠離鐵欄、磁鐵和手機等金屬干擾物，水平放平指南針，待紅色磁針靜止指向北方後對齊刻度「N」", "把指南針緊貼在鐵閘門上讀數", "把指南針豎直倒轉拿著跑步", "只在晚上才可使用指南針"],
+          ans: 0,
+          tip: "指南針內磁針會受附近鐵器、磁鐵或強電流干擾，必須遠離干擾並保持水平靜止才準確！"
+        },
+        {
+          q: "在八方位羅盤上，正北為 0°，依順時針方向每次轉過相鄰一個方位（例如 北→東北、東北→東），夾角是多少度？",
+          options: ["45°（360° ÷ 8 ＝ 45°）", "90°", "180°", "10°"],
+          ans: 0,
+          tip: "圓周 360° 平分成 8 個方位，每相鄰方位夾角精準為 45°：N(0°)、NE(45°)、E(90°)、SE(135°)、S(180°)、SW(225°)、W(270°)、NW(315°)。"
+        },
+        {
+          q: "晴朗早上在戶外沒有指南針時，看見太陽剛從海平面升起，面向升起的太陽（東方）站立，你的左手邊指向哪個方位？",
+          options: ["北方（N）", "南方（S）", "西方（W）", "東方（E）"],
+          ans: 0,
+          tip: "太陽東升西落：清晨面朝東方，左北、右南、背後西，是非常實用的野外辨向知識！"
+        }
+      ];
+
+      function CompassAndHKMapSVG(props) {
+        var mapKey = props.mapKey;
+        var activeDir = props.activeDir;
+        var onPickDir = props.onPickDir;
+        var mapObj = MAPS[mapKey];
+        var dirObj = DIRECTIONS.find(function (d) { return d.id === activeDir; }) || DIRECTIONS[0];
+
+        /* 左羅盤圓心 (144, 160)，右地圖中心 (476, 160) */
+        var rCx = 144, rCy = 160;
+        var mCx = 476, mCy = 160;
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 660 318",
+            className: "w-full h-auto rounded-2xl border border-sky-200 bg-white",
+            role: "img",
+            "aria-label": "八方位羅盤與香港維港及沙田互動導航圖"
+          },
+          /* 左側：八方位互動羅盤 */
+          h("rect", { x: "12", y: "12", width: "264", height: "294", rx: "16", fill: "#f0f9ff", stroke: "#bae6fd", strokeWidth: "2" }),
+          h("text", { x: "144", y: "34", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#0c4a6e" }, "🧭 點擊八方位羅盤"),
+          h("circle", { cx: rCx, cy: rCy, r: "84", fill: "#ffffff", stroke: "#0284c7", strokeWidth: "2.5" }),
+          h("circle", { cx: rCx, cy: rCy, r: "56", fill: "none", stroke: "#e2e8f0", strokeWidth: "1.5", strokeDasharray: "4 3" }),
+
+          /* 8 條軸線與可點擊方位圓鈕 */
+          DIRECTIONS.map(function (d) {
+            var isAct = d.id === activeDir;
+            var tx = rCx + d.dx * 98;
+            var ty = rCy + d.dy * 98;
+            var lx = rCx + d.dx * 76;
+            var ly = rCy + d.dy * 76;
+            return h("g", { key: d.id, onClick: function () { onPickDir(d.id); }, style: { cursor: "pointer" } },
+              h("line", { x1: rCx, y1: rCy, x2: lx, y2: ly, stroke: isAct ? "#ef4444" : "#cbd5e1", strokeWidth: isAct ? "3.5" : "1.8" }),
+              h("circle", { cx: tx, cy: ty, r: isAct ? "20" : "17", fill: isAct ? "#0284c7" : "#ffffff", stroke: isAct ? "#0c4a6e" : "#7dd3fc", strokeWidth: "2" }),
+              h("text", { x: tx, y: ty + 4, textAnchor: "middle", fontSize: d.zh.length > 1 ? "10" : "12", fontWeight: "900", fill: isAct ? "#ffffff" : "#0c4a6e" }, d.zh)
+            );
+          }),
+          /* 羅盤中心指針 */
+          h("line", { x1: rCx, y1: rCy, x2: rCx + dirObj.dx * 62, y2: rCy + dirObj.dy * 62, stroke: "#dc2626", strokeWidth: "5", strokeLinecap: "round" }),
+          h("circle", { cx: rCx, cy: rCy, r: "8", fill: "#0f172a", stroke: "#ffffff", strokeWidth: "2" }),
+          h("text", { x: "144", y: "294", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#0369a1" },
+            dirObj.zh + " (" + dirObj.id + ") · " + dirObj.deg + "°"
+          ),
+
+          /* 右側：香港實境八方位導航圖（維港 / 沙田） */
+          h("rect", { x: "288", y: "12", width: "360", height: "294", rx: "16", fill: mapKey === "harbour" ? "#e0f2fe" : "#ecfdf5", stroke: "#0284c7", strokeWidth: "2" }),
+          h("text", { x: "468", y: "34", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#0c4a6e" }, "🗺️ " + mapObj.title),
+
+          /* 維港／城門河地理底圖意象 */
+          mapKey === "harbour"
+            ? h("g", null,
+                h("path", { d: "M294 46 L642 46 L642 150 Q520 176 476 160 Q410 144 294 166 Z", fill: "#fef9c3", opacity: "0.75" }),
+                h("path", { d: "M294 218 Q440 198 550 210 L642 204 L642 298 L294 298 Z", fill: "#dcfce7", opacity: "0.8" }),
+                h("text", { x: "332", y: "194", fontSize: "10", fontWeight: "800", fill: "#0284c7" }, "維多利亞港")
+              )
+            : h("g", null,
+                h("path", { d: "M390 296 Q456 184 568 62", fill: "none", stroke: "#38bdf8", strokeWidth: "22", opacity: "0.45", strokeLinecap: "round" }),
+                h("text", { x: "528", y: "126", fontSize: "10", fontWeight: "800", fill: "#0369a1" }, "城門河道")
+              ),
+
+          /* 導航指引線（由中心射向選定方位地標） */
+          h("line", {
+            x1: mCx,
+            y1: mCy,
+            x2: mCx + dirObj.dx * 102,
+            y2: mCy + dirObj.dy * 82,
+            stroke: "#dc2626",
+            strokeWidth: "4.5",
+            strokeDasharray: "7 4",
+            strokeLinecap: "round"
+          }),
+
+          /* 八方位實境地標節點 */
+          DIRECTIONS.map(function (d) {
+            var px = mCx + d.dx * 116;
+            var py = mCy + d.dy * 94;
+            var isAct = d.id === activeDir;
+            return h("g", { key: d.id, onClick: function () { onPickDir(d.id); }, style: { cursor: "pointer" } },
+              h("rect", { x: px - 42, y: py - 14, width: "84", height: "28", rx: "10", fill: isAct ? "#dc2626" : "#ffffff", stroke: isAct ? "#7f1d1d" : "#0284c7", strokeWidth: isAct ? "2.4" : "1.4" }),
+              h("text", { x: px, y: py + 4, textAnchor: "middle", fontSize: "10", fontWeight: "900", fill: isAct ? "#ffffff" : "#0f172a" }, mapObj.places[d.id])
+            );
+          }),
+
+          /* 中心出發點徽章 */
+          h("rect", { x: mCx - 44, y: mCy - 15, width: "88", height: "30", rx: "15", fill: "#0c4a6e", stroke: "#ffffff", strokeWidth: "2.2" }),
+          h("text", { x: mCx, y: mCy + 4, textAnchor: "middle", fontSize: "10.5", fontWeight: "900", fill: "#fef08a" }, "📍 " + mapObj.center)
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+
+        var _mapKey = useState("harbour"), mapKey = _mapKey[0], setMapKey = _mapKey[1];
+        var _activeDir = useState("S"), activeDir = _activeDir[0], setActiveDir = _activeDir[1];
+
+        /* 導航任務實驗室狀態 */
+        var _mIdx = useState(0), mIdx = _mIdx[0], setMIdx = _mIdx[1];
+        var _mPick = useState(null), mPick = _mPick[0], setMPick = _mPick[1];
+        var _mSolved = useState({}), mSolved = _mSolved[0], setMSolved = _mSolved[1];
+
+        var _qs = useState(function () { return GS.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curDirObj = DIRECTIONS.find(function (d) { return d.id === activeDir; }) || DIRECTIONS[0];
+        var curMission = MISSIONS[mIdx];
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return GS.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(GS.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        function answerMission(dirId) {
+          setMPick(dirId);
+          if (dirId === curMission.targetDir) {
+            var next = Object.assign({}, mSolved);
+            next[mIdx] = true;
+            setMSolved(next);
+          }
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(GS.TopBar, {
+            grade: "P4",
+            title: "八個羅盤方位與香港行程導航",
+            subtitle: "掌握東、南、西、北、東北、東南、西南、西北八方位，實戰維港與沙田導航",
+            strand: "水資源與香港地理",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-sky-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：維港與沙田導航任務" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-sky-600 to-cyan-700 text-white shadow" : "text-slate-600 hover:bg-sky-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-sky-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🧭 八方位羅盤與香港實境對照圖"),
+                      h("div", { className: "flex flex-wrap gap-2" },
+                        h("button", { type: "button", onClick: function () { setMapKey("harbour"); }, className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (mapKey === "harbour" ? "bg-sky-600 text-white border-sky-600" : "bg-slate-50 text-slate-700 border-slate-200") }, "⛴️ 維多利亞港"),
+                        h("button", { type: "button", onClick: function () { setMapKey("shatin"); }, className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (mapKey === "shatin" ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-700 border-slate-200") }, "🚲 沙田與城門河"),
+                        h(GS.SpeakButton, { text: "八個羅盤方位包括東、南、西、北，以及東北、東南、西南、西北。相鄰兩個方位相距四十五度。以尖沙咀為中心，向南渡維港去中環，以沙田大會堂為中心，向東北沿城門河去馬鞍山。", lang: "zh-HK", slow: slowAudio, label: "朗讀口訣" })
+                      )
+                    ),
+                    h(CompassAndHKMapSVG, { mapKey: mapKey, activeDir: activeDir, onPickDir: setActiveDir }),
+                    h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-3" },
+                      h("div", null,
+                        h("div", { className: "font-black text-sky-950 text-base" },
+                          "目前指向：" + curDirObj.zh + "方" + (showEn ? " (" + curDirObj.en + ", " + curDirObj.id + " · " + curDirObj.deg + "°)" : " (" + curDirObj.deg + "°)")
+                        ),
+                        h("p", { className: "text-sm font-bold text-slate-700 mt-0.5" },
+                          "由「" + MAPS[mapKey].center + "」向「" + curDirObj.zh + "方」出發 → 前往「" + MAPS[mapKey].places[activeDir] + "」！"
+                        )
+                      ),
+                      h(GS.SpeakButton, { text: "由" + MAPS[mapKey].center + "向" + curDirObj.zh + "方出發，可以到達" + MAPS[mapKey].places[activeDir], lang: "zh-HK", slow: slowAudio, label: "朗讀路線" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-sky-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 香港小領航員：八方位導航挑戰"),
+                      h("p", { className: "text-sm text-slate-600" }, "細看任務起點與終點，點擊羅盤或下方八方位按鈕，完成六個維港與沙田導航任務！")
+                    ),
+                    h("span", { className: "px-3.5 py-1.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300" }, "已完成任務：" + Object.keys(mSolved).length + " / " + MISSIONS.length)
+                  ),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    MISSIONS.map(function (ms, i) {
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { setMIdx(i); setMPick(null); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                          (i === mIdx ? "bg-sky-600 text-white border-sky-600" : (mSolved[i] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200"))
+                      }, (mSolved[i] ? "✓ " : "") + "任務 " + (i + 1));
+                    })
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3" },
+                    h("div", { className: "font-black text-amber-950 text-sm sm:text-base" }, "🧭 任務 " + (mIdx + 1) + "：" + curMission.q),
+                    h(GS.SpeakButton, { text: curMission.q, lang: "zh-HK", slow: slowAudio, label: "讀任務" })
+                  ),
+                  h(CompassAndHKMapSVG, { mapKey: curMission.map, activeDir: mPick || "N", onPickDir: answerMission }),
+                  h("div", { className: "grid grid-cols-4 sm:grid-cols-8 gap-2" },
+                    DIRECTIONS.map(function (d) {
+                      var isPicked = mPick === d.id;
+                      var cls = "bg-white text-slate-700 border-slate-200 hover:bg-sky-50";
+                      if (isPicked && d.id === curMission.targetDir) cls = "bg-emerald-600 text-white border-emerald-600";
+                      else if (isPicked && d.id !== curMission.targetDir) cls = "bg-rose-500 text-white border-rose-500";
+                      return h("button", {
+                        key: d.id,
+                        type: "button",
+                        onClick: function () { answerMission(d.id); },
+                        className: "py-2.5 rounded-xl text-xs sm:text-sm font-black border transition cursor-pointer " + cls
+                      }, d.zh + " " + d.id);
+                    })
+                  ),
+                  mPick
+                    ? h("div", { className: "p-4 rounded-2xl border text-sm font-bold " + (mPick === curMission.targetDir ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                        mPick === curMission.targetDir
+                          ? "✅ 導航精準！從「" + MAPS[curMission.map].center + "」向「" + DIRECTIONS.find(function (x) { return x.id === curMission.targetDir; }).zh + "方」出發即到達「" + MAPS[curMission.map].places[curMission.targetDir] + "」！"
+                          : "❌ 方向偏了！你指向了「" + MAPS[curMission.map].places[mPick] + "」，請看地圖再試一次！"
+                      )
+                    : null
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-sky-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🧭"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-sky-600 to-cyan-700 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-sky-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-sky-500 to-cyan-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(GS.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(GS.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

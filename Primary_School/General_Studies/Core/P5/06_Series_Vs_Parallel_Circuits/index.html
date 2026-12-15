@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五常識核心課 · 串聯電路與並聯電路比較實驗室</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ccircle cx='32' cy='26' r='13' fill='%23fde047' stroke='%23ffffff' stroke-width='2.5'/%3E%3Crect x='25' y='40' width='14' height='10' rx='3' fill='%23cbd5e1'/%3E%3Cline x1='27' y1='53' x2='37' y2='53' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/gs-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(150deg, #eef2ff 0%, #eff6ff 48%, #fefce8 100%);
+      min-height: 100vh;
+    }
+    .svg-hit { transition: opacity 0.2s ease; cursor: pointer; }
+    .svg-hit:hover { opacity: 0.88; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const GS = window.GSCoreCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = GS;
+
+    const CIRCUIT_NODES = [
+      {
+        id: "series",
+        title: "串聯電路（單一迴路 · 一燈壞全熄、分壓較暗）",
+        en: "Series Circuit (Single Path)",
+        icon: "🔗",
+        color: "#ea580c",
+        summary: "把兩個燈泡頭尾相接連在同一條電線路徑上，電流只有「唯一一條」通道流過所有燈泡！如果其中任何一盞燈泡燒壞或被拆走，整個迴路立即中斷變成斷路，「所有燈泡同時熄滅」！",
+        detail: "亮度規律：同一節電池的電壓被串聯的多個燈泡共同「分擔」（例如 2 盞相同燈泡各分一半電壓），因此燈泡越串越多，每盞燈泡就會越「暗」！一個開關放在迴路任何位置皆控制全部燈泡。",
+        keywords: [{ zh: "串聯電路", en: "Series circuit" }, { zh: "單一迴路", en: "Single loop" }]
+      },
+      {
+        id: "parallel",
+        title: "並聯電路（獨立分支 · 互不影響、亮度不減！）",
+        en: "Parallel Circuit (Independent Branches)",
+        icon: "🌿",
+        color: "#059669",
+        summary: "把每個燈泡各自接在「獨立的分支迴路」上，電流從電源出發分流到各支路再匯合返回！即使其中一條支路的燈泡燒壞或支路開關斷開，其餘支路依然保持完整閉合，「其他燈泡照常發亮」！",
+        detail: "亮度規律：每個並聯支路均直接獲得「完整」的電池電壓，因此即使並聯增加多個相同燈泡，每盞燈泡依然維持原本光亮（亮度不減！但電池總輸出電流增加，電量消耗較快）。",
+        keywords: [{ zh: "並聯電路", en: "Parallel circuit" }, { zh: "獨立支路", en: "Independent branch" }]
+      },
+      {
+        id: "home",
+        title: "香港家居電路與安全用電（並聯設計）",
+        en: "Household Parallel Circuits & Electrical Safety",
+        icon: "🏠",
+        color: "#4f46e5",
+        summary: "香港家居的客廳燈、睡房燈、冷氣機與所有牆身插座「全部採用並聯電路」接駁 220V 電源！好處是每個電器可由各自獨立開關控制，而且一盞燈泡燒壞絕不會導致全屋停電！",
+        detail: "重要用電安全提示：並聯愈多高耗電電器（如暖爐、電熱水壺、多士爐）插在同一個萬能蘇或拖板上，幹路總電流會急劇疊加導致過載發熱甚至火警！因此切勿「過載同一插座」，並必須配合香港 BS 1363 內置保險絲三腳插頭使用！",
+        keywords: [{ zh: "家居並聯電路", en: "Household parallel wiring" }, { zh: "電路過載", en: "Circuit overload" }]
+      },
+      {
+        id: "compare",
+        title: "串聯 vs 並聯核心四維對照表",
+        en: "Series vs Parallel Comparison Summary",
+        icon: "⚖️",
+        color: "#0284c7",
+        summary: "① 電流路徑：串聯只有 1 條 vs 並聯有 2 條或以上分支；② 故障影響：串聯一壞全熄 vs 並聯各支路互不影響；③ 燈泡亮度（相同電池）：串聯分壓較暗 vs 並聯滿壓明亮；④ 開關控制：串聯總控全體 vs 並聯可於幹路總控，亦可在支路獨立開關！",
+        detail: "進階補充：電池也可以「串聯」接駁（正極接下一節負極），例如手電筒串聯兩節 1.5V 乾電池合共提供 3V 電壓，能讓同一燈泡更明亮！但千萬不要搞混「電池串聯」與「燈泡串聯」的效果喔！",
+        keywords: [{ zh: "閉合電路", en: "Closed circuit" }, { zh: "斷路", en: "Open circuit" }]
+      }
+    ];
+
+    const APP_CASES = [
+      {
+        id: 1,
+        scene: "晚上書房的檯燈燈泡突然燒壞熄滅，但客廳的吊燈和廚房的雪櫃依然如常亮著運作！",
+        ans: "並聯電路（各電器位於獨立支路，互不影響）",
+        opts: [
+          "並聯電路（各電器位於獨立支路，互不影響）",
+          "串聯電路（全部連在同一條單一路徑）",
+          "開路斷路（沒有連接電源）"
+        ],
+        explain: "家居照明與插座採用並聯電路，其中一條支路故障斷開不會影響其他正常支路！"
+      },
+      {
+        id: 2,
+        scene: "舊款廉價聖誕燈串上只要拔出或燒壞其中一粒小燈泡，整串 20 粒燈泡立刻全部同時熄滅！",
+        ans: "串聯電路（單一迴路一處斷開即全線斷路）",
+        opts: [
+          "串聯電路（單一迴路一處斷開即全線斷路）",
+          "並聯電路（各燈泡獨立接電源）",
+          "因為電池電量剛巧用完"
+        ],
+        explain: "一壞全熄正是串聯電路最鮮明的特徵！"
+      },
+      {
+        id: 3,
+        scene: "把一節 1.5V 電池接上兩個相同燈泡：方案甲兩燈亮度明顯暗淡；方案乙兩燈各自非常光亮，與只接一盞燈時相若！",
+        ans: "方案甲是串聯（分擔電壓）；方案乙是並聯（各支路獲完整電壓）",
+        opts: [
+          "方案甲是串聯（分擔電壓）；方案乙是並聯（各支路獲完整電壓）",
+          "方案甲是並聯；方案乙是串聯",
+          "兩者完全沒有分別"
+        ],
+        explain: "串聯燈泡分壓導致變暗；並聯燈泡各享完整電池電壓，亮度不減！"
+      },
+      {
+        id: 4,
+        scene: "浴室裏設有兩個獨立牆身開關：一個單獨開關浴室天花燈，另一個單獨開關抽氣扇；同時屋內電箱設有總掣一按關掉全屋電力。",
+        ans: "並聯電路：燈與抽氣扇各自支路裝獨立分開關，電箱總掣則裝在幹路上",
+        opts: [
+          "並聯電路：燈與抽氣扇各自支路裝獨立分開關，電箱總掣則裝在幹路上",
+          "串聯電路：必須開抽氣扇才能亮燈",
+          "完全沒有安裝任何開關"
+        ],
+        explain: "並聯電路的精妙之處：支路開關獨立控制該電器，幹路總開關則統管所有支路！"
+      },
+      {
+        id: 5,
+        scene: "為甚麼在同一個並聯拖板上同時插滿電暖爐、風筒和電水壺會極度危險？",
+        ans: "並聯支路越多，幹路總電流不斷疊加，超出電線負荷會嚴重過熱引發電氣火警！",
+        opts: [
+          "並聯支路越多，幹路總電流不斷疊加，超出電線負荷會嚴重過熱引發電氣火警！",
+          "因為並聯會令所有電器完全沒有電",
+          "因為每個電器電壓會跌到零"
+        ],
+        explain: "並聯支路電流會匯合於幹路（I總 = I₁ + I₂ + I₃…），高耗電電器必須各自使用獨立牆身插座！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "在一個由 1 節乾電池和 2 個相同小燈泡組成的「串聯電路」中，如果把燈泡 A 擰鬆拆走，燈泡 B 會出現甚麼現象？",
+        options: [
+          "燈泡 B 立刻熄滅（因為單一迴路出現斷路，電流無法流通）",
+          "燈泡 B 變得比原來亮兩倍",
+          "燈泡 B 照常發光毫無影響",
+          "電池立刻結冰"
+        ],
+        ans: 0,
+        exp: "串聯電路只有唯一一條電流通道，任何一處斷開便全線斷電，所有燈泡一齊熄滅！"
+      },
+      {
+        q: "在一個「並聯電路」中，兩個正常小燈泡 A 和 B 分別接在兩條獨立支路上。如果燈泡 A 的燈絲燒斷了，燈泡 B 會怎樣？",
+        options: [
+          "燈泡 B 繼續照常發光，且亮度維持不變",
+          "燈泡 B 立刻同時熄滅",
+          "燈泡 B 會立刻爆炸",
+          "燈泡 B 變成閃爍的紅光"
+        ],
+        ans: 0,
+        exp: "燈泡 B 所在的支路依然與電池構成完整閉合迴路並獲得完整電壓，因此照常發亮、絲毫不受影響！"
+      },
+      {
+        q: "使用同一節全新 1.5V 電池分別接駁 2 盞相同燈泡，比較「串聯接法」與「並聯接法」下燈泡的亮度，哪一項敘述正確？",
+        options: [
+          "並聯電路中的燈泡明顯較亮；串聯電路中兩盞燈泡分擔電壓而較暗",
+          "串聯電路中的燈泡一定比並聯更亮",
+          "兩種接法燈泡完全不會發光",
+          "燈泡亮度與接駁方式毫無關係"
+        ],
+        ans: 0,
+        exp: "並聯支路每燈獨享全部 1.5V 電壓所以更明亮；串聯兩燈平分電壓（各約 0.75V）所以明顯較暗！"
+      },
+      {
+        q: "香港家居客廳、睡房的電燈及所有牆身插座，全部採用哪一種電路接駁方式？主要原因為何？",
+        options: [
+          "並聯電路：各電器可獨立開關、獲得標準 220V 電壓，且一件電器壞掉不會令全屋停電",
+          "串聯電路：讓全屋所有電器必須一起開一起關",
+          "串聯電路：令每件電器只分到很少電壓",
+          "開路電路：完全不連電源"
+        ],
+        ans: 0,
+        exp: "並聯電路的獨立分支特性與穩定電壓，是現代家居安全便利供電的基礎！"
+      },
+      {
+        q: "在一個有兩條支路（支路 A、支路 B）的並聯電路中，若想用「一個開關」同時切斷全部兩盞燈的電源，這個開關應安裝在哪裏？",
+        options: [
+          "安裝在連接電源的主幹路線（幹路）上",
+          "只安裝在支路 A 上",
+          "只安裝在支路 B 上",
+          "放在電路外面完全不接電線"
+        ],
+        ans: 0,
+        exp: "幹路開關猶如家裏的總電掣，一斷開便阻斷電源總出入口，所有支路同時斷電；支路開關則只控制所屬那一條支路！"
+      },
+      {
+        q: "在並聯電路中，如果把開關 S₁ 只安裝在燈泡 A 所屬的支路上，當斷開 S₁（而總開關閉合）時，會發生甚麼？",
+        options: [
+          "只有燈泡 A 熄滅，另一支路的燈泡 B 依然亮著",
+          "燈泡 A 和燈泡 B 同時熄滅",
+          "燈泡 A 更亮、燈泡 B 熄滅",
+          "兩盞燈都繼續發亮"
+        ],
+        ans: 0,
+        exp: "支路開關只控制該支路的通斷，不會切斷其他並聯支路的閉合迴路！"
+      },
+      {
+        q: "同樣使用一節全新電池持續點亮兩盞相同燈泡，串聯電路和並聯電路哪一種會較快耗盡電池電量？",
+        options: [
+          "並聯電路（因為兩盞燈都更明亮，總電流較大，能量輸出速率更快）",
+          "串聯電路一定較快耗盡",
+          "兩者耗電速度完全相同",
+          "並聯電路永遠不會消耗電池電量"
+        ],
+        ans: 0,
+        exp: "能量守恆！並聯兩盞燈各自明亮發光，從電池提取的總電流與功率高於暗淡的串聯電路，因此電池電量消耗較快！"
+      },
+      {
+        q: "如果把兩節 1.5V 乾電池「串聯」（正極接下一節負極）為一盞小燈泡供電，與只用 1 節電池相比會出現甚麼變化？",
+        options: [
+          "總電壓增至 3V，燈泡明顯變得更明亮",
+          "總電壓變成 0V，燈泡熄滅",
+          "燈泡一定變得更暗",
+          "電流會立刻停止"
+        ],
+        ans: 0,
+        exp: "電池串聯把電壓相加（1.5V + 1.5V = 3V），推力更大令燈泡更光亮（但不可超出燈泡額定電壓免燒毀燈絲）！"
+      },
+      {
+        q: "以下哪一種情況會造成危險的「短路」（Short Circuit），導致電池與電線迅速發燙甚至引發火警？",
+        options: [
+          "用一條導線不經過任何燈泡或用電器，直接把電池的正極和負極連在一起",
+          "把開關撥至斷開位置",
+          "在電路中正常串入一盞小燈泡",
+          "拆走電池把電線收進盒子"
+        ],
+        ans: 0,
+        exp: "導線直接短接電源正負極時電阻幾乎為零，瞬間產生極大電流令電池與導線劇烈發熱，做實驗時必須嚴防短路！"
+      },
+      {
+        q: "在香港家居安全用電守則中，為甚麼不應在同一個「拖板／萬能蘇」上並聯插滿多個高耗電電器（如電暖爐、電飯煲、風筒）？",
+        options: [
+          "並聯電器越多幹路總電流越大，容易超出插座與電線負荷導致過熱熔化甚至引起火警",
+          "因為拖板插太多電器會令電費變免費",
+          "因為這樣會令香港電壓由 220V 升至 1000V",
+          "其實只要插得入就可以無限並聯"
+        ],
+        ans: 0,
+        exp: "並聯總電流等於各支路電流總和！高功率電器應各自使用獨立固定牆身插座，緊記安全第一！"
+      }
+    ];
+
+    function SeriesVsParallelOverviewSVG({ activeIdx, onSelect }) {
+      return h("svg", {
+        viewBox: "0 0 720 340",
+        className: "w-full h-auto rounded-2xl shadow-inner border border-indigo-200",
+        role: "img",
+        "aria-label": "串聯電路與並聯電路結構對比圖"
+      },
+        h("defs", null,
+          h("linearGradient", { id: "spBg", x1: "0", y1: "0", x2: "1", y2: "1" },
+            h("stop", { offset: "0%", stopColor: "#eef2ff" }),
+            h("stop", { offset: "100%", stopColor: "#fefce8" })
+          )
+        ),
+        h("rect", { x: 0, y: 0, width: 720, height: 340, rx: 16, fill: "url(#spBg)" }),
+
+        h("rect", { x: 20, y: 12, width: 472, height: 26, rx: 13, fill: "#312e81" }),
+        h("text", { x: 256, y: 29, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fef08a" },
+          "💡 串聯電路 vs 並聯電路雙迴路對比圖 · 點擊左右電路探索原理"
+        ),
+
+        // LEFT: Series Circuit Schematic (Node 0)
+        h("g", { className: "svg-hit", onClick: () => onSelect(0) },
+          h("rect", {
+            x: 24, y: 50, width: 326, height: 220, rx: 18,
+            fill: "#ffffff",
+            stroke: activeIdx === 0 ? "#ea580c" : "#fdba74", strokeWidth: activeIdx === 0 ? 4 : 2.5
+          }),
+          h("rect", { x: 44, y: 62, width: 286, height: 28, rx: 14, fill: "#ea580c" }),
+          h("text", { x: 187, y: 80, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "🔗 串聯電路（Series · 單一路徑）"),
+          // Single loop rectangle wire
+          h("rect", { x: 74, y: 112, width: 226, height: 102, rx: 12, fill: "none", stroke: "#334155", strokeWidth: 4 }),
+          // Battery at bottom
+          h("rect", { x: 158, y: 200, width: 58, height: 24, rx: 6, fill: "#0284c7", stroke: "#0f172a", strokeWidth: 2 }),
+          h("text", { x: 187, y: 216, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#ffffff" }, "+ 電池 -"),
+          // Two Bulbs in Series on top wire (dim amber glow)
+          h("circle", { cx: 142, cy: 112, r: 19, fill: "#fef3c7", stroke: "#d97706", strokeWidth: 3 }),
+          h("text", { x: 142, y: 117, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#92400e" }, "燈A"),
+          h("circle", { cx: 232, cy: 112, r: 19, fill: "#fef3c7", stroke: "#d97706", strokeWidth: 3 }),
+          h("text", { x: 232, y: 117, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#92400e" }, "燈B"),
+          h("text", { x: 187, y: 162, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#c2410c" }, "⚠ 分擔電壓（較暗）"),
+          h("text", { x: 187, y: 180, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#dc2626" }, "⚠ 一燈壞掉 → 全部熄滅！"),
+          h("text", { x: 187, y: 256, textAnchor: "middle", fontSize: 10.5, fontWeight: 800, fill: "#64748b" }, "電流只有 1 條路徑 · 串越多燈越暗")
+        ),
+
+        // RIGHT: Parallel Circuit Schematic (Node 1)
+        h("g", { className: "svg-hit", onClick: () => onSelect(1) },
+          h("rect", {
+            x: 370, y: 50, width: 326, height: 220, rx: 18,
+            fill: "#ffffff",
+            stroke: activeIdx === 1 ? "#059669" : "#6ee7b7", strokeWidth: activeIdx === 1 ? 4 : 2.5
+          }),
+          h("rect", { x: 390, y: 62, width: 286, height: 28, rx: 14, fill: "#059669" }),
+          h("text", { x: 533, y: 80, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "🌿 並聯電路（Parallel · 獨立分支）"),
+          // Outer loop + Middle branch
+          h("rect", { x: 420, y: 108, width: 226, height: 106, rx: 12, fill: "none", stroke: "#334155", strokeWidth: 4 }),
+          h("line", { x1: 420, y1: 160, x2: 646, y2: 160, stroke: "#334155", strokeWidth: 4 }),
+          // Junction dots
+          h("circle", { cx: 420, cy: 160, r: 5, fill: "#059669" }),
+          h("circle", { cx: 646, cy: 160, r: 5, fill: "#059669" }),
+          // Battery at bottom
+          h("rect", { x: 504, y: 200, width: 58, height: 24, rx: 6, fill: "#0284c7", stroke: "#0f172a", strokeWidth: 2 }),
+          h("text", { x: 533, y: 216, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#ffffff" }, "+ 電池 -"),
+          // Two Bulbs in Parallel (bright gold glow!)
+          h("circle", { cx: 533, cy: 108, r: 19, fill: "#fde047", stroke: "#ca8a04", strokeWidth: 3 }),
+          h("text", { x: 533, y: 113, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#713f12" }, "燈A"),
+          h("circle", { cx: 533, cy: 160, r: 19, fill: "#fde047", stroke: "#ca8a04", strokeWidth: 3 }),
+          h("text", { x: 533, y: 165, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#713f12" }, "燈B"),
+          h("text", { x: 533, y: 244, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#047857" }, "✅ 各獲滿壓（光亮不減）· 互不影響！"),
+          h("text", { x: 533, y: 260, textAnchor: "middle", fontSize: 10, fontWeight: 800, fill: "#64748b" }, "香港家居照明與插座標準接法")
+        ),
+
+        // Bottom 2 Quick Cards (Node 2 & Node 3)
+        h("g", { className: "svg-hit", onClick: () => onSelect(2) },
+          h("rect", { x: 24, y: 282, width: 326, height: 44, rx: 14, fill: activeIdx === 2 ? "#4f46e5" : "#0f172a", stroke: activeIdx === 2 ? "#fde047" : "#6366f1", strokeWidth: 2 }),
+          h("text", { x: 187, y: 309, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fef08a" }, "🏠 家居 220V 並聯供電與防過載安全 →")
+        ),
+        h("g", { className: "svg-hit", onClick: () => onSelect(3) },
+          h("rect", { x: 370, y: 282, width: 326, height: 44, rx: 14, fill: activeIdx === 3 ? "#0284c7" : "#0f172a", stroke: activeIdx === 3 ? "#fde047" : "#38bdf8", strokeWidth: 2 }),
+          h("text", { x: 533, y: 309, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#bae6fd" }, "⚖️ 串聯 vs 並聯四維速記對照表 →")
+        )
+      );
+    }
+
+    function LiveCircuitLabSVG({ mode, cells, mainOn, swA, swB, brokenA, brokenB }) {
+      const voltage = cells * 1.5;
+      // Strict closed-loop physics!
+      let bulbALit = false;
+      let bulbBLit = false;
+      let voltA = 0;
+      let voltB = 0;
+
+      if (mode === "series") {
+        // Series closed iff mainOn && !brokenA && !brokenB
+        if (mainOn && !brokenA && !brokenB) {
+          bulbALit = true;
+          bulbBLit = true;
+          voltA = voltage / 2;
+          voltB = voltage / 2;
+        }
+      } else {
+        // Parallel: Branch A closed iff mainOn && swA && !brokenA; Branch B closed iff mainOn && swB && !brokenB
+        if (mainOn && swA && !brokenA) {
+          bulbALit = true;
+          voltA = voltage;
+        }
+        if (mainOn && swB && !brokenB) {
+          bulbBLit = true;
+          voltB = voltage;
+        }
+      }
+
+      const mainFlows = bulbALit || bulbBLit;
+
+      function bulbStyle(lit, broken, v) {
+        if (broken) return { fill: "#334155", stroke: "#ef4444", glow: 0, label: "已燒壞 💥" };
+        if (!lit) return { fill: "#475569", stroke: "#94a3b8", glow: 0, label: "熄滅" };
+        if (v >= 2.5) return { fill: "#fef08a", stroke: "#facc15", glow: 1, label: "極亮 (" + v.toFixed(2) + "V)" };
+        if (v >= 1.4) return { fill: "#fde047", stroke: "#eab308", glow: 0.72, label: "明亮 (" + v.toFixed(2) + "V)" };
+        return { fill: "#fed7aa", stroke: "#ea580c", glow: 0.35, label: "較暗 (" + v.toFixed(2) + "V)" };
+      }
+
+      const stA = bulbStyle(bulbALit, brokenA, voltA);
+      const stB = bulbStyle(bulbBLit, brokenB, voltB);
+
+      return h("svg", {
+        viewBox: "0 0 640 245",
+        className: "w-full h-auto rounded-2xl border border-indigo-200 bg-slate-900",
+        role: "img",
+        "aria-label": (mode === "series" ? "串聯電路" : "並聯電路") + "閉合迴路互動模擬儀"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 245, rx: 14, fill: "#0f172a" }),
+
+        // Header status strip
+        h("rect", { x: 18, y: 12, width: 604, height: 28, rx: 14, fill: mainFlows ? "#059669" : "#475569" }),
+        h("text", { x: 320, y: 30, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" },
+          (mode === "series" ? "🔗 串聯模式" : "🌿 並聯模式") +
+          " · 電源：" + voltage.toFixed(1) + "V（" + cells + " 節電池） · " +
+          (mainFlows ? "⚡ 閉合迴路通電中！" : "⭕ 斷路狀態（無電流流通）")
+        ),
+
+        // SERIES SCHEMATIC
+        mode === "series" && h("g", null,
+          // Main single loop wire
+          h("rect", {
+            x: 112, y: 66, width: 416, height: 132, rx: 16, fill: "none",
+            stroke: mainFlows ? "#38bdf8" : "#475569", strokeWidth: 5
+          }),
+          // Main switch break visual on left vertical wire
+          h("rect", { x: 102, y: 112, width: 20, height: 42, fill: "#0f172a" }),
+          h("circle", { cx: 112, cy: 114, r: 5, fill: "#fbbf24" }),
+          h("circle", { cx: 112, cy: 152, r: 5, fill: "#fbbf24" }),
+          h("line", {
+            x1: 112, y1: 152, x2: mainOn ? 112 : 90, y2: mainOn ? 114 : 120,
+            stroke: "#fde047", strokeWidth: 4.5, strokeLinecap: "round"
+          }),
+          h("text", { x: 64, y: 138, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#fef08a" }, mainOn ? "總掣：閉合" : "總掣：斷開"),
+
+          // Battery bottom
+          h("rect", { x: 262, y: 182, width: 116, height: 32, rx: 8, fill: "#0284c7", stroke: "#bae6fd", strokeWidth: 2 }),
+          h("text", { x: 320, y: 202, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "+ " + voltage.toFixed(1) + "V 電源 -"),
+
+          // Bulb A (left top)
+          stA.glow > 0 && h("circle", { cx: 230, cy: 66, r: 34, fill: "#fde047", opacity: stA.glow * 0.42 }),
+          h("circle", { cx: 230, cy: 66, r: 22, fill: stA.fill, stroke: stA.stroke, strokeWidth: 3.5 }),
+          h("text", { x: 230, y: 71, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: bulbALit ? "#713f12" : "#ffffff" }, brokenA ? "✕" : "燈A"),
+          h("text", { x: 230, y: 108, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: bulbALit ? "#fde047" : "#cbd5e1" }, "A：" + stA.label),
+
+          // Bulb B (right top)
+          stB.glow > 0 && h("circle", { cx: 410, cy: 66, r: 34, fill: "#fde047", opacity: stB.glow * 0.42 }),
+          h("circle", { cx: 410, cy: 66, r: 22, fill: stB.fill, stroke: stB.stroke, strokeWidth: 3.5 }),
+          h("text", { x: 410, y: 71, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: bulbBLit ? "#713f12" : "#ffffff" }, brokenB ? "✕" : "燈B"),
+          h("text", { x: 410, y: 108, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: bulbBLit ? "#fde047" : "#cbd5e1" }, "B：" + stB.label),
+
+          h("text", { x: 320, y: 152, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#e2e8f0" },
+            (brokenA || brokenB) ? "💥 一盞燈泡燒壞 → 整條單一迴路斷開 → 兩燈全熄！"
+              : !mainOn ? "⭕ 總開關斷開 → 電路不成閉合迴路"
+              : "⚡ 兩盞相同燈泡平分 " + voltage.toFixed(1) + "V（各得 " + (voltage / 2).toFixed(2) + "V）"
+          )
+        ),
+
+        // PARALLEL SCHEMATIC
+        mode === "parallel" && h("g", null,
+          // Main trunk rails (left/right vertical + bottom battery rail)
+          h("path", { d: "M 122 198 H 518 V 136 M 122 198 V 136", fill: "none", stroke: mainFlows ? "#38bdf8" : "#475569", strokeWidth: 5 }),
+          // Branch A top rail
+          h("path", { d: "M 122 136 V 74 H 518 V 136", fill: "none", stroke: bulbALit ? "#34d399" : "#475569", strokeWidth: 4.5 }),
+          // Branch B middle rail
+          h("line", { x1: 122, y1: 136, x2: 518, y2: 136, stroke: bulbBLit ? "#34d399" : "#475569", strokeWidth: 4.5 }),
+          // Junction dots
+          h("circle", { cx: 122, cy: 136, r: 5.5, fill: "#38bdf8" }),
+          h("circle", { cx: 518, cy: 136, r: 5.5, fill: "#38bdf8" }),
+
+          // Main Switch on left trunk below junction
+          h("rect", { x: 112, y: 154, width: 20, height: 30, fill: "#0f172a" }),
+          h("circle", { cx: 122, cy: 156, r: 4.5, fill: "#fbbf24" }),
+          h("circle", { cx: 122, cy: 182, r: 4.5, fill: "#fbbf24" }),
+          h("line", { x1: 122, y1: 182, x2: mainOn ? 122 : 102, y2: mainOn ? 156 : 162, stroke: "#fde047", strokeWidth: 4, strokeLinecap: "round" }),
+          h("text", { x: 64, y: 174, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#fef08a" }, mainOn ? "總掣：開" : "總掣：關"),
+
+          // Branch A Switch (left of Bulb A)
+          h("rect", { x: 196, y: 66, width: 36, height: 16, fill: "#0f172a" }),
+          h("circle", { cx: 198, cy: 74, r: 4, fill: "#34d399" }),
+          h("circle", { cx: 230, cy: 74, r: 4, fill: "#34d399" }),
+          h("line", { x1: 198, y1: 74, x2: swA ? 230 : 224, y2: swA ? 74 : 58, stroke: "#6ee7b7", strokeWidth: 3.5, strokeLinecap: "round" }),
+          h("text", { x: 214, y: 54, textAnchor: "middle", fontSize: 9.5, fontWeight: 800, fill: "#a7f3d0" }, swA ? "掣A閉合" : "掣A斷開"),
+
+          // Branch B Switch (left of Bulb B)
+          h("rect", { x: 196, y: 128, width: 36, height: 16, fill: "#0f172a" }),
+          h("circle", { cx: 198, cy: 136, r: 4, fill: "#34d399" }),
+          h("circle", { cx: 230, cy: 136, r: 4, fill: "#34d399" }),
+          h("line", { x1: 198, y1: 136, x2: swB ? 230 : 224, y2: swB ? 136 : 120, stroke: "#6ee7b7", strokeWidth: 3.5, strokeLinecap: "round" }),
+          h("text", { x: 214, y: 117, textAnchor: "middle", fontSize: 9.5, fontWeight: 800, fill: "#a7f3d0" }, swB ? "掣B閉合" : "掣B斷開"),
+
+          // Battery bottom
+          h("rect", { x: 262, y: 182, width: 116, height: 32, rx: 8, fill: "#0284c7", stroke: "#bae6fd", strokeWidth: 2 }),
+          h("text", { x: 320, y: 202, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "+ " + voltage.toFixed(1) + "V 電源 -"),
+
+          // Bulb A (Branch A)
+          stA.glow > 0 && h("circle", { cx: 344, cy: 74, r: 30, fill: "#fde047", opacity: stA.glow * 0.45 }),
+          h("circle", { cx: 344, cy: 74, r: 20, fill: stA.fill, stroke: stA.stroke, strokeWidth: 3.5 }),
+          h("text", { x: 344, y: 79, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: bulbALit ? "#713f12" : "#ffffff" }, brokenA ? "✕" : "燈A"),
+          h("text", { x: 446, y: 66, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: bulbALit ? "#fde047" : "#cbd5e1" }, "支路A：" + stA.label),
+
+          // Bulb B (Branch B)
+          stB.glow > 0 && h("circle", { cx: 344, cy: 136, r: 30, fill: "#fde047", opacity: stB.glow * 0.45 }),
+          h("circle", { cx: 344, cy: 136, r: 20, fill: stB.fill, stroke: stB.stroke, strokeWidth: 3.5 }),
+          h("text", { x: 344, y: 141, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: bulbBLit ? "#713f12" : "#ffffff" }, brokenB ? "✕" : "燈B"),
+          h("text", { x: 446, y: 128, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: bulbBLit ? "#fde047" : "#cbd5e1" }, "支路B：" + stB.label)
+        ),
+
+        // Bottom live physics note
+        h("text", { x: 320, y: 234, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#bae6fd" },
+          mode === "parallel"
+            ? "✅ 並聯驗證：試燒毀燈泡 A 或斷開支路掣 A，觀察支路 B 燈泡仍然獨享 " + voltage.toFixed(1) + "V 照常發亮！"
+            : "🔗 串聯驗證：試燒毀燈泡 A，觀察整條單一迴路立即斷電，燈泡 B 亦會同時熄滅！"
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+      const [activeIdx, setActiveIdx] = useState(0);
+
+      // Lab 1: Live Series/Parallel Circuit Simulator
+      const [mode, setMode] = useState("parallel");
+      const [cells, setCells] = useState(1);
+      const [mainOn, setMainOn] = useState(true);
+      const [swA, setSwA] = useState(true);
+      const [swB, setSwB] = useState(true);
+      const [brokenA, setBrokenA] = useState(false);
+      const [brokenB, setBrokenB] = useState(false);
+
+      // Lab 2: Household Circuit Judge
+      const [cIdx, setCIdx] = useState(0);
+      const [cPick, setCPick] = useState(null);
+      const [cSolved, setCSolved] = useState({});
+      const cases = useMemo(() =>
+        APP_CASES.map((c) => Object.assign({}, c, {
+          shuffledOpts: shuffle(c.opts.map((txt) => ({ txt, ok: txt === c.ans })))
+        })), []);
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const cur = CIRCUIT_NODES[activeIdx];
+      const curC = cases[cIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "串聯電路與並聯電路比較實驗室",
+          subtitle: "親手切換串聯與並聯閉合迴路、進行燒燈故障與分壓亮度測試，認識香港家居並聯安全用電",
+          strand: "物質與能量",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio,
+          onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-10" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-indigo-600 to-blue-700 text-white border-indigo-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h(SeriesVsParallelOverviewSVG, {
+                activeIdx,
+                onSelect: (i) => {
+                  setActiveIdx(i);
+                  speak(CIRCUIT_NODES[i].title + "。" + CIRCUIT_NODES[i].summary, { lang: "zh-HK", slow: slowAudio });
+                }
+              }),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                CIRCUIT_NODES.map((n, i) =>
+                  h("button", {
+                    key: n.id, type: "button", onClick: () => setActiveIdx(i),
+                    className: "px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (activeIdx === i ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                  }, n.icon + " " + n.title.split("（")[0])
+                )
+              ),
+
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-indigo-50 via-white to-amber-50 border-2 border-indigo-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    showEn && h("span", { className: "inline-block px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-xs font-extrabold border border-indigo-200 mb-1" }, cur.en),
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-900" }, cur.icon + " " + cur.title)
+                  ),
+                  h(SpeakButton, { text: cur.title + "。" + cur.summary + cur.detail, lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                ),
+                h("p", { className: "text-sm sm:text-base font-bold text-slate-800 leading-relaxed" }, "📌 電路規律：" + cur.summary),
+                h("p", { className: "text-sm sm:text-base font-medium text-slate-700 leading-relaxed bg-white p-3.5 rounded-2xl border border-indigo-100" }, "💡 進階重點：" + cur.detail),
+                showEn && h("div", { className: "flex flex-wrap items-center gap-2 pt-1" },
+                  cur.keywords.map((kw, ki) =>
+                    h("span", { key: ki, className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-indigo-200 text-xs font-extrabold text-indigo-900 shadow-sm" },
+                      h("span", null, kw.zh + " · " + kw.en),
+                      h(SpeakButton, { text: kw.en, lang: "en-GB", slow: slowAudio, className: "inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 hover:bg-indigo-200 text-xs cursor-pointer" })
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            // Lab 1: Rigorous Live Closed-Circuit Simulator
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "⚡ 任務一：精準雙模式閉合電路模擬實驗台"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "自由切換「串聯／並聯」、操作總開關與分支開關，更可模擬「燒毀燈泡 A 或 B」親眼見證兩種電路的截然不同結果！")
+                ),
+                h("div", { className: "flex gap-2" },
+                  h("button", {
+                    type: "button", onClick: () => setMode("series"),
+                    className: "px-4 py-2 rounded-2xl text-xs sm:text-sm font-black border-2 cursor-pointer transition " +
+                      (mode === "series" ? "bg-orange-600 text-white border-orange-600 shadow" : "bg-white text-slate-700 border-slate-200 hover:bg-orange-50")
+                  }, "🔗 串聯電路"),
+                  h("button", {
+                    type: "button", onClick: () => setMode("parallel"),
+                    className: "px-4 py-2 rounded-2xl text-xs sm:text-sm font-black border-2 cursor-pointer transition " +
+                      (mode === "parallel" ? "bg-emerald-600 text-white border-emerald-600 shadow" : "bg-white text-slate-700 border-slate-200 hover:bg-emerald-50")
+                  }, "🌿 並聯電路")
+                )
+              ),
+
+              h(LiveCircuitLabSVG, { mode, cells, mainOn, swA, swB, brokenA, brokenB }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                // Power & Main switch
+                h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-slate-700" }, "🔋 電源與幹路總開關"),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    h("button", {
+                      type: "button", onClick: () => setMainOn((v) => !v),
+                      className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                        (mainOn ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-600 text-white border-slate-600")
+                    }, mainOn ? "⚡ 總開關：閉合" : "⭕ 總開關：斷開"),
+                    h("button", {
+                      type: "button", onClick: () => setCells((c) => (c === 1 ? 2 : 1)),
+                      className: "px-3 py-1.5 rounded-xl text-xs font-black border bg-sky-600 text-white border-sky-600 cursor-pointer"
+                    }, cells === 1 ? "🔋 1 節 (1.5V)" : "🔋🔋 2 節串聯 (3.0V)")
+                  )
+                ),
+
+                // Branch switches (parallel only)
+                h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-slate-700" }, "🎛️ 獨立支路開關（並聯專用）"),
+                  mode === "parallel"
+                    ? h("div", { className: "flex flex-wrap gap-1.5" },
+                        h("button", {
+                          type: "button", onClick: () => setSwA((v) => !v),
+                          className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                            (swA ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-300")
+                        }, swA ? "掣 A：閉合" : "掣 A：斷開"),
+                        h("button", {
+                          type: "button", onClick: () => setSwB((v) => !v),
+                          className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                            (swB ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-300")
+                        }, swB ? "掣 B：閉合" : "掣 B：斷開")
+                      )
+                    : h("div", { className: "text-xs font-bold text-slate-500 pt-1" }, "串聯電路只有單一迴路，無法為燈 A 與燈 B 單獨分開關控制！")
+                ),
+
+                // Fault injection test
+                h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-slate-700" }, "💥 故障破壞測試（拆走／燒壞燈泡）"),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    h("button", {
+                      type: "button", onClick: () => setBrokenA((v) => !v),
+                      className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                        (brokenA ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-700 border-slate-300 hover:bg-rose-50")
+                    }, brokenA ? "🔧 修復燈泡 A" : "💥 燒壞燈泡 A"),
+                    h("button", {
+                      type: "button", onClick: () => setBrokenB((v) => !v),
+                      className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                        (brokenB ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-700 border-slate-300 hover:bg-rose-50")
+                    }, brokenB ? "🔧 修復燈泡 B" : "💥 燒壞燈泡 B")
+                  )
+                )
+              )
+            ),
+
+            // Lab 2: Household Circuit Judge
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "🏠 任務二：生活與家居電路應用判官"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-blue-800" }, "分析真實家居與日常電器現象，準確判斷它屬於串聯還是並聯電路原理！")
+                ),
+                h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                  "已答對：" + Object.keys(cSolved).length + " / " + cases.length
+                )
+              ),
+              h("div", { className: "flex flex-wrap gap-1.5" },
+                cases.map((it, idx) =>
+                  h("button", {
+                    key: it.id, type: "button", onClick: () => { setCIdx(idx); setCPick(null); },
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (cIdx === idx ? "bg-indigo-600 text-white border-indigo-600" : cSolved[it.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, "案例 #" + it.id + (cSolved[it.id] ? " ✓" : ""))
+                )
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-indigo-50 via-white to-amber-50 border-2 border-indigo-200 space-y-4" },
+                h("div", { className: "p-4 rounded-2xl bg-white border border-indigo-200 text-base sm:text-lg font-black text-slate-900 leading-relaxed" }, curC.scene),
+                h("div", { className: "space-y-2.5" },
+                  curC.shuffledOpts.map((opt, oi) => {
+                    let cls = "w-full p-3.5 rounded-2xl text-left text-sm sm:text-base font-bold border-2 transition cursor-pointer ";
+                    if (cPick === null) cls += "bg-white border-slate-200 hover:border-indigo-500 hover:bg-indigo-50";
+                    else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                    else if (cPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                    else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                    return h("button", {
+                      key: oi, type: "button",
+                      onClick: () => {
+                        if (cPick !== null) return;
+                        setCPick(oi);
+                        if (opt.ok) setCSolved((m) => Object.assign({}, m, { [curC.id]: true }));
+                      },
+                      className: cls
+                    }, opt.txt);
+                  })
+                ),
+                cPick !== null && h("div", {
+                  className: "p-4 rounded-2xl border " + (curC.shuffledOpts[cPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                },
+                  h("div", { className: "font-black mb-1" }, curC.shuffledOpts[cPick].ok ? "✓ 電路判斷精準！" : "✗ 再回顧串並聯的關鍵差異！"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curC.explain),
+                  h("div", { className: "mt-3 text-right" },
+                    h("button", {
+                      type: "button",
+                      onClick: () => { setCIdx((i) => (i + 1) % cases.length); setCPick(null); },
+                      className: "px-4 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                    }, "下一個案例 →")
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "💡"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "串聯與並聯電路測驗：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "出色！你已完全精通串聯、並聯電路規律與家居安全用電！" : "重溫串聯一壞全熄分壓暗、並聯獨立分支滿壓亮，再戰一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 正確！" : "✗ 牢記串聯與並聯電路差異！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

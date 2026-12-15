@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>人工智能與機器學習分類入門 · 小五常識核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%236366f1%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2724%27 fill=%27white%27%3EAI%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/gs-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.15), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(14, 165, 233, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(139, 92, 246, 0.10), transparent 42%),
+        #f4f6ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var GS = window.GSCoreCommon || {};
+      var SpeakButton = GS.SpeakButton || function () { return null; };
+      var TopBar = GS.TopBar || function () { return null; };
+      var Footer = GS.Footer || function () { return null; };
+      var shuffle = GS.shuffle || function (a) { return a.slice(); };
+
+      var STAGES = [
+        {
+          icon: "🗂️",
+          zh: "訓練數據",
+          en: "Training Data",
+          cls: "bg-indigo-50 border-indigo-200",
+          desc: "人工智能不會天生懂分類，它必須先看大量已貼上正確標籤的樣本（例如數千張膠樽、鋁罐與紙盒相片）來學習規律。"
+        },
+        {
+          icon: "🔎",
+          zh: "特徵提取",
+          en: "Feature Extraction",
+          cls: "bg-sky-50 border-sky-200",
+          desc: "AI 會分析每個樣本的關鍵特徵（如外殼透明度、金屬反光、形狀邊緣、材質紋理），找出區分類別的線索。"
+        },
+        {
+          icon: "🎯",
+          zh: "分類測試",
+          en: "Classification & Testing",
+          cls: "bg-emerald-50 border-emerald-200",
+          desc: "訓練完成後，我們用「從未見過的新樣本」測試模型，計算準確率，檢視它能否在真實環境中正確辨識。"
+        },
+        {
+          icon: "⚠️",
+          zh: "數據偏見",
+          en: "Data Bias (Garbage in, garbage out)",
+          cls: "bg-amber-50 border-amber-200",
+          desc: "俗稱「垃圾進，垃圾出」：如果訓練樣本過少、標籤出錯，或忽略了多元例子（例如只給完好透明膠樽而不給壓扁或綠色膠樽），AI 便會誤判！"
+        }
+      ];
+
+      var DATASETS = [
+        {
+          id: "balanced",
+          name: "均衡多元訓練集（推薦）",
+          badge: "9 組多元樣本 · 低偏見",
+          desc: "涵蓋透明、綠色、壓扁膠樽，各款飲品鋁罐，以及乾爽與摺疊紙盒。",
+          samples: [
+            "透明直身膠樽", "綠色有色膠樽", "壓扁塑膠樽",
+            "汽水銀色鋁罐", "壓扁飲品鋁罐", "彩色果汁鋁罐",
+            "方形牛奶紙盒", "摺平紙皮盒", "棕色瓦通紙盒"
+          ]
+        },
+        {
+          id: "biased_color",
+          name: "單一偏頗訓練集（只有透明直身樽）",
+          badge: "欠缺多元樣本 · 嚴重數據偏見",
+          desc: "只教 AI 認識「透明直身膠樽」與「全新銀色鋁罐」，從未見過綠色膠樽、壓扁膠樽或摺平紙盒！",
+          samples: [
+            "透明直身膠樽 #1", "透明直身膠樽 #2", "透明直身膠樽 #3",
+            "全新銀色鋁罐 #1", "全新銀色鋁罐 #2",
+            "直立牛奶紙盒 #1"
+          ]
+        },
+        {
+          id: "wrong_labels",
+          name: "標籤錯誤訓練集（Garbage In）",
+          badge: "含錯誤標籤 · 誤導模型",
+          desc: "收集數據時粗心大意，誤把多個鋁罐貼上「塑膠」標籤、把紙盒貼上「鋁罐」標籤！",
+          samples: [
+            "鋁罐（誤標：塑膠！）", "鋁罐（誤標：塑膠！）", "透明膠樽（正確：塑膠）",
+            "牛奶紙盒（誤標：金屬！）", "摺疊紙盒（誤標：金屬！）"
+          ]
+        }
+      ];
+
+      var TEST_ITEMS = [
+        { id: "t1", name: "透明直身礦泉水樽", icon: "🧴", features: "透明、圓柱形、無金屬光澤", truth: "塑膠" },
+        { id: "t2", name: "壓扁綠色茶飲膠樽", icon: "🟢", features: "綠色半透明、不規則壓扁、塑膠質地", truth: "塑膠" },
+        { id: "t3", name: "壓扁汽水鋁罐", icon: "🥫", features: "高金屬反光、銀紅外殼、已壓扁", truth: "金屬" },
+        { id: "t4", name: "立體鮮奶紙包盒", icon: "🧃", features: "啞面紙質纖維、長方柱形", truth: "紙類" },
+        { id: "t5", name: "摺平瓦通速遞紙盒", icon: "📦", features: "棕色紙板、扁平摺疊、無反光", truth: "紙類" },
+        { id: "t6", name: "全新藍色運動飲品鋁罐", icon: "🥤", features: "金屬光澤、圓柱鋁身、拉環蓋", truth: "金屬" }
+      ];
+
+      function predictItem(datasetId, item) {
+        if (datasetId === "balanced") {
+          return { pred: item.truth, conf: 94, reason: "特徵完整匹配多元訓練集（材質＋光澤＋形狀）。" };
+        }
+        if (datasetId === "biased_color") {
+          if (item.id === "t1") return { pred: "塑膠", conf: 96, reason: "與單一訓練樣本「透明直身膠樽」完全吻合。" };
+          if (item.id === "t2") return { pred: "紙類", conf: 58, reason: "誤判！訓練集從未見過綠色及壓扁膠樽，特徵失靈。" };
+          if (item.id === "t3") return { pred: "塑膠", conf: 52, reason: "誤判！模型誤以為壓扁形狀不屬於銀色全新鋁罐。" };
+          if (item.id === "t4") return { pred: "紙類", conf: 91, reason: "符合直立牛奶紙盒樣本。" };
+          if (item.id === "t5") return { pred: "塑膠", conf: 49, reason: "誤判！未曾訓練摺平瓦通紙盒特徵。" };
+          return { pred: "金屬", conf: 82, reason: "憑圓柱金屬光澤勉強辨認。" };
+        }
+        /* wrong_labels */
+        if (item.truth === "金屬") return { pred: "塑膠", conf: 88, reason: "嚴重誤判！因為訓練數據把鋁罐錯標為「塑膠」（Garbage in, garbage out）。" };
+        if (item.truth === "紙類") return { pred: "金屬", conf: 85, reason: "嚴重誤判！錯誤標籤令 AI 把紙質特徵與「金屬」綁定。" };
+        return { pred: "塑膠", conf: 74, reason: "雖猜中塑膠，但系統整體已嚴重不可靠。" };
+      }
+
+      var QUIZ_BANK = [
+        {
+          q: "傳統電腦程式與「機器學習（Machine Learning）」最主要的分別是甚麼？",
+          options: ["傳統程式靠人手逐條寫死規則；機器學習則透過大量訓練數據自動歸納特徵與規律", "機器學習完全不需要任何數據", "傳統程式一定比機器學習更聰明", "機器學習只可以用於打遊戲"],
+          ans: 0,
+          tip: "機器學習（ML）是人工智能的重要分支，讓系統從海量數據中自行學習分類或預測規律。"
+        },
+        {
+          q: "在人工智能語境中，名言「Garbage in, garbage out（垃圾進，垃圾出）」代表甚麼科學道理？",
+          options: ["若輸入錯誤、偏頗或低質素的訓練數據，AI 輸出的分類結果亦會錯誤百出", "AI 只能用來分類垃圾箱", "訓練數據越多垃圾雜訊越好", "電腦故障後應直接丟進垃圾桶"],
+          ans: 0,
+          tip: "數據質素直接決定模型質素！訓練樣本若有錯誤標籤或欠缺多樣性，模型必然產生嚴重偏誤。"
+        },
+        {
+          q: "同學想訓練一個「香港點心影像分類 AI」，但訓練相片庫中「蝦餃」有 500 張、「燒賣」只有 5 張，結果會出現甚麼問題？",
+          options: ["出現數據偏見（不平衡數據），AI 很容易把燒賣誤判成蝦餃", "AI 會自動憑空畫出 495 張燒賣", "辨識燒賣的準確率會變成 100%", "完全不會影響分類準確度"],
+          ans: 0,
+          tip: "均衡且多元的訓練數據至關重要，類別樣本數量懸殊會令模型偏向樣本較多的一方。"
+        },
+        {
+          q: "AI 辨識器分辨「蘋果」和「橙」時，會檢視果皮紋理、顏色分佈與形狀等線索，這些線索在機器學習中稱為甚麼？",
+          options: ["特徵（Features）", "電壓（Voltage）", "密碼（Password）", "熱能（Heat）"],
+          ans: 0,
+          tip: "特徵（Features）是數據中用來協助模型區分不同類別的關鍵可量度屬性。"
+        },
+        {
+          q: "訓練完一個垃圾分類 AI 模型後，為甚麼必須用「未參與訓練的新圖片」來進行測試？",
+          options: ["檢驗 AI 是否真正學會辨識規律，而非只是死記硬背訓練過的舊相片", "因為舊相片已被電腦刪除了", "為了浪費更多電腦電力", "因為新圖片全部不用正確答案"],
+          ans: 0,
+          tip: "使用獨立的測試集（Test Data）才能客觀評估 AI 在現實新場景下的真正準確度。"
+        },
+        {
+          q: "下列哪一項屬於香港日常生活中已經廣泛應用的「人工智能分類或識別」技術？",
+          options: ["「綠在區區」智慧回收機影像辨識膠樽、以及港鐵人流與電郵垃圾郵件自動過濾", "普通木頭尺量度書本長度", "傳統機械時鐘靠彈簧推動指針", "用橡皮擦擦掉鉛筆字"],
+          ans: 0,
+          tip: "垃圾郵件過濾、語音輸入、智慧回收影像分類與翻譯軟件皆屬於日常 AI 應用。"
+        },
+        {
+          q: "若一個醫療或校園面容識別 AI 只使用成年男性的相片訓練，拿去辨識小朋友或不同族裔人士時準確度大跌，這反映了甚麼問題？",
+          options: ["訓練數據欠缺多元代表性，導致人工智能公平性不足與數據偏見", "小朋友的臉無法被相機拍到", "電腦螢幕亮度太高", "相機鏡頭一定壞了"],
+          ans: 0,
+          tip: "負責任的 AI 設計必須確保數據涵蓋不同年齡、性別、族裔與光線環境，避免演算法歧視。"
+        },
+        {
+          q: "作為負責任的小學生數碼公民，面對 AI 給出的分類或答案時，正確的態度是甚麼？",
+          options: ["明白 AI 也可能出錯，須運用獨立思考查證核實，並保護個人私隱不隨便上傳他人相片", "把 AI 說的每一句話都當成百分百真理", "把同學的個人資料隨意輸入陌生 AI 網站", "用 AI 直接代寫功課而不自己思考"],
+          ans: 0,
+          tip: "AI 是學習好幫手而非替代思考的工具，保持批判思維、核實資料及尊重私隱是必備素養。"
+        }
+      ];
+
+      function MLPipelineSVG(props) {
+        var showEn = props.showEn;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 760 260",
+            className: "w-full h-auto rounded-2xl border border-indigo-200 bg-white shadow-sm",
+            role: "img",
+            "aria-label": "機器學習分類流程與數據偏見對比圖"
+          },
+          h("defs", null,
+            h("linearGradient", { id: "bg26", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+              h("stop", { offset: "0%", stopColor: "#eef2ff" }),
+              h("stop", { offset: "100%", stopColor: "#f0f9ff" })
+            ),
+            h("marker", { id: "arr26", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto" },
+              h("path", { d: "M 0 1 L 9 5 L 0 9 z", fill: "#4f46e5" })
+            )
+          ),
+          h("rect", { x: 0, y: 0, width: 760, height: 260, rx: 16, fill: "url(#bg26)" }),
+          h("text", { x: 380, y: 28, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#1e1b4b" }, "機器學習（Machine Learning）分類四步曲"),
+          [
+            { x: 24, title: "1. 訓練數據", en: "Training Data", sub: "收集多元正確樣本", col: "#4f46e5", bg: "#eef2ff" },
+            { x: 206, title: "2. 特徵提取", en: "Features", sub: "分析顏色形狀光澤", col: "#0284c7", bg: "#e0f2fe" },
+            { x: 388, title: "3. 分類模型", en: "ML Model", sub: "歸納分類決策邊界", col: "#7c3aed", bg: "#f3e8ff" },
+            { x: 570, title: "4. 預測測試", en: "Prediction", sub: "以新樣本驗證準確度", col: "#059669", bg: "#ecfdf5" }
+          ].map(function (b, i) {
+            return h("g", { key: b.title },
+              h("rect", { x: b.x, y: 46, width: 164, height: 96, rx: 14, fill: "#ffffff", stroke: b.col, strokeWidth: 2 }),
+              h("rect", { x: b.x, y: 46, width: 164, height: 30, rx: 14, fill: b.col }),
+              h("text", { x: b.x + 82, y: 66, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#ffffff" }, b.title),
+              h("text", { x: b.x + 82, y: 98, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: b.col }, showEn ? b.en : "核心階段"),
+              h("text", { x: b.x + 82, y: 122, textAnchor: "middle", fontSize: 11.5, fontWeight: 600, fill: "#334155" }, b.sub),
+              i < 3 ? h("line", { x1: b.x + 166, y1: 94, x2: b.x + 180, y2: 94, stroke: "#4f46e5", strokeWidth: 2.5, markerEnd: "url(#arr26)" }) : null
+            );
+          }),
+          /* Bottom Comparison Box: Balanced vs Garbage In Garbage Out */
+          h("rect", { x: 24, y: 160, width: 348, height: 82, rx: 14, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 1.8 }),
+          h("text", { x: 42, y: 184, fontSize: 13, fontWeight: 900, fill: "#065f46" }, "✓ 均衡高質數據（Good Data In）"),
+          h("text", { x: 42, y: 206, fontSize: 11.5, fontWeight: 600, fill: "#047857" }, "樣本多元、標籤準確 → 模型穩定可靠，誤判率低"),
+          h("text", { x: 42, y: 226, fontSize: 11.5, fontWeight: 600, fill: "#047857" }, "能辨識不同顏色、壓扁或新角度的回收物！"),
+
+          h("rect", { x: 388, y: 160, width: 348, height: 82, rx: 14, fill: "#fef2f2", stroke: "#ef4444", strokeWidth: 1.8 }),
+          h("text", { x: 406, y: 184, fontSize: 13, fontWeight: 900, fill: "#991b1b" }, "✗ 偏頗／錯誤數據（Garbage In, Garbage Out）"),
+          h("text", { x: 406, y: 206, fontSize: 11.5, fontWeight: 600, fill: "#b91c1c" }, "樣本單一或錯貼標籤 → AI 學錯規律，產生數據偏見"),
+          h("text", { x: 406, y: 226, fontSize: 11.5, fontWeight: 600, fill: "#b91c1c" }, "即使電腦運算再快，亦無法糾正錯誤的訓練數據！")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab state */
+        var dsIdS = useState("balanced");
+        var dsId = dsIdS[0], setDsId = dsIdS[1];
+        var testedS = useState(false);
+        var tested = testedS[0], setTested = testedS[1];
+        var selectedTestS = useState(0);
+        var selectedTest = selectedTestS[0], setSelectedTest = selectedTestS[1];
+
+        var activeDataset = DATASETS.find(function (d) { return d.id === dsId; }) || DATASETS[0];
+        var results = useMemo(function () {
+          return TEST_ITEMS.map(function (it) {
+            var p = predictItem(dsId, it);
+            return { item: it, pred: p.pred, conf: p.conf, reason: p.reason, ok: p.pred === it.truth };
+          });
+        }, [dsId]);
+
+        var accCount = results.filter(function (r) { return r.ok; }).length;
+        var accPct = Math.round((accCount / results.length) * 100);
+        var activeRes = results[selectedTest] || results[0];
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P5",
+            title: "人工智能與機器學習分類入門",
+            subtitle: "探索訓練數據、特徵提取、分類測試，親身驗證數據偏見（Garbage in, garbage out）",
+            strand: "日常生活中的科學與科技",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "1. 機器如何「學習」分辨世界？"),
+                  h(SpeakButton, {
+                    text: "機器學習是人工智能的核心技術。我們先提供大量訓練數據，讓系統提取特徵並建立分類模型，再以新樣本測試準確度。如果訓練數據偏頗或有錯，就會出現垃圾進、垃圾出的數據偏見！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(MLPipelineSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  STAGES.map(function (s) {
+                    return h("div", { key: s.zh, className: "rounded-2xl p-4 border " + s.cls + " space-y-2" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, s.icon),
+                          h("span", { className: "text-base font-extrabold text-slate-800" }, s.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200" }, s.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: s.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: s.zh + "。" + s.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-sm text-slate-700 leading-relaxed" }, s.desc)
+                    );
+                  })
+                )
+              ),
+
+              h("section", { className: "bg-gradient-to-r from-indigo-50 to-sky-50 rounded-3xl p-5 sm:p-6 border border-indigo-200 space-y-3" },
+                h("h2", { className: "text-lg font-extrabold text-indigo-900" }, "🇭🇰 香港智慧城市中的 AI 分類應用"),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm" },
+                  h("div", { className: "bg-white rounded-2xl p-3.5 border border-indigo-100" },
+                    h("div", { className: "font-extrabold text-emerald-800 mb-1" }, "♻️ 智慧膠樽回收機"),
+                    h("p", { className: "text-slate-600" }, "掃描條碼與鏡頭影像特徵，自動把透明膠樽與雜物分開，鼓勵市民減廢回贈。")
+                  ),
+                  h("div", { className: "bg-white rounded-2xl p-3.5 border border-indigo-100" },
+                    h("div", { className: "font-extrabold text-sky-800 mb-1" }, "🌦️ 香港天文台臨近預報"),
+                    h("p", { className: "text-slate-600" }, "利用機器學習分析海量雷達回波與衛星雲圖數據，協助更準確預測暴雨發展。")
+                  ),
+                  h("div", { className: "bg-white rounded-2xl p-3.5 border border-indigo-100" },
+                    h("div", { className: "font-extrabold text-indigo-800 mb-1" }, "🛡️ 資訊素養與防騙"),
+                    h("p", { className: "text-slate-600" }, "認識 AI 亦可能出現誤判或被濫用，時刻查核真偽，切勿盡信未經核實的生成內容。")
+                  )
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🎮 小小環保回收 AI 訓練室"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "步驟一：切換三套不同質素的訓練數據集；步驟二：啟動測試輸送帶，比較準確率並揭開數據偏見真相！")
+                ),
+                h(SpeakButton, {
+                  text: "先選擇一套訓練數據集來訓練回收人工智能，然後按下開始分類測試，比較均衡數據、偏頗數據與錯誤標籤所帶來的驚人差別！",
+                  lang: "zh-HK",
+                  slow: slowAudio,
+                  label: "實驗指引"
+                })
+              ),
+
+              /* Step 1: Select Training Dataset */
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-sm font-extrabold text-slate-800" }, "步驟 1：選擇訓練數據集（Training Dataset）"),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                  DATASETS.map(function (d) {
+                    var active = dsId === d.id;
+                    return h("button", {
+                      key: d.id,
+                      type: "button",
+                      onClick: function () { setDsId(d.id); setTested(true); },
+                      className: "text-left rounded-2xl p-4 border-2 transition cursor-pointer " +
+                        (active ? "bg-indigo-50 border-indigo-600 shadow" : "bg-white border-slate-200 hover:border-indigo-300")
+                    },
+                      h("div", { className: "text-sm font-extrabold text-slate-800" }, d.name),
+                      h("div", { className: "inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold " + (d.id === "balanced" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") }, d.badge),
+                      h("p", { className: "text-xs text-slate-600 mt-2 leading-relaxed" }, d.desc)
+                    );
+                  })
+                ),
+                h("div", { className: "rounded-2xl p-3.5 bg-slate-50 border border-slate-200" },
+                  h("div", { className: "text-xs font-extrabold text-slate-700 mb-2" }, "已輸入模型訓練的樣本（" + activeDataset.samples.length + " 筆）："),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    activeDataset.samples.map(function (sp, idx) {
+                      return h("span", { key: idx, className: "px-2.5 py-1 rounded-full text-xs font-bold " + (sp.indexOf("誤標") !== -1 ? "bg-rose-100 text-rose-800 border border-rose-300" : "bg-white text-slate-700 border border-slate-200") }, sp);
+                    })
+                  )
+                )
+              ),
+
+              /* Step 2: Run Test & Inspect */
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 pt-1" },
+                h("div", { className: "text-sm font-extrabold text-slate-800" }, "步驟 2：用 6 件「未見過的新回收物」測試 AI 模型"),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setTested(true); },
+                  className: "px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white text-sm font-extrabold shadow cursor-pointer"
+                }, tested ? "✓ 已更新分類結果（準確率 " + accPct + "%）" : "▶ 開始 AI 分類測試")
+              ),
+
+              tested ? h("div", { className: "space-y-4" },
+                /* Accuracy Meter */
+                h("div", { className: "rounded-2xl p-4 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 " + (accPct >= 90 ? "bg-emerald-50 border-emerald-400" : (accPct >= 50 ? "bg-amber-50 border-amber-400" : "bg-rose-50 border-rose-400")) },
+                  h("div", null,
+                    h("div", { className: "text-lg font-black text-slate-900" }, "模型測試準確率：" + accCount + " / " + results.length + "（" + accPct + "%）"),
+                    h("div", { className: "text-xs sm:text-sm font-semibold text-slate-700 mt-0.5" },
+                      accPct >= 90
+                        ? "🎉 均衡多元的訓練集讓 AI 準確辨識壓扁及不同顏色的回收物！"
+                        : (dsId === "biased_color"
+                          ? "⚠️ 發現數據偏見！因為訓練樣本只收錄直身透明膠樽，壓扁或有色物品全部誤判！"
+                          : "🚨 典型 Garbage in, garbage out！錯誤標籤嚴重污染 AI 決策，準確率暴跌！")
+                    )
+                  ),
+                  h("div", { className: "w-full sm:w-48 bg-white rounded-full h-4 border border-slate-200 overflow-hidden shrink-0" },
+                    h("div", {
+                      style: { width: accPct + "%" },
+                      className: "h-full transition-all duration-300 " + (accPct >= 90 ? "bg-emerald-500" : (accPct >= 50 ? "bg-amber-500" : "bg-rose-500"))
+                    })
+                  )
+                ),
+
+                /* 6 Test Cards */
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" },
+                  results.map(function (r, idx) {
+                    var sel = selectedTest === idx;
+                    return h("button", {
+                      key: r.item.id,
+                      type: "button",
+                      onClick: function () { setSelectedTest(idx); },
+                      className: "text-left rounded-2xl p-3.5 border-2 transition cursor-pointer " +
+                        (r.ok ? "bg-emerald-50/70 border-emerald-300" : "bg-rose-50/80 border-rose-300") +
+                        (sel ? " ring-2 ring-indigo-500" : "")
+                    },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("span", { className: "text-2xl" }, r.item.icon),
+                        h("span", { className: "px-2 py-0.5 rounded-full text-[11px] font-black " + (r.ok ? "bg-emerald-600 text-white" : "bg-rose-600 text-white") }, r.ok ? "✓ 分類正確" : "✗ 分類誤判")
+                      ),
+                      h("div", { className: "font-extrabold text-sm text-slate-800 mt-1" }, r.item.name),
+                      h("div", { className: "text-[11px] text-slate-600 mt-0.5" }, "特徵：" + r.item.features),
+                      h("div", { className: "mt-2 text-xs font-bold flex items-center justify-between bg-white/90 rounded-lg px-2.5 py-1.5" },
+                        h("span", { className: "text-slate-600" }, "正確：" + r.item.truth),
+                        h("span", { className: r.ok ? "text-emerald-700" : "text-rose-700" }, "AI 判斷：" + r.pred + " (" + r.conf + "%)")
+                      )
+                    );
+                  })
+                ),
+
+                /* Inspector box */
+                h("div", { className: "rounded-2xl p-4 bg-indigo-950 text-indigo-50 space-y-1" },
+                  h("div", { className: "text-xs font-bold text-indigo-300" }, "🔬 特徵與決策診斷器 · " + activeRes.item.name),
+                  h("div", { className: "text-sm font-bold" }, "提取特徵：" + activeRes.item.features),
+                  h("div", { className: "text-xs sm:text-sm text-amber-200" }, "診斷解析：" + activeRes.reason)
+                )
+              ) : h("div", { className: "rounded-2xl p-8 text-center bg-indigo-50/60 border border-dashed border-indigo-300 text-indigo-800 font-bold text-sm" },
+                "點擊上方「開始 AI 分類測試」或切換訓練數據集，立即觀察分類準確率與數據偏見！"
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🏆 精通測驗：人工智能與機器學習"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-indigo-600 to-sky-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 7 ? "🎉 滿分潛力！你是明辨數據的 AI 小專家！" : "💪 已完成測驗！溫習解說再創佳績！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-indigo-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STEM 水火箭與空氣動力學 · 小五常識核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%232563eb%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E箭%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/gs-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(14, 165, 233, 0.15), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(99, 102, 241, 0.10), transparent 42%),
+        #eff6ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var GS = window.GSCoreCommon || {};
+      var SpeakButton = GS.SpeakButton || function () { return null; };
+      var TopBar = GS.TopBar || function () { return null; };
+      var Footer = GS.Footer || function () { return null; };
+      var shuffle = GS.shuffle || function (a) { return a.slice(); };
+
+      var PRINCIPLES = [
+        {
+          icon: "🚀",
+          zh: "作用力與反作用力",
+          en: "Action & Reaction",
+          desc: "泵氣把空氣壓縮在膠樽內，拔開噴嘴時高壓空氣把水高速向下噴出（作用力），水同時給水火箭一個大小相等、方向向上的推力（反作用力）！"
+        },
+        {
+          icon: "💧",
+          zh: "黃金水量：約 1/3 瓶",
+          en: "Optimal Water Ratio (~1/3)",
+          desc: "水太少（如空瓶）噴出的質量太輕，推力不足；水太多（如 90%）則壓縮空氣空間過小且樽身太重！約 1/3 瓶水兼顧充足推進質量與高壓空氣體積。"
+        },
+        {
+          icon: "🔺",
+          zh: "流線型箭頭減阻力",
+          en: "Streamlined Nose Cone",
+          desc: "圓錐形流線箭頭能順滑分開迎面氣流，大幅減低空氣阻力（Air Resistance / Drag），亦讓重心稍微前移令飛行更穩定。"
+        },
+        {
+          icon: "✈️",
+          zh: "對稱尾翼穩定飛行",
+          en: "Symmetrical Tail Fins",
+          desc: "在瓶尾均勻安裝 3 片或 4 片對稱尾翼，可像羽毛球尾毛一樣穩定氣流方向，防止水火箭在空中翻滾偏航。"
+        }
+      ];
+
+      var WATER_OPTS = [
+        { pct: 0, label: "0%（全空氣）" },
+        { pct: 15, label: "15%（過少水）" },
+        { pct: 33, label: "33%（約 1/3 瓶）" },
+        { pct: 65, label: "65%（過多水）" },
+        { pct: 90, label: "90%（幾乎裝滿）" }
+      ];
+
+      function computeFlight(waterPct, psi, nose, fins) {
+        /* Realistic physics-inspired model peaking near 33% water */
+        var waterFactor = 0.28;
+        if (waterPct === 15) waterFactor = 0.72;
+        else if (waterPct === 33) waterFactor = 1.0;
+        else if (waterPct === 65) waterFactor = 0.62;
+        else if (waterPct === 90) waterFactor = 0.22;
+
+        var pressureFactor = psi / 50;
+        var dragFactor = nose === "cone" ? 1.0 : 0.72;
+        var stabFactor = fins === "sym" ? 1.0 : (fins === "asym" ? 0.62 : 0.45);
+
+        var peakHeight = Math.max(2, Math.round(38 * waterFactor * pressureFactor * dragFactor * stabFactor * 10) / 10);
+        var range = Math.max(3, Math.round(peakHeight * (fins === "sym" ? 1.95 : 1.15) * 10) / 10);
+
+        var verdict = "";
+        if (waterPct === 33 && nose === "cone" && fins === "sym" && psi >= 50) {
+          verdict = "🏆 冠軍級氣動設計！約 1/3 瓶水配合流線型箭頭與對稱尾翼，推力強勁、阻力最低、軌跡筆直最高！";
+        } else if (waterPct === 0) {
+          verdict = "💨 瓶內沒有水：壓縮空氣質量太輕，反作用力極弱，火箭剛離架便迅速落下。";
+        } else if (waterPct >= 65) {
+          verdict = "💧 裝水過多：不但火箭過重，而且上方壓縮空氣空間太小，無法把水猛烈噴出！";
+        } else if (fins !== "sym") {
+          verdict = "🌀 尾翼失衡或欠缺尾翼：火箭在空中搖擺翻滾，白白損失大量爬升高度！";
+        } else if (nose !== "cone") {
+          verdict = "🧱 平頭箭頭空氣阻力過大：高速上升時受氣流阻擋，換上圓錐流線箭頭會飛高得多！";
+        } else {
+          verdict = "✈️ 表現不俗！試把裝水量微調至約 1/3 瓶並增加安全泵氣氣壓，看看能否再破紀錄！";
+        }
+
+        return { peakHeight: peakHeight, range: range, stable: fins === "sym", verdict: verdict };
+      }
+
+      var QUIZ_BANK = [
+        {
+          q: "水火箭發射時能衝上高空，主要是運用了哪一條牛頓運動定律的推進原理？",
+          options: ["作用力與反作用力定律（向下高速噴水，產生向上的反作用推力）", "光沿直線傳播", "熱脹冷縮原理", "磁鐵同極相斥"],
+          ans: 0,
+          tip: "高壓空氣將水向下高速噴出（作用力），水流同時給火箭等大反向的向上推力（反作用力）。"
+        },
+        {
+          q: "一般而言，為 1.25 公升汽水樽水火箭注入多少比例的清水，能獲得最佳發射高度？",
+          options: ["約 1/3 瓶（約 30%–35%），兼顧足夠噴水質量與充足壓縮空氣空間", "完全不加水（0%）", "裝滿至 100% 滴水不留", "裝入 95% 清水"],
+          ans: 0,
+          tip: "水量約佔 1/3 瓶最理想：水太少推力不足；水太多則太重且欠缺空氣壓縮儲能空間。"
+        },
+        {
+          q: "為甚麼製作水火箭時要在瓶頭加裝圓錐形的「流線型箭頭」？",
+          options: ["減少高速飛行時的空氣阻力，並有助穩定重心", "為了增加空氣阻力令火箭減速", "用來儲存更多雨水", "純粹為了好看，完全不影響飛行"],
+          ans: 0,
+          tip: "流線型（Streamlined）設計能引導氣流平順貼合表面流過，顯著減低迎風阻力（Drag）。"
+        },
+        {
+          q: "如果水火箭沒有安裝尾翼，或者尾翼大小不對稱，發射後最可能出現甚麼情況？",
+          options: ["在空中搖擺甚至翻滾失控，飛行高度和距離大幅下降", "飛得比有尾翼更筆直更高", "會在空中懸浮不動", "水不會從瓶口噴出"],
+          ans: 0,
+          tip: "均勻對稱的 3 片或 4 片尾翼能提供氣動穩定力矩，確保火箭沿預定軌道穩定爬升。"
+        },
+        {
+          q: "同學想進行公平測試（Fair Test）探究「裝水量對水火箭飛行高度的影響」，哪些因素必須保持不變？",
+          options: ["同一火箭箭身、箭頭、尾翼設計、發射角度及相同的泵氣氣壓", "同時改變裝水量、尾翼數目和泵氣氣壓", "每次換用不同大小的膠樽", "完全不用記錄任何數據"],
+          ans: 0,
+          tip: "公平測試只改變一個自變項（裝水量），其餘條件皆須嚴格控制相同，結果才具科學說服力。"
+        },
+        {
+          q: "製作水火箭應選用哪一類膠樽最安全可靠？",
+          options: ["能承受較高內部氣壓的碳酸汽水 PET 膠樽（沒有裂痕及凹陷）", "極薄易壓扁的普通蒸餾水膠樽", "玻璃汽水瓶", "紙製牛奶盒"],
+          ans: 0,
+          tip: "碳酸飲品膠樽本身專為承受高壓氣體設計，堅韌不易爆裂；絕不可使用玻璃瓶以免發生危險！"
+        },
+        {
+          q: "發射水火箭時，下列哪一項是最重要的戶外安全守則？",
+          options: ["在空曠操場由老師指導、朝無人的安全方向發射，絕不可把箭頭指向人並切忌過度泵氣", "在狹窄課室內對準同學發射", "用臉部俯身正對發射架上方觀察", "把石頭塞進箭頭令火箭變重"],
+          ans: 0,
+          tip: "STEM 實驗安全第一！必須在寬闊無障礙空地、遠離人群與電線，並使用軟質海綿或卡紙減震箭頭。"
+        },
+        {
+          q: "如果水火箭內的清水已全數噴出，但火箭為何仍能繼續向上爬升一段距離才回落？",
+          options: ["因慣性繼續保持向上運動，同時受地球重力及空氣阻力影響逐漸減速至最高點", "因為空氣把它吸上太空", "因為尾翼會自己發電", "因為重力突然消失了"],
+          ans: 0,
+          tip: "推進階段結束後，火箭憑藉獲得的向上速度與慣性繼續滑行上升，直至重力令速度減為零達到最高點。"
+        }
+      ];
+
+      function RocketDiagramSVG(props) {
+        var showEn = props.showEn;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 760 270",
+            className: "w-full h-auto rounded-2xl border border-blue-200 bg-white shadow-sm",
+            role: "img",
+            "aria-label": "水火箭結構與作用力反作用力空氣動力學剖面圖"
+          },
+          h("defs", null,
+            h("linearGradient", { id: "sky29", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+              h("stop", { offset: "0%", stopColor: "#eff6ff" }),
+              h("stop", { offset: "100%", stopColor: "#e0f2fe" })
+            ),
+            h("marker", { id: "upArr", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto" },
+              h("path", { d: "M 0 1 L 9 5 L 0 9 z", fill: "#059669" })
+            ),
+            h("marker", { id: "dnArr", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto" },
+              h("path", { d: "M 0 1 L 9 5 L 0 9 z", fill: "#dc2626" })
+            )
+          ),
+          h("rect", { x: 0, y: 0, width: 760, height: 270, rx: 16, fill: "url(#sky29)" }),
+          h("text", { x: 380, y: 28, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#1e3a8a" }, "STEM 水火箭剖面結構與氣動受力分析"),
+          /* Rocket centered at x=380 */
+          /* Nose cone */
+          h("path", { d: "M380 42 L346 92 L414 92 Z", fill: "#ef4444", stroke: "#b91c1c", strokeWidth: 2 }),
+          /* Bottle body */
+          h("rect", { x: 346, y: 92, width: 68, height: 112, rx: 10, fill: "#ffffff", stroke: "#1d4ed8", strokeWidth: 2.5 }),
+          /* Compressed air zone (2/3) */
+          h("rect", { x: 348, y: 94, width: 64, height: 68, rx: 6, fill: "#dbeafe" }),
+          h("text", { x: 380, y: 124, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#1e40af" }, "壓縮空氣"),
+          h("text", { x: 380, y: 140, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#2563eb" }, "約 2/3 瓶"),
+          /* Water propellant (1/3) */
+          h("rect", { x: 348, y: 162, width: 64, height: 40, rx: 4, fill: "#38bdf8" }),
+          h("text", { x: 380, y: 186, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "水 約 1/3"),
+          /* Fins */
+          h("polygon", { points: "346,162 316,214 346,204", fill: "#4f46e5", stroke: "#312e81", strokeWidth: 1.5 }),
+          h("polygon", { points: "414,162 444,214 414,204", fill: "#4f46e5", stroke: "#312e81", strokeWidth: 1.5 }),
+          /* Nozzle & water jet */
+          h("rect", { x: 368, y: 204, width: 24, height: 10, fill: "#334155" }),
+          h("path", { d: "M370 214 L358 256 L402 256 L390 214 Z", fill: "rgba(14,165,233,0.55)" }),
+
+          /* Left Labels */
+          h("line", { x1: 230, y1: 68, x2: 356, y2: 68, stroke: "#64748b", strokeDasharray: "3 3" }),
+          h("rect", { x: 24, y: 48, width: 204, height: 44, rx: 10, fill: "#ffffff", stroke: "#ef4444", strokeWidth: 1.5 }),
+          h("text", { x: 126, y: 67, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#b91c1c" }, "流線型箭頭（減空氣阻力）"),
+          h("text", { x: 126, y: 83, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#64748b" }, showEn ? "Streamlined Nose Cone" : "破開迎面氣流並穩定重心"),
+
+          h("line", { x1: 230, y1: 188, x2: 326, y2: 188, stroke: "#64748b", strokeDasharray: "3 3" }),
+          h("rect", { x: 24, y: 164, width: 204, height: 46, rx: 10, fill: "#ffffff", stroke: "#4f46e5", strokeWidth: 1.5 }),
+          h("text", { x: 126, y: 184, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#3730a3" }, "對稱尾翼（穩定直飛）"),
+          h("text", { x: 126, y: 200, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#64748b" }, showEn ? "Symmetrical Tail Fins" : "防止水火箭在空中翻滾"),
+
+          /* Right Force Arrows (Action & Reaction) */
+          h("line", { x1: 486, y1: 132, x2: 486, y2: 66, stroke: "#059669", strokeWidth: 4, markerEnd: "url(#upArr)" }),
+          h("rect", { x: 508, y: 60, width: 228, height: 54, rx: 10, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 1.8 }),
+          h("text", { x: 622, y: 82, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#065f46" }, "↑ 向上反作用力（推進力）"),
+          h("text", { x: 622, y: 101, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#047857" }, showEn ? "Reaction Force (Thrust Up)" : "推動水火箭高速衝向天空"),
+
+          h("line", { x1: 486, y1: 166, x2: 486, y2: 234, stroke: "#dc2626", strokeWidth: 4, markerEnd: "url(#dnArr)" }),
+          h("rect", { x: 508, y: 174, width: 228, height: 54, rx: 10, fill: "#fef2f2", stroke: "#ef4444", strokeWidth: 1.8 }),
+          h("text", { x: 622, y: 196, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#991b1b" }, "↓ 向下作用力（高壓噴水）"),
+          h("text", { x: 622, y: 215, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#b91c1c" }, showEn ? "Action Force (Water Jet Down)" : "壓縮空氣猛烈把水向下排出")
+        );
+      }
+
+      function TrajectorySVG(props) {
+        var result = props.result;
+        var launched = props.launched;
+        var maxH = 55;
+        var maxR = 110;
+        var startX = 64;
+        var baseY = 204;
+        var endX = launched ? Math.min(636, startX + (result.range / maxR) * 560) : startX;
+        var peakY = launched ? Math.max(30, baseY - (result.peakHeight / maxH) * 168) : baseY;
+        var midX = (startX + endX) / 2;
+        var pathD = result.stable
+          ? ("M " + startX + " " + baseY + " Q " + midX + " " + (2 * peakY - baseY) + " " + endX + " " + baseY)
+          : ("M " + startX + " " + baseY + " C " + (startX + 40) + " " + (peakY + 25) + ", " + (midX - 10) + " " + (peakY - 10) + ", " + (midX + 20) + " " + (peakY + 45) + " S " + (endX - 10) + " " + (baseY - 25) + ", " + endX + " " + baseY);
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 240",
+            className: "w-full h-auto rounded-2xl border border-blue-200 bg-white shadow-sm",
+            role: "img",
+            "aria-label": "水火箭發射軌跡高度與射程模擬圖"
+          },
+          h("defs", null,
+            h("linearGradient", { id: "fieldSky", x1: "0%", y1: "0%", x2: "0%", y2: "100%" },
+              h("stop", { offset: "0%", stopColor: "#bae6fd" }),
+              h("stop", { offset: "100%", stopColor: "#f0f9ff" })
+            )
+          ),
+          h("rect", { x: 0, y: 0, width: 680, height: 204, fill: "url(#fieldSky)" }),
+          h("rect", { x: 0, y: 204, width: 680, height: 36, fill: "#86efac" }),
+          /* Grid lines */
+          [50, 100, 150].map(function (gy) {
+            return h("line", { key: gy, x1: 48, y1: gy, x2: 650, y2: gy, stroke: "rgba(30,64,175,0.14)", strokeDasharray: "4 4" });
+          }),
+          h("text", { x: 12, y: 54, fontSize: 10.5, fontWeight: 700, fill: "#1e40af" }, "50m"),
+          h("text", { x: 12, y: 104, fontSize: 10.5, fontWeight: 700, fill: "#1e40af" }, "33m"),
+          h("text", { x: 12, y: 154, fontSize: 10.5, fontWeight: 700, fill: "#1e40af" }, "17m"),
+          /* Launchpad */
+          h("rect", { x: 46, y: 192, width: 36, height: 12, rx: 3, fill: "#334155" }),
+          launched ? h("g", null,
+            h("path", { d: pathD, fill: "none", stroke: result.stable ? "#2563eb" : "#e11d48", strokeWidth: 3.5, strokeDasharray: "8 5" }),
+            h("circle", { cx: midX, cy: peakY, r: 6, fill: "#f59e0b", stroke: "#ffffff", strokeWidth: 2 }),
+            h("rect", { x: Math.min(470, Math.max(70, midX - 85)), y: Math.max(8, peakY - 34), width: 170, height: 24, rx: 12, fill: "#1e3a8a" }),
+            h("text", { x: Math.min(555, Math.max(155, midX)), y: Math.max(24, peakY - 18), textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#ffffff" }, "最高點：" + result.peakHeight + " 米"),
+            h("circle", { cx: endX, cy: baseY, r: 6, fill: "#059669" }),
+            h("text", { x: Math.min(620, Math.max(120, endX)), y: 228, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#065f46" }, "落點射程：" + result.range + " 米")
+          ) : h("text", { x: 340, y: 118, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#1e40af" }, "調整下方參數後按「🚀 充氣發射」，進行公平測試！")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab state */
+        var waterS = useState(33);
+        var waterPct = waterS[0], setWaterPct = waterS[1];
+        var psiS = useState(50);
+        var psi = psiS[0], setPsi = psiS[1];
+        var noseS = useState("cone");
+        var nose = noseS[0], setNose = noseS[1];
+        var finsS = useState("sym");
+        var fins = finsS[0], setFins = finsS[1];
+        var launchedS = useState(false);
+        var launched = launchedS[0], setLaunched = launchedS[1];
+        var logsS = useState([]);
+        var logs = logsS[0], setLogs = logsS[1];
+
+        var result = useMemo(function () {
+          return computeFlight(waterPct, psi, nose, fins);
+        }, [waterPct, psi, nose, fins]);
+
+        function handleLaunch() {
+          setLaunched(true);
+          var rec = {
+            id: Date.now(),
+            water: waterPct + "%",
+            psi: psi + " psi",
+            nose: nose === "cone" ? "圓錐流線" : "平頭",
+            fins: fins === "sym" ? "對稱尾翼" : (fins === "asym" ? "不對稱尾翼" : "無尾翼"),
+            h: result.peakHeight,
+            r: result.range
+          };
+          setLogs(function (prev) { return [rec].concat(prev).slice(0, 5); });
+        }
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P5",
+            title: "STEM 水火箭與空氣動力學",
+            subtitle: "探究作用力與反作用力推進、流線型箭頭減阻力、對稱尾翼穩定及約 1/3 瓶黃金水量",
+            strand: "日常生活中的科學與科技",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-blue-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-blue-900" }, "1. 水火箭飛上天際的四大科學秘訣"),
+                  h(SpeakButton, {
+                    text: "水火箭靠高壓空氣把約三分之一瓶水高速向下噴出，利用作用力與反作用力衝上高空。配上流線型箭頭減低空氣阻力，以及對稱尾翼穩定方向，便能飛得又高又直！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(RocketDiagramSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  PRINCIPLES.map(function (p) {
+                    return h("div", { key: p.zh, className: "rounded-2xl p-4 bg-blue-50/60 border border-blue-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, p.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, p.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-blue-800 border border-blue-200 text-xs font-bold" }, p.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: p.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: p.zh + "。" + p.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, p.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-blue-900" }, "🎮 STEM 水火箭發射與公平測試模擬器"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "逐一測試不同裝水量、泵氣氣壓、箭頭形狀與尾翼設計，找出飛得最高最穩的黃金配方！")
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: handleLaunch,
+                  className: "px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-extrabold shadow-md cursor-pointer"
+                }, "🚀 充氣發射測試！")
+              ),
+
+              h(TrajectorySVG, { result: result, launched: launched }),
+
+              launched ? h("div", { className: "rounded-2xl p-4 border-2 " + (result.peakHeight >= 35 ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900") },
+                h("div", { className: "text-sm sm:text-base font-black" }, "發射報告：最高高度 " + result.peakHeight + " 米 · 水平射程 " + result.range + " 米"),
+                h("div", { className: "text-xs sm:text-sm font-semibold mt-1" }, result.verdict)
+              ) : null,
+
+              /* Controls */
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                h("div", { className: "rounded-2xl p-4 bg-sky-50 border border-sky-200 space-y-2.5" },
+                  h("div", { className: "text-sm font-extrabold text-sky-900" }, "1. 瓶內裝水量（推力介質比例）"),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    WATER_OPTS.map(function (w) {
+                      return h("button", {
+                        key: w.pct,
+                        type: "button",
+                        onClick: function () { setWaterPct(w.pct); setLaunched(false); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                          (waterPct === w.pct ? "bg-sky-600 text-white border-sky-600 shadow" : "bg-white text-sky-900 border-sky-200 hover:bg-sky-100")
+                      }, w.label);
+                    })
+                  ),
+                  h("div", { className: "pt-2" },
+                    h("label", { className: "block text-xs font-extrabold text-sky-900 mb-1" }, "2. 安全氣壓泵氣：" + psi + " psi（安全上限 70 psi）"),
+                    h("input", { type: "range", min: 20, max: 70, step: 5, value: psi, onChange: function (e) { setPsi(Number(e.target.value)); setLaunched(false); }, className: "w-full accent-blue-600" })
+                  )
+                ),
+
+                h("div", { className: "rounded-2xl p-4 bg-indigo-50 border border-indigo-200 space-y-3" },
+                  h("div", null,
+                    h("div", { className: "text-sm font-extrabold text-indigo-900 mb-1.5" }, "3. 箭頭形狀（空氣阻力）"),
+                    h("div", { className: "flex gap-2" },
+                      [
+                        { id: "cone", label: "🔺 圓錐流線型箭頭" },
+                        { id: "flat", label: "⬜ 平頭瓶底（高阻力）" }
+                      ].map(function (n) {
+                        return h("button", {
+                          key: n.id,
+                          type: "button",
+                          onClick: function () { setNose(n.id); setLaunched(false); },
+                          className: "flex-1 py-2 px-3 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                            (nose === n.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-900 border-indigo-200")
+                        }, n.label);
+                      })
+                    )
+                  ),
+                  h("div", null,
+                    h("div", { className: "text-sm font-extrabold text-indigo-900 mb-1.5" }, "4. 尾翼設計（飛行穩定性）"),
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      [
+                        { id: "sym", label: "✈️ 對稱 3/4 尾翼" },
+                        { id: "asym", label: "⚠️ 不對稱 2 尾翼" },
+                        { id: "none", label: "❌ 無尾翼" }
+                      ].map(function (f) {
+                        return h("button", {
+                          key: f.id,
+                          type: "button",
+                          onClick: function () { setFins(f.id); setLaunched(false); },
+                          className: "flex-1 py-2 px-2.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                            (fins === f.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-900 border-indigo-200")
+                        }, f.label);
+                      })
+                    )
+                  )
+                )
+              ),
+
+              /* Fair Test Flight Log */
+              logs.length > 0 ? h("div", { className: "rounded-2xl p-4 bg-slate-50 border border-slate-200 space-y-2" },
+                h("div", { className: "text-xs sm:text-sm font-extrabold text-slate-800" }, "📋 公平測試實驗紀錄表（最近 5 次發射）"),
+                h("div", { className: "overflow-x-auto" },
+                  h("table", { className: "w-full text-xs text-left" },
+                    h("thead", null,
+                      h("tr", { className: "text-slate-500 border-b border-slate-200" },
+                        h("th", { className: "py-1.5 pr-2" }, "水量"),
+                        h("th", { className: "py-1.5 pr-2" }, "氣壓"),
+                        h("th", { className: "py-1.5 pr-2" }, "箭頭"),
+                        h("th", { className: "py-1.5 pr-2" }, "尾翼"),
+                        h("th", { className: "py-1.5 pr-2" }, "最高點"),
+                        h("th", { className: "py-1.5" }, "射程")
+                      )
+                    ),
+                    h("tbody", null,
+                      logs.map(function (row) {
+                        return h("tr", { key: row.id, className: "border-b border-slate-100 font-bold text-slate-700" },
+                          h("td", { className: "py-1.5 pr-2" }, row.water),
+                          h("td", { className: "py-1.5 pr-2" }, row.psi),
+                          h("td", { className: "py-1.5 pr-2" }, row.nose),
+                          h("td", { className: "py-1.5 pr-2" }, row.fins),
+                          h("td", { className: "py-1.5 pr-2 text-blue-700" }, row.h + " m"),
+                          h("td", { className: "py-1.5 text-emerald-700" }, row.r + " m")
+                        );
+                      })
+                    )
+                  )
+                )
+              ) : null
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-blue-900" }, "🏆 精通測驗：STEM 水火箭與空氣動力學"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 7 ? "🎉 火箭升空！你是 STEM 氣動工程小達人！" : "💪 已完成測驗！檢討錯題再衝向高峰！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-blue-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

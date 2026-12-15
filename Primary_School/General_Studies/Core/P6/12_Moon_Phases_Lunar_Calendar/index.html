@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>月相盈虧與農曆日期對應 · 小六常識核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%231e1b4b%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27%23fde047%27%3E月%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/gs-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(49, 46, 129, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(99, 102, 241, 0.15), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(234, 179, 8, 0.12), transparent 42%),
+        #f2f4ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useEffect = React.useEffect;
+      var useMemo = React.useMemo;
+      var GS = window.GSCoreCommon || {};
+      var SpeakButton = GS.SpeakButton || function () { return null; };
+      var TopBar = GS.TopBar || function () { return null; };
+      var Footer = GS.Footer || function () { return null; };
+      var shuffle = GS.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "☀️",
+          zh: "月球本身不發光，只反射太陽光",
+          en: "Moon Reflects Sunlight",
+          desc: "月球是一顆岩石衛星，本身不會發光。無論公轉到哪裏，月球朝向太陽的一半永遠被照亮；我們看到的陰晴圓缺，是因為月球繞地球公轉時，地球觀察者看到的受光面角度不斷改變！"
+        },
+        {
+          icon: "🌑",
+          zh: "新月／朔（農曆初一）",
+          en: "New Moon (Day 1)",
+          desc: "月球運行到太陽與地球之間，背光面正對地球，因此在地球夜空幾乎看不見月亮。農曆正月初一春節當晚正是新月！"
+        },
+        {
+          icon: "🌓",
+          zh: "上弦月（農曆初七、八）與下弦月（廿二、三）",
+          en: "First Quarter & Last Quarter",
+          desc: "從香港（北半球）仰望：上半月「右邊發亮」（初七、八上弦月像英文字母 D 的右半圓）；下半月「左邊發亮」（廿二、三下弦月像左半圓）。"
+        },
+        {
+          icon: "🌕",
+          zh: "滿月／望（農曆十五、十六）",
+          en: "Full Moon (Day 15)",
+          desc: "地球位於太陽與月球之間（不在完全同一直線以致月食時），月球整個受光面正對地球，呈皎潔圓月！正月十五元宵節與八月十五中秋節皆是賞滿月佳節。"
+        }
+      ];
+
+      var LUNAR_DAYS = [
+        "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
+        "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
+        "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"
+      ];
+
+      function describeLunarDay(day) {
+        if (day === 1 || day === 30) return { zh: "新月（朔）", en: "New Moon", fest: "例：農曆正月初一（春節）", note: "月球位於日地之間，暗面朝向地球，夜空幾乎不可見。" };
+        if (day <= 6) return { zh: "蛾眉月", en: "Waxing Crescent", fest: "上半月・傍晚西空可見", note: "香港夜空望去右側呈現幼彎亮邊，逐晚變闊。" };
+        if (day === 7 || day === 8) return { zh: "上弦月", en: "First Quarter", fest: "農曆初七、初八", note: "月球公轉約四分之一周，北半球所見右半圓發亮！" };
+        if (day <= 14) return { zh: "盈凸月", en: "Waxing Gibbous", fest: "臨近滿月", note: "亮面超過一半，由右側漸漸趨向圓滿。" };
+        if (day === 15 || day === 16) return { zh: "滿月（望）", en: "Full Moon", fest: "例：八月十五中秋節・正月十五元宵節", note: "月球整個受光圓面對準地球，綻放明亮圓月！（十五的月亮有時十六圓）" };
+        if (day <= 21) return { zh: "虧凸月", en: "Waning Gibbous", fest: "滿月過後", note: "右側開始出現陰影缺口，左側依然光亮飽滿。" };
+        if (day === 22 || day === 23) return { zh: "下弦月", en: "Last Quarter", fest: "農曆廿二、廿三", note: "月球公轉約四分之三周，北半球所見左半圓發亮！" };
+        return { zh: "殘月", en: "Waning Crescent", fest: "黎明前東空可見", note: "只餘左側一彎幼月，隨即再次回歸新月（朔），開啟下一個約 29.5 天的朔望月周期！" };
+      }
+
+      /* Render exact Earth-view (Northern Hemisphere / Hong Kong) moon phase SVG disk */
+      function MoonDiskSVG(props) {
+        var day = props.day; /* 1..30 */
+        var r = props.r || 42;
+        var cx = props.cx || 60;
+        var cy = props.cy || 60;
+        /* phase t in [0, 1): 0=New, 0.25=FirstQ(right lit), 0.5=Full, 0.75=LastQ(left lit) */
+        var t = ((day - 1) % 29.53) / 29.53;
+        var illum = Math.round((1 - Math.cos(t * 2 * Math.PI)) * 50);
+        var rx = Math.abs(Math.cos(t * 2 * Math.PI)) * r;
+
+        /* Base dark sphere + lit path using two semicircles/ellipses */
+        var isWaxing = t < 0.5;
+        var isGibbous = t > 0.25 && t < 0.75;
+
+        var litPath = "";
+        if (illum <= 2) {
+          litPath = "";
+        } else if (illum >= 98) {
+          litPath = "full";
+        } else if (isWaxing) {
+          /* Right half is always lit; terminator curves left if gibbous, right if crescent */
+          var sweepTerm = isGibbous ? 0 : 1;
+          litPath = "M " + cx + " " + (cy - r) +
+            " A " + r + " " + r + " 0 0 1 " + cx + " " + (cy + r) +
+            " A " + rx.toFixed(2) + " " + r + " 0 0 " + sweepTerm + " " + cx + " " + (cy - r) + " Z";
+        } else {
+          /* Waning: Left half is lit; terminator curves right if gibbous, left if crescent */
+          var sweepTermW = isGibbous ? 1 : 0;
+          litPath = "M " + cx + " " + (cy - r) +
+            " A " + r + " " + r + " 0 0 0 " + cx + " " + (cy + r) +
+            " A " + rx.toFixed(2) + " " + r + " 0 0 " + sweepTermW + " " + cx + " " + (cy - r) + " Z";
+        }
+
+        return h("g", null,
+          h("circle", { cx: cx, cy: cy, r: r, fill: "#1e293b", stroke: "#64748b", strokeWidth: 1.5 }),
+          litPath === "full"
+            ? h("circle", { cx: cx, cy: cy, r: r, fill: "#fef08a" })
+            : (litPath ? h("path", { d: litPath, fill: "#fef08a" }) : null)
+        );
+      }
+
+      var QUIZ_BANK = [
+        {
+          q: "月球在夜空中能發出明亮月光，其真正原因是甚麼？",
+          options: ["月球本身不會發光，只是把照射在它表面的太陽光反射到地球", "月球內部像太陽一樣劇烈燃燒核聚變", "地球把街燈燈光全部照到月球", "月球表面佈滿會自己發電的螢火蟲"],
+          ans: 0,
+          tip: "月球是地球唯一的天然衛星，本身並不發光，我們見到的月光全屬反射自太陽的光線！"
+        },
+        {
+          q: "為甚麼從地球看月球，每個農曆月都會出現由新月到滿月再回到新月的「月相盈虧」變化？",
+          options: ["月球繞地球公轉時，日、地、月三者相對位置不斷改變，令我們從地球看到月球受光面的比例隨之變化", "因為地球的影子每天擋住月球", "因為月球真的每天忽大忽小", "因為雲層每個月按農曆遮住月亮"],
+          ans: 0,
+          tip: "切勿混淆月相與月食！月食才是地球陰影遮擋月球；日常月相盈虧源自月球繞地球公轉導致地球視角變化。"
+        },
+        {
+          q: "農曆「初一」、「初七／八」、「十五」、「廿二／三」依次對應哪四個經典月相？",
+          options: ["新月（朔）→ 上弦月 → 滿月（望）→ 下弦月", "滿月 → 新月 → 下弦月 → 上弦月", "上弦月 → 下弦月 → 新月 → 滿月", "新月 → 滿月 → 上弦月 → 下弦月"],
+          ans: 0,
+          tip: "口訣牢記：初一朔（新月）、初七八上弦、十五望（滿月）、廿二三下弦！"
+        },
+        {
+          q: "香港市民慶祝傳統中秋節（農曆八月十五）及元宵節（農曆正月十五）當晚賞月時，夜空中的月相是哪一種？",
+          options: ["滿月（望）", "新月（朔）", "上弦月", "下弦月"],
+          ans: 0,
+          tip: "中國傳統農曆是根據月相盈虧週期（朔望月約 29.5 天）編制的，因此逢農曆十五、十六皆是滿月團圓之夜！"
+        },
+        {
+          q: "在香港（北半球）觀察「上弦月（農曆初七、八）」與「下弦月（農曆廿二、三）」，亮面方向有甚麼明顯分別？",
+          options: ["上弦月右半邊發亮；下弦月左半邊發亮", "上弦月左半邊發亮；下弦月右半邊發亮", "兩者都是整個圓形發亮", "兩者都完全漆黑看不見"],
+          ans: 0,
+          tip: "上半月由新月趨向滿月，亮面在右側（如「上上上西西」，右半圓亮）；下半月由滿月趨向新月，亮面在左側！"
+        },
+        {
+          q: "月相從一次「新月（朔）」變化至下一次「新月（朔）」（一個朔望月周期），大約需要多少天？",
+          options: ["約 29.5 天（因此農曆月份分為小月 29 天和大月 30 天）", "約 7 天", "約 365 天", "約 24 小時"],
+          ans: 0,
+          tip: "一個朔望月精確約為 29.53 天，古人巧妙設農曆大月 30 天、小月 29 天，使初一緊貼新月、十五緊貼滿月！"
+        },
+        {
+          q: "當農曆初一（春節）發生「新月（朔）」時，太陽、地球和月球三者的相對位置排列是怎樣的？",
+          options: ["月球位於太陽與地球之間（日 — 月 — 地），受光面背向地球", "地球位於太陽與月球之間（日 — 地 — 月）", "月球在地球北極正上方", "太陽位於地球與月球之間"],
+          ans: 0,
+          tip: "新月時月球在日地之間，朝向地球的一面完全沒有陽光照射，因此從地球幾乎看不到它。"
+        },
+        {
+          q: "如果在香港晴朗的夜晚抬頭看見月亮像一隻「右半邊發亮的半圓」，你可以立即推斷當天最接近農曆哪一天？",
+          options: ["農曆初七或初八（上弦月）", "農曆初一（新月）", "農曆十五（滿月）", "農曆廿三（下弦月）"],
+          ans: 0,
+          tip: "北半球「右亮為上半月、左亮為下半月」，右半圓發亮正好是農曆初七、八的上弦月！"
+        }
+      ];
+
+      function MoonPhasesStripSVG(props) {
+        var showEn = props.showEn;
+        var keyPhases = [
+          { day: 1, zh: "新月 (朔)", dt: "初一", en: "New" },
+          { day: 4, zh: "蛾眉月", dt: "初三四", en: "Crescent" },
+          { day: 8, zh: "上弦月", dt: "初七八", en: "1st Qtr" },
+          { day: 12, zh: "盈凸月", dt: "十一二", en: "Gibbous" },
+          { day: 15, zh: "滿月 (望)", dt: "十五", en: "Full" },
+          { day: 19, zh: "虧凸月", dt: "十八九", en: "Waning" },
+          { day: 23, zh: "下弦月", dt: "廿二三", en: "Last Qtr" },
+          { day: 27, zh: "殘月", dt: "廿六七", en: "Crescent" }
+        ];
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 760 220",
+            className: "w-full h-auto rounded-2xl border border-indigo-200 bg-slate-950 shadow-sm",
+            role: "img",
+            "aria-label": "農曆初一至廿七八大月相盈虧順序對照圖"
+          },
+          h("rect", { x: 0, y: 0, width: 760, height: 220, rx: 16, fill: "#0f172a" }),
+          h("text", { x: 380, y: 30, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#fef08a" },
+            "香港（北半球）農曆一個月月相盈虧周期（約 29.5 天）"
+          ),
+          keyPhases.map(function (p, i) {
+            var cx = 56 + i * 92;
+            return h("g", { key: p.zh },
+              h(MoonDiskSVG, { day: p.day, cx: cx, cy: 96, r: 28 }),
+              h("text", { x: cx, y: 146, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, p.zh),
+              h("text", { x: cx, y: 166, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#38bdf8" }, "農曆" + p.dt),
+              showEn ? h("text", { x: cx, y: 184, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#94a3b8" }, p.en) : null
+            );
+          }),
+          h("text", { x: 380, y: 206, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#cbd5e1" },
+            "記誦口訣：上半月右邊發亮（初一朔 → 初七八上弦 → 十五望）｜下半月左邊發亮（廿二三下弦 → 殘月）"
+          )
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Orbit Lab state */
+        var dayS = useState(15);
+        var day = dayS[0], setDay = dayS[1];
+        var autoPlayS = useState(false);
+        var autoPlay = autoPlayS[0], setAutoPlay = autoPlayS[1];
+
+        useEffect(function () {
+          if (!autoPlay || tab !== "lab") return;
+          var timer = setInterval(function () {
+            setDay(function (d) { return d >= 30 ? 1 : d + 1; });
+          }, 550);
+          return function () { clearInterval(timer); };
+        }, [autoPlay, tab]);
+
+        var info = describeLunarDay(day);
+        var t = ((day - 1) % 29.53) / 29.53;
+        var illumPct = Math.round((1 - Math.cos(t * 2 * Math.PI)) * 50);
+        /* Orbit angle: sunlight coming from RIGHT (+x).
+           New Moon (t=0) -> Moon between Earth & Sun -> angle 0 (right of Earth).
+           Counterclockwise orbit (viewed from North Pole): angle = -t * 2*PI in SVG (y down) so FirstQ is TOP (angle -PI/2), Full is LEFT (angle -PI), LastQ is BOTTOM (+PI/2). */
+        var rad = -t * Math.PI * 2;
+        var earthX = 162, earthY = 122, orbitR = 76;
+        var moonX = earthX + Math.cos(rad) * orbitR;
+        var moonY = earthY + Math.sin(rad) * orbitR;
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "月相盈虧與農曆日期對應",
+            subtitle: "掌握初一新月（朔）、初七八上弦、十五滿月（望）與廿二三下弦之天文公轉規律",
+            strand: "日常生活中的科學與科技",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-blue-700 to-violet-700 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "1. 為甚麼月亮會由初一到三十陰晴圓缺？"),
+                  h(SpeakButton, {
+                    text: "月球本身不會發光，只反射太陽光。它每約二十九點五天繞地球公轉一周，形成農曆初一新月朔、初七八上弦月、十五滿月望以及廿二三下弦月的優美循環！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(MoonPhasesStripSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-indigo-50/60 border border-indigo-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🎮 月球公轉與香港夜空月相互動模擬器"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "拖動農曆日期滑桿或點擊節氣按鈕，同步對照「太空北極俯視公轉」與「地球所見月相」！")
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setAutoPlay(!autoPlay); },
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-white shadow cursor-pointer " + (autoPlay ? "bg-amber-600" : "bg-indigo-700 hover:bg-indigo-800")
+                }, autoPlay ? "⏸ 暫停公轉" : "▶ 自動播放公轉")
+              ),
+
+              /* Quick Jump Dates */
+              h("div", { className: "flex flex-wrap gap-2" },
+                [
+                  { d: 1, lbl: "🌑 初一・新月（朔）" },
+                  { d: 8, lbl: "🌓 初八・上弦月" },
+                  { d: 15, lbl: "🌕 十五・滿月（望）" },
+                  { d: 23, lbl: "🌗 廿三・下弦月" }
+                ].map(function (btn) {
+                  return h("button", {
+                    key: btn.d,
+                    type: "button",
+                    onClick: function () { setAutoPlay(false); setDay(btn.d); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer " +
+                      (day === btn.d ? "bg-indigo-700 text-white border-indigo-700 shadow" : "bg-white text-indigo-900 border-indigo-200 hover:bg-indigo-50")
+                  }, btn.lbl);
+                })
+              ),
+
+              /* Dual View SVGs: Left = Top-down Space Orbit, Right = Earth View */
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-5" },
+                /* Space Top-down View */
+                h("svg", { viewBox: "0 0 360 245", className: "w-full h-auto rounded-2xl border border-indigo-300 bg-slate-950", role: "img", "aria-label": "太陽、地球與月球太空公轉俯視圖" },
+                  h("text", { x: 180, y: 24, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#bae6fd" }, "太空北極俯視圖（太陽光由右方平行射來）"),
+                  /* Parallel Sun rays from right */
+                  [64, 102, 142, 180].map(function (ry) {
+                    return h("g", { key: ry },
+                      h("line", { x1: 350, y1: ry, x2: 300, y2: ry, stroke: "#facc15", strokeWidth: 2.5 }),
+                      h("polygon", { points: "296," + ry + " 306," + (ry - 4) + " 306," + (ry + 4), fill: "#facc15" })
+                    );
+                  }),
+                  h("text", { x: 326, y: 48, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#fde047" }, "☀️ 陽光"),
+                  /* Orbit circle */
+                  h("circle", { cx: earthX, cy: earthY, r: orbitR, fill: "none", stroke: "#475569", strokeDasharray: "5 4", strokeWidth: 2 }),
+                  /* Earth (right half sunlit) */
+                  h("circle", { cx: earthX, cy: earthY, r: 22, fill: "#1e3a8a", stroke: "#38bdf8", strokeWidth: 1.5 }),
+                  h("path", { d: "M " + earthX + " " + (earthY - 22) + " A 22 22 0 0 1 " + earthX + " " + (earthY + 22) + " Z", fill: "#38bdf8" }),
+                  h("text", { x: earthX, y: earthY + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "地球"),
+                  /* Sightline Earth -> Moon */
+                  h("line", { x1: earthX, y1: earthY, x2: moonX, y2: moonY, stroke: "rgba(255,255,255,0.35)", strokeDasharray: "3 3" }),
+                  /* Orbiting Moon (always right half sunlit from space!) */
+                  h("g", { transform: "translate(" + moonX.toFixed(1) + ", " + moonY.toFixed(1) + ")" },
+                    h("circle", { cx: 0, cy: 0, r: 14, fill: "#334155", stroke: "#cbd5e1", strokeWidth: 1.5 }),
+                    h("path", { d: "M 0 -14 A 14 14 0 0 1 0 14 Z", fill: "#fef08a" })
+                  ),
+                  h("text", { x: 180, y: 230, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#94a3b8" }, "無論公轉到哪裏，月球朝向太陽的右半面永遠被照亮！")
+                ),
+
+                /* Earth View (Hong Kong Night Sky) */
+                h("div", { className: "rounded-2xl p-4 bg-slate-950 border border-indigo-300 text-white flex flex-col justify-between gap-3" },
+                  h("div", { className: "flex items-center justify-between" },
+                    h("span", { className: "text-xs font-extrabold text-sky-300" }, "🇭🇰 香港地球視角（北半球仰望夜空）"),
+                    h("span", { className: "px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black" }, "農曆" + LUNAR_DAYS[day - 1] + " · 亮面 " + illumPct + "%")
+                  ),
+                  h("svg", { viewBox: "0 0 220 130", className: "w-full max-w-[220px] mx-auto h-auto", role: "img", "aria-label": "農曆" + LUNAR_DAYS[day - 1] + info.zh + "地球視角月相" },
+                    h(MoonDiskSVG, { day: day, cx: 110, cy: 65, r: 54 })
+                  ),
+                  h("div", { className: "text-center space-y-1" },
+                    h("div", { className: "text-xl font-black text-amber-300" }, info.zh + (showEn ? " (" + info.en + ")" : "")),
+                    h("div", { className: "text-xs font-bold text-sky-300" }, info.fest),
+                    h("p", { className: "text-xs text-slate-300 leading-relaxed" }, info.note)
+                  )
+                )
+              ),
+
+              /* Slider */
+              h("div", { className: "rounded-2xl p-4 bg-indigo-50 border border-indigo-200 space-y-2" },
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-extrabold text-indigo-900" },
+                  h("span", null, "📅 農曆日期滑桿：農曆 " + LUNAR_DAYS[day - 1] + "（第 " + day + " 天）"),
+                  h(SpeakButton, { text: "農曆" + LUNAR_DAYS[day - 1] + "是" + info.zh + "。" + info.note, lang: "zh-HK", slow: slowAudio, label: "朗讀此日" })
+                ),
+                h("input", { type: "range", min: 1, max: 30, step: 1, value: day, onChange: function (e) { setAutoPlay(false); setDay(Number(e.target.value)); }, className: "w-full accent-indigo-700" }),
+                h("div", { className: "flex justify-between text-[11px] font-bold text-indigo-700" },
+                  h("span", null, "初一 朔"),
+                  h("span", null, "初八 上弦"),
+                  h("span", null, "十五 望"),
+                  h("span", null, "廿三 下弦"),
+                  h("span", null, "三十 朔")
+                )
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🏆 精通測驗：月相盈虧與農曆日期"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-indigo-700 to-violet-700 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 7 ? "🎉 滿月般圓滿！小小天文曆法專家！" : "💪 已完成測驗！溫習解析再挑戰滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-indigo-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>
