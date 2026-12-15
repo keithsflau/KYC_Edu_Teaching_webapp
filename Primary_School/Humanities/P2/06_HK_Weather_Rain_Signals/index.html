@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230284c7'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34'%3E%E2%9B%88%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <title>香港天氣與暴雨警告信號 | 小二香港人文科</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../../common/humanities-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", sans-serif;
+      background: linear-gradient(155deg, #e0f2fe 0%, #f0fdfa 52%, #fef9c3 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3, .display-font { font-family: "Fredoka", "Noto Sans TC", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    var React = window.React;
+    var ReactDOM = window.ReactDOM;
+    var h = React.createElement;
+    var useState = React.useState;
+    var useMemo = React.useMemo;
+    var HC = window.HumanitiesCommon;
+
+    var SIGNALS = [
+      {
+        id: "amber",
+        name: "黃色暴雨警告信號",
+        short: "黃雨",
+        en: "Amber Rainstorm Warning Signal",
+        threshold: "每小時超過 30 毫米",
+        color: "#d97706",
+        fill: "#f59e0b",
+        bg: "#fffbeb",
+        summary: "表示香港廣泛地區已錄得或預料會有每小時雨量超過 30 毫米的大雨，且雨勢可能持續。",
+        actions: [
+          "小學生一般照常上課，但上學出門時須帶備雨具並穿上防滑鞋。",
+          "留意香港天文台最新天氣消息，遠離低窪容易水浸地區及河道溪澗。",
+          "切勿在斜坡或積水深處停留玩水。"
+        ],
+        vocab: [
+          { zh: "黃色暴雨警告", en: "Amber Rainstorm Signal" },
+          { zh: "每小時雨量", en: "Hourly Rainfall" },
+          { zh: "毫米", en: "Millimetre (mm)" }
+        ]
+      },
+      {
+        id: "red",
+        name: "紅色暴雨警告信號",
+        short: "紅雨",
+        en: "Red Rainstorm Warning Signal",
+        threshold: "每小時超過 50 毫米",
+        color: "#dc2626",
+        fill: "#ef4444",
+        bg: "#fef2f2",
+        summary: "表示香港廣泛地區已錄得或預料會有每小時雨量超過 50 毫米的大雨，容易出現嚴重道路水浸及交通擠塞。",
+        actions: [
+          "如在上學前發出，教育局會宣布停課，學生應留在家中安全地方！",
+          "如學生已經在學校內，則應繼續留在校舍內，直至放學時間及安全情況才回家。",
+          "切勿涉水步行，留意教育局與天文台官方公布。"
+        ],
+        vocab: [
+          { zh: "紅色暴雨警告", en: "Red Rainstorm Signal" },
+          { zh: "停課安排", en: "Class Suspension" },
+          { zh: "道路水浸", en: "Road Flooding" }
+        ]
+      },
+      {
+        id: "black",
+        name: "黑色暴雨警告信號",
+        short: "黑雨",
+        en: "Black Rainstorm Warning Signal",
+        threshold: "每小時超過 70 毫米",
+        color: "#0f172a",
+        fill: "#1e293b",
+        bg: "#f1f5f9",
+        summary: "這是最高級別的暴雨警告！表示香港廣泛地區已錄得或預料會有每小時雨量超過 70 毫米的豪雨，極易引發嚴重水浸及山泥傾瀉。",
+        actions: [
+          "所有學校停課；在家同學切勿外出，已身處戶外者應立即前往安全室內暫避！",
+          "如正在學校內，須留在室內安全地方，切勿在黑雨期間貿然自行離校。",
+          "遠離斜坡、護土牆、溪流及低窪地下通道。"
+        ],
+        vocab: [
+          { zh: "黑色暴雨警告", en: "Black Rainstorm Signal" },
+          { zh: "山泥傾瀉", en: "Landslide" },
+          { zh: "室內暫避", en: "Take Shelter Indoors" }
+        ]
+      },
+      {
+        id: "thunder",
+        name: "雷暴警告",
+        short: "雷暴",
+        en: "Thunderstorm Warning",
+        threshold: "預料香港局部或廣泛地區有雷暴",
+        color: "#7c3aed",
+        bg: "#f5f3ff",
+        fill: "#8b5cf6",
+        summary: "香港天文台在雷雨雲發展並可能出現閃電、雷鳴及強陣風時發出雷暴警告，市民進行戶外及水上活動時必須加倍小心。",
+        actions: [
+          "切勿在空曠地方、山頂或大樹下避雨，以免遭受雷擊！",
+          "正在泳池或海灘游泳的人士應立即上水，回到室內安全地方。",
+          "在室內亦應遠離窗戶及避免接觸外露金屬水管或電源線。"
+        ],
+        vocab: [
+          { zh: "雷暴警告", en: "Thunderstorm Warning" },
+          { zh: "閃電與雷鳴", en: "Lightning and Thunder" },
+          { zh: "香港天文台", en: "Hong Kong Observatory" }
+        ]
+      }
+    ];
+
+    var DRILLS = [
+      {
+        q: "早上 6 時 45 分還未出門上學，香港天文台發出「黑色暴雨警告信號」，小二學生應該怎樣做？",
+        opts: [
+          { text: "留在家中安全地方，留意教育局停課公布，切勿冒雨外出", ok: true },
+          { text: "照常獨自撐傘涉水上學", ok: false }
+        ],
+        tip: "上學前發出紅雨或黑雨警告，學生應留在家中並留意香港教育局及天文台官方公告！"
+      },
+      {
+        q: "你已經在課室上課時，外面突然轉發「紅色暴雨警告信號」，這時最安全的做法是：",
+        opts: [
+          { text: "留在校舍室內繼續聽從老師指示，待安全情況及家長接送才離校", ok: true },
+          { text: "立刻收拾書包衝出校門自己跑回家", ok: false }
+        ],
+        tip: "上課期間發出紅雨或黑雨時，學校會保持開放並妥善照顧學生，切勿獨自冒險離校！"
+      },
+      {
+        q: "星期日跟家人在沙灘玩水時，聽到廣播指天文台已發出「雷暴警告」，應該怎樣做？",
+        opts: [
+          { text: "立刻上水離開水面，前往有蓋建築物室內暫避", ok: true },
+          { text: "躲到沙灘邊最高的大樹底下避雨", ok: false }
+        ],
+        tip: "水會導電，大樹及空曠處容易引雷！遇雷暴應立刻上水入室內，絕不可躲在大樹下！"
+      },
+      {
+        q: "香港廣泛地區每小時雨量剛超過 35 毫米，天文台最可能發出哪一個信號？",
+        opts: [
+          { text: "黃色暴雨警告信號（> 30 毫米/小時）", ok: true },
+          { text: "黑色暴雨警告信號（> 70 毫米/小時）", ok: false }
+        ],
+        tip: "記住「30 黃、50 紅、70 黑」口訣！35 毫米超過 30 但未達 50，屬黃色暴雨級別。"
+      },
+      {
+        q: "下完特大暴雨後，行經山邊斜坡發現有黃泥水湧出或碎石滾落，應該怎樣做？",
+        opts: [
+          { text: "立即遠離該斜坡，並請大人通知有關部門", ok: true },
+          { text: "走近拍照看看會不會山泥傾瀉", ok: false }
+        ],
+        tip: "黃泥水湧出和碎石滾落是山泥傾瀉先兆，必須立刻遠離斜坡保障安全！"
+      }
+    ];
+
+    var QUIZ_BANK = [
+      {
+        q: "香港的暴雨警告信號及雷暴警告，是由哪一個香港政府部門負責發出？",
+        opts: ["香港天文台（HKO）", "香港海關", "運輸署", "漁農自然護理署"],
+        ans: 0,
+        tip: "香港天文台全天候監察本港天氣變化，並向公眾發出各類天氣警告信號。"
+      },
+      {
+        q: "發出「黃色暴雨警告信號」時，香港廣泛地區每小時雨量已錄得或預料超過多少？",
+        opts: ["30 毫米", "10 毫米", "50 毫米", "70 毫米"],
+        ans: 0,
+        tip: "緊記暴雨雨量標準：黃雨 >30 毫米、紅雨 >50 毫米、黑雨 >70 毫米（每小時）！"
+      },
+      {
+        q: "發出「紅色暴雨警告信號」代表每小時雨量超過多少毫米？",
+        opts: ["50 毫米", "20 毫米", "30 毫米", "100 毫米"],
+        ans: 0,
+        tip: "紅色暴雨警告信號的標準是每小時雨量超過 50 毫米。"
+      },
+      {
+        q: "哪一個暴雨警告信號代表雨勢最大、每小時雨量超過 70 毫米？",
+        opts: ["黑色暴雨警告信號", "黃色暴雨警告信號", "紅色暴雨警告信號", "雷暴警告"],
+        ans: 0,
+        tip: "黑色暴雨警告信號是最高級別暴雨警告，每小時雨量超過 70 毫米。"
+      },
+      {
+        q: "如果在上學出發前，天文台發出「黑色暴雨警告信號」，小學生應怎樣做？",
+        opts: ["留在家中安全地方，留意教育局停課公布", "照常步行回校", "相約朋友到郊野公園看瀑布", "到屋苑泳池游泳"],
+        ans: 0,
+        tip: "黑雨及紅雨於上學前發出時學校會停課，同學應留在室內安全地方。"
+      },
+      {
+        q: "如果在課室內上課期間突然發出「紅色」或「黑色」暴雨警告，同學應該：",
+        opts: ["繼續留在校舍安全處，由老師照顧直至天氣安全", "立即自行跑出學校坐巴士回家", "到操場空地淋雨看雨景", "到斜坡旁觀察流水"],
+        ans: 0,
+        tip: "已身處學校的學生應留在室內安全地方，確保放學安全。"
+      },
+      {
+        q: "發出「雷暴警告」時，身處戶外遇到行雷閃電，以下哪種行為非常危險？",
+        opts: ["躲在空曠地方的大樹下或繼續游泳", "盡快進入有蓋安全建築物內", "遠離山頂及空曠球場", "留在室內遠離窗戶"],
+        ans: 0,
+        tip: "大樹高聳且水能導電，雷暴時躲在樹下或在水裏極易遭雷擊！"
+      },
+      {
+        q: "暴雨警告信號發出期間，為甚麼要遠離香港的溪澗和斜坡？",
+        opts: ["暴雨容易引發山洪暴發及山泥傾瀉，非常危險", "因為溪澗沒有魚", "因為斜坡上沒有椅子", "因為雨傘不能在斜坡打開"],
+        ans: 0,
+        tip: "豪雨令山澗水位瞬間暴漲，斜坡泥土鬆軟易塌，必須遠離！"
+      },
+      {
+        q: "想知道明天上課會不會因暴雨停課，最可靠的查證來源是：",
+        opts: ["香港天文台及香港教育局官方網站／新聞廣播", "朋友隨口猜測的傳言", "街邊不明海報", "未經證實的舊截圖"],
+        ans: 0,
+        tip: "查核停課及天氣警告必須以香港天文台和教育局的官方最新公布為準！"
+      }
+    ];
+
+    /* Official-concept HKO Signal Emblem SVG (generous padding, zero clipped text) */
+    function HkoSignalEmblem(props) {
+      var mode = props.mode; /* "none" | "amber" | "red" | "black" | "thunder" */
+      var rainRate = typeof props.rainRate === "number" ? props.rainRate : (mode === "black" ? 78 : mode === "red" ? 56 : mode === "amber" ? 36 : 10);
+      var showBolt = Boolean(props.thunder || mode === "thunder");
+
+      var badgeFill = mode === "black" ? "#0f172a" : mode === "red" ? "#dc2626" : mode === "amber" ? "#f59e0b" : mode === "thunder" ? "#7c3aed" : "#0284c7";
+      var skyFill = mode === "black" ? "#1e293b" : mode === "red" ? "#334155" : mode === "amber" ? "#475569" : mode === "thunder" ? "#312e81" : "#38bdf8";
+      var labelZh = mode === "black" ? "黑色暴雨警告（>70 mm/h）" : mode === "red" ? "紅色暴雨警告（>50 mm/h）" : mode === "amber" ? "黃色暴雨警告（>30 mm/h）" : mode === "thunder" ? "雷暴警告信號" : "暫無暴雨警告（一般天氣）";
+
+      var dropCount = mode === "black" ? 16 : mode === "red" ? 11 : mode === "amber" ? 7 : mode === "thunder" ? 6 : 2;
+      var drops = [];
+      for (var i = 0; i < dropCount; i++) {
+        drops.push({
+          x: 245 + (i % 8) * 38 + (i >= 8 ? 14 : 0),
+          y: 122 + Math.floor(i / 8) * 34 + (i % 3) * 10
+        });
+      }
+
+      return h("svg", {
+        viewBox: "0 0 600 250",
+        className: "w-full h-auto rounded-2xl border-2 border-sky-200 shadow-inner",
+        role: "img",
+        "aria-label": "香港天文台暴雨及雷暴警告信號示意圖"
+      },
+        h("rect", { x: "0", y: "0", width: "600", height: "250", rx: "20", fill: skyFill }),
+
+        /* Left Official-Concept Signal Square Emblem */
+        h("g", { transform: "translate(32, 34)" },
+          h("rect", { x: "0", y: "0", width: "172", height: "182", rx: "20", fill: "#ffffff", stroke: badgeFill, strokeWidth: "4" }),
+          /* Top Color Header inside Emblem */
+          h("rect", { x: "10", y: "10", width: "152", height: "34", rx: "10", fill: badgeFill }),
+          h("text", { x: "86", y: "32", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#ffffff" },
+            mode === "black" ? "黑色暴雨 BLACK" : mode === "red" ? "紅色暴雨 RED" : mode === "amber" ? "黃色暴雨 AMBER" : mode === "thunder" ? "雷暴警告 THUNDER" : "天晴 / 微雨"),
+
+          /* Cloud + Rain / Lightning Graphic Concept */
+          mode === "thunder"
+            ? h("g", { transform: "translate(24, 52)" },
+                h("path", { d: "M24 44 Q24 22 46 22 Q56 8 76 14 Q98 14 100 34 Q114 36 112 52 Q112 64 96 64 L32 64 Q16 64 16 52 Q16 44 24 44 Z", fill: "#4c1d95" }),
+                h("polygon", { points: "68,54 48,88 64,88 54,118 86,78 68,78", fill: "#facc15", stroke: "#d97706", strokeWidth: "2" })
+              )
+            : h("g", { transform: "translate(22, 50)" },
+                /* Stylized Cloud */
+                h("path", { d: "M26 44 Q26 20 48 20 Q58 6 78 14 Q100 14 102 34 Q116 36 114 50 Q114 62 98 62 L34 62 Q18 62 18 50 Q18 44 26 44 Z", fill: mode === "none" ? "#93c5fd" : badgeFill }),
+                /* Stylized HKO-inspired Rain Drops / Diagonal Streaks */
+                mode !== "none"
+                  ? h("g", null,
+                      h("path", { d: "M42 74 L34 94", stroke: badgeFill, strokeWidth: "6", strokeLinecap: "round" }),
+                      h("path", { d: "M66 74 L58 94", stroke: badgeFill, strokeWidth: "6", strokeLinecap: "round" }),
+                      h("path", { d: "M90 74 L82 94", stroke: badgeFill, strokeWidth: "6", strokeLinecap: "round" }),
+                      h("text", { x: "64", y: "118", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: badgeFill },
+                        mode === "black" ? "> 70 毫米/小時" : mode === "red" ? "> 50 毫米/小時" : "> 30 毫米/小時")
+                    )
+                  : h("g", null,
+                      h("circle", { cx: "98", cy: "26", r: "14", fill: "#fde047" }),
+                      h("text", { x: "64", y: "106", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#0369a1" }, "雨量 ≤ 30 毫米")
+                    )
+              )
+        ),
+
+        /* Right Live Hong Kong Harbour Weather Scene */
+        h("g", null,
+          h("rect", { x: "226", y: "34", width: "342", height: "182", rx: "20", fill: "rgba(255,255,255,0.12)", stroke: "rgba(255,255,255,0.35)", strokeWidth: "1.5" }),
+          /* Dark Storm Clouds */
+          h("path", { d: "M250 86 Q256 54 294 58 Q314 38 352 50 Q384 36 420 52 Q462 42 490 62 Q536 58 544 86 Q544 106 518 106 L270 106 Q244 106 250 86 Z", fill: mode === "none" ? "#e0f2fe" : "#cbd5e1", opacity: "0.92" }),
+          /* Rain lines */
+          drops.map(function (d, idx) {
+            return h("line", {
+              key: idx,
+              x1: String(d.x),
+              y1: String(d.y),
+              x2: String(d.x - 10),
+              y2: String(d.y + 20),
+              stroke: mode === "black" ? "#fde047" : "#bae6fd",
+              strokeWidth: mode === "black" ? "3.2" : "2.4",
+              strokeLinecap: "round"
+            });
+          }),
+          /* Lightning Bolt if thunder */
+          showBolt && h("polygon", { points: "412,98 394,132 410,132 396,168 432,124 414,124", fill: "#facc15", stroke: "#ffffff", strokeWidth: "1.5" }),
+          /* HK Silhouette Bottom */
+          h("rect", { x: "242", y: "172", width: "28", height: "42", fill: "#0f172a", opacity: "0.55" }),
+          h("rect", { x: "276", y: "156", width: "32", height: "58", fill: "#0f172a", opacity: "0.55" }),
+          h("rect", { x: "486", y: "162", width: "30", height: "52", fill: "#0f172a", opacity: "0.55" }),
+          h("rect", { x: "522", y: "174", width: "30", height: "40", fill: "#0f172a", opacity: "0.55" }),
+          /* Bottom Status Pill */
+          h("rect", { x: "244", y: "176", width: "306", height: "30", rx: "12", fill: "#ffffff", fillOpacity: "0.95" }),
+          h("text", { x: "397", y: "196", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: badgeFill },
+            labelZh + (props.showRate ? " · 目前 " + rainRate + " mm/h" : ""))
+        )
+      );
+    }
+
+    function App() {
+      var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+      var _slow = useState(false), slowAudio = _slow[0], setSlow = _slow[1];
+      var _showEn = useState(true), showEn = _showEn[0], setShowEn = _showEn[1];
+
+      var _sigIdx = useState(0), sigIdx = _sigIdx[0], setSigIdx = _sigIdx[1];
+
+      /* Lab: Rainfall Control Room */
+      var _rain = useState(55), rain = _rain[0], setRain = _rain[1];
+      var _thunder = useState(false), thunder = _thunder[0], setThunder = _thunder[1];
+      var _dIdx = useState(0), dIdx = _dIdx[0], setDIdx = _dIdx[1];
+      var _dPick = useState(null), dPick = _dPick[0], setDPick = _dPick[1];
+      var _dScore = useState(0), dScore = _dScore[0], setDScore = _dScore[1];
+
+      /* Quiz */
+      var _quizKey = useState(0), quizKey = _quizKey[0], setQuizKey = _quizKey[1];
+      var quizItems = useMemo(function () {
+        return HC.shuffle(QUIZ_BANK).map(function (item) {
+          return {
+            q: item.q,
+            opts: HC.shuffle(item.opts.map(function (t, i) { return { text: t, ok: i === item.ans }; })),
+            tip: item.tip
+          };
+        });
+      }, [quizKey]);
+      var _qIdx = useState(0), qIdx = _qIdx[0], setQIdx = _qIdx[1];
+      var _chosen = useState(null), chosen = _chosen[0], setChosen = _chosen[1];
+      var _score = useState(0), score = _score[0], setScore = _score[1];
+      var _streak = useState(0), streak = _streak[0], setStreak = _streak[1];
+      var _done = useState(false), done = _done[0], setDone = _done[1];
+
+      var activeSig = SIGNALS[sigIdx];
+      var simMode = rain > 70 ? "black" : rain > 50 ? "red" : rain > 30 ? "amber" : "none";
+      var simAdvice = simMode === "black"
+        ? "黑色暴雨警告生效（>70 mm/h）：全港停課！切勿外出，如在校內須留於室內安全處，遠離斜坡及低窪處。"
+        : simMode === "red"
+          ? "紅色暴雨警告生效（>50 mm/h）：上學前發出則停課留家；已回校同學繼續留在校舍安全處。"
+          : simMode === "amber"
+            ? "黃色暴雨警告生效（>30 mm/h）：一般照常上課，出門緊記帶雨具、穿防滑鞋並留意天文台消息。"
+            : "每小時雨量未超過 30 毫米，暫未達暴雨警告標準，仍須留意天色變化。";
+      var curDrill = DRILLS[dIdx];
+      var currentQuiz = quizItems[qIdx];
+
+      function restartQuiz() {
+        setQuizKey(function (k) { return k + 1; });
+        setQIdx(0); setChosen(null); setScore(0); setStreak(0); setDone(false);
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(HC.TopBar, {
+          grade: "P2",
+          title: "香港天氣與暴雨警告信號",
+          subtitle: "香港天文台黃雨 (>30)、紅雨 (>50)、黑雨 (>70 毫米/小時) 及雷暴警告應變措施",
+          strand: "範疇二 · 環境與生活",
+          slowAudio: slowAudio,
+          onToggleSlow: function () { setSlow(!slowAudio); },
+          showEn: showEn,
+          onToggleEn: function () { setShowEn(!showEn); }
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+          h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map(function (t) {
+              var active = tab === t.id;
+              return h("button", {
+                key: t.id,
+                type: "button",
+                onClick: function () { setTab(t.id); },
+                className: "px-5 py-2.5 rounded-2xl text-sm sm:text-base font-extrabold transition cursor-pointer shadow-sm border-2 " +
+                  (active
+                    ? "bg-gradient-to-r from-sky-600 to-teal-600 text-white border-teal-600 scale-105"
+                    : "bg-white/90 hover:bg-sky-50 text-slate-700 border-sky-200")
+              }, t.label);
+            })
+          ),
+
+          /* TAB 1: LEARN */
+          tab === "learn" && h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-200 space-y-5" },
+            h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5" },
+              SIGNALS.map(function (s, i) {
+                var on = i === sigIdx;
+                return h("button", {
+                  key: s.id,
+                  type: "button",
+                  onClick: function () {
+                    setSigIdx(i);
+                    HC.speak(s.name + "，" + s.threshold + "。" + s.summary, { lang: "zh-HK", slow: slowAudio });
+                  },
+                  className: "p-3 rounded-2xl border-2 text-left cursor-pointer transition " +
+                    (on ? "text-white shadow-md -translate-y-0.5" : "bg-white hover:bg-sky-50 border-slate-200 text-slate-800"),
+                  style: on ? { backgroundColor: s.color, borderColor: s.color } : {}
+                },
+                  h("div", { className: "text-sm sm:text-base font-black" }, s.name),
+                  h("div", { className: "text-xs font-bold opacity-90 mt-0.5" }, s.threshold),
+                  showEn && h("div", { className: "text-[10.5px] opacity-80 font-semibold mt-0.5" }, s.en)
+                );
+              })
+            ),
+
+            h(HkoSignalEmblem, { mode: activeSig.id, thunder: activeSig.id === "thunder", showRate: false }),
+
+            h("div", {
+              className: "rounded-2xl p-4 sm:p-5 border-2 space-y-3",
+              style: { backgroundColor: activeSig.bg, borderColor: activeSig.color }
+            },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-lg sm:text-xl font-black", style: { color: activeSig.color } }, activeSig.name + "（" + activeSig.threshold + "）"),
+                  showEn && h("p", { className: "text-xs font-bold text-slate-600" }, activeSig.en)
+                ),
+                h(HC.SpeakButton, {
+                  text: activeSig.name + "。" + activeSig.summary + activeSig.actions.join(""),
+                  lang: "zh-HK",
+                  slow: slowAudio,
+                  label: "朗讀應變措施"
+                })
+              ),
+              h("p", { className: "text-sm sm:text-base font-bold text-slate-800 leading-relaxed" }, activeSig.summary),
+              h("ul", { className: "space-y-2" },
+                activeSig.actions.map(function (ac, idx) {
+                  return h("li", { key: idx, className: "flex items-start gap-2 text-sm font-semibold text-slate-700 bg-white/90 rounded-xl p-2.5 border border-white" },
+                    h("span", { className: "font-black", style: { color: activeSig.color } }, "●"),
+                    h("span", null, ac)
+                  );
+                })
+              ),
+              showEn && h("div", { className: "pt-2 flex flex-wrap gap-2" },
+                activeSig.vocab.map(function (v) {
+                  return h("div", { key: v.en, className: "inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-sky-200 shadow-sm text-xs font-bold" },
+                    h("span", { className: "text-slate-900 font-black" }, v.zh),
+                    h("span", { className: "text-sky-700" }, v.en),
+                    h(HC.SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio, className: "px-1.5 py-0.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold cursor-pointer" })
+                  );
+                })
+              )
+            )
+          ),
+
+          /* TAB 2: INTERACTIVE LAB */
+          tab === "lab" && h("div", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-200 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🌦️ 實驗室一：香港天文台雨量模擬控制台"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600 font-semibold" }, "拖動每小時雨量滑桿，觀察黃雨 (>30)、紅雨 (>50)、黑雨 (>70) 的變化！")
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setThunder(!thunder); },
+                  className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                    (thunder ? "bg-violet-600 text-white border-violet-700" : "bg-white text-violet-800 border-violet-300 hover:bg-violet-50")
+                }, thunder ? "⚡ 雷暴警告：生效中" : "⚡ 開啟雷暴模擬")
+              ),
+              h(HkoSignalEmblem, { mode: simMode, rainRate: rain, thunder: thunder, showRate: true }),
+              h("div", { className: "bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3" },
+                h("div", { className: "flex items-center justify-between text-sm font-black" },
+                  h("span", { className: "text-slate-700" }, "每小時降雨量（毫米 / 小時）"),
+                  h("span", { className: "px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-base" }, rain + " mm/h")
+                ),
+                h("input", {
+                  type: "range",
+                  min: "0",
+                  max: "95",
+                  value: rain,
+                  onChange: function (e) { setRain(Number(e.target.value)); },
+                  "aria-label": "每小時降雨量滑桿",
+                  className: "w-full accent-sky-600 cursor-pointer"
+                }),
+                h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                  h("span", null, "0 mm"),
+                  h("span", { className: "text-amber-600" }, "30 mm 黃雨"),
+                  h("span", { className: "text-red-600" }, "50 mm 紅雨"),
+                  h("span", { className: "text-slate-900" }, "70 mm 黑雨"),
+                  h("span", null, "95 mm")
+                ),
+                h("div", { className: "rounded-xl p-3.5 bg-white border border-sky-200 flex items-start justify-between gap-2" },
+                  h("p", { className: "text-sm font-bold text-slate-800" }, "📢 應變提示：" + simAdvice + (thunder ? " 同時雷暴警告生效，切勿躲在大樹下或下水游泳！" : "")),
+                  h(HC.SpeakButton, { text: simAdvice + (thunder ? "同時雷暴警告生效，切勿躲在大樹下或下水游泳！" : ""), lang: "zh-HK", slow: slowAudio })
+                )
+              )
+            ),
+
+            /* Station 2: Weather Drills */
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-teal-200 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "☔ 實驗室二：暴雨雷暴實戰應變挑戰"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600 font-semibold" }, "選出最安全的香港天氣應變決定！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-teal-100 text-teal-900 text-xs sm:text-sm font-extrabold" },
+                  "挑戰 " + (dIdx + 1) + " / " + DRILLS.length + " · 答對：" + dScore)
+              ),
+              h("div", { className: "rounded-2xl p-4 bg-sky-50 border-2 border-sky-200 flex items-start justify-between gap-3" },
+                h("p", { className: "text-base font-extrabold text-slate-800 leading-relaxed" }, curDrill.q),
+                h(HC.SpeakButton, { text: curDrill.q, lang: "zh-HK", slow: slowAudio })
+              ),
+              h("div", { className: "grid grid-cols-1 gap-2.5" },
+                curDrill.opts.map(function (opt, idx) {
+                  var picked = dPick === idx;
+                  var cls = "p-4 rounded-2xl border-2 text-left text-sm sm:text-base font-extrabold cursor-pointer transition ";
+                  if (dPick === null) cls += "bg-white hover:bg-teal-50 border-slate-200 hover:border-teal-400 text-slate-800";
+                  else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                  else if (picked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                  else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                  return h("button", {
+                    key: idx,
+                    type: "button",
+                    disabled: dPick !== null,
+                    onClick: function () {
+                      setDPick(idx);
+                      if (opt.ok) {
+                        setDScore(function (n) { return n + 1; });
+                        HC.speak("安全正確！" + curDrill.tip, { lang: "zh-HK", slow: slowAudio });
+                      } else {
+                        HC.speak("要小心呀！" + curDrill.tip, { lang: "zh-HK", slow: slowAudio });
+                      }
+                    },
+                    className: cls
+                  }, opt.text);
+                })
+              ),
+              dPick !== null && h("div", { className: "rounded-2xl p-4 bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3" },
+                h("p", { className: "text-sm font-bold text-slate-800 flex-1" }, "💡 " + curDrill.tip),
+                h("button", {
+                  type: "button",
+                  onClick: function () {
+                    setDIdx((dIdx + 1) % DRILLS.length);
+                    setDPick(null);
+                  },
+                  className: "px-4 py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-bold cursor-pointer"
+                }, dIdx + 1 >= DRILLS.length ? "重新練習 →" : "下一情景 →")
+              )
+            )
+          ),
+
+          /* TAB 3: QUIZ */
+          tab === "quiz" && h("div", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 shadow-md border border-sky-200 max-w-2xl mx-auto" },
+            done
+              ? h("div", { className: "text-center space-y-4 py-4" },
+                  h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "🌱"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-extrabold text-slate-800" }, "小小天氣觀察員過關！"),
+                  h("p", { className: "text-xl font-extrabold text-sky-700" }, "得分：" + score + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-semibold text-slate-600" },
+                    score >= 8 ? "太棒了！「30 黃、50 紅、70 黑」與雷暴防雷知識全掌握！" : "做得不錯！重溫暴雨雨量標準及停課安全守則再試一次吧！"),
+                  h("button", {
+                    type: "button",
+                    onClick: restartQuiz,
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-600 to-teal-600 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 再挑戰一次")
+                )
+              : h("div", { className: "space-y-5" },
+                  h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-sky-100 text-sky-900" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("span", { className: "text-emerald-700" }, "得分：" + score + " · 🔥 連對：" + streak)
+                  ),
+                  h("div", { className: "w-full h-2.5 rounded-full bg-sky-100 overflow-hidden" },
+                    h("div", { className: "h-full bg-gradient-to-r from-sky-500 to-teal-600 transition-all", style: { width: (((qIdx + 1) / quizItems.length) * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3" },
+                    h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-relaxed" }, currentQuiz.q),
+                    h(HC.SpeakButton, { text: currentQuiz.q, lang: "zh-HK", slow: slowAudio })
+                  ),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    currentQuiz.opts.map(function (opt, i) {
+                      var cls = "p-4 rounded-2xl border-2 font-extrabold text-sm sm:text-base text-left transition cursor-pointer ";
+                      if (chosen === null) cls += "bg-slate-50 hover:bg-sky-50 border-slate-200 hover:border-sky-400 text-slate-800";
+                      else if (opt.ok) cls += "bg-emerald-100 border-emerald-500 text-emerald-900";
+                      else if (chosen === i) cls += "bg-rose-100 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        disabled: chosen !== null,
+                        onClick: function () {
+                          setChosen(i);
+                          if (opt.ok) {
+                            setScore(function (s) { return s + 1; });
+                            setStreak(function (s) { return s + 1; });
+                            HC.speak("答對了！", { lang: "zh-HK", slow: slowAudio });
+                          } else {
+                            setStreak(0);
+                            HC.speak("再看看老師講解吧。", { lang: "zh-HK", slow: slowAudio });
+                          }
+                        },
+                        className: cls
+                      }, opt.text);
+                    })
+                  ),
+                  chosen !== null && h("div", { className: "rounded-2xl p-4 bg-sky-50 border border-sky-200 space-y-2" },
+                    h("p", { className: "text-sm font-bold text-slate-800 leading-relaxed" }, "📘 老師講解：" + currentQuiz.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= quizItems.length) setDone(true);
+                        else { setQIdx(qIdx + 1); setChosen(null); }
+                      },
+                      className: "px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer"
+                    }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                  )
+                )
+          )
+        ),
+
+        h(HC.Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

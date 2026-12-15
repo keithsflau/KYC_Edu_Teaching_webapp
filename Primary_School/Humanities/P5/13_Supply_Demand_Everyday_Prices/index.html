@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五人文科 · 日常生活中的供應與需求 | Supply &amp; Demand Everyday Prices</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Cline x1='16' y1='46' x2='48' y2='18' stroke='%23fde047' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='16' y1='18' x2='48' y2='46' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f43f5e'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #ecfdf5 0%, #fffbeb 55%, #eff6ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const HC = window.HumanitiesCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = HC;
+
+    const MARKET_EVENTS = [
+      {
+        id: "normal",
+        name: "平常日子（市場均衡）",
+        en: "Normal Day (Equilibrium)",
+        item: "香港街市菜心／鮮花",
+        dShift: 0,
+        sShift: 0,
+        explain: "平時貨源穩定、購買人數正常，買賣雙方在「均衡價格」達成交易，價格平穩。",
+        audio: "在平常日子，供應和需求大致平衡，商品在均衡價格穩定出售。"
+      },
+      {
+        id: "typhoon",
+        name: "八號風球吹襲菜田失收",
+        en: "Typhoon Damages Crops (Supply ↓)",
+        item: "街市新鮮蔬菜（菜心）",
+        dShift: 1,
+        sShift: -2,
+        explain: "颱風暴雨令供港菜田失收且貨運受阻，蔬菜「供應大減」（供應曲線左移），同時市民預先買菜儲糧令「需求上升」，導致「供不應求」，菜價顯著上升！",
+        audio: "八號風球令蔬菜失收和運輸受阻，供應減少加上市民預先買菜，造成供不應求，菜價便會上升。"
+      },
+      {
+        id: "cny",
+        name: "農曆年宵花市（節日鮮花）",
+        en: "Lunar New Year Flower Fair (Demand ↑)",
+        item: "年花（桃花、蘭花、水仙）",
+        dShift: 2,
+        sShift: 0,
+        explain: "農曆新年前夕，家家戶戶爭相選購蘭花、桃花佈置家居，令鮮花「需求急增」（需求曲線右移），花價因而水漲船高！到了年三十晚深夜尾市，需求回落而攤檔要清貨，花價又會回落減價。",
+        audio: "農曆年宵前夕，市民紛紛買年花，需求大幅增加，令花價上升；但到年三十深夜尾市，商戶減價促銷清貨，價錢便會回落。"
+      },
+      {
+        id: "harvest",
+        name: "冬季風調雨順大豐收",
+        en: "Bumper Harvest (Supply ↑)",
+        item: "時令士多啤梨與菜心",
+        dShift: 0,
+        sShift: 2,
+        explain: "天氣清涼晴朗令農作物大豐收，「供應大增」（供應曲線右移），市場上「供過於求」，商戶為了盡快售出新鮮蔬果便會調低售價，市民能以更實惠價錢享用！",
+        audio: "當農作物大豐收時，市場供應大幅增加，出現供過於求，價錢便會變得更相宜。"
+      },
+      {
+        id: "postholiday",
+        name: "中秋節翌日（過節月餅）",
+        en: "Day After Mid-Autumn Festival (Demand ↓)",
+        item: "盒裝月餅與燈籠",
+        dShift: -2,
+        sShift: 1,
+        explain: "節日過後市民對月餅與燈籠的「需求驟降」（需求曲線左移），但餅店仍有存貨待清，結果大幅減價促銷！",
+        audio: "中秋節過後，市民對月餅的需求大減，商戶為了清理存貨便會大幅減價。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "在經濟學中，「需求」（Demand）是指甚麼？",
+        options: [
+          "消費者在不同價格下，既有意願又有購買能力去購買某貨品的數量",
+          "農夫在農田裏種出來的蔬菜總重量",
+          "只是心裏空想想要買，但完全不想付錢",
+          "工廠倉庫裏積存的原材料"
+        ],
+        ans: 0,
+        tip: "「需求」必須同時具備「購買意願」和「購買能力」；一般而言，價格越低，消費者願意購買的數量越多。"
+      },
+      {
+        q: "每逢八號烈風或暴風信號吹襲前後，香港街市的新鮮蔬菜往往漲價，主要經濟原因是甚麼？",
+        options: [
+          "暴雨損毀菜田及影響跨境貨車運輸，令供應大減，加上市民儲糧令需求上升，形成「供不應求」",
+          "因為菜心在打風時自動變成黃金",
+          "因為市民打風時完全不吃蔬菜",
+          "因為菜田大豐收令蔬菜太多賣不出去"
+        ],
+        ans: 0,
+        tip: "供應減少（Supply ↓）加上短期需求增加（Demand ↑），使市場供不應求，推動均衡價格上升。"
+      },
+      {
+        q: "農曆新年前夕，維園年宵花市的蘭花與桃花售價較平日昂貴，主要是受哪項因素推動？",
+        options: [
+          "節日傳統令市民買花「需求急劇增加」（需求曲線右移）",
+          "市民在農曆新年都不喜歡鮮花",
+          "香港政府禁止平日出售任何花朵",
+          "所有花農把花免費送給途人"
+        ],
+        ans: 0,
+        tip: "情人節玫瑰、母親節康乃馨與農曆新年年花，都是「節日需求急增」推高價格的經典日常例子！"
+      },
+      {
+        q: "為何許多商戶在農曆年三十晚接近收市（尾市）時，會把剩餘年花減價促銷？",
+        options: [
+          "節日將過、人流減少令需求急跌，而鮮花不宜久存，商戶唯有減價吸引買家清貨",
+          "因為越接近深夜買花的人越多",
+          "因為花農不想收錢",
+          "因為年花放越久會越新鮮"
+        ],
+        ans: 0,
+        tip: "當商品屬易腐或具時效性、而市場轉為供過於求時，減價便是恢復市場出清的常見做法。"
+      },
+      {
+        q: "如果今年冬季天氣特別適合種植士多啤梨，各地農場大豐收（供應大幅增加），在需求不變下，售價通常會怎樣變化？",
+        options: [
+          "價格下降，讓消費者能以更相宜價錢買到新鮮水果",
+          "價格必然上升十倍",
+          "市場上完全買不到任何士多啤梨",
+          "所有消費者都會拒絕購買"
+        ],
+        ans: 0,
+        tip: "供應增加（Supply ↑）在需求不變下會令市場貨源充裕，均衡價格下降、成交量上升。"
+      },
+      {
+        q: "當某款限量版球鞋的市場出現嚴重「供不應求」（需求遠大於供應）時，通常會出現甚麼現象？",
+        options: [
+          "出現排隊搶購、缺貨，甚至炒價高於原價",
+          "商舖要免費倒貼請顧客拿走",
+          "球鞋價格跌至一元一雙",
+          "完全沒有人留意這款球鞋"
+        ],
+        ans: 0,
+        tip: "「供不應求」會推高市場價格；作為精明小消費者，應理性思考價值，避免盲目高價追捧炒貨！"
+      },
+      {
+        q: "如果茶餐廳附近新開了三間同類型的平價早餐店，且質素相若，對原本那間茶餐廳的價格與服務可能有甚麼影響？",
+        options: [
+          "市場供應與競爭增加，商戶較難胡亂加價，並會提升食物質素或推出優惠留客",
+          "茶餐廳必定可以立刻把早餐加價三倍",
+          "所有市民都不再吃早餐",
+          "競爭越多，服務質素一定越差"
+        ],
+        ans: 0,
+        tip: "良性市場競爭增加供應選擇，通常有利消費者獲得合理價格與更優質的產品及服務。"
+      },
+      {
+        q: "甚麼是「代替品」（Substitute）？在颱風令新鮮菜心昂貴時，市民怎樣善用代替品做精明消費者？",
+        options: [
+          "能滿足相似需要的商品；例如改選價格較穩定的瓜類、蘿蔔或急凍蔬菜代替高價葉菜",
+          "完全不能食用的塑膠玩具菜",
+          "價格比菜心更貴五倍的食材",
+          "只能買同一種昂貴菜心，絕不考慮其他蔬果"
+        ],
+        ans: 0,
+        tip: "懂得以營養相近的時令瓜豆、根莖類蔬菜作代替品，能有效減輕物價短期波動的家庭開支！"
+      },
+      {
+        q: "在供求曲線圖上，供應曲線（S）與需求曲線（D）相交的一點稱為甚麼？",
+        options: [
+          "市場均衡點（Equilibrium），決定當時的均衡價格與成交量",
+          "零價格起點",
+          "最大虧損點",
+          "無交易停市點"
+        ],
+        ans: 0,
+        tip: "在均衡點上，消費者願意購買的數量正好等於生產者願意提供的數量，市場達到供求平衡。"
+      }
+    ];
+
+    function SupplyDemandSVG({ dShift, sShift, showEn }) {
+      // Base lines in SVG coords (x = Quantity 70..530, y = Price 215..45 where lower y = higher price)
+      // Normalized math: Q in [0, 10], P in [0, 10]
+      // Demand: P = 10 - Q + dShift * 1.3
+      // Supply: P = Q - sShift * 1.3
+      // Equilibrium: Q* = 5 + 0.65 * (dShift + sShift), P* = 5 + 0.65 * (dShift - sShift)
+      const qEq = Math.max(1.2, Math.min(8.8, 5 + 0.65 * (dShift + sShift)));
+      const pEq = Math.max(1.2, Math.min(8.8, 5 + 0.65 * (dShift - sShift)));
+      const priceHKD = Math.round(pEq * 6); // HK$30 at equilibrium P=5
+
+      const mapX = (q) => 75 + (q / 10) * 440;
+      const mapY = (p) => 210 - (p / 10) * 160;
+
+      // Helper to clip line segment inside [0.5, 9.5] box
+      function lineCoords(isDemand, shift) {
+        const pts = [];
+        for (let q = 0.5; q <= 9.5; q += 0.5) {
+          const p = isDemand ? (10 - q + shift * 1.3) : (q - shift * 1.3);
+          if (p >= 0.4 && p <= 9.6) pts.push({ q, p });
+        }
+        if (pts.length < 2) return null;
+        return {
+          x1: mapX(pts[0].q), y1: mapY(pts[0].p),
+          x2: mapX(pts[pts.length - 1].q), y2: mapY(pts[pts.length - 1].p)
+        };
+      }
+
+      const baseD = lineCoords(true, 0);
+      const curD = lineCoords(true, dShift);
+      const baseS = lineCoords(false, 0);
+      const curS = lineCoords(false, sShift);
+
+      const eqX = mapX(qEq);
+      const eqY = mapY(pEq);
+      const priceStatus = pEq > 5.3 ? "📈 價格上升（供不應求傾向）" : (pEq < 4.7 ? "📉 價格下降（貨源充裕／需求降）" : "⚖️ 價格平穩（市場均衡）");
+
+      return h("svg", {
+        viewBox: "0 0 600 250",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "互動供應與需求曲線均衡價格圖"
+      },
+        h("rect", { x: 0, y: 0, width: 600, height: 250, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 24, y: 26, fontSize: 12.5, fontWeight: 900, fill: "#fde047" },
+          showEn ? "📊 供求曲線模擬圖 · Supply (S) & Demand (D)" : "📊 即時供求曲線與均衡價格圖"
+        ),
+        h("text", { x: 576, y: 26, textAnchor: "end", fontSize: 12, fontWeight: 900, fill: pEq > 5.3 ? "#fb7185" : (pEq < 4.7 ? "#34d399" : "#38bdf8") },
+          priceStatus
+        ),
+
+        // Axes
+        h("line", { x1: 75, y1: 42, x2: 75, y2: 210, stroke: "#64748b", strokeWidth: 2 }),
+        h("line", { x1: 75, y1: 210, x2: 530, y2: 210, stroke: "#64748b", strokeWidth: 2 }),
+        h("text", { x: 64, y: 54, textAnchor: "end", fontSize: 11, fontWeight: 800, fill: "#cbd5e1" }, "價格"),
+        h("text", { x: 64, y: 70, textAnchor: "end", fontSize: 10, fontWeight: 700, fill: "#94a3b8" }, "(HK$)"),
+        h("text", { x: 530, y: 232, textAnchor: "end", fontSize: 11, fontWeight: 800, fill: "#cbd5e1" }, "數量 Quantity →"),
+
+        // Ghost baseline lines
+        baseD && h("line", { x1: baseD.x1, y1: baseD.y1, x2: baseD.x2, y2: baseD.y2, stroke: "#334155", strokeWidth: 2, strokeDasharray: "4 4" }),
+        baseS && h("line", { x1: baseS.x1, y1: baseS.y1, x2: baseS.x2, y2: baseS.y2, stroke: "#334155", strokeWidth: 2, strokeDasharray: "4 4" }),
+
+        // Active Demand Curve (rose/sky)
+        curD && h("g", null,
+          h("line", { x1: curD.x1, y1: curD.y1, x2: curD.x2, y2: curD.y2, stroke: "#38bdf8", strokeWidth: 3.5, strokeLinecap: "round" }),
+          h("text", { x: Math.min(545, curD.x2 + 8), y: Math.min(204, curD.y2 + 4), fontSize: 12, fontWeight: 900, fill: "#38bdf8" }, "需求 D")
+        ),
+        // Active Supply Curve (amber)
+        curS && h("g", null,
+          h("line", { x1: curS.x1, y1: curS.y1, x2: curS.x2, y2: curS.y2, stroke: "#fbbf24", strokeWidth: 3.5, strokeLinecap: "round" }),
+          h("text", { x: Math.min(545, curS.x2 + 8), y: Math.max(54, curS.y2 + 4), fontSize: 12, fontWeight: 900, fill: "#fbbf24" }, "供應 S")
+        ),
+
+        // Equilibrium crosshair
+        h("line", { x1: 75, y1: eqY, x2: eqX, y2: eqY, stroke: "#34d399", strokeWidth: 1.8, strokeDasharray: "5 4" }),
+        h("line", { x1: eqX, y1: eqY, x2: eqX, y2: 210, stroke: "#34d399", strokeWidth: 1.8, strokeDasharray: "5 4" }),
+        h("circle", { cx: eqX, cy: eqY, r: 7, fill: "#10b981", stroke: "#ffffff", strokeWidth: 2.5 }),
+        h("rect", { x: 14, y: eqY - 12, width: 54, height: 22, rx: 6, fill: "#10b981" }),
+        h("text", { x: 41, y: eqY + 3, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "$" + priceHKD),
+        h("text", { x: eqX, y: 230, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#34d399" }, "成交量 " + Math.round(qEq * 10))
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showEn, setShowEn] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      // Learn
+      const [eventId, setEventId] = useState("typhoon");
+      const curEvent = MARKET_EVENTS.find((e) => e.id === eventId) || MARKET_EVENTS[0];
+
+      // Lab sliders
+      const [dShift, setDShift] = useState(0);
+      const [sShift, setSShift] = useState(0);
+      const [prediction, setPrediction] = useState(null);
+      const [challengeIdx, setChallengeIdx] = useState(0);
+
+      const LAB_CHALLENGES = [
+        { title: "情境一：熱帶氣旋懸掛八號風球，供港菜場淹水！", expect: "up", tip: "菜田失收令「供應左移減少」，同時市民儲糧令「需求上升」，雙重效應令菜價顯著上升！" },
+        { title: "情境二：冬季天氣溫暖濕潤，菜心與士多啤梨大豐收！", expect: "down", tip: "大豐收令「供應右移大增」，貨源充足使售價下降，市民受惠！" },
+        { title: "情境三：母親節前夕，全港市民爭相訂購康乃馨花束！", expect: "up", tip: "節日令鮮花「需求右移急增」，在花量短期內固定下，花價上升！" },
+        { title: "情境四：中秋節翌日，餅店仍有大量未售出的盒裝月餅！", expect: "down", tip: "節日過後市民「需求左移驟降」，商戶減價清貨令售價大跌！" }
+      ];
+      const curChallenge = LAB_CHALLENGES[challengeIdx];
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "日常生活中的供應與需求",
+          subtitle: "從年宵花市與打風菜價出發，探索供求關係如何影響日常物價",
+          strand: "範疇三 · 理財與經濟",
+          slowAudio: slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showEn: showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", en: "Real HK Cases" },
+              { id: "lab", label: "🎮 互動實驗室", en: "Price Simulator" },
+              { id: "quiz", label: "🏆 精通測驗", en: "Mastery Quiz (" + QUIZ_BANK.length + ")" }
+            ].map((t) =>
+              h("button", {
+                key: t.id,
+                type: "button",
+                onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-emerald-600 to-amber-600 text-white border-emerald-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-emerald-200 hover:bg-emerald-50")
+              }, t.label, showEn ? h("span", { className: "ml-1.5 text-xs opacity-85 font-semibold" }, t.en) : null)
+            )
+          ),
+
+          // TAB 1
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-100 space-y-4" },
+              h(SupplyDemandSVG, { dShift: curEvent.dShift, sShift: curEvent.sShift, showEn: showEn }),
+              h("div", { className: "flex flex-wrap gap-2" },
+                MARKET_EVENTS.map((ev) =>
+                  h("button", {
+                    key: ev.id,
+                    type: "button",
+                    onClick: () => setEventId(ev.id),
+                    className: "px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-extrabold border-2 transition cursor-pointer " +
+                      (eventId === ev.id
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-300")
+                  }, ev.name)
+                )
+              ),
+              h("div", { className: "rounded-2xl p-5 bg-emerald-50/75 border border-emerald-200 space-y-2.5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("span", { className: "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200" }, "觀察商品：" + curEvent.item),
+                    h("h2", { className: "text-xl font-black text-slate-800 mt-1" }, curEvent.name),
+                    showEn ? h("p", { className: "text-xs font-bold text-emerald-800" }, curEvent.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: curEvent.audio, lang: "zh-HK", slow: slowAudio, label: "粵語分析" }),
+                    showEn ? h(SpeakButton, { text: curEvent.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base text-slate-700 leading-relaxed font-medium" }, curEvent.explain)
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+              h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-sky-100 space-y-2" },
+                h("h3", { className: "text-base font-extrabold text-sky-900" }, "🛍️ 需求法則（Law of Demand）"),
+                h("p", { className: "text-sm text-slate-700 leading-relaxed" }, "在其他條件不變下，貨品價格越高，市民願意購買的數量越少；價格越低，願意購買的數量越多。節日、潮流與天氣皆會令整條需求曲線左右移動！")
+              ),
+              h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-amber-100 space-y-2" },
+                h("h3", { className: "text-base font-extrabold text-amber-900" }, "🚚 供應法則（Law of Supply）"),
+                h("p", { className: "text-sm text-slate-700 leading-relaxed" }, "在其他條件不變下，貨品價格越高，商戶與農夫越願意提供更多貨量。天災失收、運費暴升會令供應減少；科技進步或大豐收則令供應增加！")
+              )
+            )
+          ),
+
+          // TAB 2: INTERACTIVE LAB
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🎛️ 互動一：自由調控供求曲線實驗室"),
+                  h("p", { className: "text-sm text-slate-600 mt-0.5" }, "拖動「需求變動」與「供應變動」滑桿，觀察市場均衡價錢（HK$）及成交量如何即時跳動！")
+                ),
+                h("button", { type: "button", onClick: () => { setDShift(0); setSShift(0); }, className: "px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 cursor-pointer" }, "↺ 恢復市場均衡")
+              ),
+
+              h(SupplyDemandSVG, { dShift: dShift, sShift: sShift, showEn: showEn }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2" },
+                  h("div", { className: "flex justify-between text-sm font-extrabold text-sky-900" },
+                    h("span", null, "🛍️ 消費者需求（Demand）變動"),
+                    h("span", null, dShift > 0 ? "需求增加 +" + dShift : (dShift < 0 ? "需求減少 " + dShift : "維持不變"))
+                  ),
+                  h("input", { type: "range", min: -2, max: 2, step: 1, value: dShift, onChange: (e) => setDShift(Number(e.target.value)), className: "w-full accent-sky-600 cursor-pointer" }),
+                  h("div", { className: "flex justify-between text-[11px] font-bold text-slate-500" },
+                    h("span", null, "← 節日過後冷清"),
+                    h("span", null, "正常"),
+                    h("span", null, "年宵搶購熱潮 →")
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2" },
+                  h("div", { className: "flex justify-between text-sm font-extrabold text-amber-900" },
+                    h("span", null, "🚜 市場供應（Supply）變動"),
+                    h("span", null, sShift > 0 ? "供應增加 +" + sShift : (sShift < 0 ? "供應減少 " + sShift : "維持不變"))
+                  ),
+                  h("input", { type: "range", min: -2, max: 2, step: 1, value: sShift, onChange: (e) => setSShift(Number(e.target.value)), className: "w-full accent-amber-600 cursor-pointer" }),
+                  h("div", { className: "flex justify-between text-[11px] font-bold text-slate-500" },
+                    h("span", null, "← 颱風失收缺貨"),
+                    h("span", null, "正常"),
+                    h("span", null, "大豐收貨源足 →")
+                  )
+                )
+              )
+            ),
+
+            // Part 2: Quick Price Prediction Challenge
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-4" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("h2", { className: "text-lg font-extrabold text-slate-800" }, "🔮 互動二：街市物價預測員（第 " + (challengeIdx + 1) + "/" + LAB_CHALLENGES.length + " 題）"),
+                h("button", {
+                  type: "button",
+                  onClick: () => { setChallengeIdx((i) => (i + 1) % LAB_CHALLENGES.length); setPrediction(null); },
+                  className: "px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold cursor-pointer"
+                }, "換下一宗市場新聞 →")
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 font-extrabold text-slate-800" }, curChallenge.title),
+              h("div", { className: "flex flex-wrap gap-3" },
+                [
+                  { id: "up", label: "📈 預測：價格上升" },
+                  { id: "down", label: "📉 預測：價格下降" }
+                ].map((btn) =>
+                  h("button", {
+                    key: btn.id,
+                    type: "button",
+                    onClick: () => setPrediction(btn.id),
+                    className: "px-5 py-2.5 rounded-2xl text-sm font-extrabold border-2 transition cursor-pointer " +
+                      (prediction === btn.id
+                        ? (btn.id === curChallenge.expect ? "bg-emerald-600 text-white border-emerald-600" : "bg-rose-600 text-white border-rose-600")
+                        : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400")
+                  }, btn.label)
+                )
+              ),
+              prediction && h("div", {
+                className: "p-3.5 rounded-2xl text-sm font-bold " + (prediction === curChallenge.expect ? "bg-emerald-50 text-emerald-900 border border-emerald-300" : "bg-amber-50 text-amber-900 border border-amber-300")
+              }, (prediction === curChallenge.expect ? "✓ 預測準確！" : "✗ 再想一想供求方向！") + curChallenge.tip)
+            )
+          ),
+
+          // TAB 3: QUIZ
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-emerald-100" },
+            qDone
+              ? h("div", { className: "text-center py-6 space-y-4" },
+                  h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : "📊"),
+                  h("h2", { className: "text-2xl font-black text-slate-800" }, "供應與需求精通測驗完成！"),
+                  h("p", { className: "text-lg font-extrabold text-emerald-700" }, "成績：" + qScore + " / " + quizItems.length + " 題正確"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-amber-600 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 再試一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-2.5" },
+                    curQ.shuffledOpts.map((opt, idx) => {
+                      let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-emerald-400";
+                      if (qPicked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold";
+                        else if (qPicked === idx) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: qPicked !== null,
+                        onClick: () => {
+                          setQPicked(idx);
+                          if (opt.ok) setQScore((s) => s + 1);
+                        },
+                        className: "text-left px-4 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-bold transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "rounded-2xl p-4 border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-extrabold mb-1" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再想一想！"),
+                    h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 flex justify-end" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => {
+                          if (qIdx + 1 >= quizItems.length) setQDone(true);
+                          else { setQIdx((i) => i + 1); setQPicked(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

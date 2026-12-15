@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三人文科 · 20 網上真假資訊辨別室</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d9488'/%3E%3Crect x='18' y='10' width='28' height='44' rx='5' fill='%23ffffff'/%3E%3Cpath d='M25 32 L30 37 L40 25' stroke='%23059669' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #ecfdf5 0%, #f0f9ff 52%, #f0fdfa 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var HC = window.HumanitiesCommon;
+      var TopBar = HC.TopBar;
+      var Footer = HC.Footer;
+      var SpeakButton = HC.SpeakButton;
+      var speak = HC.speak;
+      var shuffle = HC.shuffle;
+
+      var STEPS = [
+        {
+          id: "source",
+          num: "第一步",
+          title: "查權威官方來源",
+          en: "Check Official Sources",
+          icon: "🏛️",
+          color: "bg-emerald-50 border-emerald-200 text-emerald-900",
+          desc: "停課安排看「香港教育局（EDB）」、天氣風球看「香港天文台（HKO）」、健康防疫看「衞生署衞生防護中心（CHP）」、政府消息看「政府新聞公報（info.gov.hk）」。絕不單憑陌生截圖或「聽朋友說」便相信！",
+          enDesc: "Verify via official sources like EDB, HKO, CHP and info.gov.hk."
+        },
+        {
+          id: "date",
+          num: "第二步",
+          title: "看發布日期與圖片真偽",
+          en: "Check Date & Image Context",
+          icon: "📅",
+          color: "bg-sky-50 border-sky-200 text-sky-900",
+          desc: "網上謠言常把幾年前的舊新聞、舊水浸相片甚至改圖和人工智能合成畫面當作「今日突發」！一定要看清楚年份、日期和是否有官方出處。",
+          enDesc: "Watch out for outdated news, recycled old photos, or edited screenshots."
+        },
+        {
+          id: "tone",
+          num: "第三步",
+          title: "警惕誇張恐嚇語氣",
+          en: "Spot Clickbait & Fear Tactics",
+          icon: "🚨",
+          color: "bg-amber-50 border-amber-200 text-amber-900",
+          desc: "凡是寫著「緊急擴散！不轉發就後悔！」、「震驚全港！快點此連結領取免費禮物！」的訊息，往往都是假消息或釣魚詐騙陷阱。",
+          enDesc: "Messages urging urgent forwarding or promising free gifts are often rumours or scams."
+        },
+        {
+          id: "stop",
+          num: "第四步",
+          title: "未證實絕不轉發",
+          en: "Pause Before Sharing",
+          icon: "🛑",
+          color: "bg-rose-50 border-rose-200 text-rose-900",
+          desc: "轉發未經證實的假資訊會引起大眾恐慌、誤導同學甚至影響救災。遇上可疑資訊應先向家長或老師求證，做到「謠言止於智者」！",
+          enDesc: "Never forward unverified claims; ask parents or teachers to help verify."
+        }
+      ];
+
+      var MESSAGES = [
+        {
+          sender: "匿名群組轉發截圖",
+          time: "無日期 · 已轉發多次",
+          text: "【緊急！！！】我表哥的朋友認識官員，話聽日全港中小學臨時停課三日！快啲轉發畀全班同學，唔好返學啦！！！",
+          clue: "🔍 官方查核結果：香港教育局官方網站及政府新聞公報並無任何停課公布，截圖字體亦有剪貼痕跡。",
+          verdict: "rumour",
+          explain: "這是典型假消息！停課通知只會經香港教育局、政府新聞公報及學校官方通告正式發布，絕不可相信來歷不明的轉發截圖！"
+        },
+        {
+          sender: "香港天文台（HKO）官方應用程式",
+          time: "今日 06:20 · 官方推送",
+          text: "香港天文台在上午 6 時 20 分發出紅色暴雨警告信號。請市民留意最新天氣消息及教育局就上課安排的宣布。",
+          clue: "🔍 官方查核結果：來源為香港天文台官方渠道，時間清晰、語氣客觀平實，並與電視電台同步公布。",
+          verdict: "fact",
+          explain: "這是真實可靠的官方資訊！我們應跟進香港天文台和教育局的最新宣布，並由家長確認安全安排。"
+        },
+        {
+          sender: "網民短片帖文",
+          time: "聲稱「剛剛發生」",
+          text: "「震驚！維多利亞港今日海水突然變成紫色，原來有人偷偷倒化學物！快按讚分享！」",
+          clue: "🔍 官方查核結果：圖片為外國電影後期調色特效圖，多間新聞媒體與環保署皆沒有相關報告。",
+          verdict: "rumour",
+          explain: "這是搏取點擊率的假新聞改圖！遇到標題聳動、語氣誇張的社交帖文，一定要核查可信媒體與官方渠道。"
+        },
+        {
+          sender: "香港衞生署衞生防護中心（CHP）",
+          time: "本週更新 · gov.hk 官方網站",
+          text: "衞生署提醒市民預防季節性流感：勤用梘液潔手最少 20 秒、保持室內空氣流通，發燒時應戴上口罩並及早求醫。",
+          clue: "🔍 官方查核結果：網址為 .gov.hk 官方域名，內容符合科學與公共衞生指引。",
+          verdict: "fact",
+          explain: "這是真實可信的健康資訊！香港特區政府網站域名均以「.gov.hk」結尾，權威可靠。"
+        },
+        {
+          sender: "不明短訊連結",
+          time: "今日 15:10",
+          text: "恭喜你抽中免費遊戲平板電腦！請在 10 分鐘內點擊 http://free-gift-now.xyz 輸入父母信用卡及驗證碼領取！",
+          clue: "🔍 官方查核結果：陌生非官方網址並索取銀行資料及驗證碼，明顯屬網絡釣魚詐騙！",
+          verdict: "rumour",
+          explain: "極度危險的詐騙訊息！切勿點擊可疑連結或洩露個人及家人資料，應立即告訴父母並刪除，亦可叫大人用警方「防騙視伏器」查核！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "當你在通訊群組看到一張聲稱「明日全港停課」的截圖時，第一步最正確的做法是甚麼？",
+          opts: ["先到香港教育局、香港天文台或學校官方渠道核實，未證實前絕不轉發", "立刻轉發給全班同學以免大家白走一趟", "只要截圖有很多人按讚就一定真實", "直接關掉鬧鐘明天睡到中午"],
+          ans: "先到香港教育局、香港天文台或學校官方渠道核實，未證實前絕不轉發",
+          tip: "查證權威來源永遠是辨別資訊真偽的第一步，截圖非常容易被修圖偽造！"
+        },
+        {
+          q: "想查詢香港最新的颱風、暴雨或酷熱天氣警告，哪一個是最權威的官方來源？",
+          opts: ["香港天文台（HKO）官方網站或流動應用程式", "網上匿名討論區的猜測留言", "三年前的舊天氣新聞影片", "同學之間口耳相傳的估計"],
+          ans: "香港天文台（HKO）官方網站或流動應用程式",
+          tip: "香港天文台負責全港氣象監測及發布各類天氣警告，訊息即時準確。"
+        },
+        {
+          q: "香港特別行政區政府各部門（如教育局、衞生署、政府新聞公報）的官方網址通常以甚麼結尾？",
+          opts: [".gov.hk", ".free-prize.xyz", ".rumour.net", ".click-me.win"],
+          ans: ".gov.hk",
+          tip: "認準「.gov.hk」官方政府域名，能幫助我們快速分辨真假政府公告！"
+        },
+        {
+          q: "以下哪一個特徵最常見於「網上假消息或謠言」？",
+          opts: ["沒有註明可靠來源與日期，卻不斷催促「緊急！馬上轉發畀十個人！」", "清楚列明發布日期、機構名稱及客觀事實", "提供政府新聞公報或可信傳媒的交叉佐證", "語氣平實理智，不含恐嚇詞句"],
+          ans: "沒有註明可靠來源與日期，卻不斷催促「緊急！馬上轉發畀十個人！」",
+          tip: "煽動恐懼、催促轉發和欠缺具體出處，是網上謠言最明顯的三大警號。"
+        },
+        {
+          q: "在網上看到一張「香港街頭嚴重水浸」的相片，但窗外卻是陽光普照。為甚麼會出現這類假帖文？",
+          opts: ["有人把幾年前颱風時期的舊相片重新上傳冒充今日新聞，博取點擊關注", "因為攝影機看錯了天氣", "代表網上所有相片都永遠代表此刻發生", "因為太陽會令街頭立刻水浸"],
+          ans: "有人把幾年前颱風時期的舊相片重新上傳冒充今日新聞，博取點擊關注",
+          tip: "「移花接木」和「舊聞重炒」是常見假資訊手法，記得查核日期和真實情況！"
+        },
+        {
+          q: "隨便轉發未經查證的醫療偏方或災難謠言，會對社會造成甚麼不良影響？",
+          opts: ["引起公眾不必要恐慌、誤導長者延誤求醫，甚至浪費緊急救援資源", "會令大家更加安全健康", "完全沒有任何負面後果", "可以幫助官方發布消息"],
+          ans: "引起公眾不必要恐慌、誤導長者延誤求醫，甚至浪費緊急救援資源",
+          tip: "每個手指一按的轉發都帶著責任，不傳謠、不信謠才能守護社區安寧。"
+        },
+        {
+          q: "想了解準確的傳染病預防、潔手及健康飲食資訊，應該查閱哪個香港官方機構？",
+          opts: ["香港衞生署（衞生防護中心）", "不知名的賣藥彈出廣告", "陌生網友的留言板", "只看漫畫書插圖"],
+          ans: "香港衞生署（衞生防護中心）",
+          tip: "衞生署及衞生防護中心提供經科學實證的權威公共健康指引。"
+        },
+        {
+          q: "收到來歷不明的訊息，聲稱點擊不明連結並輸入姓名、地址或家人銀行驗證碼就能免費換禮品，這通常是甚麼？",
+          opts: ["網絡釣魚詐騙陷阱，應立即關閉並告訴家長", "天降橫財，應該馬上輸入所有私隱資料", "學校老師發出的作業連結", "絕對安全的官方抽獎"],
+          ans: "網絡釣魚詐騙陷阱，應立即關閉並告訴家長",
+          tip: "任何索取個人私隱、密碼或驗證碼的不明連結都是騙局，保護私隱安全至關重要！"
+        },
+        {
+          q: "「謠言止於智者」這句話教導我們在數碼時代應成為怎樣的小公民？",
+          opts: ["懂得動腦筋思考、查證權威來源，遇上假消息立即停止傳播", "見到任何消息都閉著眼睛立即轉發", "專門編造驚人標題吸引同學注意", "永遠只相信最誇張的故事"],
+          ans: "懂得動腦筋思考、查證權威來源，遇上假消息立即停止傳播",
+          tip: "保持審慎思維和查證習慣，就能在資訊爆炸的網絡世界中明辨是非！"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_BANK).map(function (item) {
+          return { q: item.q, ans: item.ans, tip: item.tip, opts: shuffle(item.opts) };
+        });
+      }
+
+      function FactCheckSVG(props) {
+        var active = props.active;
+        var onSelect = props.onSelect;
+        var items = [
+          { id: "source", x: 32, icon: "🏛️", title: "1. 查官方來源", sub: "教育局 · 天文台 · 衞生署", fill: "#059669" },
+          { id: "date", x: 210, icon: "📅", title: "2. 看日期出處", sub: "小心舊圖重炒與改圖", fill: "#0284c7" },
+          { id: "tone", x: 388, icon: "🚨", title: "3. 辨誇張語氣", sub: "提防恐嚇與釣魚連結", fill: "#d97706" },
+          { id: "stop", x: 566, icon: "🛑", title: "4. 切勿亂轉發", sub: "未證實先問師長父母", fill: "#e11d48" }
+        ];
+        return h("svg", { viewBox: "0 0 740 280", className: "w-full h-auto rounded-2xl border border-emerald-200 bg-white shadow-inner" },
+          h("rect", { x: "0", y: "0", width: "740", height: "280", fill: "#f0f9ff" }),
+          h("text", { x: "370", y: "38", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#0f172a" }, "🔎 精明小公民：網上資訊查核四步曲"),
+          // 步驟連接線
+          h("line", { x1: "110", y1: "145", x2: "640", y2: "145", stroke: "#94a3b8", strokeWidth: "4", strokeDasharray: "6 5" }),
+          items.map(function (it) {
+            var on = active === it.id;
+            return h("g", { key: it.id, onClick: function () { onSelect(it.id); }, style: { cursor: "pointer" } },
+              h("rect", { x: String(it.x), y: "68", width: "146", height: "164", rx: "20", fill: on ? it.fill : "#ffffff", stroke: it.fill, strokeWidth: "3" }),
+              h("text", { x: String(it.x + 73), y: "118", textAnchor: "middle", fontSize: "32" }, it.icon),
+              h("text", { x: String(it.x + 73), y: "156", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: on ? "#ffffff" : "#0f172a" }, it.title),
+              h("text", { x: String(it.x + 73), y: "184", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: on ? "#f8fafc" : "#475569" }, it.sub),
+              h("rect", { x: String(it.x + 31), y: "198", width: "84", height: "22", rx: "11", fill: on ? "#ffffff" : "#f1f5f9" }),
+              h("text", { x: String(it.x + 73), y: "213", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: it.fill }, on ? "✓ 查看中" : "點擊閱讀")
+            );
+          }),
+          h("text", { x: "370", y: "260", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#0369a1" }, "認準香港政府「.gov.hk」官方渠道，做個「謠言止於智者」的數碼公民！")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn");
+        var tab = tabState[0];
+        var setTab = tabState[1];
+        var slowState = useState(false);
+        var slow = slowState[0];
+        var setSlow = slowState[1];
+        var showEnState = useState(true);
+        var showEn = showEnState[0];
+        var setShowEn = showEnState[1];
+
+        var activeStepState = useState("source");
+        var activeStep = activeStepState[0];
+        var setActiveStep = activeStepState[1];
+
+        // 實驗室狀態
+        var mIdxState = useState(0);
+        var mIdx = mIdxState[0];
+        var setMIdx = mIdxState[1];
+        var checkedState = useState(false);
+        var checked = checkedState[0];
+        var setChecked = checkedState[1];
+        var mPickState = useState(null);
+        var mPick = mPickState[0];
+        var setMPick = mPickState[1];
+        var mScoreState = useState(0);
+        var mScore = mScoreState[0];
+        var setMScore = mScoreState[1];
+        var mDoneState = useState(false);
+        var mDone = mDoneState[0];
+        var setMDone = mDoneState[1];
+
+        // 測驗狀態
+        var qListState = useState(buildQuiz);
+        var qList = qListState[0];
+        var setQList = qListState[1];
+        var qIdxState = useState(0);
+        var qIdx = qIdxState[0];
+        var setQIdx = qIdxState[1];
+        var qPickState = useState(null);
+        var qPick = qPickState[0];
+        var setQPick = qPickState[1];
+        var qScoreState = useState(0);
+        var qScore = qScoreState[0];
+        var setQScore = qScoreState[1];
+        var qDoneState = useState(false);
+        var qDone = qDoneState[0];
+        var setQDone = qDoneState[1];
+
+        var curStep = STEPS.find(function (s) { return s.id === activeStep; }) || STEPS[0];
+
+        function restartLab() {
+          setMIdx(0);
+          setChecked(false);
+          setMPick(null);
+          setMScore(0);
+          setMDone(false);
+        }
+
+        function restartQuiz() {
+          setQList(buildQuiz());
+          setQIdx(0);
+          setQPick(null);
+          setQScore(0);
+          setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "20 · 網上真假資訊辨別室",
+            subtitle: "學習查證香港教育局、天文台、衞生署與政府新聞公報，不輕信截圖、不轉發謠言",
+            strand: "範疇四 · 社會與公民",
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(!slow); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/80 p-1.5 rounded-2xl border border-emerald-200 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow" : "text-slate-600 hover:bg-emerald-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border border-emerald-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "🛡️ 資訊真偽查核四步曲"),
+                  showEn ? h("span", { className: "px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold border border-teal-200" }, "Media Literacy & Fact-Checking") : null
+                ),
+                h(FactCheckSVG, { active: activeStep, onSelect: setActiveStep }),
+                h("div", { className: "mt-4 rounded-2xl p-5 border-2 " + curStep.color },
+                  h("div", { className: "flex flex-wrap items-start justify-between gap-3" },
+                    h("div", null,
+                      h("div", { className: "flex flex-wrap items-center gap-2 mb-1" },
+                        h("span", { className: "px-2.5 py-0.5 rounded-full bg-white/80 text-xs font-extrabold border" }, curStep.num),
+                        h("h3", { className: "text-xl font-black" }, curStep.icon + " " + curStep.title),
+                        showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-slate-800 text-white text-xs font-bold" }, curStep.en) : null
+                      ),
+                      h("p", { className: "text-sm sm:text-base font-medium leading-relaxed mt-2" }, curStep.desc),
+                      showEn ? h("p", { className: "text-xs sm:text-sm italic opacity-85 mt-1.5" }, curStep.enDesc) : null
+                    ),
+                    h("div", { className: "flex gap-2 shrink-0" },
+                      h(SpeakButton, { text: curStep.num + "，" + curStep.title + "。" + curStep.desc, lang: "zh-HK", slow: slow, label: "粵語" }),
+                      showEn ? h(SpeakButton, { text: curStep.en, lang: "en-GB", slow: slow, label: "EN" }) : null
+                    )
+                  )
+                )
+              )
+            ) : null,
+
+            tab === "lab" ? h("section", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border border-emerald-200" },
+              !mDone ? (function () {
+                var msg = MESSAGES[mIdx];
+                var ok = mPick === msg.verdict;
+                return h("div", { className: "space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-800" }, "📱 資訊真偽鑑證實驗室"),
+                      h("p", { className: "text-sm text-slate-600" }, "先點「官方來源查核器」查證這則手機訊息，再判斷它是「真實可靠資訊」還是「可疑謠言／詐騙」！")
+                    ),
+                    h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-sm font-black" },
+                      "鑑證得分：" + mScore + " / " + MESSAGES.length
+                    )
+                  ),
+                  // 模擬手機對話框
+                  h("div", { className: "rounded-3xl border-4 border-slate-700 bg-slate-900 p-4 sm:p-5 text-white max-w-2xl mx-auto shadow-lg" },
+                    h("div", { className: "flex items-center justify-between text-xs text-slate-300 border-b border-slate-700 pb-2 mb-3" },
+                      h("span", { className: "font-extrabold" }, "📨 來源：" + msg.sender),
+                      h("span", null, msg.time)
+                    ),
+                    h("div", { className: "rounded-2xl bg-white text-slate-800 p-4 font-bold text-sm sm:text-base leading-relaxed" }, msg.text),
+                    h("div", { className: "mt-3 flex flex-wrap items-center justify-between gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setChecked(true); },
+                        className: "px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer"
+                      }, checked ? "✓ 已向官方渠道查核" : "🔎 啟動官方來源查核器"),
+                      h("span", { className: "text-xs text-slate-400" }, "訊息 " + (mIdx + 1) + " / " + MESSAGES.length)
+                    ),
+                    checked ? h("div", { className: "mt-3 p-3 rounded-xl bg-sky-950 border border-sky-400 text-sky-100 text-xs sm:text-sm font-bold" }, msg.clue) : null
+                  ),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto" },
+                    [
+                      { id: "fact", label: "✅ 真實可靠的官方資訊", cls: "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100" },
+                      { id: "rumour", label: "🚫 可疑假資訊／詐騙（絕不轉發）", cls: "bg-rose-50 border-rose-300 text-rose-900 hover:bg-rose-100" }
+                    ].map(function (b) {
+                      var locked = mPick !== null;
+                      return h("button", {
+                        key: b.id,
+                        type: "button",
+                        disabled: locked,
+                        onClick: function () {
+                          setMPick(b.id);
+                          setChecked(true);
+                          if (b.id === msg.verdict) setMScore(function (s) { return s + 1; });
+                          speak(msg.explain, { lang: "zh-HK", slow: slow });
+                        },
+                        className: "py-4 px-4 rounded-2xl border-2 font-black text-sm sm:text-base transition cursor-pointer disabled:opacity-60 " + b.cls
+                      }, b.label);
+                    })
+                  ),
+                  mPick !== null ? h("div", {
+                    className: "max-w-2xl mx-auto p-4 rounded-2xl border-2 " + (ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, ok ? "✓ 判斷準確！謠言止於智者！" : "✗ 差點被訊息誤導了！"),
+                    h("p", { className: "text-sm font-medium" }, msg.explain),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (mIdx + 1 >= MESSAGES.length) setMDone(true);
+                        else { setMIdx(mIdx + 1); setMPick(null); setChecked(false); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, mIdx + 1 >= MESSAGES.length ? "查看鑑證總結 →" : "檢查下一則訊息 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🛡️"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "真假資訊鑑證完成！"),
+                h("p", { className: "text-xl font-extrabold text-emerald-700 mt-2" }, "準確鑑證：" + mScore + " / " + MESSAGES.length),
+                h("button", {
+                  type: "button",
+                  onClick: restartLab,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-emerald-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新鑑證")
+              )
+            ) : null,
+
+            tab === "quiz" ? h("section", { className: "rounded-3xl bg-white p-6 shadow-md border border-emerald-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "第 " + (qIdx + 1) + " / " + qList.length + " 題"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800" }, "得分：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-green-500 to-teal-500 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.opts.map(function (opt) {
+                      var locked = qPick !== null;
+                      var isAns = opt === cur.ans;
+                      var isSel = qPick === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!locked) cls += "bg-slate-50 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-slate-800";
+                      else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSel) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt,
+                        type: "button",
+                        disabled: locked,
+                        onClick: function () {
+                          setQPick(opt);
+                          if (isAns) {
+                            setQScore(function (s) { return s + 1; });
+                            speak("答對了！" + cur.tip, { lang: "zh-HK", slow: slow });
+                          }
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPick !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPick === cur.ans ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPick === cur.ans ? "✓ 答對了！" : "✗ 正確答案：" + cur.ans),
+                    h("p", { className: "text-sm font-medium leading-relaxed" }, cur.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPick(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "查看總成績 🏆" : "下一題 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, qScore >= 8 ? "🏆" : (qScore >= 6 ? "🥈" : "🔎")),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, qScore >= 8 ? "數碼查證小偵探！" : "多核實來源就不怕假消息！"),
+                h("p", { className: "text-xl font-extrabold text-emerald-700 mt-2" }, "最終成績：" + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button",
+                  onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-green-600 to-teal-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰")
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

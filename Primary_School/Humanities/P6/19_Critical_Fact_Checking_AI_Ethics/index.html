@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小六人文 19 · 慎思明辨：事實查核與生成式 AI 倫理</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230f766e%27/%3E%3Ctext x=%2732%27 y=%2745%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2730%27 fill=%27white%27%3E辨%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(14, 165, 233, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.14), transparent 38%),
+        #f2fafb;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var HC = window.HumanitiesCommon || {};
+      var SpeakButton = HC.SpeakButton || function () { return null; };
+      var TopBar = HC.TopBar || function () { return null; };
+      var Footer = HC.Footer || function () { return null; };
+      var shuffle = HC.shuffle || function (a) { return (a || []).slice(); };
+
+      var CONCEPTS = [
+        {
+          id: "source",
+          icon: "🔎",
+          title: "核對原始數據與權威來源",
+          en: "Verify Primary Data & Sources",
+          cls: "bg-sky-50 border-sky-200 text-sky-950",
+          summary: "遇到驚人標題或網傳截圖，第一步是追查原始數據出處（如香港政府統計處、天文台、衞生署或大學研究報告），並作多方交叉比對。",
+          detail: "偽造資訊常刻意剪輯舊照片、誇大百分比或斷章取義。學會檢視發布日期、作者身份與官方數據原件，才不會淪為謠言的傳播者。"
+        },
+        {
+          id: "hallucination",
+          icon: "🌀",
+          title: "識別生成式 AI「幻覺」",
+          en: "Spotting Generative AI Hallucinations",
+          cls: "bg-amber-50 border-amber-200 text-amber-950",
+          summary: "生成式 AI 按語言機率預測字詞，有時會語氣非常自信地憑空捏造不存在的書籍、年份、法例條文或假數據，稱為「AI 幻覺」。",
+          detail: "因此 AI 回答絕不等於權威百科全書！凡涉及歷史年份、科學數字、法例條文或新聞事件，必須再向官方網站或實體課本獨立查證。"
+        },
+        {
+          id: "copyright",
+          icon: "📜",
+          title: "重視版權與個人私隱",
+          en: "Copyright & Privacy Ethics",
+          cls: "bg-indigo-50 border-indigo-200 text-indigo-950",
+          summary: "尊重原創作家、畫師和音樂人的知識產權，不利用 AI 惡意仿冒他人風格或偽造肖像；亦絕不把個人與同學私隱資料輸入公開 AI。",
+          detail: "生成式 AI 的訓練素材與生成作品往往牽涉版權爭議，使用公開圖像或文字時應遵守香港《版權條例》，註明出處並尊重創作人勞動成果。"
+        },
+        {
+          id: "integrity",
+          icon: "🎓",
+          title: "學術誠信：輔助學習絕不抄襲",
+          en: "Academic Integrity — Assist, Never Plagiarise",
+          cls: "bg-emerald-50 border-emerald-200 text-emerald-950",
+          summary: "負責任使用 AI 輔助腦力激盪、解釋艱深概念或檢查錯別字；但絕不可直接複製 AI 文章當作自己的功課提交，必須獨立思考並如實標註。",
+          detail: "學習的真正價值在於鍛鍊自己的大腦與表達能力。若讓 AI 代寫整篇報告，不只違反學術誠信，更令自己錯失寶貴的成長機會！"
+        }
+      ];
+
+      var DETECTIVE_FILES = [
+        {
+          id: "d1",
+          source: "🤖 某生成式 AI 聊天機械人回答",
+          claim: "「香港港珠澳大橋於 1988 年正式通車，全長 550 公里，並由香港天文台負責每日收費。」",
+          flaw: "hallucination",
+          bestVerify: "gov_official",
+          verifyOpts: [
+            { id: "gov_official", label: "查核香港運輸署／港珠澳大橋官方網站及政府新聞公報" },
+            { id: "trust_ai", label: "AI 語氣很肯定，直接抄進人文科專題報告交功課" },
+            { id: "ask_same_ai", label: "在同一個對話框再問它「你確定嗎」就算核實" }
+          ],
+          explain: "這是典型的「AI 幻覺」！港珠澳大橋於 2018 年 10 月開通、全長約 55 公里，亦並非由天文台收費。必須向官方來源查證！"
+        },
+        {
+          id: "d2",
+          source: "📱 社交群組瘋傳「震驚！全港食水下週起停供三天」貼圖",
+          claim: "一張模糊截圖沒有發布日期，僅寫着「轉發十個群組以防斷水，內部人士消息」。",
+          flaw: "rumour",
+          bestVerify: "wsd_check",
+          verifyOpts: [
+            { id: "wsd_check", label: "立即查閱水務署官方網站及政府新聞公報，未證實前絕不轉發" },
+            { id: "panic_share", label: "寧可信其有，馬上轉發到家長群和班級群" },
+            { id: "hoard", label: "立刻搶購五十箱樽裝水並叫大家恐慌" }
+          ],
+          explain: "欠缺日期與官方來源、催促瘋狂轉發的「內部消息」多屬假資訊。向水務署官網查核是最科學可靠的做法。"
+        },
+        {
+          id: "d3",
+          source: "📊 某網紅短片宣稱「調查顯示 99% 香港小學生反對閱讀課外書」",
+          claim: "短片內沒有說明訪問人數、抽樣方法或機構名稱，只在片尾推銷高價遊戲裝備。",
+          flaw: "bias_data",
+          bestVerify: "primary_data",
+          verifyOpts: [
+            { id: "primary_data", label: "追查原始調查報告的樣本數與機構背景，並參考香港政府統計處或教育研究數據" },
+            { id: "believe_pct", label: "只要出現 99% 這種精確數字就一定經過科學證明" },
+            { id: "buy_gear", label: "相信網紅說法，從此不再看課外書" }
+          ],
+          explain: "缺乏原始研究方法與帶有商業推銷利益的百分比數字極具誤導性，核對原始數據與商業動機是慎思明辨關鍵！"
+        }
+      ];
+
+      var ETHICS_CHECKS = [
+        { id: "e1", text: "請 AI 解釋「自由港」與「轉口貿易」的分別，再用自己的語言整理筆記", ans: "good", tip: "用 AI 釐清概念再自行內化消化，是負責任的輔助學習！" },
+        { id: "e2", text: "叫 AI 直接寫好 600 字中文作文，原封不動複製貼上當作自己原創功課提交", ans: "bad", tip: "直接複製 AI 作品冒充原創屬於抄襲，違反學術誠信！" },
+        { id: "e3", text: "使用 AI 檢查自己英文簡報的文法錯誤，並逐一思考為何需要修改", ans: "good", tip: "把 AI 當作文法批改小老師並主動學習改進，非常恰當！" },
+        { id: "e4", text: "把班上同學的真實照片、全名和電話輸入陌生 AI 軟件製作惡搞影片", ans: "bad", tip: "嚴重侵犯他人私隱與肖像權，更可能涉及網絡欺凌及法律責任！" },
+        { id: "e5", text: "用 AI 幫忙構思社區環保海報的標語方向，然後親手繪畫並在報告末註明曾使用 AI 輔助腦力激盪", ans: "good", tip: "保留原創主導權並誠實標註 AI 輔助，體現誠信與透明度！" },
+        { id: "e6", text: "故意要求 AI 模仿在世本地插畫師的獨特畫風生成圖畫，用來參加公開比賽奪獎", ans: "bad", tip: "未經授權仿冒他人創作風格參賽有違版權倫理與公平競賽精神！" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "甚麼是生成式人工智能（Generative AI）的「幻覺」（Hallucination）現象？",
+          options: [
+            "AI 看似語氣流暢自信，實際上卻憑空捏造錯誤年份、假書名或虛構數據",
+            "電腦屏幕太亮令人眼睛疲勞",
+            "AI 永遠只會回答「我不知道」",
+            "AI 能夠百發百中預測未來所有事件"
+          ],
+          ans: "AI 看似語氣流暢自信，實際上卻憑空捏造錯誤年份、假書名或虛構數據",
+          explain: "生成式 AI 基於語言模型機率生成文字，並非真正理解事實，因此可能產生看似逼真的虛構內容，必須人工查核。"
+        },
+        {
+          q: "進行事實查核（Fact-Checking）時，下列哪一個步驟最可靠？",
+          options: [
+            "追溯原始數據與官方權威機構發布（如統計處、天文台、教育局），並與多個獨立可靠來源交叉比對",
+            "只看帖文的點讚人數多寡決定真假",
+            "只要圖片很清晰就一定是今天拍攝的現場相片",
+            "看標題越誇張就越相信是真的"
+          ],
+          ans: "追溯原始數據與官方權威機構發布（如統計處、天文台、教育局），並與多個獨立可靠來源交叉比對",
+          explain: "原始數據、權威來源、發布日期與多方交叉印證，是破除假資訊的四大核心方法。"
+        },
+        {
+          q: "小六生運用生成式 AI 協助完成人文科專題研習時，下列哪一種做法最符合「學術誠信」？",
+          options: [
+            "用 AI 協助構思研究方向或解釋名詞，然後自行查核資料、以自己文字撰寫並按老師指引註明曾使用 AI 輔助",
+            "把整條專題題目貼給 AI，原字不動複製 AI 的整篇報告交給老師",
+            "直接採用 AI 編造的參考書目而不查證書本是否存在",
+            "為免被發現而刻意隱藏抄襲來源"
+          ],
+          ans: "用 AI 協助構思研究方向或解釋名詞，然後自行查核資料、以自己文字撰寫並按老師指引註明曾使用 AI 輔助",
+          explain: "善用 AI 作學習腳手架而非代筆工具，堅守獨立思考與誠實標註，才是負責任的青年公民。"
+        },
+        {
+          q: "為甚麼不應該把自己的身份證號碼、住址或同學合照隨便上載到陌生公開 AI 平台？",
+          options: [
+            "因為個人私隱數據可能被平台儲存、用於模型訓練甚至外洩，危及自己與他人安全",
+            "因為 AI 看不懂中文姓名",
+            "因為上載照片會令電腦瞬間停電",
+            "因為只有大學生才可以上載照片"
+          ],
+          ans: "因為個人私隱數據可能被平台儲存、用於模型訓練甚至外洩，危及自己與他人安全",
+          explain: "保護個人與他人私隱是數碼倫理紅線，切勿向公開 AI 工具輸入敏感個人資料。"
+        },
+        {
+          q: "在網上看到一張令人非常憤怒的爭議新聞圖片，慎思明辨的小公民在按下「轉發」前應該怎樣做？",
+          options: [
+            "先冷靜停一停，檢視是否舊圖重用、AI 生成圖像或斷章取義，查核可靠新聞來源後才決定",
+            "趁情緒激動立刻轉發並加上攻擊性留言",
+            "完全不需要核實，反正錯了再刪除即可",
+            "只看轉發次數決定是否屬實"
+          ],
+          ans: "先冷靜停一停，檢視是否舊圖重用、AI 生成圖像或斷章取義，查核可靠新聞來源後才決定",
+          explain: "假新聞往往刻意挑動恐懼或憤怒情緒，讓人失去理性判斷；「停一停、想一想、查一查」能有效阻斷謠言。"
+        },
+        {
+          q: "關於使用生成式 AI 與「版權」（Copyright）倫理，以下哪一項陳述最正確？",
+          options: [
+            "我們應尊重原創作者心血，不應未經授權刻意仿冒他人受版權保護的作品或用來冒充原創牟利",
+            "只要經過電腦生成，世界上所有版權法例都自動失效",
+            "可以直接拿別人攝影作品用 AI 改少少顏色就宣稱是自己拍攝",
+            "版權只保護外國書本，不保護香港創作者"
+          ],
+          ans: "我們應尊重原創作者心血，不應未經授權刻意仿冒他人受版權保護的作品或用來冒充原創牟利",
+          explain: "尊重知識產權與原創勞動成果，才能鼓勵社會持續湧現優秀的文學、藝術與科技創作。"
+        },
+        {
+          q: "如果 AI 給出一個關於「香港人口數據」的答案，你最應該到哪裏核對原始權威數據？",
+          options: [
+            "香港特別行政區政府統計處官方網站",
+            "匿名網民的聊天室留言",
+            "隨機一個電子遊戲論壇",
+            "無署名的廣告傳單"
+          ],
+          ans: "香港特別行政區政府統計處官方網站",
+          explain: "政府統計處是香港官方人口、經濟及社會統計數據的權威一手來源。"
+        },
+        {
+          q: "「演算法偏見」（Algorithmic Bias）提醒我們在使用 AI 工具時應保持甚麼態度？",
+          options: [
+            "明白 AI 若受片面或有偏見的資料訓練，輸出也可能帶有刻板印象，因此須以多元視角獨立批判審視",
+            "AI 是機器所以絕對不可能存在任何偏見",
+            "AI 的觀點永遠比所有老師和書本客觀",
+            "遇上偏見輸出照單全收即可"
+          ],
+          ans: "明白 AI 若受片面或有偏見的資料訓練，輸出也可能帶有刻板印象，因此須以多元視角獨立批判審視",
+          explain: "AI 反映的是訓練資料的分佈，人類必須保持批判思考與同理心，避免被片面演算法牽着鼻子走。"
+        },
+        {
+          q: "下列哪四字成語最能概括面對資訊爆炸與 AI 時代應有的思辨精神？",
+          options: ["慎思明辨", "人云亦云", "道聽塗說", "囫圇吞棗"],
+          ans: "慎思明辨",
+          explain: "出自《禮記・中庸》的「慎思明辨」，提醒我們審慎思考、清晰辨別是非真偽，正是數碼素養的最高境界。"
+        }
+      ];
+
+      function FactFilterSVG(props) {
+        var activeId = props.activeId;
+        var onPick = props.onPick;
+        var showEn = props.showEn;
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 760 305",
+            className: "w-full h-auto rounded-2xl bg-gradient-to-br from-sky-50 via-white to-emerald-50 border border-sky-200 shadow-inner",
+            role: "img",
+            "aria-label": "慎思明辨事實查核四重濾網與 AI 倫理紅綠燈圖"
+          },
+          h("text", { x: "380", y: "26", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#0f766e" }, "慎思明辨：事實查核濾網 × 生成式 AI 倫理指南"),
+
+          /* Top Flow: Raw Info -> 4 Filter Gates -> Verified Knowledge */
+          h("rect", { x: "20", y: "66", width: "110", height: "74", rx: "14", fill: "#fef2f2", stroke: "#ef4444", strokeWidth: "2" }),
+          h("text", { x: "75", y: "96", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#991b1b" }, "📱 網傳資訊"),
+          h("text", { x: "75", y: "118", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#b91c1c" }, "AI 回答・帖文"),
+
+          h("line", { x1: "130", y1: "103", x2: "156", y2: "103", stroke: "#0284c7", strokeWidth: "3" }),
+
+          [
+            { id: "source", x: 158, icon: "🔎", t: "查原始來源", e: "Primary Data", c: "#0284c7", f: "#e0f2fe" },
+            { id: "hallucination", x: 294, icon: "🌀", t: "辨 AI 幻覺", e: "Hallucination", c: "#d97706", f: "#fef3c7" },
+            { id: "copyright", x: 430, icon: "📜", t: "守版權私隱", e: "Copyright", c: "#4f46e5", f: "#eef2ff" }
+          ].map(function (g, i) {
+            var act = activeId === g.id;
+            return h("g", { key: g.id, className: "cursor-pointer", onClick: function () { onPick(g.id); } },
+              h("rect", { x: g.x, y: "58", width: "118", height: "90", rx: "15", fill: act ? g.c : g.f, stroke: g.c, strokeWidth: act ? "3" : "1.8" }),
+              h("text", { x: g.x + 59, y: "86", textAnchor: "middle", fontSize: "20" }, g.icon),
+              h("text", { x: g.x + 59, y: "111", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: act ? "#ffffff" : "#0f172a" }, g.t),
+              showEn ? h("text", { x: g.x + 59, y: "131", textAnchor: "middle", fontSize: "9.5", fontWeight: "700", fill: act ? "#f8fafc" : "#475569" }, g.e) : null,
+              h("line", { x1: g.x + 118, y1: "103", x2: g.x + 136, y2: "103", stroke: "#059669", strokeWidth: "3" })
+            );
+          }),
+
+          h("g", { className: "cursor-pointer", onClick: function () { onPick("integrity"); } },
+            h("rect", { x: "566", y: "58", width: "174", height: "90", rx: "16", fill: activeId === "integrity" ? "#059669" : "#d1fae5", stroke: "#059669", strokeWidth: "2.5" }),
+            h("text", { x: "653", y: "88", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: activeId === "integrity" ? "#ffffff" : "#065f46" }, "🎓 可靠知識與誠信"),
+            h("text", { x: "653", y: "110", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: activeId === "integrity" ? "#ecfdf5" : "#047857" }, "獨立思考・絕不抄襲"),
+            showEn ? h("text", { x: "653", y: "130", textAnchor: "middle", fontSize: "9.5", fontWeight: "700", fill: activeId === "integrity" ? "#d1fae5" : "#065f46" }, "Academic Integrity") : null
+          ),
+
+          /* Bottom Traffic Light Bar */
+          h("rect", { x: "30", y: "184", width: "224", height: "96", rx: "16", fill: "#ecfdf5", stroke: "#10b981", strokeWidth: "2" }),
+          h("text", { x: "142", y: "212", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#065f46" }, "🟢 綠燈：負責任善用 AI"),
+          h("text", { x: "142", y: "236", textAnchor: "middle", fontSize: "11.5", fill: "#1e293b" }, "釐清艱深概念・腦力激盪"),
+          h("text", { x: "142", y: "258", textAnchor: "middle", fontSize: "11.5", fill: "#1e293b" }, "檢查文法錯字・誠實標註"),
+
+          h("rect", { x: "268", y: "184", width: "224", height: "96", rx: "16", fill: "#fffbeb", stroke: "#f59e0b", strokeWidth: "2" }),
+          h("text", { x: "380", y: "212", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#92400e" }, "🟡 黃燈：必須人工核實"),
+          h("text", { x: "380", y: "236", textAnchor: "middle", fontSize: "11.5", fill: "#1e293b" }, "歷史年份・科學統計數據"),
+          h("text", { x: "380", y: "258", textAnchor: "middle", fontSize: "11.5", fill: "#1e293b" }, "法例條文・參考書目真偽"),
+
+          h("rect", { x: "506", y: "184", width: "224", height: "96", rx: "16", fill: "#fef2f2", stroke: "#ef4444", strokeWidth: "2" }),
+          h("text", { x: "618", y: "212", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#991b1b" }, "🔴 紅燈：嚴格禁止行為"),
+          h("text", { x: "618", y: "236", textAnchor: "middle", fontSize: "11.5", fill: "#1e293b" }, "整篇複製代做功課抄襲"),
+          h("text", { x: "618", y: "258", textAnchor: "middle", fontSize: "11.5", fill: "#1e293b" }, "洩漏私隱・侵權造假欺凌")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn");
+        var tab = tabState[0], setTab = tabState[1];
+        var slowState = useState(false);
+        var slowAudio = slowState[0], setSlowAudio = slowState[1];
+        var enState = useState(true);
+        var showEn = enState[0], setShowEn = enState[1];
+
+        var activeIdState = useState("hallucination");
+        var activeId = activeIdState[0], setActiveId = activeIdState[1];
+
+        /* Lab */
+        var detAnsState = useState({});
+        var detAns = detAnsState[0], setDetAns = detAnsState[1];
+        var ethAnsState = useState({});
+        var ethAns = ethAnsState[0], setEthAns = ethAnsState[1];
+
+        /* Quiz */
+        var seedState = useState(1);
+        var seed = seedState[0], setSeed = seedState[1];
+        var qIdxState = useState(0);
+        var qIdx = qIdxState[0], setQIdx = qIdxState[1];
+        var qAnsState = useState({});
+        var qAns = qAnsState[0], setQAns = qAnsState[1];
+        var qDoneState = useState(false);
+        var qDone = qDoneState[0], setQDone = qDoneState[1];
+
+        var quizList = useMemo(function () {
+          return shuffle(QUIZ_POOL).map(function (item) {
+            return Object.assign({}, item, { options: shuffle(item.options) });
+          });
+        }, [seed]);
+
+        var quizScore = Object.keys(qAns).reduce(function (acc, k) {
+          var item = quizList[Number(k)];
+          return acc + (item && qAns[k] === item.ans ? 1 : 0);
+        }, 0);
+
+        var curConcept = CONCEPTS.find(function (c) { return c.id === activeId; }) || CONCEPTS[0];
+        var detCorrect = DETECTIVE_FILES.reduce(function (a, f) { return a + (detAns[f.id] === f.bestVerify ? 1 : 0); }, 0);
+        var ethCorrect = ETHICS_CHECKS.reduce(function (a, e) { return a + (ethAns[e.id] === e.ans ? 1 : 0); }, 0);
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "慎思明辨：事實查核與生成式 AI 倫理",
+            subtitle: "核對原始數據、識破 AI 幻覺與版權陷阱，做一位誠信駕馭 AI 的智慧學習者",
+            strand: "範疇四 · 社會與公民",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/85 p-1.5 rounded-2xl border border-emerald-200 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + quizList.length + "題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[115px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-teal-700 to-emerald-600 text-white shadow" : "text-slate-600 hover:bg-emerald-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN */
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h("div", { className: "bg-white rounded-3xl p-4 sm:p-6 border border-emerald-200 shadow-sm space-y-4" },
+                    h(FactFilterSVG, { activeId: activeId, onPick: setActiveId, showEn: showEn }),
+                    h("div", { className: "rounded-2xl p-5 border " + curConcept.cls },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "text-2xl" }, curConcept.icon),
+                          h("h2", { className: "text-lg sm:text-xl font-black" }, curConcept.title),
+                          showEn ? h("span", { className: "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/85 border border-current/20" }, curConcept.en) : null
+                        ),
+                        h("div", { className: "flex items-center gap-2" },
+                          h(SpeakButton, { text: curConcept.title + "。" + curConcept.summary + curConcept.detail, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                          showEn ? h(SpeakButton, { text: curConcept.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                        )
+                      ),
+                      h("p", { className: "text-sm sm:text-base font-bold mb-1.5" }, curConcept.summary),
+                      h("p", { className: "text-sm leading-relaxed opacity-90" }, curConcept.detail)
+                    )
+                  ),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    CONCEPTS.map(function (c) {
+                      var sel = activeId === c.id;
+                      return h("button", {
+                        key: c.id,
+                        type: "button",
+                        onClick: function () { setActiveId(c.id); },
+                        className: "p-4 rounded-2xl text-left border-2 transition cursor-pointer " +
+                          (sel ? "bg-teal-700 text-white border-teal-800 shadow" : "bg-white text-slate-800 border-slate-200 hover:border-teal-400")
+                      },
+                        h("div", { className: "font-black text-base mb-1" }, c.icon + " " + c.title),
+                        showEn ? h("div", { className: "text-xs font-bold mb-1 " + (sel ? "text-teal-100" : "text-teal-700") }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm leading-relaxed " + (sel ? "text-teal-50" : "text-slate-600") }, c.summary)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            /* LAB */
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  /* Lab 1: AI Hallucination & Fact-Check Detective */
+                  h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 border border-emerald-200 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-3" },
+                      h("div", null,
+                        h("h2", { className: "text-xl font-black text-teal-900" }, "🔍 實驗一：AI 幻覺與假資訊查核偵探社"),
+                        h("p", { className: "text-sm text-slate-600" }, "檢驗 3 份可疑資訊檔案，選出最科學可靠的查核行動！")
+                      ),
+                      h("span", { className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-black bg-sky-100 text-sky-900 border border-sky-200" }, "查核成功：" + detCorrect + " / " + DETECTIVE_FILES.length)
+                    ),
+                    DETECTIVE_FILES.map(function (f, idx) {
+                      var picked = detAns[f.id];
+                      var ok = picked === f.bestVerify;
+                      return h("div", { key: f.id, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/70 space-y-2.5" },
+                        h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h("span", { className: "text-xs font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-900" }, "檔案 " + (idx + 1) + " · " + f.source),
+                          h(SpeakButton, { text: f.source + "：" + f.claim, lang: "zh-HK", slow: slowAudio })
+                        ),
+                        h("div", { className: "p-3 rounded-xl bg-white border border-slate-200 text-sm sm:text-base font-bold text-slate-800" }, f.claim),
+                        h("div", { className: "space-y-2" },
+                          f.verifyOpts.map(function (o) {
+                            var sel = picked === o.id;
+                            var cls = "w-full p-3 rounded-xl text-left text-xs sm:text-sm font-bold border-2 transition cursor-pointer ";
+                            if (picked) {
+                              if (o.id === f.bestVerify) cls += "bg-emerald-50 border-emerald-500 text-emerald-950";
+                              else if (sel) cls += "bg-rose-50 border-rose-500 text-rose-950";
+                              else cls += "bg-white border-slate-200 text-slate-400";
+                            } else {
+                              cls += "bg-white border-slate-200 hover:border-teal-400 text-slate-800";
+                            }
+                            return h("button", {
+                              key: o.id,
+                              type: "button",
+                              onClick: function () {
+                                var next = Object.assign({}, detAns);
+                                next[f.id] = o.id;
+                                setDetAns(next);
+                              },
+                              className: cls
+                            }, o.label);
+                          })
+                        ),
+                        picked
+                          ? h("div", { className: "text-xs sm:text-sm p-3 rounded-xl font-medium " + (ok ? "bg-emerald-100 text-emerald-950" : "bg-rose-100 text-rose-950") },
+                              (ok ? "✓ 偵破精準！" : "✗ 小心陷阱：") + f.explain
+                            )
+                          : null
+                      );
+                    })
+                  ),
+
+                  /* Lab 2: AI Ethics Judge */
+                  h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 border border-emerald-200 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-3" },
+                      h("div", null,
+                        h("h2", { className: "text-xl font-black text-teal-900" }, "🎓 實驗二：AI 學習倫理紅綠燈判斷器"),
+                        h("p", { className: "text-sm text-slate-600" }, "分辨以下 6 個使用生成式 AI 的學習做法是「✅ 負責任善用」還是「❌ 違反誠信／侵權私隱」！")
+                      ),
+                      h("span", { className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-black bg-emerald-100 text-emerald-900 border border-emerald-200" }, "判斷正確：" + ethCorrect + " / " + ETHICS_CHECKS.length)
+                    ),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                      ETHICS_CHECKS.map(function (ec) {
+                        var picked = ethAns[ec.id];
+                        var ok = picked === ec.ans;
+                        return h("div", { key: ec.id, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/70 space-y-2.5 flex flex-col justify-between" },
+                          h("div", { className: "text-sm font-bold text-slate-800 leading-relaxed" }, ec.text),
+                          h("div", { className: "space-y-2" },
+                            h("div", { className: "flex gap-2" },
+                              [
+                                { v: "good", label: "✅ 負責任善用" },
+                                { v: "bad", label: "❌ 違規／抄襲風險" }
+                              ].map(function (b) {
+                                var sel = picked === b.v;
+                                var cls = "flex-1 py-2 px-3 rounded-xl text-xs font-extrabold border-2 transition cursor-pointer ";
+                                if (sel) cls += b.v === ec.ans ? "bg-emerald-600 text-white border-emerald-700" : "bg-rose-600 text-white border-rose-700";
+                                else cls += "bg-white text-slate-700 border-slate-200 hover:border-teal-400";
+                                return h("button", {
+                                  key: b.v,
+                                  type: "button",
+                                  onClick: function () {
+                                    var next = Object.assign({}, ethAns);
+                                    next[ec.id] = b.v;
+                                    setEthAns(next);
+                                  },
+                                  className: cls
+                                }, b.label);
+                              })
+                            ),
+                            picked
+                              ? h("div", { className: "text-xs p-2.5 rounded-xl font-medium " + (ok ? "bg-emerald-100 text-emerald-950" : "bg-rose-100 text-rose-950") }, (ok ? "✓ 正確！" : "✗ 注意：") + ec.tip)
+                              : null
+                          )
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            /* QUIZ */
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white rounded-3xl p-5 sm:p-6 border border-emerald-200 shadow-sm" },
+                  qDone
+                    ? h(
+                        "div",
+                        { className: "text-center py-6 space-y-4" },
+                        h("div", { className: "text-5xl" }, quizScore >= 8 ? "🏆" : "🔎"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "精通測驗得分：" + quizScore + " / " + quizList.length),
+                        h("p", { className: "text-slate-600 text-sm sm:text-base max-w-lg mx-auto" },
+                          quizScore >= 8
+                            ? "火眼金睛！你已掌握事實查核心法、識別 AI 幻覺及負責任使用 AI 的黃金法則！"
+                            : "再溫習一下原始數據查證與學術誠信原則，讓思辨功力更精進！"
+                        ),
+                        h("button", {
+                          type: "button",
+                          onClick: function () { setSeed(seed + 1); setQIdx(0); setQAns({}); setQDone(false); },
+                          className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 text-white font-extrabold shadow-md cursor-pointer"
+                        }, "🔄 重新挑戰（重新洗牌）")
+                      )
+                    : (function () {
+                        var cur = quizList[qIdx];
+                        var picked = qAns[qIdx];
+                        return h(
+                          "div",
+                          { className: "space-y-4" },
+                          h("div", { className: "flex items-center justify-between" },
+                            h("span", { className: "text-xs sm:text-sm font-extrabold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題"),
+                            h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                          ),
+                          h("h3", { className: "text-lg sm:text-xl font-black text-slate-900 leading-relaxed" }, cur.q),
+                          h("div", { className: "grid grid-cols-1 gap-2.5" },
+                            cur.options.map(function (opt, oi) {
+                              var isPicked = picked === opt;
+                              var isAns = opt === cur.ans;
+                              var cls = "p-4 rounded-2xl text-left font-bold border-2 transition cursor-pointer ";
+                              if (picked) {
+                                if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                                else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                                else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                              } else {
+                                cls += "bg-white border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-slate-800";
+                              }
+                              return h("button", {
+                                key: oi,
+                                type: "button",
+                                disabled: Boolean(picked),
+                                onClick: function () {
+                                  var next = Object.assign({}, qAns);
+                                  next[qIdx] = opt;
+                                  setQAns(next);
+                                },
+                                className: cls
+                              }, String.fromCharCode(65 + oi) + ". " + opt);
+                            })
+                          ),
+                          picked
+                            ? h("div", {
+                                className: "rounded-2xl p-4 text-sm leading-relaxed border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                              },
+                              h("div", { className: "font-black mb-1" }, picked === cur.ans ? "✓ 答對了！" : "✗ 正確答案：" + cur.ans),
+                              h("p", null, cur.explain)
+                            )
+                            : null,
+                          h("div", { className: "flex justify-end pt-2" },
+                            picked
+                              ? h("button", {
+                                  type: "button",
+                                  onClick: function () {
+                                    if (qIdx + 1 < quizList.length) setQIdx(qIdx + 1);
+                                    else setQDone(true);
+                                  },
+                                  className: "px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-sm shadow cursor-pointer"
+                                }, qIdx + 1 < quizList.length ? "下一題 →" : "查看總分 🏆")
+                              : null
+                          )
+                        );
+                      })()
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

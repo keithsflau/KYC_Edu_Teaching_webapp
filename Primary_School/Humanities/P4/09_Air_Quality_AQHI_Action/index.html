@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四人文科 09 · 香港空氣質素健康指數（AQHI）</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230d9488'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='27' r='13' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M19 27h26M32 14c-5 5-5 21 0 26M32 14c5 5 5 21 0 26' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 48%, #ecfdf5 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var HC = window.HumanitiesCommon;
+
+      var BANDS = [
+        {
+          id: "low",
+          range: "1 – 3",
+          zh: "低",
+          en: "Low",
+          hex: "#10b981",
+          bgCls: "bg-emerald-50 border-emerald-300 text-emerald-950",
+          general: "空氣質素良好，可如常進行所有戶外運動、遠足及校園體育課。",
+          kids: "兒童及長者皆可正常享受戶外活動，毋須特別減少體力消耗。",
+          patients: "心臟病或呼吸系統疾病（如哮喘）患者亦可如常活動。"
+        },
+        {
+          id: "moderate",
+          range: "4 – 6",
+          zh: "中",
+          en: "Moderate",
+          hex: "#84cc16",
+          bgCls: "bg-lime-50 border-lime-300 text-lime-950",
+          general: "一般市民可如常進行戶外活動，亦宜留意交通繁忙馬路邊的廢氣。",
+          kids: "兒童及長者一般可如常活動，但應多喝水及注意身體狀況。",
+          patients: "心臟病或哮喘患者宜留意有否出現咳嗽或氣促，按需要減少劇烈活動。"
+        },
+        {
+          id: "high",
+          range: "7",
+          zh: "高",
+          en: "High",
+          hex: "#f59e0b",
+          bgCls: "bg-amber-50 border-amber-300 text-amber-950",
+          general: "一般市民仍可如常活動，但如感到不適宜稍作休息。",
+          kids: "兒童及長者應「減少」戶外體力消耗，以及減少在戶外逗留的時間，特別在交通繁忙地方。",
+          patients: "心臟病或呼吸系統疾病患者應減少戶外體力消耗及逗留時間，外出宜多留意症狀並隨身帶備藥物。"
+        },
+        {
+          id: "veryhigh",
+          range: "8 – 10",
+          zh: "甚高",
+          en: "Very High",
+          hex: "#ea580c",
+          bgCls: "bg-orange-50 border-orange-300 text-orange-950",
+          general: "一般市民亦應「減少」戶外體力消耗，並減少在交通繁忙馬路旁逗留。",
+          kids: "兒童及長者應「盡量減少」戶外體力消耗及戶外逗留，學校宜暫停或移師室內進行劇烈體育活動。",
+          patients: "患者應「盡量減少」戶外活動，如感到呼吸不適應立即求醫。"
+        },
+        {
+          id: "serious",
+          range: "10+",
+          zh: "嚴重",
+          en: "Serious",
+          hex: "#dc2626",
+          bgCls: "bg-rose-50 border-rose-300 text-rose-950",
+          general: "一般市民應「盡量減少」戶外體力消耗及戶外逗留時間。",
+          kids: "兒童及長者應「避免」戶外體力消耗及逗留戶外；學校應停止所有戶外體育課與陸運會劇烈賽事！",
+          patients: "患者應「避免」所有戶外體力消耗，留在室內關閉窗戶並開啟空氣清新機。"
+        }
+      ];
+
+      var AQHI_STEPS = [
+        { val: "1", band: "low" }, { val: "2", band: "low" }, { val: "3", band: "low" },
+        { val: "4", band: "moderate" }, { val: "5", band: "moderate" }, { val: "6", band: "moderate" },
+        { val: "7", band: "high" },
+        { val: "8", band: "veryhigh" }, { val: "9", band: "veryhigh" }, { val: "10", band: "veryhigh" },
+        { val: "10+", band: "serious" }
+      ];
+
+      var MISSIONS = [
+        {
+          id: "m1",
+          aqhi: "2（低）",
+          scene: "星期六早上西貢空氣清新，環保署一般監測站錄得 AQHI 為 2。",
+          q: "小四同學一家人計劃到郊野公園遠足，應該怎樣決定？",
+          opts: [
+            { t: "安心如常出發遠足，享受大自然新鮮空氣！", ok: true },
+            { t: "全面取消行程，整天緊閉門窗不可出門。", ok: false }
+          ],
+          fb: "AQHI 1–3 屬「低」健康風險，非常適合戶外運動及郊遊。"
+        },
+        {
+          id: "m2",
+          aqhi: "7（高）",
+          scene: "銅鑼灣路邊監測站錄得 AQHI 達 7（高），小息時患有輕微哮喘的小豪想在馬路旁操場衝刺跑圈。",
+          q: "老師與小豪最應該怎樣安排？",
+          opts: [
+            { t: "減少戶外體力消耗，改在室內圖書館或禮堂輕鬆活動，並遠離繁忙馬路。", ok: true },
+            { t: "叫小豪跑快一點，吸多幾口廢氣就能鍛鍊肺活量。", ok: false }
+          ],
+          fb: "AQHI 達 7（高）時，兒童、長者及呼吸系統疾病患者應減少戶外體力消耗及在交通繁忙地方逗留。"
+        },
+        {
+          id: "m3",
+          aqhi: "10+（嚴重）",
+          scene: "受熱帶氣旋外圍下沉氣流影響，全港多區 AQHI 升至 10+（嚴重），空氣灰濛濛。",
+          q: "今天下午原本安排全校在露天運動場舉行越野長跑，學校應怎樣做？",
+          opts: [
+            { t: "立即取消或延期戶外長跑，讓所有學生留在室內，避免戶外體力消耗。", ok: true },
+            { t: "只要戴上普通太陽眼鏡便照常舉行長跑比賽。", ok: false }
+          ],
+          fb: "AQHI 達 10+（嚴重）時，兒童及長者應「避免」戶外體力消耗及逗留戶外，校方必須暫停劇烈戶外體育活動。"
+        }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "香港負責每小時公佈「空氣質素健康指數」（AQHI）的政府部門是哪一個？",
+          options: ["環境保護署（環保署）", "運輸署", "食物環境衞生署", "水務署"],
+          ans: 0,
+          tip: "香港環境保護署（EPD）在全港設有 18 個一般及路邊空氣質素監測站，每小時更新 AQHI。"
+        },
+        {
+          q: "香港 AQHI 的指數級別由最低至最高分為多少個健康風險級別？",
+          options: ["5 級（低、中、高、甚高、嚴重）", "2 級（好、壞）", "10 級", "3 級（綠、黃、黑）"],
+          ans: 0,
+          tip: "AQHI 以 1 至 10 及 10+ 表示，歸納為「低（1–3）、中（4–6）、高（7）、甚高（8–10）、嚴重（10+）」五級健康風險。"
+        },
+        {
+          q: "當 AQHI 數值顯示為「7」時，對應哪一個健康風險級別？",
+          options: ["高（High）", "低（Low）", "中（Moderate）", "嚴重（Serious）"],
+          ans: 0,
+          tip: "記住關鍵分界點：1–3 低、4–6 中、7 高、8–10 甚高、10+ 嚴重！"
+        },
+        {
+          q: "當空氣質素健康指數達到「10+（嚴重）」時，兒童、長者及哮喘患者應採取甚麼行動？",
+          options: ["避免戶外體力消耗，並避免在戶外逗留", "如常在繁忙馬路旁長跑兩小時", "只須多喝凍水便不用理會", "在室外做更劇烈的衝刺運動"],
+          ans: 0,
+          tip: "「嚴重（10+）」級別代表短期健康風險極高，兒童、長者及心肺疾病患者應避免戶外體力消耗及逗留。"
+        },
+        {
+          q: "以下哪一組皆屬於香港環保署計算 AQHI 時監測的主要空氣污染物？",
+          options: ["臭氧、二氧化氮、二氧化硫及懸浮粒子（PM2.5／PM10）", "氧氣、純水蒸氣與氮氣", "食鹽、白砂糖與維他命 C", "沙石、泥土與落葉"],
+          ans: 0,
+          tip: "AQHI 根據四種主要空氣污染物（臭氧、二氧化氮、二氧化硫、懸浮粒子）對市民短期入院風險的累積影響計算而成。"
+        },
+        {
+          q: "為甚麼香港環保署除了「一般監測站」外，還特設銅鑼灣、中環及旺角三個「路邊監測站」？",
+          options: ["監察繁忙馬路旁車輛廢氣對行人和近路邊市民造成的空氣污染水平", "專門量度公園樹木高度", "計算維多利亞港海水鹽度", "統計商場遊客人數"],
+          ans: 0,
+          tip: "香港高樓林立形成「屏風效應」，繁忙馬路邊汽車廢氣較難消散，故設路邊監測站提醒行人注意健康。"
+        },
+        {
+          q: "面對高空氣污染日子，以下哪項個人日常行動最有助「從源頭改善香港空氣質素」？",
+          options: ["多乘搭港鐵、電車等低排放公共交通工具及節約用電", "鼓勵家裏沒人時也長開冷氣機", "短途距離也堅持乘搭高排氣量私家車", "在郊野隨便焚燒枯葉廢物"],
+          ans: 0,
+          tip: "香港空氣污染物主要來自發電廠、海上船隻及道路車輛，乘搭公共交通與慳電能直接減少排放。"
+        },
+        {
+          q: "當 AQHI 處於「8–10（甚高）」級別時，小學生上體育課最合適的安排是甚麼？",
+          options: ["盡量減少戶外體力消耗，改於室內進行較溫和的活動", "增加戶外長跑圈數", "到紅磡隧道口馬路旁做熱身操", "完全不理會同學是否哮喘發作"],
+          ans: 0,
+          tip: "「甚高（8–10）」級別時，兒童應盡量減少戶外體力消耗，學校宜將劇烈戶外課改在室內進行。"
+        }
+      ];
+
+      function AQHIScaleSVG(props) {
+        var activeBand = props.activeBand;
+        var cols = [
+          { id: "low", x: 20, w: 112, range: "1 – 3", zh: "低 Low", fill: "#10b981", act: "如常戶外活動" },
+          { id: "moderate", x: 142, w: 112, range: "4 – 6", zh: "中 Moderate", fill: "#84cc16", act: "如常活動留意不適" },
+          { id: "high", x: 264, w: 112, range: "7", zh: "高 High", fill: "#f59e0b", act: "兒童患者減少消耗" },
+          { id: "veryhigh", x: 386, w: 112, range: "8 – 10", zh: "甚高 Very High", fill: "#ea580c", act: "盡量減少戶外消耗" },
+          { id: "serious", x: 508, w: 112, range: "10+", zh: "嚴重 Serious", fill: "#dc2626", act: "避免戶外體力消耗" }
+        ];
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 640 245",
+            className: "w-full h-auto rounded-2xl border border-teal-100 bg-gradient-to-b from-sky-50 via-white to-slate-50",
+            role: "img",
+            "aria-label": "香港環境保護署 AQHI 五級健康風險彩虹量表圖"
+          },
+          h("text", { x: "320", y: "28", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#0f766e" }, "香港環境保護署 · 空氣質素健康指數（AQHI 1–10+ 五級圖）"),
+          cols.map(function (c, i) {
+            var isSel = activeBand === c.id;
+            var barH = 56 + i * 16;
+            var barY = 166 - barH;
+            return h(
+              "g",
+              { key: c.id, onClick: function () { props.onSelectBand(c.id); }, style: { cursor: "pointer" } },
+              isSel ? h("rect", { x: c.x - 4, y: barY - 6, width: c.w + 8, height: barH + 70, rx: "16", fill: c.fill, opacity: "0.14", stroke: c.fill, strokeWidth: "2.5" }) : null,
+              h("rect", { x: c.x, y: barY, width: c.w, height: barH, rx: "12", fill: c.fill }),
+              h("text", { x: c.x + c.w / 2, y: barY + barH / 2 - 2, textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: "#ffffff" }, c.range),
+              h("text", { x: c.x + c.w / 2, y: barY + barH / 2 + 18, textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#ffffff" }, c.zh),
+              h("rect", { x: c.x, y: "174", width: c.w, height: "46", rx: "10", fill: "#ffffff", stroke: c.fill, strokeWidth: "1.5" }),
+              h("text", { x: c.x + c.w / 2, y: "201", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#1e293b" }, c.act)
+            );
+          }),
+          h("text", { x: "320", y: "236", textAnchor: "middle", fontSize: "10.5", fontWeight: "700", fill: "#64748b" }, "點擊任何一個風險級別柱條，查看一般市民、兒童長者及患者指引")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _band = useState("high"), activeBand = _band[0], setActiveBand = _band[1];
+
+        /* 互動實驗室：AQHI 實時調控器 + 校園決策 */
+        var _stepIdx = useState(6), stepIdx = _stepIdx[0], setStepIdx = _stepIdx[1];
+        var _mAns = useState({}), mAns = _mAns[0], setMAns = _mAns[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return HC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curBand = BANDS.find(function (b) { return b.id === activeBand; }) || BANDS[0];
+        var labStep = AQHI_STEPS[stepIdx];
+        var labBand = BANDS.find(function (b) { return b.id === labStep.band; }) || BANDS[0];
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return HC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(HC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(HC.TopBar, {
+            grade: "P4",
+            title: "香港空氣質素健康指數（AQHI）",
+            subtitle: "解讀 AQHI 1–10+ 五級健康風險（低、中、高、甚高、嚴重）與戶外活動指引",
+            strand: "環境與生活",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-teal-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：AQHI 調控與校園決策" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-teal-600 to-sky-600 text-white shadow" : "text-slate-600 hover:bg-teal-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h(AQHIScaleSVG, { activeBand: activeBand, onSelectBand: setActiveBand }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      BANDS.map(function (b) {
+                        var sel = b.id === activeBand;
+                        return h("button", {
+                          key: b.id,
+                          type: "button",
+                          onClick: function () { setActiveBand(b.id); },
+                          style: sel ? { backgroundColor: b.hex, borderColor: b.hex, color: "#ffffff" } : {},
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                            (sel ? "shadow" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100")
+                        }, "級別 " + b.range + " · " + b.zh);
+                      })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "rounded-3xl border-2 p-6 space-y-4 shadow-sm " + curBand.bgCls },
+                    h("div", { className: "flex flex-wrap items-start justify-between gap-3" },
+                      h("div", null,
+                        h("h2", { className: "text-xl sm:text-2xl font-black" }, "AQHI " + curBand.range + " · 健康風險：" + curBand.zh),
+                        showEn
+                          ? h("div", { className: "mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-black/10 text-xs font-bold" },
+                              "Health Risk: " + curBand.en,
+                              h(HC.SpeakButton, { text: "Air Quality Health Index " + curBand.en + " risk", lang: "en-GB", slow: slowAudio, label: "EN", className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-200 text-sky-900 text-[11px] font-bold cursor-pointer" })
+                            )
+                          : null
+                      ),
+                      h(HC.SpeakButton, { text: "空氣質素健康指數" + curBand.range + "，屬於" + curBand.zh + "風險。兒童及長者建議：" + curBand.kids + "一般市民：" + curBand.general, lang: "zh-HK", slow: slowAudio, label: "粵語朗讀" })
+                    ),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                      [
+                        { icon: "🚶", title: "一般市民", body: curBand.general },
+                        { icon: "👧", title: "兒童及長者（重點！）", body: curBand.kids },
+                        { icon: "🩺", title: "心臟病／呼吸系統病患者", body: curBand.patients }
+                      ].map(function (card) {
+                        return h("div", { key: card.title, className: "p-4 rounded-2xl bg-white/90 border border-black/10 space-y-1.5" },
+                          h("div", { className: "font-black text-sm text-slate-900" }, card.icon + " " + card.title),
+                          h("p", { className: "text-sm text-slate-700 leading-relaxed" }, card.body)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-6 space-y-6" },
+                  h("div", { className: "space-y-3" },
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 香港環保署 AQHI 實時模擬調控器"),
+                    h("p", { className: "text-sm text-slate-600" }, "左右拖動滑桿由 1 調至 10+，即時檢視香港環保署給小學生及家人的健康風險建議！"),
+                    h("div", { className: "p-5 rounded-2xl border-2 space-y-4 " + labBand.bgCls },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                        h("div", { className: "flex items-center gap-3" },
+                          h("div", { className: "w-16 h-16 rounded-2xl text-white flex items-center justify-center text-2xl font-black shadow", style: { backgroundColor: labBand.hex } }, labStep.val),
+                          h("div", null,
+                            h("div", { className: "text-xs font-bold opacity-80" }, "目前模擬 AQHI 讀數"),
+                            h("div", { className: "text-2xl font-black" }, labBand.zh + (showEn ? " (" + labBand.en + ")" : ""))
+                          )
+                        ),
+                        h(HC.SpeakButton, { text: "目前空氣質素健康指數為" + labStep.val + "，屬於" + labBand.zh + "風險。" + labBand.kids, lang: "zh-HK", slow: slowAudio, label: "播報建議" })
+                      ),
+                      h("input", {
+                        type: "range",
+                        min: 0,
+                        max: AQHI_STEPS.length - 1,
+                        step: 1,
+                        value: stepIdx,
+                        onChange: function (e) { setStepIdx(parseInt(e.target.value, 10)); },
+                        className: "w-full accent-teal-600 cursor-pointer"
+                      }),
+                      h("div", { className: "flex justify-between text-[11px] font-black opacity-75 px-1" },
+                        AQHI_STEPS.map(function (st, idx) { return h("span", { key: idx }, st.val); })
+                      ),
+                      h("div", { className: "p-3.5 rounded-xl bg-white/90 text-sm font-bold text-slate-800" }, "👧 給小四學生的行動指引：" + labBand.kids)
+                    )
+                  ),
+                  h("div", { className: "border-t border-slate-200 pt-5 space-y-4" },
+                    h("h3", { className: "text-lg font-black text-slate-900" }, "🏫 校園天氣與 AQHI 決策任務"),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                      MISSIONS.map(function (m) {
+                        var chosen = mAns[m.id];
+                        return h("div", { key: m.id, className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3" },
+                          h("div", { className: "space-y-1.5" },
+                            h("span", { className: "inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-teal-600 text-white" }, "AQHI " + m.aqhi),
+                            h("p", { className: "text-xs text-slate-600 leading-relaxed" }, m.scene),
+                            h("div", { className: "font-black text-sm text-slate-900" }, m.q)
+                          ),
+                          h("div", { className: "space-y-2" },
+                            m.opts.map(function (o, oi) {
+                              var isSel = chosen === oi;
+                              var cls = "border-slate-200 bg-white hover:border-teal-400";
+                              if (isSel) cls = o.ok ? "border-emerald-500 bg-emerald-50 text-emerald-900" : "border-rose-400 bg-rose-50 text-rose-900";
+                              return h("button", {
+                                key: oi,
+                                type: "button",
+                                onClick: function () {
+                                  var next = Object.assign({}, mAns);
+                                  next[m.id] = oi;
+                                  setMAns(next);
+                                },
+                                className: "w-full text-left p-2.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer " + cls
+                              }, o.t);
+                            }),
+                            chosen !== undefined
+                              ? h("div", { className: "p-2.5 rounded-xl text-xs font-bold " + (m.opts[chosen].ok ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-950") }, m.fb)
+                              : null
+                          )
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🌬️"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-teal-600 to-sky-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-teal-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-teal-500 to-sky-500 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(HC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(HC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

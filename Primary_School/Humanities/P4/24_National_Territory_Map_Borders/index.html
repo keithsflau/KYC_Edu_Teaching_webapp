@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四人文科 · 國家疆域、海陸鄰國與首都省區</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23dc2626'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23fef3c7'/%3E%3Cpolygon points='32,16 35,26 46,26 37,32 40,42 32,36 24,42 27,32 18,26 29,26' fill='%23dc2626'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(150deg, #ecfeff 0%, #f0fdfa 48%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+    .map-node { transition: opacity 0.2s ease; cursor: pointer; }
+    .map-node:hover { opacity: 0.9; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const HC = window.HumanitiesCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = HC;
+
+    const GEO_TOPICS = [
+      {
+        id: "area",
+        title: "960 萬平方公里遼闊國土",
+        en: "9.6 Million km² Territory",
+        color: "#dc2626",
+        icon: "🗺️",
+        summary: "中華人民共和國位於亞洲東部、太平洋西岸，陸地國土面積約 960 萬平方公里，居世界第三位（僅次於俄羅斯與加拿大）。",
+        detail: "中國版圖輪廓宛如一隻昂首挺立的雄雞，南北跨越熱帶與溫帶氣候，東西跨度逾 5,000 公里，地形西高東低呈「三級階梯」，山川壯麗多姿！",
+        keywords: [
+          { zh: "陸地國土面積", en: "Land Area (~9.6M km²)" },
+          { zh: "海陸兼備", en: "Land and Maritime Country" }
+        ]
+      },
+      {
+        id: "beijing",
+        title: "首都北京與華北樞紐",
+        en: "Capital City — Beijing",
+        color: "#b45309",
+        icon: "🏛️",
+        summary: "北京是中華人民共和國的首都，也是全國政治中心、文化中心、國際交往中心及科技創新中心。",
+        detail: "北京擁有逾三千年建城史，舉世聞名的天安門廣場、故宮博物院、天壇與八達嶺長城均坐落於此，亦是歷史上首座同時舉辦夏季和冬季奧運會的「雙奧之城」。",
+        keywords: [
+          { zh: "首都北京", en: "Beijing (Capital)" },
+          { zh: "直轄市", en: "Municipality" }
+        ]
+      },
+      {
+        id: "provinces",
+        title: "34 個省級行政區",
+        en: "34 Provincial-level Divisions",
+        color: "#0f766e",
+        icon: "🧩",
+        summary: "全國共劃分為 34 個省級行政區：包括 23 個省（含台灣省）、5 個自治區、4 個直轄市（北京、上海、天津、重慶）及 2 個特別行政區（香港、澳門）。",
+        detail: "5 個少數民族自治區分別為內蒙古、廣西、西藏、寧夏與新疆；香港特別行政區位於祖國華南珠江口東側，背靠廣東省，面向南海。",
+        keywords: [
+          { zh: "省級行政區", en: "Provincial-level Divisions" },
+          { zh: "特別行政區", en: "Special Administrative Region (SAR)" }
+        ]
+      },
+      {
+        id: "seas",
+        title: "四大海域與南海諸島",
+        en: "Four Marginal Seas & South China Sea",
+        color: "#0284c7",
+        icon: "🌊",
+        summary: "中國東臨浩瀚海洋，自北向南依次分布四大海域：渤海、黃海、東海和南海，並擁有包括台灣島、海南島及南海諸島在內的眾多島嶼。",
+        detail: "口訣記牢四大海域由北至南：「渤、黃、東、南」！其中渤海是中國最北面的內海，香港毗鄰面積最廣闊、水深最深的「南海」，南海諸島自古以來都是中國領土不可分割的一部分。",
+        keywords: [
+          { zh: "四大海域", en: "Bohai, Yellow, East & South China Seas" },
+          { zh: "南海諸島", en: "South China Sea Islands" }
+        ]
+      },
+      {
+        id: "neighbors",
+        title: "海陸兼備的鄰國大家庭",
+        en: "Land & Maritime Neighbours",
+        color: "#7c3aed",
+        icon: "🤝",
+        summary: "中國是海陸兼備的國家：陸上與 14 個國家接壤（如俄羅斯、蒙古、哈薩克、印度、尼泊爾、緬甸、越南、朝鮮等），海上則與日本、韓國、菲律賓、馬來西亞等隔海相望。",
+        detail: "漫長的陸地邊界與海岸線令中國既可透過鐵路公路連通歐亞內陸，又可憑深水良港（如香港、上海、深圳、寧波）通航全球五大洲！",
+        keywords: [
+          { zh: "陸上鄰國", en: "14 Land Neighbours" },
+          { zh: "隔海相望", en: "Maritime Neighbours" }
+        ]
+      }
+    ];
+
+    const SEAS_ORDER = ["渤海", "黃海", "東海", "南海"];
+
+    const MAP_MISSIONS = [
+      {
+        id: 1,
+        q: "全國 34 個省級行政區由哪四類組成？（請核對數字總和為 34！）",
+        opts: [
+          "23 個省 ＋ 5 個自治區 ＋ 4 個直轄市 ＋ 2 個特別行政區",
+          "20 個省 ＋ 10 個自治區 ＋ 2 個直轄市 ＋ 2 個特別行政區",
+          "30 個省 ＋ 2 個自治區 ＋ 1 個直轄市 ＋ 1 個特別行政區",
+          "25 個省 ＋ 3 個自治區 ＋ 4 個直轄市 ＋ 2 個特別行政區"
+        ],
+        ans: 0,
+        explain: "23 ＋ 5 ＋ 4 ＋ 2 ＝ 34！四個直轄市是北京、上海、天津、重慶；兩個特別行政區是香港與澳門。"
+      },
+      {
+        id: 2,
+        q: "香港特別行政區位於祖國哪一個地理方位，且毗鄰四大海域中的哪一片海？",
+        opts: [
+          "位於祖國南方珠江口東岸，毗鄰南海",
+          "位於祖國最北端，毗鄰渤海",
+          "位於西北內陸，不靠海",
+          "位於山東半島，毗鄰黃海"
+        ],
+        ans: 0,
+        explain: "香港地處華南廣東省珠江口東側，面向遼闊的南海，擁有天然深水良港維多利亞港！"
+      },
+      {
+        id: 3,
+        q: "下列哪四座城市屬於由中央直接管轄的「直轄市」？",
+        opts: [
+          "北京、上海、天津、重慶",
+          "廣州、深圳、香港、澳門",
+          "北京、南京、西安、成都",
+          "拉薩、南寧、銀川、烏魯木齊"
+        ],
+        ans: 0,
+        explain: "中國四個直轄市分別是北京、天津（華北）、上海（華東）及重慶（西南），皆為國家重要中心城市。"
+      },
+      {
+        id: 4,
+        q: "哪一個國家位於中國北方，既是中國接壤邊界極長的陸上鄰國，亦是世界上陸地面積最大的國家？",
+        opts: ["俄羅斯", "日本", "菲律賓", "澳洲"],
+        ans: 0,
+        explain: "俄羅斯位於中國北部與東北部，與中國陸地接壤；日本與菲律賓則屬於與中國隔海相望的海上鄰國。"
+      },
+      {
+        id: 5,
+        q: "為何說南海諸島對國家疆域與海洋安全極為重要？",
+        opts: [
+          "南海諸島是中國固有領土，地處重要國際航道，並蘊藏豐富海洋漁業與能源資源",
+          "南海諸島只是一座遊樂場",
+          "南海位於中國最北邊的結冰海域",
+          "南海沒有任何航運價值"
+        ],
+        ans: 0,
+        explain: "南海海域遼闊、生態資源豐富，亦是連接太平洋與印度洋的重要航運要道，維護完整國家領土與海洋權益至關重要。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "中國的陸地國土面積大約是多少平方公里，在世界各國中排行第幾？",
+        options: [
+          "約 960 萬平方公里，居世界第三位",
+          "約 100 萬平方公里，居世界第十位",
+          "約 9,600 萬平方公里，居世界第一位",
+          "約 50 萬平方公里，居世界第二十位"
+        ],
+        ans: 0,
+        exp: "中國陸地國土面積約 960 萬平方公里，僅次於俄羅斯與加拿大，位列世界第三。"
+      },
+      {
+        q: "中華人民共和國的首都是哪一座城市？",
+        options: ["北京", "上海", "廣州", "重慶"],
+        ans: 0,
+        exp: "北京是中國的首都，也是全國政治、文化、國際交往及科技創新中心。"
+      },
+      {
+        q: "中國東部和南部瀕臨的四大海域，由北至南的正確順序是甚麼？",
+        options: [
+          "渤海 → 黃海 → 東海 → 南海",
+          "南海 → 東海 → 黃海 → 渤海",
+          "黃海 → 渤海 → 南海 → 東海",
+          "東海 → 渤海 → 黃海 → 南海"
+        ],
+        ans: 0,
+        exp: "順口溜記牢由北往南順序：「渤（北）、黃、東、南（南）」！"
+      },
+      {
+        q: "全國合共有多少個省級行政區（包括省、自治區、直轄市及特別行政區）？",
+        options: ["34 個", "18 個", "50 個", "20 個"],
+        ans: 0,
+        exp: "中國共有 34 個省級行政區：23 省 ＋ 5 自治區 ＋ 4 直轄市 ＋ 2 特別行政區（香港、澳門）。"
+      },
+      {
+        q: "下列哪一個並非中國的 5 個民族自治區之一？",
+        options: [
+          "重慶（屬於直轄市）",
+          "西藏自治區",
+          "新疆維吾爾自治區",
+          "廣西壯族自治區"
+        ],
+        ans: 0,
+        exp: "中國 5 個自治區為內蒙古、廣西、西藏、寧夏與新疆；重慶與北京、天津、上海並列為 4 個直轄市。"
+      },
+      {
+        q: "中國一共有多少個特別行政區？分別是哪裏？",
+        options: [
+          "2 個：香港特別行政區和澳門特別行政區",
+          "1 個：只有香港",
+          "4 個：香港、澳門、深圳、珠海",
+          "3 個：北京、上海、香港"
+        ],
+        ans: 0,
+        exp: "香港於 1997 年 7 月 1 日、澳門於 1999 年 12 月 20 日回歸祖國，成為中國 2 個特別行政區。"
+      },
+      {
+        q: "中國哪一個海域位於最北方，三面被陸地環抱，屬於中國的內海？",
+        options: ["渤海", "南海", "東海", "印度洋"],
+        ans: 0,
+        exp: "渤海被遼東半島與山東半島環抱，鄰近京津地區，是中國最北的內海。"
+      },
+      {
+        q: "下列哪組國家全部屬於與中國「隔海相望」的海洋鄰國？",
+        options: [
+          "日本、韓國、菲律賓",
+          "蒙古、尼泊爾、哈薩克",
+          "英國、法國、加拿大",
+          "巴西、智利、埃及"
+        ],
+        ans: 0,
+        exp: "日本、韓國、菲律賓、馬來西亞、文萊及印尼均與中國隔海相望；蒙古與尼泊爾則屬陸上鄰國。"
+      },
+      {
+        q: "觀察中國地圖時，為甚麼右下角（南海區域）總會附上「南海諸島」附圖框？",
+        options: [
+          "完整準確地標示中國在南海的島礁領土與海域疆界，不容遺漏",
+          "純粹為了裝飾版面空白",
+          "用來顯示中國最高的山脈",
+          "只是繪製香港郊野公園路線"
+        ],
+        ans: 0,
+        exp: "規範的中國地圖必須完整呈現陸地國土、台灣島、海南島及南海諸島，這代表對國家主權和領土完整的尊重。"
+      },
+      {
+        q: "中國地處亞洲東部、太平洋西岸，這種「海陸兼備」的地理位置帶來甚麼優勢？",
+        options: [
+          "既能經陸路與歐亞多國通商交流，又可藉漫長海岸線與優良海港發展海洋經濟與全球貿易",
+          "完全不能出海航行",
+          "全年四季都處於零下冰封狀態",
+          "沒有任何鄰國可以交流"
+        ],
+        ans: 0,
+        exp: "海陸兼備讓中國既連通歐亞大陸（陸上絲路與中歐班列），又面向太平洋發展海上貿易與漁業資源！"
+      }
+    ];
+
+    function ChinaTerritorySVG({ activeIdx, onSelect }) {
+      const pins = [
+        { x: 245, y: 158, label: "960 萬 km²", idx: 0, color: "#dc2626" },
+        { x: 438, y: 118, label: "首都北京", idx: 1, color: "#b45309" },
+        { x: 382, y: 246, label: "34 省區・港澳", idx: 2, color: "#0f766e" },
+        { x: 548, y: 204, label: "四大海域", idx: 3, color: "#0284c7" },
+        { x: 148, y: 74,  label: "海陸鄰國", idx: 4, color: "#7c3aed" }
+      ];
+      return h("svg", {
+        viewBox: "0 0 720 345",
+        className: "w-full h-auto rounded-2xl shadow-inner border border-sky-200",
+        role: "img",
+        "aria-label": "中國疆域、首都北京、四大海域與南海諸島示意圖"
+      },
+        h("defs", null,
+          h("linearGradient", { id: "oceanGrad", x1: "0", y1: "0", x2: "1", y2: "1" },
+            h("stop", { offset: "0%", stopColor: "#e0f2fe" }),
+            h("stop", { offset: "100%", stopColor: "#bae6fd" })
+          )
+        ),
+        // Ocean backdrop
+        h("rect", { x: 0, y: 0, width: 720, height: 345, rx: 16, fill: "url(#oceanGrad)" }),
+        h("rect", { x: 16, y: 10, width: 376, height: 26, rx: 13, fill: "rgba(15,23,42,0.82)" }),
+        h("text", { x: 204, y: 27, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fef08a" },
+          "🗺️ 中國疆域與四大海域示意圖 · 點擊標籤互動探索"
+        ),
+
+        // Stylized Rooster-shaped China silhouette (educational schematic)
+        h("path", {
+          d: "M128 128 L168 88 L225 98 L272 118 L345 106 L396 86 L432 54 L496 42 L532 62 L512 96 L482 114 L478 134 L462 138 L478 158 L476 184 L486 208 L466 244 L416 268 L368 274 L350 286 L316 268 L286 276 L262 246 L216 238 L160 218 L116 184 Z",
+          fill: activeIdx === 0 ? "#fca5a5" : "#fde68a",
+          stroke: "#b45309",
+          strokeWidth: 2.5,
+          className: "map-node",
+          onClick: () => onSelect(0)
+        }),
+        // Hainan Island & Taiwan Island
+        h("ellipse", { cx: 365, cy: 298, rx: 11, ry: 7, fill: "#fde68a", stroke: "#b45309", strokeWidth: 2 }),
+        h("ellipse", { cx: 486, cy: 256, rx: 8, ry: 18, transform: "rotate(16 486 256)", fill: "#fde68a", stroke: "#b45309", strokeWidth: 2 }),
+        h("text", { x: 506, y: 260, fontSize: 10, fontWeight: 900, fill: "#92400e" }, "台灣島"),
+        h("text", { x: 342, y: 316, fontSize: 9.5, fontWeight: 800, fill: "#92400e" }, "海南島"),
+
+        // Hong Kong & Macau dot
+        h("circle", { cx: 416, cy: 271, r: 5.5, fill: "#059669", stroke: "#ffffff", strokeWidth: 2 }),
+        h("text", { x: 432, y: 286, fontSize: 10, fontWeight: 900, fill: "#065f46" }, "★ 香港・澳門"),
+
+        // Beijing Star
+        h("circle", { cx: 438, cy: 118, r: 6.5, fill: "#dc2626", stroke: "#fef08a", strokeWidth: 2 }),
+
+        // Four Seas labels North -> South
+        h("text", { x: 505, y: 126, fontSize: 11, fontWeight: 900, fill: "#0369a1" }, "① 渤海"),
+        h("text", { x: 525, y: 162, fontSize: 11, fontWeight: 900, fill: "#0369a1" }, "② 黃海"),
+        h("text", { x: 525, y: 226, fontSize: 11, fontWeight: 900, fill: "#0369a1" }, "③ 東海"),
+        h("text", { x: 446, y: 312, fontSize: 11, fontWeight: 900, fill: "#0369a1" }, "④ 南海"),
+
+        // Neighbor labels around borders
+        h("text", { x: 320, y: 52, fontSize: 10, fontWeight: 800, fill: "#475569" }, "北鄰：俄羅斯・蒙古"),
+        h("text", { x: 64, y: 158, fontSize: 10, fontWeight: 800, fill: "#475569" }, "西鄰：中亞"),
+        h("text", { x: 164, y: 264, fontSize: 10, fontWeight: 800, fill: "#475569" }, "西南鄰：印度・尼泊爾・越南"),
+        h("text", { x: 590, y: 146, fontSize: 10, fontWeight: 800, fill: "#0369a1" }, "隔海：日本・韓國"),
+
+        // South China Sea Islands Inset Box (bottom-right)
+        h("g", { className: "map-node", onClick: () => onSelect(3) },
+          h("rect", { x: 598, y: 214, width: 106, height: 118, rx: 10, fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: 2 }),
+          h("text", { x: 651, y: 232, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#0c4a6e" }, "南海諸島附圖"),
+          h("circle", { cx: 635, cy: 254, r: 3, fill: "#d97706" }),
+          h("circle", { cx: 660, cy: 266, r: 3, fill: "#d97706" }),
+          h("circle", { cx: 645, cy: 286, r: 3.5, fill: "#d97706" }),
+          h("circle", { cx: 668, cy: 298, r: 3, fill: "#d97706" }),
+          h("path", { d: "M618 244 Q612 288 648 318 Q686 306 688 244", fill: "none", stroke: "#dc2626", strokeWidth: 2, strokeDasharray: "5 4" }),
+          h("text", { x: 651, y: 312, textAnchor: "middle", fontSize: 9, fontWeight: 800, fill: "#0369a1" }, "東沙・西沙・中沙・南沙")
+        ),
+
+        // 5 Interactive Clickable Pills
+        pins.map((p) => {
+          const isAct = activeIdx === p.idx;
+          return h("g", { key: "mp" + p.idx, className: "map-node", onClick: () => onSelect(p.idx) },
+            h("rect", {
+              x: p.x - 54, y: p.y - 13, width: 108, height: 26, rx: 13,
+              fill: isAct ? p.color : "rgba(255,255,255,0.95)",
+              stroke: isAct ? "#fde047" : p.color,
+              strokeWidth: isAct ? 2.5 : 1.8
+            }),
+            h("text", {
+              x: p.x, y: p.y + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900,
+              fill: isAct ? "#ffffff" : "#0f172a"
+            }, GEO_TOPICS[p.idx].icon + " " + p.label)
+          );
+        })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+      const [activeIdx, setActiveIdx] = useState(0);
+
+      // Lab Part 1: Four Seas North->South Builder
+      const [seaPool] = useState(() => shuffle(SEAS_ORDER));
+      const [seaPick, setSeaPick] = useState([]);
+      const seaRight = seaPick.length === 4 && seaPick.every((s, i) => s === SEAS_ORDER[i]);
+
+      // Lab Part 2: Territory Missions
+      const [mIdx, setMIdx] = useState(0);
+      const [mPick, setMPick] = useState(null);
+      const [mSolved, setMSolved] = useState({});
+      const missions = useMemo(() =>
+        MAP_MISSIONS.map((m) => Object.assign({}, m, {
+          shuffledOpts: shuffle(m.opts.map((txt, i) => ({ txt, ok: i === m.ans })))
+        })), []);
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const cur = GEO_TOPICS[activeIdx];
+      const curM = missions[mIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "國家疆域、海陸鄰國與首都省區",
+          subtitle: "認識 960 萬平方公里陸地國土、四大海域（渤黃東南）、34 個省級行政區與南海諸島",
+          strand: "國家與我",
+          slowAudio,
+          onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-10" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-teal-600 to-sky-600 text-white border-teal-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-teal-200 hover:bg-teal-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-100 space-y-4" },
+              h(ChinaTerritorySVG, {
+                activeIdx,
+                onSelect: (i) => {
+                  setActiveIdx(i);
+                  speak(GEO_TOPICS[i].title + "。" + GEO_TOPICS[i].summary, { lang: "zh-HK", slow: slowAudio });
+                }
+              }),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                GEO_TOPICS.map((g, i) =>
+                  h("button", {
+                    key: g.id, type: "button", onClick: () => setActiveIdx(i),
+                    className: "px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (activeIdx === i ? "bg-sky-600 text-white border-sky-600 shadow-sm" : "bg-sky-50 text-sky-900 border-sky-200 hover:bg-sky-100")
+                  }, g.icon + " " + g.title)
+                )
+              ),
+
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-sky-50 via-white to-teal-50 border-2 border-sky-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    showEn && h("span", { className: "inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold border border-sky-200 mb-1" }, cur.en),
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-900" }, cur.icon + " " + cur.title)
+                  ),
+                  h(SpeakButton, { text: cur.title + "。" + cur.summary + cur.detail, lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                ),
+                h("p", { className: "text-sm sm:text-base font-bold text-slate-800 leading-relaxed" }, "📌 疆域重點：" + cur.summary),
+                h("p", { className: "text-sm sm:text-base font-medium text-slate-700 leading-relaxed bg-white p-3.5 rounded-2xl border border-sky-100" }, "🧭 地理延伸：" + cur.detail),
+                showEn && h("div", { className: "flex flex-wrap items-center gap-2 pt-1" },
+                  cur.keywords.map((kw, ki) =>
+                    h("span", { key: ki, className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-sky-200 text-xs font-extrabold text-sky-900 shadow-sm" },
+                      h("span", null, kw.zh + " · " + kw.en),
+                      h(SpeakButton, { text: kw.en, lang: "en-GB", slow: slowAudio, className: "inline-flex items-center justify-center w-6 h-6 rounded-full bg-sky-100 hover:bg-sky-200 text-xs cursor-pointer" })
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            // Part 1: Four Seas North to South Order
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "🌊 任務一：四大海域「由北至南」航線排序"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-sky-900" }, "請由中國最北方的海域一路航行至香港毗鄰的最南海域，依序點擊！")
+                ),
+                h("button", {
+                  type: "button", onClick: () => setSeaPick([]),
+                  className: "px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer"
+                }, "重置航線 ↺")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                seaPool.map((sea) => {
+                  const used = seaPick.includes(sea);
+                  return h("button", {
+                    key: sea, type: "button", disabled: used,
+                    onClick: () => setSeaPick((arr) => arr.concat(sea)),
+                    className: "px-4 py-2.5 rounded-2xl text-sm font-black border-2 transition " +
+                      (used ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed" : "bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-300 cursor-pointer shadow-sm")
+                  }, "🌊 " + sea);
+                })
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-slate-50 border-2 border-dashed border-sky-300 flex flex-wrap items-center gap-2 min-h-[58px]" },
+                seaPick.length === 0
+                  ? h("span", { className: "text-xs sm:text-sm font-bold text-slate-400" }, "點擊上方海域按鈕，排列「由北向南」航線……")
+                  : seaPick.map((s, idx) =>
+                      h("span", { key: s, className: "inline-flex items-center gap-1.5" },
+                        h("span", { className: "px-3.5 py-1.5 rounded-xl bg-sky-600 text-white text-sm font-black" }, (idx + 1) + ". " + s),
+                        idx < seaPick.length - 1 && h("span", { className: "font-black text-sky-600" }, "↓")
+                      )
+                    )
+              ),
+              seaPick.length === 4 && h("div", {
+                className: "p-3.5 rounded-2xl font-bold text-sm border " +
+                  (seaRight ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              }, seaRight
+                ? "✓ 導航完美！由北至南正是：渤海 → 黃海 → 東海 → 南海（香港就在南海之濱）！"
+                : "✗ 航線方向有誤！提示口訣：「渤、黃、東、南」由北向南排列，請重置後再試一次！")
+            ),
+
+            // Part 2: 34 Provincial Divisions & Borders Challenge
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-teal-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "🧭 任務二：國家疆域與省區導航員"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-teal-800" }, "挑戰 5 道疆域、省區與海陸鄰國實戰任務！")
+                ),
+                h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                  "已完成：" + Object.keys(mSolved).length + " / " + missions.length
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap gap-1.5" },
+                missions.map((it, idx) =>
+                  h("button", {
+                    key: it.id, type: "button",
+                    onClick: () => { setMIdx(idx); setMPick(null); },
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (mIdx === idx ? "bg-teal-600 text-white border-teal-600" : mSolved[it.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, "任務 #" + it.id + (mSolved[it.id] ? " ✓" : ""))
+                )
+              ),
+
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-teal-50 via-white to-sky-50 border-2 border-teal-200 space-y-4" },
+                h("div", { className: "flex items-center justify-between gap-2" },
+                  h("span", { className: "px-3 py-1 rounded-full bg-teal-100 text-teal-900 text-xs font-black" }, "地理任務 #" + curM.id),
+                  h(SpeakButton, { text: curM.q, lang: "zh-HK", slow: slowAudio, label: "朗讀任務" })
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-white border border-teal-200 text-base sm:text-lg font-black text-slate-900 leading-relaxed" }, curM.q),
+                h("div", { className: "space-y-2.5" },
+                  curM.shuffledOpts.map((opt, oi) => {
+                    let cls = "w-full p-3.5 rounded-2xl text-left text-sm sm:text-base font-bold border-2 transition cursor-pointer ";
+                    if (mPick === null) cls += "bg-white border-slate-200 hover:border-teal-500 hover:bg-teal-50";
+                    else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                    else if (mPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                    else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                    return h("button", {
+                      key: oi, type: "button",
+                      onClick: () => {
+                        if (mPick !== null) return;
+                        setMPick(oi);
+                        if (opt.ok) setMSolved((m) => Object.assign({}, m, { [curM.id]: true }));
+                      },
+                      className: cls
+                    }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                  })
+                ),
+                mPick !== null && h("div", {
+                  className: "p-4 rounded-2xl border " + (curM.shuffledOpts[mPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                },
+                  h("div", { className: "font-black mb-1" }, curM.shuffledOpts[mPick].ok ? "✓ 導航準確！" : "✗ 再核對中國地圖！"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curM.explain),
+                  h("div", { className: "mt-3 text-right" },
+                    h("button", {
+                      type: "button",
+                      onClick: () => { setMIdx((i) => (i + 1) % missions.length); setMPick(null); },
+                      className: "px-4 py-2 rounded-xl bg-teal-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                    }, "下一個任務 →")
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-teal-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🗺️"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "國家疆域與省區測驗：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "金牌地理小專家！960 萬平方公里國土與四大海域你完全掌握！" : "再細看中國地圖的四大海域與 34 省區組成，必獲佳績！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-sky-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-sky-50/70 border border-sky-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-sky-400 hover:bg-sky-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 正確！" : "✗ 記牢國家疆域知識！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-sky-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

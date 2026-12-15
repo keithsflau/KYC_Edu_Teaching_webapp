@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四人文科 06 · 香港地政總署地圖圖例與等高線</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230d9488'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='27' r='13' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M19 27h26M32 14c-5 5-5 21 0 26M32 14c5 5 5 21 0 26' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 48%, #ecfdf5 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var HC = window.HumanitiesCommon;
+
+      var SYMBOLS = [
+        { id: "trig", icon: "▲", zh: "三角網測站（山頂測量墩）", en: "Trigonometrical Station", desc: "香港郊野地圖上標示山頂精確海拔高度（米）的三角形符號，實地常見黑白相間圓柱「標高柱」。" },
+        { id: "trail", icon: "┅", zh: "遠足小徑／行山徑", en: "Footpath / Hiking Trail", desc: "棕色或黑色虛線代表郊野公園行山路徑（如麥理浩徑、衛奕信徑），規劃行山前必看。" },
+        { id: "hospital", icon: "✚", zh: "醫院／診所", en: "Hospital / Clinic", desc: "紅十字或 H 字標誌，代表緊急醫療設施位置。" },
+        { id: "police", icon: "🛡️", zh: "警署", en: "Police Station", desc: "標示社區警署位置，遇緊急狀況可快速辨認求助方向。" },
+        { id: "school", icon: "🏫", zh: "學校", en: "School", desc: "地政總署地圖常以「S」或校舍圖示標明中、小學位置。" },
+        { id: "church", icon: "⛪", zh: "教堂／寺廟", en: "Church / Temple", desc: "十字架或傳統屋簷符號代表宗教場所，常是社區重要地標。" },
+        { id: "water", icon: "💧", zh: "水塘與河流", en: "Reservoir & River", desc: "藍色區域與線條代表集水區水塘（如萬宜水庫、城門水塘）及溪流。" },
+        { id: "camp", icon: "⛺", zh: "指定露營地點／燒烤場", en: "Campsite / BBQ Site", desc: "帳篷圖示標明漁農自然護理署核准的合法露營與郊遊地點。" }
+      ];
+
+      var CONTOUR_MODES = [
+        {
+          id: "steep",
+          zh: "等高線密集 → 陡坡",
+          en: "Closely Spaced = Steep Slope",
+          desc: "等高線排得非常緊密，代表在短短水平距離內高度急升，坡度十分陡峭，行山時會較費力並須留意安全！"
+        },
+        {
+          id: "gentle",
+          zh: "等高線稀疏 → 緩坡",
+          en: "Widely Spaced = Gentle Slope",
+          desc: "等高線之間相距較寬闊，代表高度變化平緩，坡度較斜度低，較適合親子郊遊健行。"
+        },
+        {
+          id: "peak",
+          zh: "封閉同心圓由外而內數值增大 → 山峰",
+          en: "Concentric Rings = Hilltop / Peak",
+          desc: "一圈圈封閉的等高線，數值越向內越高，最中心常配有「▲」三角網測站標示山頂高度。"
+        },
+        {
+          id: "valley",
+          zh: "V 形尖端指向高處 → 山谷（溪流）",
+          en: "V-Shape Pointing Uphill = Valley",
+          desc: "等高線呈現 V 字形凹入高處，代表兩側較高、中間較低的山谷，通常會有溪流沿谷底向下流。"
+        }
+      ];
+
+      var SCALES = [
+        { label: "1 : 10,000（市區詳細地圖）", ratio: 10000, perCmM: 100, note: "地圖上每 1 厘米 = 實際地面 100 米（0.1 公里）" },
+        { label: "1 : 20,000（香港郊區地圖常用）", ratio: 20000, perCmM: 200, note: "香港地政總署《郊區地圖》標準比例尺：1 厘米 = 200 米！" },
+        { label: "1 : 50,000（全港分區概覽圖）", ratio: 50000, perCmM: 500, note: "地圖上每 1 厘米 = 實際地面 500 米（0.5 公里）" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "香港負責測繪及出版官方地形圖、《郊區地圖》的政府部門是哪一個？",
+          options: ["地政總署（測繪處）", "香港天文台", "食物環境衞生署", "香港郵政"],
+          ans: 0,
+          tip: "地政總署測繪處出版權威的香港街道圖、1:20,000 郊區地圖及數碼地理資訊。"
+        },
+        {
+          q: "地圖上的「等高線」（Contour Line）是連接地面上甚麼點的曲線？",
+          options: ["海拔高度相同的所有點", "氣溫完全相同的所有點", "人口數量相同的所有地區", "雨量完全相同的地方"],
+          ans: 0,
+          tip: "同一條等高線上每一點的海拔高度（以米為單位）完全相等。"
+        },
+        {
+          q: "在地形圖上，如果等高線排列得非常「密集」，代表該處地形是怎樣的？",
+          options: ["坡度很陡峭（陡坡）", "坡度非常平緩（緩坡）", "完全平坦的湖面", "地下隧道位置"],
+          ans: 0,
+          tip: "口訣：「線密坡陡，線疏坡緩」。等高線越密，表示短距離內高度變化越大，山坡越陡。"
+        },
+        {
+          q: "如果一張香港郊區地圖的比例尺是 1 : 20,000（即圖上 1 厘米代表實際 200 米），圖上兩點相距 5 厘米，實際直線距離是多少？",
+          options: ["1,000 米（即 1 公里）", "200 米", "500 米", "20 公里"],
+          ans: 0,
+          tip: "5 厘米 × 200 米/厘米 = 1,000 米 = 1 公里。"
+        },
+        {
+          q: "在香港地政總署地圖中，符號「▲ 957」最可能代表甚麼地理特徵？",
+          options: ["海拔高度 957 米的山頂三角網測站（如大帽山）", "有 957 個營位的露營場", "957 號巴士總站", "水深 957 米的泳灘"],
+          ans: 0,
+          tip: "「▲」代表三角網測站（標高柱），旁邊數字代表該點的海拔高度（米）。"
+        },
+        {
+          q: "等地圖上出現一圈圈封閉等高線，而且越往圓心數字越大（例如 100 → 200 → 300），這代表甚麼地形？",
+          options: ["山峰／山頂", "海底盆地", "高速公路", "平直海岸線"],
+          ans: 0,
+          tip: "封閉等高線由外向內數值遞增代表地勢隆起的山峰。"
+        },
+        {
+          q: "在地圖上，當等高線彎曲呈「V」字形，且 V 字尖端指向海拔較高處時，通常代表甚麼地形？",
+          options: ["山谷（常有溪流經過）", "獨立山峰", "平坦海灘", "高架橋"],
+          ans: 0,
+          tip: "山谷地形的等高線會向高處凹入呈 V 形，雨水往往匯聚於此形成溪流。"
+        },
+        {
+          q: "為甚麼閱讀任何香港地圖時，必須先查看「圖例」（Legend）和「方向標」（指北針）？",
+          options: ["圖例能解讀各種符號意思，方向標幫助確定東西南北方位", "只是為了填滿地圖空白位置", "圖例用來計算當天降雨量", "有了圖例便不需要比例尺"],
+          ans: 0,
+          tip: "地圖四大基本要素包括：標題、圖例（符號說明）、方向標（指北）和比例尺。"
+        },
+        {
+          q: "在 1 : 10,000 的詳細市區地圖上，量得學校與港鐵站相距 4 厘米，實際距離是多少米？",
+          options: ["400 米", "40 米", "4,000 米", "40 公里"],
+          ans: 0,
+          tip: "1:10,000 表示 1 厘米 = 10,000 厘米 = 100 米；4 厘米 × 100 米 = 400 米。"
+        }
+      ];
+
+      function ContourDiagramSVG(props) {
+        var mode = props.mode;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 640 270",
+            className: "w-full h-auto rounded-2xl border border-teal-100 bg-gradient-to-b from-sky-50 via-white to-emerald-50",
+            role: "img",
+            "aria-label": "等高線俯視圖與立體山峰剖面對照示意圖"
+          },
+          /* 左側：等高線地圖（俯視） */
+          h("rect", { x: "18", y: "16", width: "305", height: "238", rx: "18", fill: "#ffffff", stroke: "#0d9488", strokeWidth: "2" }),
+          h("text", { x: "170", y: "39", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#0f766e" }, "🗺️ 等高線平面圖（由高空俯視）"),
+          /* 等高線：左陡右緩 */
+          h("ellipse", { cx: "168", cy: "145", rx: "126", ry: "82", fill: "#ecfdf5", stroke: mode === "gentle" ? "#059669" : "#94a3b8", strokeWidth: mode === "gentle" ? "3" : "2" }),
+          h("ellipse", { cx: "152", cy: "145", rx: "98", ry: "64", fill: "#d1fae5", stroke: mode === "steep" ? "#dc2626" : "#64748b", strokeWidth: mode === "steep" ? "3" : "2" }),
+          h("ellipse", { cx: "136", cy: "145", rx: "68", ry: "46", fill: "#a7f3d0", stroke: mode === "steep" ? "#dc2626" : "#475569", strokeWidth: mode === "steep" ? "3" : "2" }),
+          h("ellipse", { cx: "120", cy: "145", rx: "38", ry: "26", fill: "#6ee7b7", stroke: mode === "peak" ? "#0284c7" : "#0f766e", strokeWidth: mode === "peak" ? "3.5" : "2.5" }),
+          /* 數值標記 */
+          h("text", { x: "272", y: "149", fontSize: "10", fontWeight: "800", fill: "#475569" }, "100m"),
+          h("text", { x: "225", y: "149", fontSize: "10", fontWeight: "800", fill: "#475569" }, "200m"),
+          h("text", { x: "179", y: "149", fontSize: "10", fontWeight: "800", fill: "#475569" }, "300m"),
+          /* 山頂三角點 */
+          h("polygon", { points: "120,134 113,147 127,147", fill: "#dc2626" }),
+          h("text", { x: "120", y: "162", textAnchor: "middle", fontSize: "10.5", fontWeight: "900", fill: "#0f172a" }, "▲ 420m"),
+          /* 陡坡 vs 緩坡標示 */
+          h("rect", { x: "26", y: "212", width: "122", height: "28", rx: "8", fill: mode === "steep" ? "#dc2626" : "#fee2e2" }),
+          h("text", { x: "87", y: "230", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: mode === "steep" ? "#ffffff" : "#991b1b" }, "左側密線 ＝ 陡坡"),
+          h("rect", { x: "190", y: "212", width: "122", height: "28", rx: "8", fill: mode === "gentle" ? "#059669" : "#d1fae5" }),
+          h("text", { x: "251", y: "230", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: mode === "gentle" ? "#ffffff" : "#065f46" }, "右側疏線 ＝ 緩坡"),
+
+          /* 右側：對應山峰立體剖面圖 */
+          h("rect", { x: "338", y: "16", width: "284", height: "238", rx: "18", fill: "#ffffff", stroke: "#0284c7", strokeWidth: "2" }),
+          h("text", { x: "480", y: "39", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#0369a1" }, "⛰️ 對應山勢側視剖面圖"),
+          /* 高度橫線 */
+          [
+            { y: 204, lbl: "100m" },
+            { y: 168, lbl: "200m" },
+            { y: 132, lbl: "300m" },
+            { y: 96, lbl: "400m" }
+          ].map(function (lv) {
+            return h("g", { key: lv.lbl },
+              h("line", { x1: "380", y1: lv.y, x2: "606", y2: lv.y, stroke: "#cbd5e1", strokeWidth: "1.2", strokeDasharray: "4 4" }),
+              h("text", { x: "374", y: lv.y + 4, textAnchor: "end", fontSize: "9.5", fontWeight: "700", fill: "#64748b" }, lv.lbl)
+            );
+          }),
+          /* 山峰剖面曲線（左陡右緩） */
+          h("path", { d: "M384 222 L416 146 Q436 74 452 82 Q512 126 598 222 Z", fill: "#6ee7b7", stroke: "#0f766e", strokeWidth: "3" }),
+          h("polygon", { points: "445,68 439,79 451,79", fill: "#dc2626" }),
+          h("text", { x: "476", y: "74", fontSize: "11", fontWeight: "900", fill: "#0f172a" }, "山峰 420m"),
+          h("text", { x: "406", y: "194", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#991b1b" }, "陡坡"),
+          h("text", { x: "532", y: "194", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#065f46" }, "緩坡（適合行山）"),
+          /* 方向指北徽章 */
+          h("circle", { cx: "588", cy: "62", r: "16", fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: "2" }),
+          h("text", { x: "588", y: "67", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#0369a1" }, "北 N")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _mode = useState("steep"), mode = _mode[0], setMode = _mode[1];
+
+        /* 互動實驗室：比例尺計算機 + 圖例配對 */
+        var _scaleIdx = useState(1), scaleIdx = _scaleIdx[0], setScaleIdx = _scaleIdx[1];
+        var _cm = useState(4.5), mapCm = _cm[0], setMapCm = _cm[1];
+        var _symIdx = useState(0), symIdx = _symIdx[0], setSymIdx = _symIdx[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return HC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curMode = CONTOUR_MODES.find(function (m) { return m.id === mode; }) || CONTOUR_MODES[0];
+        var curScale = SCALES[scaleIdx];
+        var realMeters = Math.round(mapCm * curScale.perCmM);
+        var realKm = (realMeters / 1000).toFixed(2);
+        var walkMin = Math.max(1, Math.round(realMeters / 65));
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return HC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(HC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(HC.TopBar, {
+            grade: "P4",
+            title: "香港地政總署地圖圖例與等高線",
+            subtitle: "認識官方地圖圖例、比例尺換算，利用等高線判讀陡坡、緩坡與山峰",
+            strand: "環境與生活",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-teal-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：比例尺與圖例解碼" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-teal-600 to-sky-600 text-white shadow" : "text-slate-600 hover:bg-teal-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h(ContourDiagramSVG, { mode: mode }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      CONTOUR_MODES.map(function (cm) {
+                        var sel = cm.id === mode;
+                        return h("button", {
+                          key: cm.id,
+                          type: "button",
+                          onClick: function () { setMode(cm.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-teal-600 text-white border-teal-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50")
+                        }, cm.zh);
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-teal-50/90 border border-teal-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1 flex-1" },
+                        h("div", { className: "font-black text-teal-900 text-base" }, curMode.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-sky-700" }, curMode.en) : null,
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curMode.desc)
+                      ),
+                      h(HC.SpeakButton, { text: curMode.zh + "。" + curMode.desc, lang: "zh-HK", slow: slowAudio, label: "朗讀口訣" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-6 space-y-4" },
+                    h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🧭 香港地政總署常見官方地圖圖例"),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                      SYMBOLS.map(function (s) {
+                        return h(
+                          "div",
+                          { key: s.id, className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 hover:border-teal-400 transition" },
+                          h("div", { className: "flex items-center justify-between" },
+                            h("span", { className: "w-9 h-9 rounded-xl bg-white border border-teal-200 flex items-center justify-center text-lg font-black text-teal-700" }, s.icon),
+                            h(HC.SpeakButton, { text: s.zh + "。" + s.desc, lang: "zh-HK", slow: slowAudio, className: "px-2 py-1 rounded-full bg-teal-100 hover:bg-teal-200 text-teal-900 text-xs font-bold cursor-pointer" })
+                          ),
+                          h("div", { className: "font-black text-sm text-slate-900" }, s.zh),
+                          showEn ? h("div", { className: "text-[11px] font-bold text-sky-700" }, s.en) : null,
+                          h("p", { className: "text-xs text-slate-600 leading-relaxed" }, s.desc)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-6 space-y-6" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 香港遠足比例尺換算實驗室"),
+                    h("p", { className: "text-sm text-slate-600" }, "選擇地政總署地圖比例尺，拖動直尺量度圖上距離（厘米），即時算出實際步行距離與預計行山時間！")
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-2" },
+                    SCALES.map(function (sc, i) {
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { setScaleIdx(i); },
+                        className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                          (i === scaleIdx ? "bg-teal-600 text-white border-teal-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50")
+                      }, sc.label);
+                    })
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-2 gap-5 items-center" },
+                    h(
+                      "div",
+                      { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4" },
+                      h("div", { className: "text-xs font-bold text-teal-800 bg-teal-100/70 px-3 py-2 rounded-xl" }, "📏 " + curScale.note),
+                      h("div", { className: "space-y-2" },
+                        h("div", { className: "flex justify-between text-sm font-black" },
+                          h("span", null, "圖上量度距離"),
+                          h("span", { className: "text-teal-700 text-lg" }, mapCm.toFixed(1) + " 厘米 (cm)")
+                        ),
+                        h("input", {
+                          type: "range",
+                          min: 0.5,
+                          max: 15,
+                          step: 0.5,
+                          value: mapCm,
+                          onChange: function (e) { setMapCm(parseFloat(e.target.value)); },
+                          className: "w-full accent-teal-600 cursor-pointer"
+                        })
+                      ),
+                      h("div", { className: "text-xs font-bold text-slate-600 bg-white p-3 rounded-xl border border-slate-200" },
+                        "換算公式：" + mapCm.toFixed(1) + " cm × " + curScale.perCmM + " 米/cm ＝ ",
+                        h("span", { className: "text-teal-700 font-black" }, realMeters.toLocaleString() + " 米")
+                      )
+                    ),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-2 gap-3" },
+                      h("div", { className: "p-4 rounded-2xl bg-gradient-to-br from-teal-600 to-sky-600 text-white text-center space-y-1 shadow" },
+                        h("div", { className: "text-xs font-bold opacity-85" }, "實際地面距離"),
+                        h("div", { className: "text-3xl font-black" }, realMeters.toLocaleString() + " m"),
+                        h("div", { className: "text-xs font-bold bg-white/20 rounded-full px-2 py-0.5 inline-block" }, "約 " + realKm + " 公里")
+                      ),
+                      h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-1" },
+                        h("div", { className: "text-xs font-bold text-amber-800" }, "小四學生平路步程"),
+                        h("div", { className: "text-3xl font-black text-amber-900" }, "約 " + walkMin + " 分鐘"),
+                        h("div", { className: "text-[11px] font-bold text-amber-700" }, "若遇密集等高線陡坡會更長！")
+                      )
+                    )
+                  ),
+                  /* 圖例速查互動卡 */
+                  h(
+                    "div",
+                    { className: "border-t border-slate-200 pt-5 space-y-3" },
+                    h("div", { className: "text-sm font-black text-slate-900" }, "🔍 點選圖例檢查實地作用"),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2" },
+                      SYMBOLS.map(function (s, idx) {
+                        return h("button", {
+                          key: s.id,
+                          type: "button",
+                          onClick: function () { setSymIdx(idx); },
+                          className: "px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (idx === symIdx ? "bg-sky-600 text-white border-sky-600" : "bg-white text-slate-700 border-slate-200 hover:bg-sky-50")
+                        }, s.icon + " " + s.zh.split("（")[0]);
+                      })
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-between gap-3" },
+                      h("div", null,
+                        h("div", { className: "font-black text-sky-900 text-base" }, SYMBOLS[symIdx].icon + " " + SYMBOLS[symIdx].zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-sky-700" }, SYMBOLS[symIdx].en) : null,
+                        h("p", { className: "text-sm text-slate-700 mt-1" }, SYMBOLS[symIdx].desc)
+                      ),
+                      h(HC.SpeakButton, { text: SYMBOLS[symIdx].zh + "。" + SYMBOLS[symIdx].desc, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-teal-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🗺️"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-teal-600 to-sky-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-teal-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-teal-500 to-sky-500 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(HC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(HC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

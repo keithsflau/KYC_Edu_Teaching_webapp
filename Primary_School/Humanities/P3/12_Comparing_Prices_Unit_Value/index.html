@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三人文科 · 12 格價精算與單位價格比較</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d9488'/%3E%3Cpath d='M16 24 L48 24 L44 50 L20 50 Z' fill='%23fef3c7'/%3E%3Cpath d='M24 24 C24 14 40 14 40 24' stroke='%23ffffff' stroke-width='4' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/humanities-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #ecfdf5 0%, #f0fdfa 52%, #fef9c3 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var HC = window.HumanitiesCommon;
+      var TopBar = HC.TopBar;
+      var Footer = HC.Footer;
+      var SpeakButton = HC.SpeakButton;
+      var speak = HC.speak;
+      var shuffle = HC.shuffle;
+
+      var CONCEPTS = [
+        {
+          id: "unit",
+          title: "甚麼是「單位價格」？",
+          en: "Unit Price",
+          badge: "精明格價核心",
+          color: "bg-emerald-50 border-emerald-200 text-emerald-900",
+          body: "當兩件同類貨品包裝大小不同時，不能只看「總售價」！把售價換算成相同重量或容量（例如每 100 克或每 100 毫升多少元），就能公平比較哪一件真正更抵買。",
+          enBody: "Unit price shows the cost per 100g or 100mL so different package sizes can be compared fairly."
+        },
+        {
+          id: "promo",
+          title: "拆穿「大減價」與紅牌陷阱",
+          en: "Beware of Sale Labels",
+          badge: "冷靜判斷",
+          color: "bg-amber-50 border-amber-200 text-amber-900",
+          body: "超市貨架上貼著「瘋狂特價！」或「買二送一」未必最便宜。有時小包裝減價後的單位價格仍然比標準裝貴，或者兩件捆綁裝其實比單買兩件原價更貴，一定要先算一算！",
+          enBody: "Big red discount signs are not always the cheapest per 100g—always calculate first."
+        },
+        {
+          id: "expiry",
+          title: "除了單價，還要看「食用限期」與實際需要",
+          en: "Expiry Date & Real Need",
+          badge: "避免浪費",
+          color: "bg-sky-50 border-sky-200 text-sky-900",
+          body: "即使超大包裝每 100 克最便宜，但如果快將過期或家裏吃不完，結果丟掉一半反而更花錢又不環保！精明消費者會同時考慮單價、品質、食用日期和家庭食量。",
+          enBody: "Buying too much just for a lower unit price wastes money and food if it expires before use."
+        }
+      ];
+
+      var SHOP_CHALLENGES = [
+        {
+          item: "新鮮低脂牛奶",
+          en: "Fresh Low-fat Milk",
+          context: "一家四口每天早餐都喝牛奶，四天內一定能喝完 1000 毫升。",
+          a: { label: "A 裝 · 標榜「特價！」", size: 250, unit: "毫升", price: 10, expiry: "7 天後到期", per100: 4.0, badge: "🔥 勁減" },
+          b: { label: "B 裝 · 家庭大盒裝", size: 1000, unit: "毫升", price: 24, expiry: "7 天後到期", per100: 2.4, badge: "標準牌價" },
+          best: "b",
+          reason: "A 裝每 100 毫升要 HK$4.0（10 ÷ 2.5）；B 裝每 100 毫升只需 HK$2.4（24 ÷ 10），且一家四口一定喝得完，選 B 裝最划算！"
+        },
+        {
+          item: "天然燕麥片",
+          en: "Rolled Oats",
+          context: "燕麥片可存放一年，爸爸媽媽每天都會用來煮早餐。",
+          a: { label: "A 裝 · 大袋家庭裝", size: 1000, unit: "克", price: 30, expiry: "10 個月後到期", per100: 3.0, badge: "實惠裝" },
+          b: { label: "B 裝 · 醒目「超值紅牌」", size: 500, unit: "克", price: 20, expiry: "10 個月後到期", per100: 4.0, badge: "🔥 超值價" },
+          best: "a",
+          reason: "別被「超值紅牌」誤導！A 裝每 100 克是 HK$3.0，B 裝每 100 克卻要 HK$4.0，A 裝便宜足足四分之一。"
+        },
+        {
+          item: "士多啤梨乳酪",
+          en: "Strawberry Yoghurt",
+          context: "家裏只有妹妹吃乳酪，每天只吃 100 克。",
+          a: { label: "A 裝 · 單杯裝", size: 200, unit: "克", price: 12, expiry: "10 天後到期", per100: 6.0, badge: "正常效期" },
+          b: { label: "B 裝 · 臨期特大桶", size: 1000, unit: "克", price: 45, expiry: "後天到期！", per100: 4.5, badge: "🔥 清貨平賣" },
+          best: "a",
+          reason: "雖然 B 裝每 100 克較平，但「後天到期」妹妹根本吃不完 1000 克！吃不完倒掉反而浪費食物和金錢，買 A 裝才最精明！"
+        },
+        {
+          item: "蘋果汁（同款牌子）",
+          en: "Apple Juice",
+          context: "準備帶去學校旅行，同學們一同分享，一公升剛剛好。",
+          a: { label: "A 裝 · 雙支組合裝", size: 1000, unit: "毫升", price: 32, expiry: "6 個月後到期", per100: 3.2, badge: "🔥 優惠孖裝" },
+          b: { label: "B 裝 · 兩支單買 (500mL×2)", size: 1000, unit: "毫升", price: 28, expiry: "6 個月後到期", per100: 2.8, badge: "單支 HK$14" },
+          best: "b",
+          reason: "陷阱出現了！所謂「優惠孖裝」賣 HK$32（每 100 毫升 HK$3.2），但單買兩支 500 毫升只需 HK$14 × 2 = HK$28（每 100 毫升 HK$2.8）！"
+        },
+        {
+          item: "洗手梘液補充裝",
+          en: "Hand Wash Refill",
+          context: "家中已有乾淨的泵樽，而且洗手液沒有快速變壞問題。",
+          a: { label: "A 裝 · 全新膠樽裝", size: 500, unit: "毫升", price: 25, expiry: "2 年後到期", per100: 5.0, badge: "新包裝" },
+          b: { label: "B 裝 · 環保補充袋", size: 1000, unit: "毫升", price: 36, expiry: "2 年後到期", per100: 3.6, badge: "♻️ 環保裝" },
+          best: "b",
+          reason: "補充裝每 100 毫升只需 HK$3.6，比新膠樽裝（HK$5.0）更省錢，更能減少購買一個即棄膠樽，既慳錢又環保！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "A 裝餅乾 200 克售 HK$12；B 裝同款餅乾 500 克售 HK$25。哪一款的每 100 克單位價格較便宜？",
+          opts: ["B 裝（每 100 克 HK$5，比 A 裝的 HK$6 便宜）", "A 裝（每 100 克 HK$12）", "兩款單位價格完全一樣", "不能比較"],
+          ans: "B 裝（每 100 克 HK$5，比 A 裝的 HK$6 便宜）",
+          tip: "A 裝：12 ÷ 2 = HK$6/100克；B 裝：25 ÷ 5 = HK$5/100克，故 B 裝單位價格更低。"
+        },
+        {
+          q: "比較不同容量商品哪一款更抵買時，最可靠的方法是甚麼？",
+          opts: ["計算並比較相同的單位價格（如每 100 克或每 100 毫升售價）", "永遠只選包裝紙最鮮豔的一款", "永遠只選標價數字最小的一款", "不用計算，見到紅色減價牌就立刻買"],
+          ans: "計算並比較相同的單位價格（如每 100 克或每 100 毫升售價）",
+          tip: "把價錢統一換算到相同容量或重量，才能看穿不同大小包裝的真實性價比。"
+        },
+        {
+          q: "一盒 500 毫升鮮奶賣 HK$15，它的每 100 毫升單位價格是多少？",
+          opts: ["HK$3", "HK$5", "HK$15", "HK$10"],
+          ans: "HK$3",
+          tip: "500 毫升有 5 個 100 毫升，所以 15 ÷ 5 = HK$3。"
+        },
+        {
+          q: "超市有一大袋 4 公斤鮮橙「勁減價」HK$40，但後天便會變壞，而你們一家只有兩個人。最精明的決定是甚麼？",
+          opts: ["改買剛夠兩天吃的小份量，避免浪費食物和金錢", "不管能不能吃完，先買下再說", "把吃不完的橙全部丟進垃圾桶", "一次買兩大袋共 8 公斤"],
+          ans: "改買剛夠兩天吃的小份量，避免浪費食物和金錢",
+          tip: "格價不只看每 100 克平不平，還要考慮食用限期和家庭消耗能力，切忌因平價而造成浪費。"
+        },
+        {
+          q: "兩支單買每支 HK$8 的綠茶（每支 500 毫升），隔壁放著「優惠雙支裝」售 HK$18。你會怎樣選擇？",
+          opts: ["單買兩支，因為只要 HK$16，比雙支裝平 HK$2", "買優惠雙支裝，因為貼了「優惠」二字一定較便宜", "兩者價錢相同", "雙支裝一定多了 1000 毫升"],
+          ans: "單買兩支，因為只要 HK$16，比雙支裝平 HK$2",
+          tip: "有時組合裝未必真的比單買便宜，親手加一加、除一除最穩妥！"
+        },
+        {
+          q: "香港消費者委員會（消委會）經常提醒市民購物前要「貨比三家」，意思是甚麼？",
+          opts: ["比較不同商店或品牌的價格、重量和品質，再作理性決定", "一定要買三倍份量的貨品", "逛完三間商場卻甚麼都不比較", "只比較商店的燈光亮不亮"],
+          ans: "比較不同商店或品牌的價格、重量和品質，再作理性決定",
+          tip: "貨比三家能讓消費者買到價錢合理且品質優良的商品，避免衝動消費。"
+        },
+        {
+          q: "如果兩款同牌子的洗衣液，環保補充袋每 100 毫升售 HK$2，膠樽裝每 100 毫升售 HK$3，選擇補充袋有甚麼雙重好處？",
+          opts: ["既省錢又減少塑膠包裝浪費，保護環境", "既貴又增加垃圾", "只能洗一件衣服", "沒有任何分別"],
+          ans: "既省錢又減少塑膠包裝浪費，保護環境",
+          tip: "重用家中原有的盛載樽並購買補充裝，是兼顧理財與減塑環保的好習慣！"
+        },
+        {
+          q: "甲牌梳打餅 400 克售 HK$16；乙牌同質梳打餅 200 克售 HK$10。哪一牌每 100 克較划算？",
+          opts: ["甲牌（每 100 克 HK$4，比乙牌的 HK$5 划算）", "乙牌（每 100 克 HK$5）", "甲牌每 100 克要 HK$16", "乙牌每 100 克只需 HK$2"],
+          ans: "甲牌（每 100 克 HK$4，比乙牌的 HK$5 划算）",
+          tip: "甲牌：16 ÷ 4 = HK$4/100克；乙牌：10 ÷ 2 = HK$5/100克。"
+        },
+        {
+          q: "除了標價牌上的大字，在超市貨架檢查食品時還應該留意哪項重要資訊？",
+          opts: ["淨重量／容量、營養標籤及「此日期前最佳／食用」限期", "收銀員喜歡哪種顏色", "廣告單張的紙質厚薄", "手推車的車輪大小"],
+          ans: "淨重量／容量、營養標籤及「此日期前最佳／食用」限期",
+          tip: "養成查看淨重、食用日期和營養標籤的習慣，就能吃得健康又買得精明！"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_BANK).map(function (item) {
+          return { q: item.q, ans: item.ans, tip: item.tip, opts: shuffle(item.opts) };
+        });
+      }
+
+      function UnitPriceSVG() {
+        return h("svg", { viewBox: "0 0 740 310", className: "w-full h-auto rounded-2xl border border-emerald-200 bg-white shadow-inner" },
+          h("rect", { x: "0", y: "0", width: "740", height: "310", fill: "#f8fafc" }),
+          // 標題公式條
+          h("rect", { x: "130", y: "18", width: "480", height: "42", rx: "21", fill: "#059669" }),
+          h("text", { x: "370", y: "44", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#ffffff" }, "精明格價公式：每 100 毫升單價 ＝ 總售價 ÷ (容量 ÷ 100)"),
+
+          // 左邊商品 A (小盒裝 250mL $10)
+          h("rect", { x: "38", y: "82", width: "265", height: "198", rx: "20", fill: "#fff7ed", stroke: "#fb923c", strokeWidth: "2.5" }),
+          h("rect", { x: "188", y: "94", width: "100", height: "26", rx: "13", fill: "#ef4444" }),
+          h("text", { x: "238", y: "112", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#ffffff" }, "🔥 大減價牌"),
+          // 小奶盒圖示
+          h("rect", { x: "72", y: "126", width: "52", height: "72", rx: "6", fill: "#ffffff", stroke: "#0284c7", strokeWidth: "2.5" }),
+          h("polygon", { points: "72,126 98,108 124,126", fill: "#38bdf8", stroke: "#0284c7", strokeWidth: "2" }),
+          h("text", { x: "98", y: "168", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#0369a1" }, "250mL"),
+          h("text", { x: "145", y: "148", fontSize: "16", fontWeight: "900", fill: "#9a3412" }, "小盒裝：HK$10"),
+          h("text", { x: "145", y: "174", fontSize: "13", fontWeight: "700", fill: "#7c2d12" }, "10 ÷ 2.5 ＝"),
+          h("rect", { x: "145", y: "186", width: "136", height: "34", rx: "10", fill: "#fed7aa" }),
+          h("text", { x: "213", y: "208", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#9a3412" }, "每 100mL $4.0"),
+          h("text", { x: "170", y: "256", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#dc2626" }, "單價反而較貴！"),
+
+          // 中間 VS 徽章
+          h("circle", { cx: "370", cy: "178", r: "30", fill: "#0f766e" }),
+          h("text", { x: "370", y: "185", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#ffffff" }, "VS"),
+
+          // 右邊商品 B (大盒裝 1000mL $24)
+          h("rect", { x: "437", y: "82", width: "265", height: "198", rx: "20", fill: "#ecfdf5", stroke: "#10b981", strokeWidth: "3" }),
+          h("rect", { x: "576", y: "94", width: "112", height: "26", rx: "13", fill: "#059669" }),
+          h("text", { x: "632", y: "112", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#ffffff" }, "✓ 真正較抵買"),
+          // 大奶盒圖示
+          h("rect", { x: "465", y: "112", width: "62", height: "94", rx: "6", fill: "#ffffff", stroke: "#059669", strokeWidth: "2.5" }),
+          h("polygon", { points: "465,112 496,92 527,112", fill: "#34d399", stroke: "#059669", strokeWidth: "2" }),
+          h("text", { x: "496", y: "164", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#065f46" }, "1000mL"),
+          h("text", { x: "544", y: "148", fontSize: "16", fontWeight: "900", fill: "#065f46" }, "大盒裝：HK$24"),
+          h("text", { x: "544", y: "174", fontSize: "13", fontWeight: "700", fill: "#047857" }, "24 ÷ 10 ＝"),
+          h("rect", { x: "544", y: "186", width: "138", height: "34", rx: "10", fill: "#a7f3d0" }),
+          h("text", { x: "613", y: "208", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#065f46" }, "每 100mL $2.4"),
+          h("text", { x: "570", y: "256", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#059669" }, "每 100mL 慳足 $1.6！")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn");
+        var tab = tabState[0];
+        var setTab = tabState[1];
+        var slowState = useState(false);
+        var slow = slowState[0];
+        var setSlow = slowState[1];
+        var showEnState = useState(true);
+        var showEn = showEnState[0];
+        var setShowEn = showEnState[1];
+
+        // 實驗室狀態
+        var cIdxState = useState(0);
+        var cIdx = cIdxState[0];
+        var setCIdx = cIdxState[1];
+        var showCalcState = useState(false);
+        var showCalc = showCalcState[0];
+        var setShowCalc = showCalcState[1];
+        var cPickState = useState(null);
+        var cPick = cPickState[0];
+        var setCPick = cPickState[1];
+        var cScoreState = useState(0);
+        var cScore = cScoreState[0];
+        var setCScore = cScoreState[1];
+        var cDoneState = useState(false);
+        var cDone = cDoneState[0];
+        var setCDone = cDoneState[1];
+
+        // 測驗狀態
+        var qListState = useState(buildQuiz);
+        var qList = qListState[0];
+        var setQList = qListState[1];
+        var qIdxState = useState(0);
+        var qIdx = qIdxState[0];
+        var setQIdx = qIdxState[1];
+        var qPickState = useState(null);
+        var qPick = qPickState[0];
+        var setQPick = qPickState[1];
+        var qScoreState = useState(0);
+        var qScore = qScoreState[0];
+        var setQScore = qScoreState[1];
+        var qDoneState = useState(false);
+        var qDone = qDoneState[0];
+        var setQDone = qDoneState[1];
+
+        function restartLab() {
+          setCIdx(0);
+          setShowCalc(false);
+          setCPick(null);
+          setCScore(0);
+          setCDone(false);
+        }
+
+        function restartQuiz() {
+          setQList(buildQuiz());
+          setQIdx(0);
+          setQPick(null);
+          setQScore(0);
+          setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "12 · 格價精算與單位價格比較",
+            subtitle: "比較不同容量包裝的每 100 克／毫升單價，做個不被「大減價」誤導的精明消費者",
+            strand: "範疇三 · 理財與經濟",
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(!slow); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/80 p-1.5 rounded-2xl border border-emerald-200 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow" : "text-slate-600 hover:bg-emerald-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border border-emerald-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "⚖️ 單位價格對決示範圖"),
+                  showEn ? h("span", { className: "px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold border border-teal-200" }, "Unit Price Comparison") : null
+                ),
+                h(UnitPriceSVG)
+              ),
+              h("section", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                CONCEPTS.map(function (c) {
+                  return h("div", { key: c.id, className: "rounded-2xl p-5 border-2 flex flex-col justify-between " + c.color },
+                    h("div", null,
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" },
+                        h("span", { className: "px-2.5 py-0.5 rounded-full bg-white/80 text-xs font-extrabold border" }, c.badge),
+                        showEn ? h("span", { className: "text-xs font-bold opacity-80" }, c.en) : null
+                      ),
+                      h("h3", { className: "text-lg font-black mb-2" }, c.title),
+                      h("p", { className: "text-sm font-medium leading-relaxed" }, c.body),
+                      showEn ? h("p", { className: "text-xs italic opacity-80 mt-2" }, c.enBody) : null
+                    ),
+                    h("div", { className: "mt-4 flex gap-2" },
+                      h(SpeakButton, { text: c.title + "。" + c.body, lang: "zh-HK", slow: slow, label: "粵語朗讀" }),
+                      showEn ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slow, label: "EN" }) : null
+                    )
+                  );
+                })
+              )
+            ) : null,
+
+            tab === "lab" ? h("section", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border border-emerald-200" },
+              !cDone ? (function () {
+                var ch = SHOP_CHALLENGES[cIdx];
+                return h("div", { className: "space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-800" }, "🛒 超級市場精明格價擂台"),
+                      h("p", { className: "text-sm text-slate-600" }, "商品 " + (cIdx + 1) + " / " + SHOP_CHALLENGES.length + "：" + ch.item + (showEn ? " (" + ch.en + ")" : ""))
+                    ),
+                    h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-sm font-black" }, "精明得分：" + cScore)
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2" },
+                    h("p", { className: "text-sm sm:text-base font-bold text-sky-900" }, "📝 家庭需要提示：" + ch.context),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setShowCalc(!showCalc); },
+                      className: "px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs sm:text-sm font-extrabold cursor-pointer"
+                    }, showCalc ? "🔍 隱藏單價放大鏡" : "🔍 開啟單價放大鏡")
+                  ),
+                  h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                    [
+                      { key: "a", data: ch.a },
+                      { key: "b", data: ch.b }
+                    ].map(function (side) {
+                      var d = side.data;
+                      var locked = cPick !== null;
+                      var isBest = side.key === ch.best;
+                      var isPicked = cPick === side.key;
+                      var cls = "text-left p-5 rounded-3xl border-2 transition cursor-pointer ";
+                      if (!locked) cls += "bg-slate-50 border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50";
+                      else if (isBest) cls += "bg-emerald-50 border-emerald-500";
+                      else if (isPicked) cls += "bg-rose-50 border-rose-500";
+                      else cls += "bg-slate-50 border-slate-200 opacity-70";
+
+                      return h("button", {
+                        key: side.key,
+                        type: "button",
+                        disabled: locked,
+                        onClick: function () {
+                          setCPick(side.key);
+                          setShowCalc(true);
+                          if (isBest) {
+                            setCScore(function (s) { return s + 1; });
+                            speak("好眼光！" + ch.reason, { lang: "zh-HK", slow: slow });
+                          } else {
+                            speak("差一點！" + ch.reason, { lang: "zh-HK", slow: slow });
+                          }
+                        },
+                        className: cls
+                      },
+                        h("div", { className: "flex items-center justify-between gap-2 mb-2" },
+                          h("span", { className: "font-black text-base text-slate-800" }, d.label),
+                          h("span", { className: "px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800" }, d.badge)
+                        ),
+                        h("div", { className: "text-3xl font-black text-emerald-700 my-2" }, "HK$" + d.price),
+                        h("div", { className: "text-sm font-bold text-slate-700" }, "容量／重量：" + d.size + " " + d.unit),
+                        h("div", { className: "text-xs font-extrabold mt-1 " + (d.expiry.indexOf("後天") !== -1 ? "text-rose-600" : "text-slate-500") }, "⏰ 食用限期：" + d.expiry),
+                        showCalc ? h("div", { className: "mt-3 px-3 py-2 rounded-xl bg-amber-100/90 text-amber-950 font-black text-sm border border-amber-300" },
+                          "🔎 單位價格：每 100 " + d.unit + " 約 HK$" + d.per100.toFixed(1)
+                        ) : null
+                      );
+                    })
+                  ),
+                  cPick !== null ? h("div", {
+                    className: "p-4 rounded-2xl border-2 " + (cPick === ch.best ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, cPick === ch.best ? "✓ 精明消費達人！" : "✗ 差點中了格價陷阱！"),
+                    h("p", { className: "text-sm font-medium leading-relaxed" }, ch.reason),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (cIdx + 1 >= SHOP_CHALLENGES.length) setCDone(true);
+                        else { setCIdx(cIdx + 1); setCPick(null); setShowCalc(false); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, cIdx + 1 >= SHOP_CHALLENGES.length ? "查看格價成績 →" : "下一組商品 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🛒"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "超市格價擂台完成！"),
+                h("p", { className: "text-xl font-extrabold text-emerald-700 mt-2" }, "精明得分：" + cScore + " / " + SHOP_CHALLENGES.length),
+                h("button", {
+                  type: "button",
+                  onClick: restartLab,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-emerald-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 再戰超市貨架")
+              )
+            ) : null,
+
+            tab === "quiz" ? h("section", { className: "rounded-3xl bg-white p-6 shadow-md border border-emerald-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "第 " + (qIdx + 1) + " / " + qList.length + " 題"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800" }, "得分：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-green-500 to-teal-500 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.opts.map(function (opt) {
+                      var locked = qPick !== null;
+                      var isAns = opt === cur.ans;
+                      var isSel = qPick === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!locked) cls += "bg-slate-50 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-slate-800";
+                      else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSel) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt,
+                        type: "button",
+                        disabled: locked,
+                        onClick: function () {
+                          setQPick(opt);
+                          if (isAns) {
+                            setQScore(function (s) { return s + 1; });
+                            speak("答對了！" + cur.tip, { lang: "zh-HK", slow: slow });
+                          }
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPick !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPick === cur.ans ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPick === cur.ans ? "✓ 計算準確！" : "✗ 正確答案：" + cur.ans),
+                    h("p", { className: "text-sm font-medium leading-relaxed" }, cur.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPick(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "查看總成績 🏆" : "下一題 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, qScore >= 8 ? "🏆" : (qScore >= 6 ? "🥈" : "🧮")),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, qScore >= 8 ? "超級精明格價王！" : "多算單價就能更精明！"),
+                h("p", { className: "text-xl font-extrabold text-emerald-700 mt-2" }, "最終成績：" + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button",
+                  onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-green-600 to-teal-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰")
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>
