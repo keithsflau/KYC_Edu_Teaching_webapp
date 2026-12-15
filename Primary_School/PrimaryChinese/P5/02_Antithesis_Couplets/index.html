@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五中文 · 對偶與傳統對聯工坊（字數相等、詞性相對、仄起平收）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fdf4ff 0%, #fff1f2 48%, #fff7ed 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    // 全部經香港粵音平仄嚴格核實（仄：上、去、入聲；平：陰平、陽平）
+    const COUPLETS = [
+      {
+        id: "spring",
+        banner: "萬象更新",
+        upper: "春風送暖花千樹",
+        lower: "瑞雪迎春福滿門",
+        upperEnd: "樹（syu6 · 陽去 · 仄聲）",
+        lowerEnd: "門（mun4 · 陽平 · 平聲）",
+        pairs: [
+          ["春風", "瑞雪", "名詞"],
+          ["送暖", "迎春", "動賓詞"],
+          ["花", "福", "名詞"],
+          ["千樹", "滿門", "偏正短語"]
+        ],
+        note: "上聯尾字「樹（syu6）」為去聲（仄），下聯尾字「門（mun4）」為陽平（平），完美體現「仄起平收」；傳統張貼時上聯貼面對門的右邊，下聯貼左邊！"
+      },
+      {
+        id: "landscape",
+        banner: "山水清音",
+        upper: "青山不墨千秋畫",
+        lower: "綠水無弦萬古琴",
+        upperEnd: "畫（waa6 · 陽去 · 仄聲）",
+        lowerEnd: "琴（kam4 · 陽平 · 平聲）",
+        pairs: [
+          ["青山", "綠水", "形容詞＋名詞"],
+          ["不墨", "無弦", "否定＋名詞"],
+          ["千秋", "萬古", "數量詞"],
+          ["畫", "琴", "名詞"]
+        ],
+        note: "無須筆墨的青山勝過千秋名畫，無須琴弦的綠水猶如萬古古琴！對仗極工，尾字「畫（仄）」對「琴（平）」。"
+      },
+      {
+        id: "study",
+        banner: "勤學勵志",
+        upper: "書山有路勤為徑",
+        lower: "學海無涯苦作舟",
+        upperEnd: "徑（ging3 · 陰去 · 仄聲）",
+        lowerEnd: "舟（zau1 · 陰平 · 平聲）",
+        pairs: [
+          ["書山", "學海", "比喻名詞"],
+          ["有路", "無涯", "動賓反義"],
+          ["勤", "苦", "形容詞"],
+          ["為徑", "作舟", "動賓詞"]
+        ],
+        note: "勸學名聯：「有路」對「無涯」，「為徑」對「作舟」，尾字「徑（ging3 仄）」起、「舟（zau1 平）」收！"
+      },
+      {
+        id: "virtue",
+        banner: "器度高潔",
+        upper: "海納百川有容乃大",
+        lower: "壁立千仞無欲則剛",
+        upperEnd: "大（daai6 · 陽去 · 仄聲）",
+        lowerEnd: "剛（gong1 · 陰平 · 平聲）",
+        pairs: [
+          ["海納", "壁立", "主謂詞"],
+          ["百川", "千仞", "數量詞"],
+          ["有容", "無欲", "動賓對比"],
+          ["乃大", "則剛", "副詞＋形容詞"]
+        ],
+        note: "林則徐名聯！八字對八字，氣魄宏偉，尾字「大（daai6 去聲仄）」起、「剛（gong1 陰平平）」收！"
+      }
+    ];
+
+    const MATCH_LAB = [
+      {
+        id: 1,
+        type: "對聯對對碰（選最佳下聯）",
+        upper: "爆竹一聲除舊歲",
+        upperHint: "「歲（seoi3）」去聲屬仄！下聯須字數相等（7字）、詞性相對且尾字平聲。",
+        options: [
+          "桃符萬戶更新春",
+          "新年大家非常快樂",
+          "桃符萬戶賀新歲",
+          "貼上紅色的春聯迎接新年"
+        ],
+        ans: 0,
+        explain: "爆竹對桃符、一聲對萬戶、除對更、舊歲對新春；且「春（ceon1）」為陰平（平聲），合乎「仄起平收」！（選項「賀新歲」尾字重複且仍是仄聲，不合規範！）"
+      },
+      {
+        id: 2,
+        type: "粵音入聲妙辨上下聯！",
+        upper: "兩句對聯：① 近水樓台先得月　② 向陽花木易為春",
+        upperHint: "香港粵語完整保留「入聲」（-p/-t/-k 結尾，皆屬仄聲）！「月」讀 jyut6（入聲），「春」讀 ceon1（陰平）。",
+        options: [
+          "①「近水樓台先得月」是上聯（月為入聲仄）；②「向陽花木易為春」是下聯（春為陰平平）",
+          "②「向陽花木易為春」是上聯；①「近水樓台先得月」是下聯",
+          "兩句尾字都是平聲，誰當上聯都可以",
+          "兩句字數不同，不能組成對聯"
+        ],
+        ans: 0,
+        explain: "粵語優勢大爆發！「月（jyut6）」收 -t 韻尾屬入聲（仄聲），故「近水樓台先得月」必定是上聯；「春（ceon1）」為陰平（平聲），故是下聯！"
+      },
+      {
+        id: 3,
+        type: "詞性工對挑戰",
+        upper: "明月松間照",
+        upperHint: "詞性拆解：明月（形＋名）｜松間（名＋方位）｜照（動詞，ziu3 仄聲）。",
+        options: [
+          "清泉石上流",
+          "清泉在石頭上流動著",
+          "高大的白雲慢慢飄過",
+          "清泉石上十分冰冷"
+        ],
+        ans: 0,
+        explain: "明月對清泉、松間對石上、照（動，仄）對流（動，lau4 陽平），字數詞性平仄全工！"
+      },
+      {
+        id: 4,
+        type: "為香港校園書香對下聯",
+        upper: "風聲雨聲讀書聲，聲聲入耳",
+        upperHint: "11字對11字，尾字「耳（ji5）」陽上屬仄聲，下聯尾字須為平聲！",
+        options: [
+          "家事國事天下事，事事關心",
+          "大家每天努力讀書，考取滿分",
+          "家事國事天下事，事事留意",
+          "風聲雨聲歌聲，都很動聽"
+        ],
+        ans: 0,
+        explain: "「關心」的「心（sam1）」是陰平（平聲），與上聯「耳（ji5 仄）」構成標準仄起平收！「留意」尾字「意（ji3）」是仄聲，不符合平收規則。"
+      },
+      {
+        id: 5,
+        type: "過年貼春聯方向考驗",
+        upper: "小明買了一副揮春：甲「春回大地百花豔（jim6 仄）」、乙「日暖神州萬物榮（wing4 平）」，橫批從右讀到左為「新春大吉」。",
+        upperHint: "傳統面向大門站立時，面對橫批右讀方向：上聯（仄聲收尾）應貼哪一邊？",
+        options: [
+          "面對大門，右邊貼上聯甲「春回大地百花豔」，左邊貼下聯乙「日暖神州萬物榮」",
+          "面對大門，左邊貼上聯甲，右邊貼下聯乙",
+          "兩條並排全部貼在門頂中央",
+          "把「萬物榮」當上聯貼在右邊"
+        ],
+        ans: 0,
+        explain: "傳統春聯張貼口訣：「面對大門，右（上聯，仄收）、左（下聯，平收）」！看清尾字平仄就絕不會貼反！"
+      },
+      {
+        id: 6,
+        type: "抓出不合格的「假對偶」",
+        upper: "四組短聯中，哪一組「完全符合」對偶的三大要求（字數等、詞性對、仄起平收）？",
+        upperHint: "逐字比對詞性與尾字平仄！",
+        options: [
+          "白日依山盡，黃河入海流。",
+          "春天來了，花朵在公園裏開得很燦爛。",
+          "讀萬卷書，行千里的遙遠路途。",
+          "青山綠水真好看，白雲藍天好美麗。"
+        ],
+        ans: 0,
+        explain: "白日對黃河、依對入、山對海、盡（zeon6 陽去仄）對流（lau4 陽平平）——五言對偶千古絕唱！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "構成規範「對偶」或「對聯」的三大核心條件是：",
+        options: [
+          "字數相等、詞性相對（結構相同）、仄起平收",
+          "必須超過二十字、全部押同一韻、只能寫風景",
+          "要有三句或以上、開頭必須重複相同詞語",
+          "必須包含問號和誇張的數字"
+        ],
+        ans: 0,
+        exp: "對聯三鐵律：① 字數相等；② 詞性與結構相對；③ 仄起平收（上聯仄尾，下聯平尾）。"
+      },
+      {
+        q: "傳統對聯講求「仄起平收」，這四個字的意思是：",
+        options: [
+          "上聯最後一個字用仄聲（上、去、入聲），下聯最後一個字用平聲（陰平、陽平）",
+          "上聯最後一個字用平聲，下聯最後一個字用仄聲",
+          "整副對聯所有字都必須讀平聲",
+          "寫字時筆畫要由斜轉直"
+        ],
+        ans: 0,
+        exp: "「仄起平收」使唸讀對聯時上聯揚起懸念、下聯穩重落地，音韻鏗鏘悅耳！"
+      },
+      {
+        q: "運用香港粵語辨別平仄非常方便，因為粵語保留了古代四聲中的全部聲調！下列哪組字在粵語中全屬「平聲」（陰平1／陽平4）？",
+        options: [
+          "春（ceon1）、門（mun4）、琴（kam4）、舟（zau1）",
+          "樹（syu6）、畫（waa6）、月（jyut6）、大（daai6）",
+          "徑（ging3）、歲（seoi3）、照（ziu3）、柳（lau5）",
+          "學（hok6）、福（fuk1）、國（gwok3）、日（jat6）"
+        ],
+        ans: 0,
+        exp: "粵拼第 1 聲（陰平）和第 4 聲（陽平）屬平聲；第 2、3、5、6 聲及以 -p/-t/-k 結尾的入聲全屬仄聲！"
+      },
+      {
+        q: "上聯是「青山不墨千秋畫」，下列哪一句最工整對仗作下聯？",
+        options: [
+          "綠水無弦萬古琴",
+          "綠水沒有弦的古琴",
+          "白雲飄過萬重山嶺",
+          "江水滔滔東流去"
+        ],
+        ans: 0,
+        exp: "青山對綠水、不墨對無弦、千秋對萬古、畫（仄）對琴（平），堪稱絕配！"
+      },
+      {
+        q: "以下哪一副是寫給「書店或圖書館」最切合主題的對聯？",
+        options: [
+          "書山有路勤為徑；學海無涯苦作舟。",
+          "但願世間人無病；何妨架上藥生塵。",
+          "妙手回春醫百病；仁心濟世澤千秋。",
+          "爆竹一聲除舊歲；桃符萬戶更新春。"
+        ],
+        ans: 0,
+        exp: "第一副勵志勸學切合書店／圖書館；第二、三副屬中醫藥行聯；第四副屬春節通用春聯。"
+      },
+      {
+        q: "農曆新年張貼傳統春聯（橫批從右至左書寫），當你面向大門站立時，上聯應貼在：",
+        options: [
+          "右邊（你的右手邊）",
+          "左邊（你的左手邊）",
+          "隨便貼哪一邊都可以",
+          "貼在門檻的地上"
+        ],
+        ans: 0,
+        exp: "古書與傳統對聯由右向左讀，故面對大門時右為上聯（仄尾）、左為下聯（平尾）！"
+      },
+      {
+        q: "詩句「兩個黃鸝鳴翠柳，一行白鷺上青天。」中，與「黃鸝」詞性相對的是：",
+        options: ["白鷺", "一行", "上", "青天"],
+        ans: 0,
+        exp: "「兩個」對「一行」（數量），「黃鸝」對「白鷺」（顏色＋鳥名），「鳴」對「上」（動），「翠柳」對「青天」（色＋名）。"
+      },
+      {
+        q: "上聯為「春風送暖花千樹」，若有人對出「夏雨消暑果滿園」，為甚麼這句下聯在聲律與字面上同樣合格？",
+        options: [
+          "字數均為七字、詞性工對（春風對夏雨、送暖對消暑、花千樹對果滿園），且「園（jyun4）」屬陽平（平聲）合乎平收",
+          "因為兩句都提到水果",
+          "因為兩句尾字都是仄聲",
+          "因為對聯不需要考慮詞性"
+        ],
+        ans: 0,
+        exp: "七字等長、春夏風雨暖暑工對、尾字「樹（仄）」起「園（jyun4 陽平）」收，完全合律！"
+      },
+      {
+        q: "在對聯創作中，一般應避免上下聯相同位置出現「合掌」或「重字」。「重字」忌諱指的是：",
+        options: [
+          "除刻意設計的修辭聯外，上下聯不應隨意重複出現相同的字",
+          "字寫得太重把紅紙劃破",
+          "對聯不能寫超過五個字",
+          "上聯不能出現名詞"
+        ],
+        ans: 0,
+        exp: "常規工對忌諱上下聯無故重字（如上聯有「春」，下聯同位又寫「春」），能換作「新」「瑞」等字則更顯精煉！"
+      },
+      {
+        q: "辨別下列兩句哪句是上聯、哪句是下聯：①「海闊憑魚躍（joek6 入聲）」　②「天高任鳥飛（fei1 陰平）」",
+        options: [
+          "①「海闊憑魚躍」是上聯；②「天高任鳥飛」是下聯",
+          "②「天高任鳥飛」是上聯；①「海闊憑魚躍」是下聯",
+          "兩句皆是上聯",
+          "兩句皆是下聯"
+        ],
+        ans: 0,
+        exp: "「躍（joek6）」收 -k 韻尾為粵語入聲（仄聲），故「海闊憑魚躍」為上聯；「飛（fei1）」為陰平（平聲），故「天高任鳥飛」為下聯！"
+      }
+    ];
+
+    function CoupletScrollSVG({ item }) {
+      const uChars = item.upper.split("");
+      const lChars = item.lower.split("");
+      const step = Math.min(27, Math.floor(178 / uChars.length));
+      const startY = 88;
+      return h("svg", {
+        viewBox: "0 0 680 300",
+        className: "w-full h-auto rounded-2xl shadow-inner",
+        role: "img",
+        "aria-label": "傳統紅紙金字對聯示意圖（右為上聯仄收，左為下聯平收）"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 300, rx: 16, fill: "#2a0a0a" }),
+        // Decorative wooden doorway frame
+        h("rect", { x: 185, y: 74, width: 310, height: 214, rx: 8, fill: "#451a03", stroke: "#d97706", strokeWidth: 3 }),
+        h("line", { x1: 340, y1: 74, x2: 340, y2: 288, stroke: "#92400e", strokeWidth: 3 }),
+        h("circle", { cx: 320, cy: 184, r: 9, fill: "#fbbf24" }),
+        h("circle", { cx: 360, cy: 184, r: 9, fill: "#fbbf24" }),
+
+        // Top Horizontal Scroll (橫批)
+        h("rect", { x: 242, y: 18, width: 196, height: 42, rx: 6, fill: "#b91c1c", stroke: "#fbbf24", strokeWidth: 2.5 }),
+        h("text", { x: 340, y: 46, textAnchor: "middle", fontSize: 20, fontWeight: 900, letterSpacing: "8px", fill: "#fef08a" }, item.banner),
+
+        // RIGHT SCROLL = UPPER COUPLET (上聯 · 仄收)
+        h("rect", { x: 526, y: 66, width: 64, height: 222, rx: 6, fill: "#b91c1c", stroke: "#fbbf24", strokeWidth: 2.5 }),
+        h("text", { x: 558, y: 54, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fde047" }, "上聯（右·仄起）"),
+        uChars.map((ch, idx) =>
+          h("text", {
+            key: "u" + idx, x: 558, y: startY + idx * step, textAnchor: "middle",
+            fontSize: uChars.length > 7 ? 17 : 19, fontWeight: 900,
+            fill: idx === uChars.length - 1 ? "#38bdf8" : "#fef08a"
+          }, ch)
+        ),
+
+        // LEFT SCROLL = LOWER COUPLET (下聯 · 平收)
+        h("rect", { x: 90, y: 66, width: 64, height: 222, rx: 6, fill: "#b91c1c", stroke: "#fbbf24", strokeWidth: 2.5 }),
+        h("text", { x: 122, y: 54, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#6ee7b7" }, "下聯（左·平收）"),
+        lChars.map((ch, idx) =>
+          h("text", {
+            key: "l" + idx, x: 122, y: startY + idx * step, textAnchor: "middle",
+            fontSize: lChars.length > 7 ? 17 : 19, fontWeight: 900,
+            fill: idx === lChars.length - 1 ? "#6ee7b7" : "#fef08a"
+          }, ch)
+        ),
+
+        // Center Door Annotations showing 詞性相對 + 仄起平收
+        h("rect", { x: 204, y: 92, width: 272, height: 176, rx: 12, fill: "rgba(15,23,42,0.86)", stroke: "#fbbf24", strokeWidth: 1.5 }),
+        h("text", { x: 340, y: 116, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fde047" }, "✨ 詞性逐字工對解析"),
+        item.pairs.map((pr, idx) =>
+          h("text", { key: idx, x: 340, y: 142 + idx * 24, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#ffffff" },
+            "「" + pr[0] + "」 ↔ 「" + pr[1] + "」（" + pr[2] + "）"
+          )
+        ),
+        h("text", { x: 340, y: 244, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#38bdf8" }, "上聯尾：" + item.upperEnd),
+        h("text", { x: 340, y: 261, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#6ee7b7" }, "下聯尾：" + item.lowerEnd)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [cIdx, setCIdx] = useState(0);
+
+      // Lab state
+      const [lIdx, setLIdx] = useState(0);
+      const [lPick, setLPick] = useState(null);
+      const [solved, setSolved] = useState({});
+      const labItems = useMemo(() =>
+        MATCH_LAB.map((m) => Object.assign({}, m, {
+          shuffledOpts: shuffle(m.options.map((txt, i) => ({ txt, ok: i === m.ans })))
+        })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const cur = COUPLETS[cIdx];
+      const curLab = labItems[lIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "對偶與傳統對聯工坊",
+          subtitle: "字數相等 · 詞性相對 · 仄起平收與粵語入聲辨聲律",
+          strand: "修辭語法",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-fuchsia-200 hover:bg-fuchsia-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  COUPLETS.map((c, idx) =>
+                    h("button", {
+                      key: c.id, type: "button",
+                      onClick: () => { setCIdx(idx); speak(c.upper + "，" + c.lower, { dialect, slow: slowAudio }); },
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border cursor-pointer transition " +
+                        (cIdx === idx ? "bg-rose-600 text-white border-rose-600 shadow-sm" : "bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200 hover:bg-fuchsia-100")
+                    }, "名聯" + (idx + 1) + "：" + c.banner)
+                  )
+                ),
+                h(SpeakButton, { text: "上聯：" + cur.upper + "；下聯：" + cur.lower + "；橫批：" + cur.banner, dialect, slow: slowAudio, label: "朗誦全聯" })
+              ),
+
+              h(CoupletScrollSVG, { item: cur }),
+
+              showHint && h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs sm:text-sm font-bold text-rose-950 leading-relaxed" },
+                "🧧 聲律與張貼要訣：" + cur.note
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+              [
+                { icon: "📏", title: "① 字數相等", desc: "上下聯字數必須一字不差，斷句節奏完全對稱，絕不能上七下八。" },
+                { icon: "⚖️", title: "② 詞性相對", desc: "名詞對名詞（青山↔綠水）、動詞對動詞（送↔迎）、數量對數量（千秋↔萬古）。" },
+                { icon: "🎵", title: "③ 仄起平收", desc: "上聯尾字必為仄聲（粵拼 2、3、5、6 及入聲），下聯尾字必為平聲（粵拼 1、4 聲）！" }
+              ].map((card) =>
+                h("div", { key: card.title, className: "bg-white/95 rounded-2xl p-4 border border-fuchsia-100 shadow-sm space-y-1.5" },
+                  h("div", { className: "text-2xl" }, card.icon),
+                  h("h4", { className: "text-base font-black text-slate-900" }, card.title),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed font-medium" }, card.desc)
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🧧 互動對聯對對碰"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-fuchsia-800" }, "運用字數、詞性及「粵語聲調平仄」檢驗法，配對最工整的千古名聯！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已配對：" + Object.keys(solved).length + " / " + labItems.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-1.5" },
+              labItems.map((it, idx) =>
+                h("button", {
+                  key: it.id, type: "button",
+                  onClick: () => { setLIdx(idx); setLPick(null); },
+                  className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                    (lIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600" : solved[it.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "對聯 " + it.id + (solved[it.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-rose-50 via-white to-amber-50 border-2 border-rose-200 space-y-4" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black" }, curLab.type),
+                h(SpeakButton, { text: curLab.upper, dialect, slow: slowAudio, label: "朗讀上聯" })
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-red-700 text-amber-200 text-center text-lg sm:text-2xl font-black tracking-widest border-2 border-amber-400 shadow" },
+                curLab.upper
+              ),
+              showHint && h("div", { className: "text-xs sm:text-sm font-bold text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-200" },
+                "💡 聲律提示：" + curLab.upperHint
+              ),
+              h("div", { className: "space-y-2.5" },
+                curLab.shuffledOpts.map((opt, oi) => {
+                  let cls = "w-full p-3.5 rounded-2xl text-left text-sm sm:text-base font-bold border-2 transition cursor-pointer ";
+                  if (lPick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                  else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                  else if (lPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                  else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                  return h("button", {
+                    key: oi, type: "button",
+                    onClick: () => {
+                      if (lPick !== null) return;
+                      setLPick(oi);
+                      if (opt.ok) {
+                        setSolved((m) => Object.assign({}, m, { [curLab.id]: true }));
+                        speak(opt.txt, { dialect, slow: slowAudio });
+                      }
+                    },
+                    className: cls
+                  }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                })
+              ),
+              lPick !== null && h("div", {
+                className: "p-4 rounded-2xl border " + (curLab.shuffledOpts[lPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "font-black mb-1" }, curLab.shuffledOpts[lPick].ok ? "✓ 對仗工整，平仄和諧！" : "✗ 核對字數、詞性與尾字平仄！"),
+                h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curLab.explain),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setLIdx((i) => (i + 1) % labItems.length); setLPick(null); },
+                    className: "px-4 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                  }, "下一副對聯 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🧧"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "對偶對聯測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "出口成章的小小對聯狀元！仄起平收瞭如指掌！" : "重溫粵語平仄辨聲法，下次必能輕鬆滿分！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-fuchsia-50/70 border border-fuchsia-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-400 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 對仗聲律全中！" : "✗ 記住字數、詞性與仄起平收！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

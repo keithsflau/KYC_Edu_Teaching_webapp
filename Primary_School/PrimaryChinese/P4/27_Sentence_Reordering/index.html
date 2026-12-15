@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四中文 · 句子重組與段落排序邏輯推理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fffbeb 0%, #ffedd5 45%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const LOGIC_MODES = [
+      {
+        id: "time",
+        name: "時間順序",
+        badge: "先後推移",
+        cues: ["清晨／起初", "不久／接著", "到了中午", "傍晚／終於"],
+        color: "#dc2626",
+        sample: [
+          "清晨，海面籠罩著一層乳白色薄霧，靜謐無聲。",
+          "不久，東方天際泛起魚肚白，染上一抹淡紅。",
+          "轉眼間，一輪紅日躍出海面，把萬丈金光灑滿吐露港。",
+          "遊人們紛紛舉起相機，記錄這令人屏息的日出奇景。"
+        ],
+        rule: "鎖定表示時間推移的標誌詞（清晨 → 不久 → 轉眼間），順著時鐘前進就絕不會排錯！"
+      },
+      {
+        id: "space",
+        name: "空間順序",
+        badge: "由遠至近 ／ 由外而內",
+        cues: ["遠遠望去", "走近大門", "踏進大堂", "抬頭一看"],
+        color: "#d97706",
+        sample: [
+          "遠遠望去，香港文化中心宛如一隻展翅欲飛的巨型海鷗。",
+          "走近正門廣場，清涼的噴水池正隨著音樂節奏起伏跳躍。",
+          "踏進寬敞的大堂，潔白的大理石柱整齊矗立在兩旁。",
+          "往裏走便是音樂廳，裏面設有可容納二千名觀眾的階梯座位。"
+        ],
+        rule: "跟著觀察者的「鏡頭移動軌跡」排序：遠望整體 → 走近外廣場 → 踏進大堂 → 深入內部！"
+      },
+      {
+        id: "cause",
+        name: "因果與總分邏輯",
+        badge: "總起 → 分述 ／ 原因 → 結果",
+        cues: ["總起概括句", "一方面／因為", "另一方面／可是", "因此／所以"],
+        color: "#0f766e",
+        sample: [
+          "多閱讀課外書對小學生有莫大益處。",
+          "一方面，閱讀能擴闊視野，讓我們足不出戶也能認識世界各地的風土人情。",
+          "另一方面，多讀佳作有助積累優美詞彙，令寫作表達更生動流暢。",
+          "因此，我們應該每天安排固定時間，培養持之以恆的閱讀習慣。"
+        ],
+        rule: "先找能概括全段的「總起句」排第一，再看「一方面……另一方面……」並列配對，最後用「因此」收結！"
+      },
+      {
+        id: "process",
+        name: "事情發展／步驟順序",
+        badge: "準備 → 操作 → 完成",
+        cues: ["首先", "接著", "然後", "最後"],
+        color: "#4f46e5",
+        sample: [
+          "首先，把新鮮檸檬洗淨切片，去除果核以免茶味變苦。",
+          "接著，用熱水沖泡錫蘭紅茶包約三分鐘，濾出醇厚茶湯。",
+          "然後，待茶湯稍涼後加入適量蜜糖攪拌均勻，再放進冰塊與檸檬片。",
+          "最後，一杯清香冰涼的港式凍檸茶便大功告成了！"
+        ],
+        rule: "抓緊步驟連接詞「首先 → 接著 → 然後 → 最後」，同時驗證動作先後是否合乎生活常識！"
+      }
+    ];
+
+    const PUZZLES = [
+      {
+        id: 1,
+        title: "任務一：植樹日（步驟順序）",
+        logicType: "事情發展／步驟順序",
+        ordered: [
+          "① 首先，我們在山坡選好向陽位置，用鐵鏟挖出一個深約半米的樹坑。",
+          "② 接著，小心翼翼地把小樹苗放進坑正中央，確保樹幹筆直站立。",
+          "③ 然後，把鬆軟泥土回填進坑裏，並用腳輕輕踩實固定樹根。",
+          "④ 最後，澆上一桶清澈山泉水，希望小樹苗快高長大。"
+        ],
+        clueTip: "步驟標誌極明顯：「首先（挖坑）→ 接著（放樹苗）→ 然後（填土踩實）→ 最後（澆水）」。"
+      },
+      {
+        id: 2,
+        title: "任務二：午後雷陣雨（時間順序）",
+        logicType: "時間順序",
+        ordered: [
+          "① 午飯後，原本蔚藍的天空忽然飄來大片烏黑厚重的積雨雲。",
+          "② 不一會兒，狂風大作，豆大的雨點噼里啪啦地砸向窗玻璃。",
+          "③ 大約半小時後，雨勢漸漸轉小，烏雲被風吹散。",
+          "④ 終於雨過天晴，維港上空掛起了一道絢麗的七色彩虹！"
+        ],
+        clueTip: "依天氣變化時間線：「午飯後飄來烏雲 → 不一會兒降暴雨 → 半小時後雨轉小 → 終於雨過天晴出彩虹」。"
+      },
+      {
+        id: 3,
+        title: "任務三：參觀香港歷史博物館（空間順序）",
+        logicType: "空間順序",
+        ordered: [
+          "① 來到漆咸道南，遠遠便看見博物館高大典雅的紅磚外牆。",
+          "② 跨進寬闊大堂，我們先在接待處領取了導賞小冊子。",
+          "③ 乘扶手電梯走進常設展廳，一條逼真的舊香港街道模型立刻映入眼簾。",
+          "④ 細看街道兩旁的古老茶樓與藥材舖，彷彿穿越時空回到百年前。"
+        ],
+        clueTip: "視線由外而內、由大到小：「遠望外牆 → 跨進大堂 → 走進展廳見街道 → 細看兩旁店舖」。"
+      },
+      {
+        id: 4,
+        title: "任務四：為何要減塑環保（因果與總分）",
+        logicType: "因果與總分邏輯",
+        ordered: [
+          "① 減少使用即棄塑膠製品是保護香港海洋生態的當務之急。",
+          "② 因為塑膠需要數百年才能分解，大量膠袋與膠樽飄入海中造成嚴重污染。",
+          "③ 許多海龜更會誤把飄浮的膠袋當作水母吞食，令牠們面臨生命危險。",
+          "④ 所以，我們外出應自備水樽與環保袋，從日常生活實踐減塑。"
+        ],
+        clueTip: "總起句（① 提出減塑重要）→ 原因闡釋（② 因為塑膠難分解）→ 具體惡果（③ 海龜誤食，注意「牠們」）→ 結論行動（④ 所以自備水樽環保袋）。"
+      },
+      {
+        id: 5,
+        title: "任務五：學做傳統紙燈籠（轉折與事情發展）",
+        logicType: "事情發展＋因果轉折",
+        ordered: [
+          "① 中秋節前夕，我和弟弟興致勃勃地準備親手紮一隻星形紙燈籠。",
+          "② 起初我們以為綁竹條很容易，誰知一鬆手骨架就歪歪斜斜地散開了。",
+          "③ 雖然接連失敗了兩次，可是爺爺耐心地示範了十字繞繩結的秘訣。",
+          "④ 掌握技巧後，我們齊心合力貼上彩紙，終於點亮了這隻獨一無二的星形燈籠！"
+        ],
+        clueTip: "記敘文常見起承轉合：「起意準備 → 起初遇挫（誰知）→ 轉折得助（雖然……可是……）→ 終於成功」。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "做段落排序題時，以下哪一個方法最有助迅速鎖定「第一句（首句）」？",
+        options: [
+          "尋找引出話題的總起句、時間起點（如「起初」「首先」）或交代背景的句子，避開含「它／這／因此／可是」的承接句",
+          "把字數最短的那一句隨便排第一",
+          "把含有「最後」「總之」的句子排在開頭",
+          "按照筆畫多少來決定句子先後"
+        ],
+        ans: 0,
+        exp: "代詞（「它、這、於是」）和總結詞（「因此、總之、最後」）必有前文依託，不能作首句；總起句與起點時間詞才是首句線索！"
+      },
+      {
+        q: "將下列四句排成連貫一段：① 接著，牠猛地俯衝入水。② 一隻翠鳥靜靜停在濕地公園的樹枝上。③ 不久，牠銜著一條閃亮小魚得意地飛回枝頭。④ 突然，牠銳利的眼睛盯住了水面一條小魚。",
+        options: [
+          "② → ④ → ① → ③",
+          "① → ② → ③ → ④",
+          "④ → ② → ③ → ①",
+          "② → ① → ③ → ④"
+        ],
+        ans: 0,
+        exp: "邏輯鏈：靜停樹枝（②）→ 突然發現小魚（④）→ 接著俯衝入水（①）→ 不久銜魚飛回（③）！"
+      },
+      {
+        q: "判斷下列段落採用的排序邏輯：「站在太平山頂俯瞰，近處是翠綠蔥鬱的林木，中景是鱗次櫛比的摩天大廈，遠方則是煙波浩渺的維多利亞港與九龍山脈。」",
+        options: ["空間順序（由近至遠）", "時間順序", "步驟順序", "因果順序"],
+        ans: 0,
+        exp: "「近處 → 中景 → 遠方」是典型的空間順序（由近及遠），層次井然！"
+      },
+      {
+        q: "將四句重新排序：① 因此，養成早睡早起的習慣對兒童發育極為關鍵。② 缺乏睡眠不僅令人上課精神渙散，更會削弱身體免疫力。③ 充足的睡眠猶如為大腦充電，能鞏固日間所學記憶。④ 科學研究顯示，小學生每晚需要約九至十小時睡眠。",
+        options: [
+          "④ → ③ → ② → ①",
+          "① → ② → ③ → ④",
+          "② → ① → ④ → ③",
+          "③ → ④ → ① → ②"
+        ],
+        ans: 0,
+        exp: "先以研究總起（④），再從正面講益處（③）、反面講弊端（②），最後以「因此」總結（①）！"
+      },
+      {
+        q: "如果某一句開頭出現「可是」「然而」「誰知」，這句話在段落中通常起甚麼作用？",
+        options: [
+          "表示情節或語意出現轉折，必須緊接在與之相反的鋪墊句之後",
+          "一定是整段話的最後結論句",
+          "一定要放在整篇文章的第一句",
+          "表示前後兩句意思完全重複"
+        ],
+        ans: 0,
+        exp: "轉折詞（「可是、然而、誰知」）是段落排序的黃金膠水，能幫你立刻找到它前面相對立的那一句！"
+      },
+      {
+        q: "重組句子：「／在沙田城門河畔／每逢端午節／健兒們都會／鼓聲震天，／奮力划動龍舟／」最通順的組合是：",
+        options: [
+          "每逢端午節，在沙田城門河畔，鼓聲震天，健兒們都會奮力划動龍舟。",
+          "健兒們都會每逢端午節，鼓聲震天，奮力划動龍舟在沙田城門河畔。",
+          "鼓聲震天，每逢端午節奮力划動龍舟，在沙田城門河畔健兒們都會。",
+          "在沙田城門河畔奮力划動龍舟，每逢端午節都會健兒們鼓聲震天。"
+        ],
+        ans: 0,
+        exp: "中文敘事句標準語序：時間狀語（每逢端午節）＋地點狀語（在沙田城門河畔）＋氣氛描寫（鼓聲震天）＋主謂賓（健兒們都會奮力划動龍舟）。"
+      },
+      {
+        q: "將句子排序：① 於是，他立刻把這塊珍貴的化石標本送交地質館研究。② 有一天，小志跟隨考察團到新界東平洲考察地貌。③ 導賞員仔細鑑別後，驚喜地確認這是一塊罕見的植物化石。④ 他在退潮後的頁岩縫隙中，意外發現了一塊印有葉脈紋路的奇特石頭。",
+        options: [
+          "② → ④ → ③ → ①",
+          "① → ② → ③ → ④",
+          "② → ③ → ④ → ①",
+          "④ → ② → ① → ③"
+        ],
+        ans: 0,
+        exp: "交代時間地點人物（②）→ 發現奇石（④）→ 導賞員鑑別確認（③）→ 於是送交研究（①）。"
+      },
+      {
+        q: "重組句子：「／只要我們／美麗潔淨的香港／愛護環境，／就能共同守護／從小事做起／」最合語法的排法是：",
+        options: [
+          "只要我們從小事做起，愛護環境，就能共同守護美麗潔淨的香港。",
+          "只要我們美麗潔淨的香港，就能共同守護愛護環境從小事做起。",
+          "愛護環境只要我們，就能共同守護從小事做起美麗潔淨的香港。",
+          "就能共同守護只要我們從小事做起，愛護環境美麗潔淨的香港。"
+        ],
+        ans: 0,
+        exp: "條件複句「只要……就……」結構清晰：條件（從小事做起，愛護環境）在前，結果（就能共同守護美麗潔淨的香港）在後！"
+      },
+      {
+        q: "閱讀兩句：「甲：那本書的封面畫著一艘揚帆遠航的木船。」「乙：老師今天向我們推薦了一本精彩的航海歷險記。」正確先後次序應為：",
+        options: [
+          "先乙後甲（先交代「一本航海歷險記」，後句再用指示代詞「那本書」承接）",
+          "先甲後乙（先寫「那本書」，後句才介紹是甚麼書）",
+          "先後次序完全沒有影響",
+          "兩句不能放在同一段"
+        ],
+        ans: 0,
+        exp: "利用代詞（「那本書」「這」「他」）回指前文名詞，是破解排序題百發百中的神技！"
+      },
+      {
+        q: "把下列步驟句排序：① 把對摺好的紅紙沿鉛筆線剪出花紋。② 準備一張正方形大紅宣紙和一把小剪刀。③ 輕輕展開紅紙，一幅對稱精美的「春」字窗花便呈現眼前。④ 先把紅紙依對角線整齊對摺兩次，再畫上圖案。",
+        options: [
+          "② → ④ → ① → ③",
+          "④ → ② → ③ → ①",
+          "② → ① → ④ → ③",
+          "① → ② → ④ → ③"
+        ],
+        ans: 0,
+        exp: "準備材料（②）→ 對摺畫圖（④）→ 沿線剪花紋（①）→ 展開呈現成品（③）。"
+      }
+    ];
+
+    function LogicTrackSVG({ mode }) {
+      return h("svg", {
+        viewBox: "0 0 680 205",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "段落排序邏輯軌道圖：" + mode.name
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 205, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 28, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "🚂 邏輯排序軌道 · " + mode.name + "（" + mode.badge + "）"
+        ),
+        // Connecting railway track
+        h("line", { x1: 68, y1: 96, x2: 612, y2: 96, stroke: mode.color, strokeWidth: 5, strokeDasharray: "10 5" }),
+
+        mode.cues.map((cue, idx) => {
+          const cx = 92 + idx * 165;
+          return h("g", { key: idx },
+            h("rect", { x: cx - 68, y: 54, width: 136, height: 84, rx: 14, fill: "#1e293b", stroke: mode.color, strokeWidth: 2.5 }),
+            h("circle", { cx: cx, cy: 54, r: 14, fill: mode.color, stroke: "#ffffff", strokeWidth: 2 }),
+            h("text", { x: cx, y: 59, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, idx + 1),
+            h("text", { x: cx, y: 92, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fde047" }, cue),
+            h("text", { x: cx, y: 118, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#cbd5e1" }, "第 " + (idx + 1) + " 句線索"),
+            idx < 3 && h("text", { x: cx + 82, y: 102, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#fde047" }, "→")
+          );
+        }),
+
+        h("rect", { x: 24, y: 156, width: 632, height: 34, rx: 10, fill: "rgba(255,255,255,0.08)", stroke: "#475569", strokeWidth: 1 }),
+        h("text", { x: 340, y: 178, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#fef3c7" }, "💡 排序心法：" + mode.rule)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [mIdx, setMIdx] = useState(0);
+
+      // Lab state (Interactive Click-to-Order Sentence Strips!)
+      const [pIdx, setPIdx] = useState(0);
+      const [pickedIds, setPickedIds] = useState([]);
+      const [checked, setChecked] = useState(false);
+      const [solved, setSolved] = useState({});
+
+      const puzzleData = useMemo(() =>
+        PUZZLES.map((p) => {
+          const strips = p.ordered.map((txt, idx) => ({
+            id: idx,
+            clean: txt.replace(/^[①②③④]\s*/, "")
+          }));
+          // Deterministic non-trivial shuffle: ensure not already sorted
+          let sh = shuffle(strips);
+          if (sh.every((s, i) => s.id === i)) sh = [strips[2], strips[0], strips[3], strips[1]];
+          return Object.assign({}, p, { strips: sh, orderedClean: strips });
+        }), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curMode = LOGIC_MODES[mIdx];
+      const curPuz = puzzleData[pIdx];
+      const curQ = quizItems[qIdx];
+
+      const isComplete = pickedIds.length === curPuz.orderedClean.length;
+      const isAllRight = checked && isComplete && pickedIds.every((id, pos) => id === pos);
+
+      function toggleStrip(sid) {
+        setChecked(false);
+        if (pickedIds.indexOf(sid) !== -1) {
+          setPickedIds(pickedIds.filter((x) => x !== sid));
+        } else {
+          setPickedIds(pickedIds.concat([sid]));
+        }
+      }
+
+      function verifyOrder() {
+        if (!isComplete) return;
+        setChecked(true);
+        const ok = pickedIds.every((id, pos) => id === pos);
+        if (ok) {
+          setSolved((m) => Object.assign({}, m, { [curPuz.id]: true }));
+          speak(curPuz.orderedClean.map((s) => s.clean).join(""), { dialect, slow: slowAudio });
+        }
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "句子重組與段落排序邏輯推理",
+          subtitle: "時間順序 · 空間順序 · 步驟順序 · 因果總分線索",
+          strand: "邏輯排序",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-red-500 to-amber-600 text-white border-red-500 shadow-md"
+                    : "bg-white/90 text-slate-700 border-amber-200 hover:bg-amber-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  LOGIC_MODES.map((m, idx) =>
+                    h("button", {
+                      key: m.id, type: "button", onClick: () => setMIdx(idx),
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border cursor-pointer transition " +
+                        (mIdx === idx ? "bg-red-600 text-white border-red-600" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100")
+                    }, m.name)
+                  )
+                ),
+                h(SpeakButton, { text: curMode.sample.join(""), dialect, slow: slowAudio, label: "連貫朗讀示範" })
+              ),
+
+              h(LogicTrackSVG, { mode: curMode }),
+
+              h("div", { className: "space-y-2" },
+                curMode.sample.map((s, si) =>
+                  h("div", { key: si, className: "p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2" },
+                    h("div", { className: "flex items-center gap-2.5" },
+                      h("span", { className: "w-7 h-7 rounded-full bg-red-600 text-white text-xs font-black flex items-center justify-center shrink-0" }, si + 1),
+                      h("span", { className: "text-sm sm:text-base font-bold text-slate-800" }, s)
+                    ),
+                    h(SpeakButton, { text: s, dialect, slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🧩 點擊排序邏輯驗證台"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-amber-800" }, "按正確邏輯先後次序逐句點擊下方句條，組裝出通順連貫的段落！（再點已選句條可取消）")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已通關：" + Object.keys(solved).length + " / " + puzzleData.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-1.5" },
+              puzzleData.map((p, idx) =>
+                h("button", {
+                  key: p.id, type: "button",
+                  onClick: () => { setPIdx(idx); setPickedIds([]); setChecked(false); },
+                  className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                    (pIdx === idx ? "bg-red-600 text-white border-red-600" : solved[p.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "關卡 " + p.id + (solved[p.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-amber-50 via-white to-rose-50 border-2 border-amber-200 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("h3", { className: "text-base sm:text-lg font-black text-slate-900" }, curPuz.title),
+                showHint && h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black" }, "邏輯線索：" + curPuz.logicType)
+              ),
+
+              // Candidate shuffled strips
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-xs font-black text-slate-600" }, "👇 請依順序點擊句條（1 → 2 → 3 → 4）："),
+                curPuz.strips.map((st) => {
+                  const orderPos = pickedIds.indexOf(st.id);
+                  const chosen = orderPos !== -1;
+                  return h("button", {
+                    key: st.id, type: "button", onClick: () => toggleStrip(st.id),
+                    className: "w-full p-3.5 rounded-2xl text-left text-sm sm:text-base font-bold border-2 transition cursor-pointer flex items-center gap-3 " +
+                      (chosen ? "bg-amber-100 border-red-500 text-red-950" : "bg-white border-slate-200 text-slate-800 hover:border-amber-400")
+                  },
+                    h("span", {
+                      className: "w-7 h-7 rounded-full text-xs font-black flex items-center justify-center shrink-0 " +
+                        (chosen ? "bg-red-600 text-white" : "bg-slate-200 text-slate-500")
+                    }, chosen ? (orderPos + 1) : "？"),
+                    h("span", null, st.clean)
+                  );
+                })
+              ),
+
+              // Live assembled preview
+              pickedIds.length > 0 && h("div", { className: "p-4 rounded-2xl bg-white border border-amber-300 space-y-2" },
+                h("div", { className: "text-xs font-black text-amber-800" }, "📝 你目前的排序結果："),
+                pickedIds.map((sid, pos) => {
+                  const item = curPuz.orderedClean[sid];
+                  const okHere = checked ? sid === pos : null;
+                  return h("div", {
+                    key: sid,
+                    className: "text-sm font-bold px-3 py-2 rounded-xl border " +
+                      (okHere === null ? "bg-slate-50 border-slate-200 text-slate-800" : okHere ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-rose-50 border-rose-400 text-rose-900")
+                  }, (pos + 1) + ". " + item.clean);
+                })
+              ),
+
+              h("div", { className: "flex flex-wrap items-center justify-center gap-3" },
+                h("button", {
+                  type: "button", onClick: verifyOrder, disabled: !isComplete,
+                  className: "px-6 py-2.5 rounded-2xl font-black text-sm text-white shadow transition " +
+                    (!isComplete ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-r from-red-500 to-amber-600 cursor-pointer")
+                }, "✓ 驗證排序邏輯"),
+                h("button", {
+                  type: "button", onClick: () => { setPickedIds([]); setChecked(false); },
+                  className: "px-4 py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-extrabold text-xs sm:text-sm cursor-pointer"
+                }, "重設順序")
+              ),
+
+              checked && h("div", {
+                className: "p-4 rounded-2xl border " + (isAllRight ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "flex items-center justify-between gap-2 mb-1" },
+                  h("strong", null, isAllRight ? "✓ 邏輯嚴密，完全正確！" : "✗ 仍有句子次序倒置，細看下方線索："),
+                  h(SpeakButton, { text: curPuz.orderedClean.map((s) => s.clean).join(""), dialect, slow: slowAudio, label: "聽正確段落" })
+                ),
+                h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curPuz.clueTip),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setPIdx((i) => (i + 1) % puzzleData.length); setPickedIds([]); setChecked(false); },
+                    className: "px-4 py-2 rounded-xl bg-red-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                  }, "下一個排序關卡 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🧩"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "邏輯排序測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "邏輯條理超清晰！重組與排段全無難度！" : "多抓住時間詞、代詞回指與關聯詞，必定突飛猛進！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-red-500 to-amber-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-amber-50/70 border border-amber-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-red-400 hover:bg-amber-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 排序推理精準！" : "✗ 細看關聯詞與線索推移！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-red-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

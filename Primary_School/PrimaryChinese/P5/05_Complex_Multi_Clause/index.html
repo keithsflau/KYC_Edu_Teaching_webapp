@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五中文 · 多重複句層次拆解（二重複句切分視覺樹）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fdf4ff 0%, #fff1f2 48%, #fff7ed 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    // 全部為語法層次毫無爭議之標準二重複句（｜第一層，｜｜第二層）
+    const TREE_EXAMPLES = [
+      {
+        id: "ex1",
+        name: "轉折 ＋ 因果",
+        c1: "雖然校際朗誦比賽競爭十分激烈，",
+        c2: "但是因為我們每天堅持苦練，",
+        c3: "所以最終奪得全場冠軍。",
+        splitPos: 1, // 1 means: c1 | (c2 || c3)
+        lvl1Rel: "轉折關係（雖然……但是……）",
+        lvl2Rel: "因果關係（因為……所以……）",
+        note: "整句大框架是「雖然①，但是（②＋③）」——第一層（｜）切在①與②之間（轉折）；右半邊內部「因為②，所以③」則是第二層（｜｜因果）！"
+      },
+      {
+        id: "ex2",
+        name: "因果 ＋ 遞進",
+        c1: "這本歷史故事書不但內容生動有趣，",
+        c2: "而且插圖精美細緻，",
+        c3: "因此深受小五同學歡迎。",
+        splitPos: 2, // 2 means: (c1 || c2) | c3
+        lvl1Rel: "因果關係（前因①② → 後果③「因此」）",
+        lvl2Rel: "遞進關係（不但……而且……）",
+        note: "「內容生動」加上「插圖精美」共同構成「受歡迎」的原因！因此第一層（｜）切在②與③之間（因果），左半邊內部①與②是第二層（｜｜遞進）！"
+      },
+      {
+        id: "ex3",
+        name: "條件 ＋ 遞進",
+        c1: "只要你多閱讀課外書，",
+        c2: "並且養成摘錄佳句的習慣，",
+        c3: "你的寫作水平就會大大提高。",
+        splitPos: 2,
+        lvl1Rel: "條件關係（只要①②……就③）",
+        lvl2Rel: "遞進關係（並且）",
+        note: "「只要……就……」統管全句！①與②以「並且」緊密組合成充分條件（第二層｜｜遞進），再整體導向③的結果（第一層｜條件）。"
+      },
+      {
+        id: "ex4",
+        name: "因果 ＋ 轉折",
+        c1: "因為八號烈風信號仍然生效，",
+        c2: "所以雖然運動員早已摩拳擦掌，",
+        c3: "可是陸運會仍須順延舉行。",
+        splitPos: 1,
+        lvl1Rel: "因果關係（因為①……所以②③）",
+        lvl2Rel: "轉折關係（雖然……可是……）",
+        note: "「因為①，所以（②＋③）」構成全句主幹（第一層｜因果）；結果部分內部再包含「雖然②，可是③」（第二層｜｜轉折）！"
+      },
+      {
+        id: "ex5",
+        name: "假設 ＋ 並列",
+        c1: "如果我們既不珍惜食水，",
+        c2: "又不愛護綠化林木，",
+        c3: "地球的生態環境就會日益惡化。",
+        splitPos: 2,
+        lvl1Rel: "假設關係（如果①②……就③）",
+        lvl2Rel: "並列關係（既……又……）",
+        note: "「如果……就……」統帥全句（第一層｜假設）；假設條件內由「既……又……」並列兩個行為（第二層｜｜並列）！"
+      }
+    ];
+
+    const LAB_SLICES = [
+      {
+        id: 1,
+        c1: "這條行山徑不但風光明媚，",
+        c2: "而且坡度平緩易行，",
+        c3: "所以非常適合一家大小週末遠足。",
+        splitAns: 2, // 1 = c1|c2c3 ; 2 = c1c2|c3
+        l1Ans: "因果",
+        l2Ans: "遞進",
+        relOpts: ["因果", "遞進", "轉折", "假設"],
+        tip: "「風光明媚＋坡度平緩」是「適合遠足」的兩個遞進原因！故第一層切在 ②｜③（因果），第二層在 ①｜｜②（遞進）。"
+      },
+      {
+        id: 2,
+        c1: "雖然這道數學奧林匹克題目難度極高，",
+        c2: "但是只要我們冷靜拆解步驟，",
+        c3: "就一定能找出解題規律。",
+        splitAns: 1,
+        l1Ans: "轉折",
+        l2Ans: "條件",
+        relOpts: ["轉折", "條件", "因果", "並列"],
+        tip: "「雖然①，但是（②＋③）」統管全句！第一層切在 ①｜②（轉折），右半「只要②，就③」是第二層（條件）。"
+      },
+      {
+        id: 3,
+        c1: "因為今天早上突降黑色暴雨，",
+        c2: "所以不但小學宣布停課，",
+        c3: "而且所有戶外球賽也同時取消。",
+        splitAns: 1,
+        l1Ans: "因果",
+        l2Ans: "遞進",
+        relOpts: ["因果", "遞進", "假設", "轉折"],
+        tip: "「因為①，所以（②＋③）」主導第一層（①｜② 因果）；後果部分「不但②，而且③」屬第二層（遞進）！"
+      },
+      {
+        id: 4,
+        c1: "如果你既沒有認真預習課文，",
+        c2: "又不在課堂上專心聽講，",
+        c3: "那麼測驗時便很容易失分。",
+        splitAns: 2,
+        l1Ans: "假設",
+        l2Ans: "並列",
+        relOpts: ["假設", "並列", "轉折", "因果"],
+        tip: "「如果（①＋②），那麼③」是第一層（②｜③ 假設）；①②以「既……又……」構成第二層（並列）！"
+      },
+      {
+        id: 5,
+        c1: "只有人人從源頭減少廚餘，",
+        c2: "並把膠樽紙張分類回收，",
+        c3: "香港的堆填區壓力才能真正舒緩。",
+        splitAns: 2,
+        l1Ans: "條件",
+        l2Ans: "並列",
+        relOpts: ["條件", "並列", "轉折", "因果"],
+        tip: "「只有（①＋②），才③」構成必要條件（第一層 ②｜③）；「減少廚餘」與「分類回收」以「並」並列（第二層 ①｜｜②）！"
+      },
+      {
+        id: 6,
+        c1: "就算我們現在英語口語還不夠流利，",
+        c2: "但因為每天堅持跟外籍老師練習，",
+        c3: "所以一定會漸入佳境。",
+        splitAns: 1,
+        l1Ans: "轉折",
+        l2Ans: "因果",
+        relOpts: ["轉折", "因果", "條件", "選擇"],
+        tip: "「就算①，但（②＋③）」呈現讓步轉折（第一層 ①｜②）；後半「因為②，所以③」構成第二層（因果）！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "分析多重複句層次時，習慣用單豎線「｜」與雙豎線「｜｜」標記，它們分別代表甚麼？",
+        options: [
+          "「｜」標記第一層（統管全句的最大邏輯分界）；「｜｜」標記第二層（子部分內部的邏輯分界）",
+          "「｜」代表標點錯誤；「｜｜」代表錯別字",
+          "「｜」標記第二層；「｜｜」標記第一層",
+          "豎線數量越多代表層次越高、範圍越大"
+        ],
+        ans: 0,
+        exp: "由大到小逐層切分：先用「｜」找出全句總關係（第一層），再用「｜｜」切開內部分句關係（第二層）！"
+      },
+      {
+        q: "切分二重複句：「① 因為這部動畫既充滿創意，② 又富有教育意義，③ 所以贏得海內外觀眾一致好評。」第一層「｜」應該切在哪裏，屬何種關係？",
+        options: [
+          "切在 ②｜③ 之間（因果關係）",
+          "切在 ①｜② 之間（並列關係）",
+          "切在 ①｜② 之間（轉折關係）",
+          "切在 ②｜③ 之間（假設關係）"
+        ],
+        ans: 0,
+        exp: "「因為（①既……②又……），所以③」——前兩分句同屬原因，故第一層切在 ②｜③（因果），第二層在 ①｜｜②（並列）！"
+      },
+      {
+        q: "切分二重複句：「① 雖然天氣十分寒冷，② 但因為我們提前做好熱身，③ 所以游泳時完全不覺得抽筋。」第二層「｜｜」關係是：",
+        options: ["因果關係（切在 ②｜｜③ 之間）", "轉折關係（切在 ①｜｜② 之間）", "假設關係", "選擇關係"],
+        ans: 0,
+        exp: "第一層在 ①｜②（轉折：雖然……但……）；右邊內部的「因為②，所以③」正是第二層（因果）！"
+      },
+      {
+        q: "拆解多重複句時，最實用的「第一步」解題策略是甚麼？",
+        options: [
+          "先圈出所有關聯詞語，總覽全句意思，找出統管全局的最高層關聯框架",
+          "一律機械地把第一句和第二句之間畫為第一層",
+          "完全忽略關聯詞，只數字數平分一半",
+          "把所有逗號全部刪掉重寫"
+        ],
+        ans: 0,
+        exp: "「先抓總領全句的關聯詞」就能一眼看清「一拖二（①｜②③）」還是「二拖一（①②｜③）」！"
+      },
+      {
+        q: "下列哪一個句子屬於「二重複句」（包含兩個層次、三或以上分句）？",
+        options: [
+          "只要大家齊心協力，並且堅持到底，就能克服眼前的重重難關。",
+          "因為今天下大雨，所以我們取消了行山活動。",
+          "香港既是一座國際金融中心，也是一個美食天堂。",
+          "這本中國歷史故事書非常精彩。"
+        ],
+        ans: 0,
+        exp: "第一句含三組分句、兩重邏輯（條件「只要……就……」內套並列／遞進「並且」）；第二、三句為一重複句，第四句為單句。"
+      },
+      {
+        q: "分析句子：「① 如果明天放晴，② 我們就既去參觀大澳棚屋，③ 又乘小艇出海尋訪中華白海豚。」其結構切分正確的是：",
+        options: [
+          "① ｜（假設） ② ｜｜（並列） ③",
+          "① ｜｜（假設） ② ｜（並列） ③",
+          "① ｜（轉折） ② ｜｜（因果） ③",
+          "① ｜｜（因果） ② ｜（假設） ③"
+        ],
+        ans: 0,
+        exp: "「如果①，就（②既……③又……）」：第一層假設切在①②之間，第二層並列切在②③之間！"
+      },
+      {
+        q: "在二重複句「他不但博覽群書，而且善於思考，____ 每次寫作都能見解獨到。」橫線上最適合填入哪個第一層關聯詞？",
+        options: ["因此", "但是", "如果", "除非"],
+        ans: 0,
+        exp: "前兩分句是遞進原因（博覽群書＋善於思考），引出必然結果「見解獨到」，故須配因果關聯詞「因此／所以」！"
+      },
+      {
+        q: "哪一組關聯詞最適合用來組建「第一層轉折、第二層假設」的二重複句？",
+        options: [
+          "雖然……，但是如果……，就……",
+          "因為……，所以既……，又……",
+          "不但……，而且……，因此……",
+          "與其……，不如……，或者……"
+        ],
+        ans: 0,
+        exp: "「雖然……但是……」構建第一層轉折，內嵌「如果……就……」構建第二層假設！"
+      },
+      {
+        q: "切分：「① 這項發明雖然構思巧妙，② 可是成本太高，③ 因此暫時未能普及。」請細想邏輯！第一層「｜」應切在何處？",
+        options: [
+          "切在 ②｜③ 之間（因果：①②先轉折說明「雖巧妙卻太貴」，整體作為原因導致③「未能普及」）",
+          "切在 ①｜② 之間（因果）",
+          "切在 ①｜② 之間（並列）",
+          "沒有任何層次關係"
+        ],
+        ans: 0,
+        exp: "好題！為何「暫時未能普及」？正因為它「雖巧妙卻成本太高」，所以 ②｜③ 是第一層因果，①｜｜② 是第二層轉折！"
+      },
+      {
+        q: "運用多重複句寫作議論文或記敘文時，最重要的原則是：",
+        options: [
+          "關聯詞配對準確、層次清晰不混亂，能嚴密呈現複雜事理關係",
+          "句子越長越好，即使缺少主語也沒關係",
+          "把十個關聯詞全部堆砌在同一句裏",
+          "絕不可使用逗號分隔分句"
+        ],
+        ans: 0,
+        exp: "多重複句是表達嚴密邏輯的利器，切忌關聯詞亂配或過度冗長導致語意模糊！"
+      }
+    ];
+
+    function ClauseTreeSVG({ item }) {
+      const isRightSplit = item.splitPos === 1; // c1 | (c2 || c3) vs (c1 || c2) | c3
+      return h("svg", {
+        viewBox: "0 0 680 265",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "二重複句層次切分視覺樹"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 265, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#f5d0fe" },
+          "🌳 二重複句切分樹 · " + (isRightSplit ? "「① ｜（② ｜｜ ③）」結構" : "「（① ｜｜ ②）｜ ③」結構")
+        ),
+
+        // Root Node (Level 1)
+        h("rect", { x: 185, y: 38, width: 310, height: 38, rx: 19, fill: "#c026d3", stroke: "#fde047", strokeWidth: 2.5 }),
+        h("text", { x: 340, y: 62, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "第一層（｜）：" + item.lvl1Rel),
+
+        // Branches from Root
+        isRightSplit
+          ? h("g", null,
+              // Left branch straight to Clause 1
+              h("line", { x1: 270, y1: 76, x2: 118, y2: 176, stroke: "#f472b6", strokeWidth: 3 }),
+              // Right branch to Level 2 node
+              h("line", { x1: 410, y1: 76, x2: 458, y2: 108, stroke: "#38bdf8", strokeWidth: 3 }),
+              h("rect", { x: 300, y: 108, width: 320, height: 34, rx: 17, fill: "#0284c7", stroke: "#bae6fd", strokeWidth: 2 }),
+              h("text", { x: 460, y: 129, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#ffffff" }, "第二層（｜｜）：" + item.lvl2Rel),
+              h("line", { x1: 400, y1: 142, x2: 340, y2: 176, stroke: "#38bdf8", strokeWidth: 2.5 }),
+              h("line", { x1: 520, y1: 142, x2: 562, y2: 176, stroke: "#38bdf8", strokeWidth: 2.5 })
+            )
+          : h("g", null,
+              // Left branch to Level 2 node
+              h("line", { x1: 270, y1: 76, x2: 222, y2: 108, stroke: "#38bdf8", strokeWidth: 3 }),
+              // Right branch straight to Clause 3
+              h("line", { x1: 410, y1: 76, x2: 562, y2: 176, stroke: "#f472b6", strokeWidth: 3 }),
+              h("rect", { x: 60, y: 108, width: 320, height: 34, rx: 17, fill: "#0284c7", stroke: "#bae6fd", strokeWidth: 2 }),
+              h("text", { x: 220, y: 129, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#ffffff" }, "第二層（｜｜）：" + item.lvl2Rel),
+              h("line", { x1: 160, y1: 142, x2: 118, y2: 176, stroke: "#38bdf8", strokeWidth: 2.5 }),
+              h("line", { x1: 280, y1: 142, x2: 340, y2: 176, stroke: "#38bdf8", strokeWidth: 2.5 })
+            ),
+
+        // 3 Leaf Clause Boxes
+        [
+          { num: "分句 ①", txt: item.c1, x: 18 },
+          { num: "分句 ②", txt: item.c2, x: 240 },
+          { num: "分句 ③", txt: item.c3, x: 462 }
+        ].map((cl, idx) =>
+          h("g", { key: idx },
+            h("rect", { x: cl.x, y: 176, width: 200, height: 74, rx: 12, fill: "#1e293b", stroke: "#f59e0b", strokeWidth: 1.8 }),
+            h("text", { x: cl.x + 100, y: 196, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#fde047" }, cl.num),
+            h("text", { x: cl.x + 100, y: 218, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#ffffff" }, cl.txt.slice(0, 12)),
+            h("text", { x: cl.x + 100, y: 238, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#e2e8f0" }, cl.txt.slice(12))
+          )
+        ),
+
+        // Vertical markers | and || between leaf boxes
+        h("text", { x: 229, y: 220, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: isRightSplit ? "#fde047" : "#38bdf8" }, isRightSplit ? "｜" : "｜｜"),
+        h("text", { x: 451, y: 220, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: isRightSplit ? "#38bdf8" : "#fde047" }, isRightSplit ? "｜｜" : "｜")
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [eIdx, setEIdx] = useState(0);
+
+      // Lab state (Interactive Multi-Clause Slicer!)
+      const [lIdx, setLIdx] = useState(0);
+      const [pickSplit, setPickSplit] = useState(null);
+      const [pickL1, setPickL1] = useState("");
+      const [pickL2, setPickL2] = useState("");
+      const [checked, setChecked] = useState(false);
+      const [solved, setSolved] = useState({});
+
+      const labItems = useMemo(() =>
+        LAB_SLICES.map((it) => Object.assign({}, it, { shRels: shuffle(it.relOpts) })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curEx = TREE_EXAMPLES[eIdx];
+      const curLab = labItems[lIdx];
+      const curQ = quizItems[qIdx];
+
+      const readyLab = pickSplit !== null && Boolean(pickL1) && Boolean(pickL2);
+      const labOk = checked && pickSplit === curLab.splitAns && pickL1 === curLab.l1Ans && pickL2 === curLab.l2Ans;
+
+      function verifySlice() {
+        if (!readyLab) return;
+        setChecked(true);
+        const ok = pickSplit === curLab.splitAns && pickL1 === curLab.l1Ans && pickL2 === curLab.l2Ans;
+        if (ok) {
+          setSolved((m) => Object.assign({}, m, { [curLab.id]: true }));
+          speak(curLab.c1 + curLab.c2 + curLab.c3, { dialect, slow: slowAudio });
+        }
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "多重複句層次拆解",
+          subtitle: "二重複句第一層（｜）與第二層（｜｜）邏輯切分視覺樹",
+          strand: "修辭語法",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-fuchsia-200 hover:bg-fuchsia-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  TREE_EXAMPLES.map((ex, idx) =>
+                    h("button", {
+                      key: ex.id, type: "button",
+                      onClick: () => { setEIdx(idx); speak(ex.c1 + ex.c2 + ex.c3, { dialect, slow: slowAudio }); },
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border cursor-pointer transition " +
+                        (eIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600 shadow-sm" : "bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200 hover:bg-fuchsia-100")
+                    }, "例" + (idx + 1) + "：" + ex.name)
+                  )
+                ),
+                h(SpeakButton, { text: curEx.c1 + curEx.c2 + curEx.c3, dialect, slow: slowAudio, label: "朗讀全句" })
+              ),
+
+              h(ClauseTreeSVG, { item: curEx }),
+
+              h("div", { className: "p-4 rounded-2xl bg-fuchsia-50 border border-fuchsia-200 space-y-2" },
+                h("div", { className: "text-base sm:text-lg font-black text-slate-900 leading-relaxed" },
+                  curEx.c1,
+                  h("span", { className: "mx-1 px-2 py-0.5 rounded-lg text-xs font-black " + (curEx.splitPos === 1 ? "bg-fuchsia-600 text-white" : "bg-sky-600 text-white") },
+                    curEx.splitPos === 1 ? "｜第一層" : "｜｜第二層"
+                  ),
+                  curEx.c2,
+                  h("span", { className: "mx-1 px-2 py-0.5 rounded-lg text-xs font-black " + (curEx.splitPos === 2 ? "bg-fuchsia-600 text-white" : "bg-sky-600 text-white") },
+                    curEx.splitPos === 2 ? "｜第一層" : "｜｜第二層"
+                  ),
+                  curEx.c3
+                ),
+                showHint && h("p", { className: "text-xs sm:text-sm font-bold text-fuchsia-950" }, "💡 層次解析：" + curEx.note)
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "✂️ 二重複句切分刀工坊"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-fuchsia-800" }, "先選擇「第一層（｜）」應下刀切在哪兩個分句之間，再標註第一層與第二層的邏輯關係！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已拆解：" + Object.keys(solved).length + " / " + labItems.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-1.5" },
+              labItems.map((it, idx) =>
+                h("button", {
+                  key: it.id, type: "button",
+                  onClick: () => { setLIdx(idx); setPickSplit(null); setPickL1(""); setPickL2(""); setChecked(false); },
+                  className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                    (lIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600" : solved[it.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "複句 " + it.id + (solved[it.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-fuchsia-50 via-white to-sky-50 border-2 border-fuchsia-200 space-y-4" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-black" }, "拆解對象 #" + curLab.id),
+                h(SpeakButton, { text: curLab.c1 + curLab.c2 + curLab.c3, dialect, slow: slowAudio, label: "朗讀複句" })
+              ),
+
+              h("div", { className: "p-4 rounded-2xl bg-slate-900 text-white text-base sm:text-lg font-black leading-loose" },
+                h("span", { className: "text-amber-200" }, "① " + curLab.c1),
+                h("span", { className: "mx-1.5 px-2 py-0.5 rounded bg-fuchsia-600 text-xs" }, pickSplit === 1 ? "｜第一層" : pickSplit === 2 ? "｜｜第二層" : " [切口A] "),
+                h("span", { className: "text-sky-200" }, "② " + curLab.c2),
+                h("span", { className: "mx-1.5 px-2 py-0.5 rounded bg-fuchsia-600 text-xs" }, pickSplit === 2 ? "｜第一層" : pickSplit === 1 ? "｜｜第二層" : " [切口B] "),
+                h("span", { className: "text-emerald-200" }, "③ " + curLab.c3)
+              ),
+
+              // Step 1: Pick First Layer Cut Position
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-xs sm:text-sm font-black text-fuchsia-900" }, "✂️ 步驟一 · 第一層「｜」（統管全句）應切在哪裏？"),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                  [
+                    { val: 1, label: "切口 A：切在 ① ｜ ②（結構：① ｜［② ｜｜ ③］）" },
+                    { val: 2, label: "切口 B：切在 ② ｜ ③（結構：［① ｜｜ ②］｜ ③）" }
+                  ].map((op) => {
+                    const sel = pickSplit === op.val;
+                    let cls = "p-3.5 rounded-2xl text-left text-xs sm:text-sm font-black border-2 cursor-pointer transition ";
+                    if (!checked) cls += sel ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-white text-slate-800 border-slate-200 hover:border-fuchsia-400";
+                    else if (op.val === curLab.splitAns) cls += "bg-emerald-50 text-emerald-900 border-emerald-500";
+                    else if (sel) cls += "bg-rose-50 text-rose-900 border-rose-500";
+                    else cls += "bg-slate-50 text-slate-400 border-slate-200";
+                    return h("button", {
+                      key: op.val, type: "button",
+                      onClick: () => { setPickSplit(op.val); setChecked(false); },
+                      className: cls
+                    }, op.label);
+                  })
+                )
+              ),
+
+              // Step 2 & 3: Relations
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
+                h("div", { className: "p-3.5 rounded-2xl bg-white border border-fuchsia-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-fuchsia-800" }, "步驟二 · 第一層（｜）邏輯關係："),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    curLab.shRels.map((r) => {
+                      const sel = pickL1 === r;
+                      let cls = "py-2 rounded-xl text-xs sm:text-sm font-black border-2 cursor-pointer ";
+                      if (!checked) cls += sel ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-700 border-slate-200";
+                      else if (r === curLab.l1Ans) cls += "bg-emerald-100 text-emerald-900 border-emerald-500";
+                      else if (sel) cls += "bg-rose-100 text-rose-900 border-rose-500";
+                      else cls += "bg-slate-50 text-slate-400 border-slate-200";
+                      return h("button", { key: r, type: "button", onClick: () => { setPickL1(r); setChecked(false); }, className: cls }, r);
+                    })
+                  )
+                ),
+                h("div", { className: "p-3.5 rounded-2xl bg-white border border-sky-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-sky-800" }, "步驟三 · 第二層（｜｜）邏輯關係："),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    curLab.shRels.map((r) => {
+                      const sel = pickL2 === r;
+                      let cls = "py-2 rounded-xl text-xs sm:text-sm font-black border-2 cursor-pointer ";
+                      if (!checked) cls += sel ? "bg-sky-600 text-white border-sky-600" : "bg-slate-50 text-slate-700 border-slate-200";
+                      else if (r === curLab.l2Ans) cls += "bg-emerald-100 text-emerald-900 border-emerald-500";
+                      else if (sel) cls += "bg-rose-100 text-rose-900 border-rose-500";
+                      else cls += "bg-slate-50 text-slate-400 border-slate-200";
+                      return h("button", { key: r, type: "button", onClick: () => { setPickL2(r); setChecked(false); }, className: cls }, r);
+                    })
+                  )
+                )
+              ),
+
+              h("div", { className: "text-center" },
+                h("button", {
+                  type: "button", onClick: verifySlice, disabled: !readyLab,
+                  className: "px-6 py-2.5 rounded-2xl font-black text-sm text-white shadow transition " +
+                    (!readyLab ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-r from-fuchsia-600 to-rose-600 cursor-pointer")
+                }, "✓ 檢驗層次切分樹")
+              ),
+
+              checked && h("div", {
+                className: "p-4 rounded-2xl border " + (labOk ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "font-black mb-1" }, labOk ? "✓ 刀法精準！第一層與第二層全對！" : "✗ 參考綠色正解：第一層" + curLab.l1Ans + "、第二層" + curLab.l2Ans + "！"),
+                h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curLab.tip),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setLIdx((i) => (i + 1) % labItems.length); setPickSplit(null); setPickL1(""); setPickL2(""); setChecked(false); },
+                    className: "px-4 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                  }, "下一個多重複句 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🌳"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "多重複句測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "邏輯解剖大師！再複雜的長句也能一目了然！" : "記緊「先找統管全句的最大關聯框架」，再試一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q.replace("____", "甚麼"), dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-fuchsia-50/70 border border-fuchsia-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-400 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 層次分明！" : "✗ 再從最大框架切起！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

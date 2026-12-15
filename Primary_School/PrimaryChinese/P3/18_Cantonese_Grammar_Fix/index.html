@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三中文 · 18 港式語病糾正工坊</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #fff1f2 0%, #fff7ed 50%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var CC = window.ChineseCommon;
+      var TopBar = CC.TopBar;
+      var Footer = CC.Footer;
+      var SpeakButton = CC.SpeakButton;
+      var speak = CC.speak;
+      var shuffle = CC.shuffle;
+
+      var RULES = [
+        {
+          id: "sin",
+          oralKey: "「動詞＋先」",
+          writtenKey: "「……才……」或「先＋動詞」",
+          color: "#e11d48",
+          oral: "你食咗飯先去做功課啦！",
+          written: "你吃了飯才去做功課吧！（或：你先吃飯，再去做功課吧！）",
+          why: "粵語常把副詞「先」放在動詞後面（食飯先、行先）；書面語必須把「先」移到動詞前面（「先走」），或在兩件事之間改用「才」！"
+        },
+        {
+          id: "maai",
+          oralKey: "「埋」",
+          writtenKey: "「上／一起／連……也／完」",
+          color: "#ea580c",
+          oral: "等埋妹妹一齊行，我做埋呢題就出發。",
+          written: "等一等妹妹一起走，我做完這道題就出發。",
+          why: "粵語助詞「埋」視乎語境有多種書面語對應：表完成用「完」，表加入同行用「上／一起／連……也」，絕不可把「埋」字照寫進作文！"
+        },
+        {
+          id: "saai",
+          oralKey: "「晒」（粵音 saai3）",
+          writtenKey: "「全都／光／盡／完」",
+          color: "#d97706",
+          oral: "桌上啲餅乾畀弟弟食晒，同學都嚟晒課室。",
+          written: "桌上的餅乾被弟弟吃光了，同學們全都來到課室了。",
+          why: "粵語「晒」表示全部、無餘，寫作時須改為「光、全都、完全、盡」！（註：在太陽下晾乾是「曬太陽」的「曬」字。）"
+        },
+        {
+          id: "bei",
+          oralKey: "「畀」（一字三用！）",
+          writtenKey: "「給」（給予）／「被」（被動）／「讓」（容許）",
+          color: "#059669",
+          oral: "老師畀本書我；塊玻璃畀波打爛；媽媽唔畀我打機。",
+          written: "老師給了我一本書；這塊玻璃被球打破了；媽媽不讓我玩電子遊戲。",
+          why: "粵語「畀」非常萬能，但轉成書面語絕不可一律寫「給」！要分清：給予用「給」，被動用「被」，容許用「讓」！"
+        },
+        {
+          id: "yaumou",
+          oralKey: "「有冇」",
+          writtenKey: "「有沒有」",
+          color: "#0284c7",
+          oral: "你有冇帶齊功課返學？",
+          written: "你有沒有帶齊功課回校？",
+          why: "「冇」是粵語專用字，書面語須寫作「沒有」；同時「返學」應改為「上學／回校」。"
+        },
+        {
+          id: "gwo",
+          oralKey: "「形容詞＋過＋對象」",
+          writtenKey: "「比＋對象＋形容詞」",
+          color: "#7c3aed",
+          oral: "哥哥大過我兩歲，今日凍過尋日好多。",
+          written: "哥哥比我大兩歲，今天比昨天冷得多。",
+          why: "粵語比較句常把「過」放在形容詞後（「大過我」「高過你」），這是典型港式語病！規範書面語必須改為「比＋對象＋形容詞」（「比我大」「比你高」）！"
+        }
+      ];
+
+      var FIX_TASKS = [
+        {
+          oral: "哥哥高過我半個頭。",
+          opts: [
+            { text: "哥哥比我高半個頭。", ok: true, tip: "正確！把「高過我」改成規範比較句「比我高」！" },
+            { text: "哥哥高過了我半個頭。", ok: false, tip: "依然保留了粵語「形容詞＋過」的語序，應改為「比我高」。" },
+            { text: "哥哥高比我半個頭。", ok: false, tip: "語序錯了！規範語序是「比＋對象＋形容詞」。" }
+          ]
+        },
+        {
+          oral: "你洗咗手先可以食點心。",
+          opts: [
+            { text: "你洗了手才可以吃點心。", ok: true, tip: "正確！「咗→了」、「先→才」、「食→吃」，全句清爽地道！" },
+            { text: "你洗了手先可以吃點心。", ok: false, tip: "小心「半書面語」陷阱！沒把動詞後的「先」改成「才」！" },
+            { text: "你洗了手才可以食點心。", ok: false, tip: "「食點心」仍帶粵語口語色彩，書面語應用「吃點心」。" }
+          ]
+        },
+        {
+          oral: "個花瓶畀隻頑皮嘅小貓打爛咗。",
+          opts: [
+            { text: "這個花瓶被那隻頑皮的小貓打破了。", ok: true, tip: "正確！這裏是「被動關係」，「畀」須改為「被」，「嘅→的」、「爛咗→破了」！"},
+            { text: "這個花瓶給那隻頑皮的小貓打爛了。", ok: false, tip: "書面語被動句用「被」比「給」更規範清晰，且「打破」優於口語「打爛」。" },
+            { text: "這個花瓶讓那隻頑皮的小貓打爛咗。", ok: false, tip: "仍留了粵語字「咗」，且表被動應用「被」。" }
+          ]
+        },
+        {
+          oral: "你有冇溫習聽日嘅中文默書？",
+          opts: [
+            { text: "你有沒有溫習明天的中文默書？", ok: true, tip: "正確！「有冇→有沒有」、「聽日→明天」、「嘅→的」！" },
+            { text: "你有冇溫習明天的中文默書？", ok: false, tip: "「冇」是粵語口語字，必須改寫為「沒有」！"},
+            { text: "你有沒有溫習聽日的中文默書？", ok: false, tip: "「聽日」是粵語口語，書面語應寫「明天」。" }
+          ]
+        },
+        {
+          oral: "呢碗熱湯好快畀大家飲晒。",
+          opts: [
+            { text: "這碗熱湯很快被大家喝光了。", ok: true, tip: "正確！「呢→這」、「畀→被」、「飲晒→喝光了」！"},
+            { text: "這碗熱湯很快被大家飲晒了。", ok: false, tip: "「飲晒」仍是粵語口語，應改為「喝光了」！"},
+            { text: "這碗熱湯很快給大家喝完晒。", ok: false, tip: "不可殘留「晒」字！" }
+          ]
+        },
+        {
+          oral: "媽媽唔畀我喺臨瞓前睇電視。",
+          opts: [
+            { text: "媽媽不讓我在睡前看電視。", ok: true, tip: "正確！「唔畀→不讓（容許）」、「喺→在」、「臨瞓前→睡前」、「睇→看」！"},
+            { text: "媽媽不給我在臨睡前看電視。", ok: false, tip: "表示不准許時，「唔畀」改為「不讓／不准」最地道規範！" },
+            { text: "媽媽不讓我在睡前睇電視。", ok: false, tip: "「睇」仍是粵語字，書面語應作「看」。" }
+          ]
+        },
+        {
+          oral: "叫埋表弟一齊去馬鞍山海濱踩單車啦！",
+          opts: [
+            { text: "叫上表弟一起去馬鞍山海濱踏單車吧！", ok: true, tip: "正確！「叫埋→叫上」、「一齊→一起」、「踩單車→踏／騎單車」、「啦→吧」！"},
+            { text: "叫埋表弟一起去馬鞍山海濱踏單車吧！", ok: false, tip: "仍留了粵語助詞「埋」，應改為「叫上」或「連表弟也一起叫去」！"},
+            { text: "叫上表弟一齊去馬鞍山海濱踩單車吧！", ok: false, tip: "「一齊」應改為書面語「一起」。" }
+          ]
+        },
+        {
+          oral: "你行先啦，我執埋書包就嚟！",
+          opts: [
+            { text: "你先走吧，我收拾好書包就來！", ok: true, tip: "正確！「行先→先走」、「執埋→收拾好／收拾完」、「嚟→來」！"},
+            { text: "你走先吧，我收拾書包就來！", ok: false, tip: "「走先」依然是港式語序，必須把「先」移到動詞前寫作「先走」！"},
+            { text: "你先走吧，我執埋書包就來！", ok: false, tip: "「執埋」是粵語口語，須改作「收拾好／收拾完」。" }
+          ]
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "將粵語「我食咗飯先去公園」改寫為最規範的書面語：",
+          options: [
+            "我吃了飯才去公園。",
+            "我吃了飯先去公園。",
+            "我食了飯才去公園。",
+            "我先吃了飯先去公園。"
+          ],
+          answer: "我吃了飯才去公園。",
+          tip: "粵語動詞後的「先」改作書面語「才」（或寫「我先吃飯，再去公園」），「食咗」改為「吃了」。"
+        },
+        {
+          q: "將粵語「妹妹細過我三歲」改寫為最規範的書面語：",
+          options: [
+            "妹妹比我小三歲。",
+            "妹妹細過我三歲。",
+            "妹妹小過我三歲。",
+            "妹妹比我細三歲。"
+          ],
+          answer: "妹妹比我小三歲。",
+          tip: "比較句語序改為「比＋對象＋形容詞」，年紀「細」轉成書面語「小」，即「比我小三歲」。"
+        },
+        {
+          q: "粵語句子「爸爸唔畀我淋雨」中的「畀」，寫成書面語時最準確的對應字是：",
+          options: ["讓（不讓我淋雨）", "被（不被我淋雨）", "給（不給我淋雨）", "送（不送我淋雨）"],
+          answer: "讓（不讓我淋雨）",
+          tip: "表示容許、准許時，「唔畀」應譯作「不讓／不准」。"
+        },
+        {
+          q: "粵語句子「老師畀咗一塊貼紙我」寫成規範書面語，應為：",
+          options: [
+            "老師給了我一張貼紙。",
+            "老師被了我一張貼紙。",
+            "老師讓我了一張貼紙。",
+            "老師畀了我一張貼紙。"
+          ],
+          answer: "老師給了我一張貼紙。",
+          tip: "表示給予物品時，「畀」對應書面語「給」，且貼紙的規範量詞為「張」或「枚」。"
+        },
+        {
+          q: "將粵語「班房啲燈熄晒未？」改寫為規範書面語：",
+          options: [
+            "課室裏的燈全都關上了嗎？",
+            "課室裏的燈關晒了嗎？",
+            "班房裏的燈熄晒未？",
+            "課室裏的燈全都熄未？"
+          ],
+          answer: "課室裏的燈全都關上了嗎？",
+          tip: "「班房→課室」、「啲→的」、「熄晒→全都關上」、「未→了嗎」。"
+        },
+        {
+          q: "將粵語「你有冇去過香港海洋公園？」改寫為書面語：",
+          options: [
+            "你有沒有去過香港海洋公園？",
+            "你有冇去過香港海洋公園？",
+            "你冇有去過香港海洋公園？",
+            "你有不去過香港海洋公園？"
+          ],
+          answer: "你有沒有去過香港海洋公園？",
+          tip: "「有冇」的標準書面語為「有沒有」。"
+        },
+        {
+          q: "「我做埋呢份練習就幫你。」句中的「做埋」改為書面語最貼切的是：",
+          options: ["做完", "做起", "做給", "做過"],
+          answer: "做完",
+          tip: "「做埋」表示把餘下的部分完成，書面語應寫「做完」。"
+        },
+        {
+          q: "以下哪一句「完全沒有」港式語病，屬於純正規範的書面語？",
+          options: [
+            "天氣轉涼了，出門前先穿上一件外套吧！",
+            "天氣轉涼了，出門前穿上一件外套先吧！",
+            "今天的氣溫低過昨天五度。",
+            "媽媽問我有冇帶雨傘。"
+          ],
+          answer: "天氣轉涼了，出門前先穿上一件外套吧！",
+          tip: "第一句把「先」正確置於動詞前；其餘三句分別犯了「動詞＋先」「低過昨天」「有冇」的港式語病！"
+        },
+        {
+          q: "「塊玻璃畀大風吹爛咗」中的「畀」表被動，改寫為規範書面語是：",
+          options: [
+            "這塊玻璃被大風吹破了。",
+            "這塊玻璃給大風吹爛咗。",
+            "這塊玻璃讓大風吹破咗。",
+            "這塊玻璃畀大風吹破了。"
+          ],
+          answer: "這塊玻璃被大風吹破了。",
+          tip: "表被動關係的「畀」寫成書面語「被」，「吹爛咗」寫成「吹破了」。"
+        },
+        {
+          q: "關於廣東話口語與規範書面語，以下哪一項態度最正確？",
+          options: [
+            "日常交談說地道粵語很親切，但在作文和正式文件裏要轉換為規範書面語",
+            "作文裏可以把「有冇」「行先」「食晒」照寫上去",
+            "平時說話也不可以說粵語",
+            "只要把「咗」改成「了」，其他口語不用改"
+          ],
+          answer: "日常交談說地道粵語很親切，但在作文和正式文件裏要轉換為規範書面語",
+          tip: "學懂口語與書面語自如切換，既能說好地道香港粵語，又能寫出流暢優美的規範中文！"
+        }
+      ];
+
+      function BridgeSVG() {
+        return h("svg", { viewBox: "0 0 600 185", className: "w-full h-auto rounded-3xl bg-gradient-to-br from-rose-50 via-white to-emerald-50 border-2 border-rose-200 shadow-inner" },
+          h("text", { x: 300, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#9f1239" }, "🌉 粵語口語 ➔ 規範書面語 轉換大橋"),
+          // Left bank: Oral
+          h("rect", { x: 20, y: 44, width: 196, height: 122, rx: 18, fill: "#fff1f2", stroke: "#f43f5e", strokeWidth: 2 }),
+          h("text", { x: 118, y: 68, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#be123c" }, "🗣️ 港式口語（作文勿照寫）"),
+          h("text", { x: 118, y: 94, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#881337" }, "食咗飯先 · 大過我"),
+          h("text", { x: 118, y: 118, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#881337" }, "畀（給/被/讓） · 有冇"),
+          h("text", { x: 118, y: 142, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#881337" }, "等埋我 · 食晒"),
+          // Bridge center
+          h("path", { d: "M 224 115 Q 300 58 376 115", fill: "none", stroke: "#f59e0b", strokeWidth: 5 }),
+          h("polygon", { points: "378,108 362,102 366,118", fill: "#f59e0b" }),
+          h("rect", { x: 254, y: 92, width: 92, height: 34, rx: 12, fill: "#f59e0b" }),
+          h("text", { x: 300, y: 114, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "語法轉換"),
+          // Right bank: Written
+          h("rect", { x: 384, y: 44, width: 196, height: 122, rx: 18, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 2 }),
+          h("text", { x: 482, y: 68, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#047857" }, "✍️ 規範書面語（作文高分）"),
+          h("text", { x: 482, y: 94, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#065f46" }, "吃了飯才 · 比我大"),
+          h("text", { x: 482, y: 118, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#065f46" }, "給／被／讓 · 有沒有"),
+          h("text", { x: 482, y: 142, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#065f46" }, "等一等我 · 吃光了")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"); var tab = _tab[0]; var setTab = _tab[1];
+        var _dialect = useState("yue"); var dialect = _dialect[0]; var setDialect = _dialect[1];
+        var _slow = useState(false); var slow = _slow[0]; var setSlow = _slow[1];
+        var _showHint = useState(true); var showHint = _showHint[0]; var setShowHint = _showHint[1];
+
+        var _rIdx = useState(0); var rIdx = _rIdx[0]; var setRIdx = _rIdx[1];
+        var _fIdx = useState(0); var fIdx = _fIdx[0]; var setFIdx = _fIdx[1];
+        var _fPick = useState(null); var fPick = _fPick[0]; var setFPick = _fPick[1];
+        var _fScore = useState(0); var fScore = _fScore[0]; var setFScore = _fScore[1];
+        var _fDone = useState(false); var fDone = _fDone[0]; var setFDone = _fDone[1];
+
+        function buildQuiz() {
+          return shuffle(QUIZ_BANK).map(function (item) {
+            return Object.assign({}, item, { shuffledOpts: shuffle(item.options) });
+          });
+        }
+        var _qList = useState(buildQuiz); var qList = _qList[0]; var setQList = _qList[1];
+        var _qIdx = useState(0); var qIdx = _qIdx[0]; var setQIdx = _qIdx[1];
+        var _qPicked = useState(null); var qPicked = _qPicked[0]; var setQPicked = _qPicked[1];
+        var _qScore = useState(0); var qScore = _qScore[0]; var setQScore = _qScore[1];
+        var _qDone = useState(false); var qDone = _qDone[0]; var setQDone = _qDone[1];
+
+        function restartQuiz() {
+          setQList(buildQuiz()); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false);
+        }
+
+        var curRule = RULES[rIdx];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "18 · 港式語病糾正工坊",
+            subtitle: "攻克六大香港常見口語入文陷阱：「先、埋、晒、畀、有冇、大過我」！",
+            strand: "書面語訓練",
+            dialect: dialect,
+            onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(function (s) { return !s; }); },
+            showHint: showHint,
+            onToggleHint: function () { setShowHint(function (s) { return !s; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-6" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition shadow-sm cursor-pointer border-2 " +
+                    (active ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white border-rose-600 shadow-md scale-105" : "bg-white/90 text-slate-700 border-rose-200 hover:bg-rose-50")
+                }, t.label);
+              })
+            ),
+
+            // TAB 1
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "rounded-3xl bg-white/95 p-5 sm:p-6 shadow-md border border-rose-200 space-y-4" },
+                h(BridgeSVG),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  RULES.map(function (r, idx) {
+                    return h("button", {
+                      key: r.id, type: "button", onClick: function () { setRIdx(idx); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                        (rIdx === idx ? "bg-rose-600 text-white border-rose-600 shadow" : "bg-white text-slate-700 border-rose-200 hover:bg-rose-50")
+                    }, (idx + 1) + ". " + r.oralKey);
+                  })
+                ),
+                h("div", { className: "p-5 rounded-2xl bg-amber-50/70 border-2 border-amber-200 space-y-3" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("h3", { className: "text-xl sm:text-2xl font-black", style: { color: curRule.color } }, curRule.oralKey + "  ➔  " + curRule.writtenKey),
+                    h(SpeakButton, { text: curRule.written, dialect: dialect, slow: slow, label: "聽規範書面語" })
+                  ),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    h("div", { className: "p-4 rounded-xl bg-rose-50 border border-rose-200" },
+                      h("div", { className: "text-xs font-black text-rose-700 mb-1" }, "🗣️ 廣東話口語（不可照寫作文）："),
+                      h("p", { className: "font-extrabold text-slate-800" }, curRule.oral)
+                    ),
+                    h("div", { className: "p-4 rounded-xl bg-emerald-50 border border-emerald-200" },
+                      h("div", { className: "text-xs font-black text-emerald-700 mb-1" }, "✍️ 規範書面語："),
+                      h("p", { className: "font-black text-emerald-900" }, curRule.written)
+                    )
+                  ),
+                  showHint ? h("div", { className: "p-3.5 rounded-xl bg-white border border-amber-200 text-sm font-bold text-slate-700" }, "💡 語法拆解：" + curRule.why) : null
+                )
+              )
+            ) : null,
+
+            // TAB 2
+            tab === "lab" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+              !fDone ? (function () {
+                var item = FIX_TASKS[fIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                    h("span", null, "書面語改錯 " + (fIdx + 1) + " / " + FIX_TASKS.length),
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800" }, "得分：" + fScore)
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-rose-50 border-2 border-rose-200 space-y-2" },
+                    h("div", { className: "flex items-center justify-between" },
+                      h("span", { className: "text-xs font-black text-rose-700" }, "🗣️ 請將以下粵語口語改寫為最地道的書面語："),
+                      h(SpeakButton, { text: item.oral, dialect: "yue", slow: slow, label: "聽原話" })
+                    ),
+                    h("div", { className: "text-xl font-black text-slate-800" }, "「" + item.oral + "」")
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    item.opts.map(function (o, oi) {
+                      var chosen = fPick !== null;
+                      var cls = "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!chosen) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50";
+                      else if (o.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (fPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: o.text, type: "button", disabled: chosen,
+                        onClick: function () {
+                          setFPick(oi);
+                          if (o.ok) {
+                            setFScore(function (sc) { return sc + 1; });
+                            speak(o.text, { dialect: dialect, slow: slow });
+                          }
+                        },
+                        className: cls
+                      }, o.text);
+                    })
+                  ),
+                  fPick !== null ? h("div", {
+                    className: "p-4 rounded-2xl border-2 " + (item.opts[fPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("p", { className: "text-sm font-bold" }, item.opts[fPick].tip),
+                    h("div", { className: "mt-3 flex flex-wrap gap-2 items-center" },
+                      h(SpeakButton, { text: item.opts.find(function (x) { return x.ok; }).text, dialect: dialect, slow: slow, label: "朗讀規範句" }),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (fIdx + 1 >= FIX_TASKS.length) setFDone(true);
+                          else { setFIdx(fIdx + 1); setFPick(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-rose-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, fIdx + 1 >= FIX_TASKS.length ? "查看結果 →" : "下一題 →")
+                    )
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6 space-y-3" },
+                h("div", { className: "text-5xl" }, "✍️"),
+                h("h3", { className: "text-2xl font-black" }, "書面語改錯工坊通關！"),
+                h("p", { className: "text-lg font-extrabold text-rose-700" }, "你的得分：" + fScore + " / " + FIX_TASKS.length),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setFIdx(0); setFPick(null); setFScore(0); setFDone(false); },
+                  className: "px-5 py-2.5 rounded-2xl bg-rose-600 text-white font-extrabold cursor-pointer"
+                }, "🔄 再練一次")
+              )
+            ) : null,
+
+            // TAB 3
+            tab === "quiz" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "第 " + (qIdx + 1) + " / " + qList.length + " 題"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800" }, "分數：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-rose-500 to-pink-600 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                    h(SpeakButton, { text: cur.q, dialect: dialect, slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.shuffledOpts.map(function (opt) {
+                      var picked = qPicked !== null;
+                      var isRight = opt === cur.answer;
+                      var isSel = qPicked === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!picked) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50 text-slate-800";
+                      else if (isRight) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSel) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt, type: "button", disabled: picked,
+                        onClick: function () {
+                          setQPicked(opt);
+                          if (opt === cur.answer) setQScore(function (sc) { return sc + 1; });
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPicked !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPicked === cur.answer ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPicked === cur.answer ? "✓ 答對了！" : "✗ 正確答案：" + cur.answer),
+                    h("p", { className: "text-sm font-semibold leading-relaxed" }, cur.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPicked(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "查看成績 🏆" : "下一題 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🏆"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "規範書面語糾錯專家！"),
+                h("p", { className: "text-xl font-extrabold text-rose-700 mt-2" }, "最終成績：" + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button", onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰")
+              )
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

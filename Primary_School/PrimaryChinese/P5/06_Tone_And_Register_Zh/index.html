@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五中文 · 語氣、褒貶色彩與謙敬辭</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fdf4ff 0%, #fff1f2 48%, #fff7ed 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const ETIQUETTE_PAIRS = [
+      {
+        id: "father",
+        cat: "稱呼父親",
+        humble: "家父",
+        humbleDesc: "對別人謙稱自己的父親",
+        respect: "令尊",
+        respectDesc: "尊稱對方的父親",
+        ex: "家父向來十分仰慕令尊的書法造詣。"
+      },
+      {
+        id: "mother",
+        cat: "稱呼母親",
+        humble: "家母",
+        humbleDesc: "對別人謙稱自己的母親",
+        respect: "令堂",
+        respectDesc: "尊稱對方的母親",
+        ex: "家母特意燉了靚湯，託我問候令堂身體安康。"
+      },
+      {
+        id: "home",
+        cat: "稱呼居所",
+        humble: "寒舍",
+        humbleDesc: "謙稱自己的家（簡陋居所）",
+        respect: "府上",
+        respectDesc: "尊稱對方的家宅",
+        ex: "星期日歡迎陳叔叔光臨寒舍飲茶；下月我們再登門拜訪府上！"
+      },
+      {
+        id: "opinion",
+        cat: "見解與指教",
+        humble: "拙見",
+        humbleDesc: "謙稱自己粗淺的見解",
+        respect: "賜教（高見）",
+        respectDesc: "恭敬請對方給予指教或高明見解",
+        ex: "以上純屬學生一點拙見，敬請老師不吝賜教。"
+      },
+      {
+        id: "visit",
+        cat: "到訪與光顧",
+        humble: "奉陪 ／ 造訪",
+        humbleDesc: "自己陪伴對方或前往拜訪",
+        respect: "蒞臨 ／ 惠顧",
+        respectDesc: "蒞臨：敬稱貴賓來到；惠顧：商店敬稱顧客光顧",
+        ex: "承蒙各位家長撥冗蒞臨校慶；小店亦衷心感謝街坊多年惠顧！"
+      }
+    ];
+
+    const COLOR_SPECTRUM = [
+      { pos: "足智多謀", neu: "出謀劃策", neg: "狡猾多端", note: "同樣寫有計謀，正面讚頌用褒義，客觀敘述用中性，批判壞心腸用貶義！" },
+      { pos: "果斷", neu: "決定", neg: "武斷", note: "明快下判斷是「果斷」（褒）；憑主觀不聽意見亂下結論是「武斷」（貶）。" },
+      { pos: "愛護", neu: "保護", neg: "袒護", note: "偏心包庇別人的過錯叫「袒護」（貶），絕不可用來讚美老師關懷學生！" },
+      { pos: "深謀遠慮", neu: "計劃", neg: "處心積慮", note: "極高頻考點！「處心積慮」指千方百計謀劃壞事（貶義），切勿誤用於稱讚同學用功溫習！" }
+    ];
+
+    const LAB_CASES = [
+      {
+        id: 1,
+        scenario: "情境一：在書展碰見同學小軒，想禮貌地問候他爸爸的身體狀況，並提及自己爸爸也在場。",
+        draft: "「小軒，請問 ____ 最近身體好嗎？____ 剛剛也在書展買了幾本歷史書呢！」",
+        opts: [
+          "令尊；家父",
+          "家父；令尊",
+          "令堂；家母",
+          "寒舍；府上"
+        ],
+        ans: 0,
+        explain: "稱對方的父親用敬辭「令尊」，謙稱自己的父親用「家父」——切忌顛倒！"
+      },
+      {
+        id: 2,
+        scenario: "情境二：寫信邀請音樂名家出席學校校慶演奏會，並誠懇歡迎對方指點校隊演奏。",
+        draft: "「謹誠邀先生撥冗 ____ 本校禮堂，如蒙不吝 ____，師生定當感激不盡。」",
+        opts: [
+          "蒞臨；賜教",
+          "惠顧；拙見",
+          "寒舍；家母",
+          "拙見；惠顧"
+        ],
+        ans: 0,
+        explain: "敬稱嘉賓到場用「蒞臨」，請教前輩指導用「賜教」！（「惠顧」屬商店對顧客用語，不可用於學校典禮！）"
+      },
+      {
+        id: 3,
+        scenario: "情境三：街坊麵包店貼出告示，感謝市民二十年來一直光顧支持。",
+        draft: "「本餅店開業二十周年，衷心感謝各位街坊多年來的熱烈 ____！」",
+        opts: [
+          "惠顧",
+          "拙見",
+          "賜教",
+          "令堂"
+        ],
+        ans: 0,
+        explain: "「惠顧」（承蒙顧客惠然光顧）是商店對客人的標準敬辭！"
+      },
+      {
+        id: 4,
+        scenario: "情境四：寫給校長的建議書結尾，禮貌地謙稱自己的意見並請校長批閱。",
+        draft: "「以上乃本會同學的一點 ____，尚祈校長指正，不勝感激。」",
+        opts: [
+          "拙見",
+          "高見",
+          "賜教",
+          "府上"
+        ],
+        ans: 0,
+        explain: "謙稱自己的意見用「拙見／愚見」；稱呼對方的好意見才用「高見」！"
+      },
+      {
+        id: 5,
+        scenario: "情境五：邀請姨丈一家週末來自己家中作客，並順道問候他家中的近況。",
+        draft: "「姨丈，本星期日歡迎你們全家光臨 ____ 吃飯，不知 ____ 近日各人都安好嗎？」",
+        opts: [
+          "寒舍；府上",
+          "府上；寒舍",
+          "令尊；家父",
+          "惠顧；蒞臨"
+        ],
+        ans: 0,
+        explain: "稱自己的家為「寒舍」（謙辭），尊稱對方的家為「府上」（敬辭）！"
+      },
+      {
+        id: 6,
+        scenario: "情境六：糾正「感情色彩」誤用病句！哪一句把貶義詞誤用在正面表揚語境？",
+        draft: "選出感情色彩「使用正確」的一句：",
+        opts: [
+          "林同學為了設計環保太陽能車，廢寢忘餐地鑽研，足見他勤奮好學。",
+          "林同學處心積慮地溫習中英文，終於考獲全級第一名。",
+          "陳校長做事十分武斷，難怪深受全校師生敬愛。",
+          "張老師向來袒護班上每一名學生，大家都稱讚她公平公正。"
+        ],
+        ans: 0,
+        explain: "「處心積慮」「武斷」「袒護」全是貶義詞，不可用於正面稱讚；「廢寢忘餐」才是褒義詞！"
+      },
+      {
+        id: 7,
+        scenario: "情境七：轉換得體委婉語氣！在圖書館見到同學高聲講話，以下哪種提醒語氣最禮貌得體？",
+        draft: "選擇最能體現禮儀、又達到勸導目的的祈使語氣：",
+        opts: [
+          "「同學，這裏是閱覽室，請問可否放輕聲量，以免打擾大家看書？謝謝你！」",
+          "「喂！你快點閉嘴，不要在這裏大喊大叫！」",
+          "「這裏是圖書館，你難道不知道不能吵鬧嗎？」",
+          "「我明天一定會去告訴管理員趕你出去！」"
+        ],
+        ans: 0,
+        explain: "在公共場合勸導他人時，運用商量疑問式委婉祈使句（「請問可否……？謝謝！」）比生硬命令或反問詰責得體得多！"
+      },
+      {
+        id: 8,
+        scenario: "情境八：探望好友時，禮貌地向對方提及自己母親並問候對方母親。",
+        draft: "「____ 託我送上自家製的鳳梨酥，並代向 ____ 問好！」",
+        opts: [
+          "家母；令堂",
+          "令堂；家母",
+          "家父；令尊",
+          "寒舍；惠顧"
+        ],
+        ans: 0,
+        explain: "對人稱自己母親用「家母」，稱對方母親用「令堂」——「家／舍」用於己，「令／府」用於人！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "古人總結謙敬辭用法有一個極易記的口訣：「家大舍小令外人」。下列哪組稱謂完全合乎這個規則？",
+        options: [
+          "家父（自己父親）、家母（自己母親）、舍弟（自己弟弟）、令尊（對方父親）、令堂（對方母親）",
+          "令尊（自己父親）、家父（對方父親）、令堂（自己母親）",
+          "家弟（自己弟弟）、舍父（自己父親）、令父（自己父親）",
+          "府上（自己家）、寒舍（對方家）、拙見（對方見解）"
+        ],
+        ans: 0,
+        exp: "「家」用於謙稱比自己年長的親屬（家父、家母、家兄），「舍」用於謙稱比自己年幼的親屬（舍弟、舍妹），「令」用於尊稱對方的親屬（令尊、令堂、令郎、令愛）！"
+      },
+      {
+        q: "同學寫信向博物館館長致謝時寫道：「多謝館長那天光臨寒舍，並對我們的拙見給予寶貴賜教。」句中若「地點其實是學校禮堂而非自己家中」，哪個謙敬辭用錯了？",
+        options: [
+          "「寒舍」（只能指自己家，不可指學校禮堂，應改為「蒞臨本校」）",
+          "「拙見」（謙稱自己的意見，用錯了）",
+          "「賜教」（敬請對方指導，用錯了）",
+          "全部用得完全正確"
+        ],
+        ans: 0,
+        exp: "「寒舍」只可謙稱自己的家庭居所；邀請嘉賓到學校應寫「蒞臨本校」或「蒞臨指導」！"
+      },
+      {
+        q: "商店門前寫著「歡迎 ____」，學校請柬寫著「敬請 ____ 指導」。橫線上依次應填：",
+        options: ["惠顧；蒞臨", "蒞臨；惠顧", "賜教；拙見", "寒舍；府上"],
+        ans: 0,
+        exp: "商業對顧客說「惠顧」，典禮活動邀嘉賓說「蒞臨」！"
+      },
+      {
+        q: "下列哪一個詞語屬於「貶義詞」，切不可用來讚美認真讀書的同學？",
+        options: ["處心積慮", "專心致志", "鍥而不捨", "深謀遠慮"],
+        ans: 0,
+        exp: "「處心積慮」指長期費盡心機謀劃壞事，具鮮明貶義色彩！"
+      },
+      {
+        q: "請把「足智多謀」「武斷」「結果」「愛護」按「褒義、中性、貶義」正確分類：",
+        options: [
+          "褒義：足智多謀、愛護 ｜ 中性：結果 ｜ 貶義：武斷",
+          "褒義：武斷、愛護 ｜ 中性：足智多謀 ｜ 貶義：結果",
+          "褒義：結果 ｜ 中性：愛護、武斷 ｜ 貶義：足智多謀",
+          "四個詞語全屬褒義詞"
+        ],
+        ans: 0,
+        exp: "「結果」本身無好壞偏向屬中性詞（可有好結果或壞結果）；「武斷」批主觀專橫屬貶義！"
+      },
+      {
+        q: "「這一點淺薄的看法只是學生的 ____，還望老師不吝 ____。」橫線應填：",
+        options: ["拙見；賜教", "賜教；拙見", "高見；拙見", "惠顧；蒞臨"],
+        ans: 0,
+        exp: "對自己謙稱「拙見」，對師長敬請「賜教」！"
+      },
+      {
+        q: "以下哪一句與人交談時，謙敬辭完全沒有出醜用反？",
+        options: [
+          "「久仰令尊大名，家父常稱讚令尊為人正直。」",
+          "「歡迎王教授今天撥冗蒞臨我的府上作客！」",
+          "「請老師一定要採納我這番高見！」",
+          "「請問家母最近身體康健嗎？」"
+        ],
+        ans: 0,
+        exp: "「府上」「高見」用於對方，不可稱自己家為「我的府上」或稱己見為「高見」；問候對方母親須用「令堂」而非「家母」！"
+      },
+      {
+        q: "比較下列兩句的語氣差別：甲「這道題真容易。」 vs 乙「這道題多麼容易啊！」乙句屬於四大基本語氣中的哪一種？",
+        options: ["感嘆語氣（抒發強烈讚嘆情感）", "疑問語氣", "祈使語氣", "反問語氣"],
+        ans: 0,
+        exp: "「多麼……啊！」加上感嘆號構成鮮明的感嘆句，比平淡陳述句更能抒發情感！"
+      },
+      {
+        q: "尊稱對方的兒子和女兒，香港傳統書面禮儀稱謂分別是：",
+        options: ["令郎（對方兒子）；令愛／令嬡（對方女兒）", "家兄；家姐", "小兒；小女", "寒舍；拙見"],
+        ans: 0,
+        exp: "「令郎」尊稱對方兒子，「令愛／令嬡」尊稱對方女兒；謙稱自己子女才用「小兒／犬子」「小女」！"
+      },
+      {
+        q: "如果某同學在作文中寫：「消防員為了撲滅山火，狡猾地想出了開闢防火帶的好辦法。」這句話最大的毛病是：",
+        options: [
+          "感情色彩誤用（「狡猾」屬貶義詞，應改為褒義詞「機智」或「果斷」）",
+          "缺少主語",
+          "標點符號漏用書名號",
+          "把敬辭「令尊」寫錯"
+        ],
+        ans: 0,
+        exp: "寫作選詞必須緊扣感情色彩！稱讚消防員的智慧應用褒義詞「機智」「足智多謀」，絕不可誤用貶義詞「狡猾」！"
+      }
+    ];
+
+    function EtiquetteBridgeSVG({ activePair }) {
+      return h("svg", {
+        viewBox: "0 0 680 230",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "謙敬辭雙向禮儀橋：對己謙虛，對人恭敬"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 230, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#f5d0fe" },
+          "⚖️ 中華謙敬辭雙向禮儀橋 · 當前組別：「" + activePair.cat + "」"
+        ),
+
+        // Left Pillar: Humble (己方謙辭)
+        h("rect", { x: 24, y: 46, width: 256, height: 120, rx: 16, fill: "#0f766e", stroke: "#5eead4", strokeWidth: 2.2 }),
+        h("text", { x: 152, y: 70, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#ccfbf1" }, "🙇 謙辭（用於己方 · 謙虛）"),
+        h("text", { x: 152, y: 108, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: "#ffffff" }, activePair.humble),
+        h("text", { x: 152, y: 136, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#fde047" }, activePair.humbleDesc),
+        h("text", { x: 152, y: 155, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#99f6e4" }, "標誌字：家 · 舍 · 寒 · 拙 · 鄙"),
+
+        // Center Bridge Balance
+        h("path", { d: "M 284 106 Q 340 72 396 106", fill: "none", stroke: "#fde047", strokeWidth: 3.5, strokeDasharray: "6 4" }),
+        h("circle", { cx: 340, cy: 106, r: 26, fill: "#a21caf", stroke: "#fde047", strokeWidth: 2.5 }),
+        h("text", { x: 340, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "切忌"),
+        h("text", { x: 340, y: 118, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#fde047" }, "顛倒"),
+
+        // Right Pillar: Respectful (對方敬辭)
+        h("rect", { x: 400, y: 46, width: 256, height: 120, rx: 16, fill: "#be123c", stroke: "#fda4af", strokeWidth: 2.2 }),
+        h("text", { x: 528, y: 70, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#ffe4e6" }, "🤝 敬辭（用於對方 · 恭敬）"),
+        h("text", { x: 528, y: 108, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#ffffff" }, activePair.respect),
+        h("text", { x: 528, y: 136, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#fde047" }, activePair.respectDesc),
+        h("text", { x: 528, y: 155, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#fecdd3" }, "標誌字：令 · 府 · 高 · 惠 · 蒞 · 賜"),
+
+        // Example banner
+        h("rect", { x: 24, y: 180, width: 632, height: 36, rx: 10, fill: "#1e293b", stroke: "#f59e0b", strokeWidth: 1.5 }),
+        h("text", { x: 340, y: 203, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fef3c7" }, "✨ 禮儀範句：" + activePair.ex)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [pIdx, setPIdx] = useState(0);
+
+      // Lab state
+      const [lIdx, setLIdx] = useState(0);
+      const [lPick, setLPick] = useState(null);
+      const [solved, setSolved] = useState({});
+      const labItems = useMemo(() =>
+        LAB_CASES.map((c) => Object.assign({}, c, {
+          shuffledOpts: shuffle(c.opts.map((txt, i) => ({ txt, ok: i === c.ans })))
+        })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curPair = ETIQUETTE_PAIRS[pIdx];
+      const curLab = labItems[lIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "語氣、褒貶色彩與謙敬辭",
+          subtitle: "令尊／家父 · 令堂／家母 · 惠顧 · 蒞臨 · 賜教 · 拙見 · 寒舍／府上",
+          strand: "修辭語法",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-fuchsia-200 hover:bg-fuchsia-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  ETIQUETTE_PAIRS.map((ep, idx) =>
+                    h("button", {
+                      key: ep.id, type: "button",
+                      onClick: () => { setPIdx(idx); speak(ep.ex, { dialect, slow: slowAudio }); },
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border cursor-pointer transition " +
+                        (pIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600 shadow-sm" : "bg-fuchsia-50 text-fuchsia-900 border-fuchsia-200 hover:bg-fuchsia-100")
+                    }, ep.humble + " ↔ " + ep.respect)
+                  )
+                ),
+                h(SpeakButton, { text: curPair.ex, dialect, slow: slowAudio, label: "朗讀禮儀範句" })
+              ),
+
+              h(EtiquetteBridgeSVG, { activePair: curPair })
+            ),
+
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-3" },
+              h("h3", { className: "text-base sm:text-lg font-black text-slate-900" }, "🎨 詞語感情色彩光譜（褒義 · 中性 · 貶義）"),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                COLOR_SPECTRUM.map((row, idx) =>
+                  h("div", { key: idx, className: "p-4 rounded-2xl bg-fuchsia-50/50 border border-fuchsia-200 space-y-2" },
+                    h("div", { className: "flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black" },
+                      h("span", { className: "px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300" }, "👍 褒：" + row.pos),
+                      h("span", { className: "px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 border border-slate-300" }, "⚖️ 中：" + row.neu),
+                      h("span", { className: "px-2.5 py-1 rounded-xl bg-rose-100 text-rose-900 border border-rose-300" }, "👎 貶：" + row.neg)
+                    ),
+                    showHint && h("p", { className: "text-xs font-bold text-slate-600 leading-relaxed" }, row.note)
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🎛️ 謙敬禮儀與色彩調音台"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-fuchsia-800" }, "在真實書信、問候與日常溝通場景中，選出最合乎禮儀、色彩精準的詞語或語氣！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已通關：" + Object.keys(solved).length + " / " + labItems.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-1.5" },
+              labItems.map((it, idx) =>
+                h("button", {
+                  key: it.id, type: "button",
+                  onClick: () => { setLIdx(idx); setLPick(null); },
+                  className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                    (lIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600" : solved[it.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "情境 " + it.id + (solved[it.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-fuchsia-50 via-white to-rose-50 border-2 border-fuchsia-200 space-y-4" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-black" }, curLab.scenario),
+                h(SpeakButton, { text: curLab.scenario + " " + curLab.draft.replace(/____/g, "甚麼"), dialect, slow: slowAudio, label: "朗讀情境" })
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-white border border-fuchsia-200 text-base sm:text-lg font-black text-slate-900 leading-relaxed" }, curLab.draft),
+              h("div", { className: "space-y-2.5" },
+                curLab.shuffledOpts.map((opt, oi) => {
+                  let cls = "w-full p-3.5 rounded-2xl text-left text-sm sm:text-base font-bold border-2 transition cursor-pointer ";
+                  if (lPick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                  else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                  else if (lPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                  else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                  return h("button", {
+                    key: oi, type: "button",
+                    onClick: () => {
+                      if (lPick !== null) return;
+                      setLPick(oi);
+                      if (opt.ok) setSolved((m) => Object.assign({}, m, { [curLab.id]: true }));
+                    },
+                    className: cls
+                  }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                })
+              ),
+              lPick !== null && h("div", {
+                className: "p-4 rounded-2xl border " + (curLab.shuffledOpts[lPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "font-black mb-1" }, curLab.shuffledOpts[lPick].ok ? "✓ 彬彬有禮，措辭得體！" : "✗ 小心別把謙辭敬辭或褒貶用反了！"),
+                h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curLab.explain),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setLIdx((i) => (i + 1) % labItems.length); setLPick(null); },
+                    className: "px-4 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                  }, "下一個社交情境 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "⚖️"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "語氣與謙敬辭測驗：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "知書達禮！你是謙敬辭與感情色彩專家！" : "記緊「家大舍小令外人」和褒貶分明，再戰一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q.replace(/____/g, "甚麼"), dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-fuchsia-50/70 border border-fuchsia-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-400 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 得體精準！" : "✗ 牢記謙敬辭與褒貶規則！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

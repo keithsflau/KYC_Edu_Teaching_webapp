@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>完整句子 | 小一中文互動課程</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ea580c'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='30' font-family='serif' font-weight='bold' fill='white'%3E文%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #fffbeb 50%, #ffedd5 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var CC = window.ChineseCommon;
+
+      var PATTERNS = [
+        {
+          id: "do",
+          name: "句型一：誰 ＋ 做甚麼。",
+          whoLabel: "誰（人物／動物）",
+          actLabel: "做甚麼（動作）",
+          examples: [
+            { who: "小美", act: "吃蘋果", full: "小美吃蘋果。" },
+            { who: "小狗", act: "在草地上奔跑", full: "小狗在草地上奔跑。" },
+            { who: "爸爸", act: "看報紙", full: "爸爸看報紙。" },
+            { who: "小鳥", act: "在樹枝上唱歌", full: "小鳥在樹枝上唱歌。" }
+          ]
+        },
+        {
+          id: "is",
+          name: "句型二：誰／甚麼 ＋ 是甚麼。",
+          whoLabel: "誰／甚麼",
+          actLabel: "是甚麼（身分／名稱）",
+          examples: [
+            { who: "我", act: "是一年級學生", full: "我是一年級學生。" },
+            { who: "陳老師", act: "是我們的班主任", full: "陳老師是我們的班主任。" },
+            { who: "大熊貓", act: "是可愛的動物", full: "大熊貓是可愛的動物。" },
+            { who: "香港", act: "是我的家", full: "香港是我的家。" }
+          ]
+        }
+      ];
+
+      var SUBJECT_BRICKS = [
+        { id: "me", text: "我", type: "human" },
+        { id: "xiaomei", text: "小美", type: "human" },
+        { id: "dad", text: "爸爸", type: "human" },
+        { id: "cat", text: "小貓", type: "animal" },
+        { id: "bird", text: "小鳥", type: "animal" },
+        { id: "apple", text: "紅蘋果", type: "thing" }
+      ];
+
+      var PREDICATE_BRICKS = [
+        { id: "read", text: "正在看故事書", fits: ["human"] },
+        { id: "student", text: "是小一學生", fits: ["human"] },
+        { id: "cook", text: "在廚房煮晚餐", fits: ["human"] },
+        { id: "fish", text: "愛吃新鮮的小魚", fits: ["animal"] },
+        { id: "fly", text: "在藍天上自由飛翔", fits: ["animal"] },
+        { id: "fruit", text: "是健康的水果", fits: ["thing"] }
+      ];
+
+      var JUDGE_CARDS = [
+        { text: "妹妹畫圖畫。", ok: true, reason: "有「誰」（妹妹）＋「做甚麼」（畫圖畫）＋句號，是完整句子！" },
+        { text: "可愛的小白兔。", ok: false, reason: "不完整！只說了「誰」（小白兔），沒有說牠在做甚麼或是甚麼。" },
+        { text: "在操場上跳繩。", ok: false, reason: "不完整！缺少了「誰」在操場上跳繩。" },
+        { text: "小明是我的好朋友。", ok: true, reason: "符合「誰＋是甚麼。」的結構，意思完整通順！" },
+        { text: "一隻大象和兩隻猴子。", ok: false, reason: "不完整！沒有交代大象和猴子在做甚麼或怎麼樣。" },
+        { text: "小魚在池塘裏游泳。", ok: true, reason: "有「誰」（小魚）＋「做甚麼」（在池塘裏游泳），非常完整！" }
+      ];
+
+      var QUIZ_BANK = [
+        { q: "一句完整的中文句子，最基本必須包含哪兩個主要部分？", opts: ["「誰／甚麼」和「做甚麼／是甚麼」", "只有人物名字就可以", "只有動作就可以", "只需要標點符號"], ans: 0, tip: "完整句子必須說清楚「誰／甚麼」以及「做甚麼／是甚麼／怎麼樣」，並加上句末標點。" },
+        { q: "下列哪一句是「完整」的句子？", opts: ["哥哥在公園裏踢足球。", "公園裏的大樹。", "開心地唱兒歌。", "一雙白色的運動鞋。"], ans: 0, tip: "「哥哥（誰）＋在公園裏踢足球（做甚麼）。」意思完全清楚！" },
+        { q: "「在圖書館裏看書。」這句話為甚麼不完整？", opts: ["缺少了「誰」（不知道是誰在看書）", "缺少了地點", "缺少了動作", "缺少了逗號"], ans: 0, tip: "沒有主語「誰」，讀者不知道究竟是誰在看書；改為「小華在圖書館裏看書。」就完整了！" },
+        { q: "「我的好朋友小強。」這句話缺少了哪個部分？", opts: ["缺少了「做甚麼」或「是甚麼」", "缺少了「誰」", "缺少了句號", "字數太多"], ans: 0, tip: "只說了人物「我的好朋友小強」，還沒有說他做甚麼或是甚麼。" },
+        { q: "把「小貓」加上哪一塊積木，才能組成合理又完整的句子？", opts: ["愛吃小魚。", "是我的書包。", "是一張畫紙。", "紅彤彤的鉛筆。"], ans: 0, tip: "「小貓愛吃小魚。」既符合「誰＋做甚麼」，又合乎生活常理！" },
+        { q: "下列哪一句屬於「誰 ＋ 是甚麼。」的句型？", opts: ["林老師是我們的中文老師。", "弟弟在草地上放風箏。", "媽媽每天早起做早餐。", "小鳥在樹上拍翅膀。"], ans: 0, tip: "句中使用「是」字介紹人物身分：「林老師（誰）＋是我們的中文老師（是甚麼）。」" },
+        { q: "「＿＿＿ 是我們的好夥伴。」橫線上填哪一項最合理？", opts: ["忠誠的小狗", "吃晚飯", "在跑道上", "非常高興"], ans: 0, tip: "橫線需要填入「誰／甚麼」（名詞），「忠誠的小狗」最貼切。" },
+        { q: "完整陳述句寫完後，句末一定要記得加上甚麼？", opts: ["句號「。」", "逗號「，」", "冒號「：」", "頓號「、」"], ans: 0, tip: "說完一句完整的話，句尾必須加上全形句號「。」作完結！" }
+      ];
+
+      function BrickSVG(props) {
+        var who = props.who;
+        var act = props.act;
+        var ok = props.ok !== false;
+        return h("svg", {
+          viewBox: "0 0 540 165",
+          className: "w-full h-auto rounded-3xl border-2 border-blue-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 shadow-inner"
+        },
+          /* Left Blue Brick (Subject) */
+          h("g", null,
+            h("rect", { x: "26", y: "34", width: "42", height: "14", rx: "5", fill: "#2563eb" }),
+            h("rect", { x: "86", y: "34", width: "42", height: "14", rx: "5", fill: "#2563eb" }),
+            h("rect", { x: "18", y: "46", width: "160", height: "86", rx: "16", fill: "#3b82f6", stroke: "#1d4ed8", strokeWidth: "3" }),
+            h("circle", { cx: "178", cy: "89", r: "14", fill: "#3b82f6" }),
+            h("text", { x: "98", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#dbeafe" }, "誰 ／ 甚麼"),
+            h("text", { x: "98", y: "106", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#ffffff" }, who)
+          ),
+          /* Right Orange Brick (Predicate) */
+          h("g", null,
+            h("rect", { x: "204", y: "34", width: "52", height: "14", rx: "5", fill: "#ea580c" }),
+            h("rect", { x: "286", y: "34", width: "52", height: "14", rx: "5", fill: "#ea580c" }),
+            h("rect", { x: "368", y: "34", width: "52", height: "14", rx: "5", fill: "#ea580c" }),
+            h("rect", { x: "182", y: "46", width: "272", height: "86", rx: "16", fill: ok ? "#f97316" : "#94a3b8", stroke: ok ? "#c2410c" : "#64748b", strokeWidth: "3" }),
+            h("text", { x: "318", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#ffedd5" }, "做甚麼 ／ 是甚麼"),
+            h("text", { x: "318", y: "106", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#ffffff" }, act)
+          ),
+          /* Full Stop Cap */
+          h("circle", { cx: "492", cy: "89", r: "28", fill: ok ? "#10b981" : "#f43f5e", stroke: "#ffffff", strokeWidth: "4" }),
+          h("text", { x: "492", y: "98", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#ffffff" }, "。")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn");
+        var tab = tabState[0];
+        var setTab = tabState[1];
+
+        var dialectState = useState("yue");
+        var dialect = dialectState[0];
+        var setDialect = dialectState[1];
+
+        var slowState = useState(false);
+        var slowAudio = slowState[0];
+        var setSlowAudio = slowState[1];
+
+        var hintState = useState(true);
+        var showHint = hintState[0];
+        var setShowHint = hintState[1];
+
+        var patIdxState = useState(0);
+        var patIdx = patIdxState[0];
+        var setPatIdx = patIdxState[1];
+
+        var exIdxState = useState(0);
+        var exIdx = exIdxState[0];
+        var setExIdx = exIdxState[1];
+
+        /* Lab state */
+        var labModeState = useState("build");
+        var labMode = labModeState[0];
+        var setLabMode = labModeState[1];
+
+        var subIdxState = useState(0);
+        var subIdx = subIdxState[0];
+        var setSubIdx = subIdxState[1];
+
+        var predIdxState = useState(0);
+        var predIdx = predIdxState[0];
+        var setPredIdx = predIdxState[1];
+
+        var judgeIdxState = useState(0);
+        var judgeIdx = judgeIdxState[0];
+        var setJudgeIdx = judgeIdxState[1];
+
+        var judgePickState = useState(null);
+        var judgePick = judgePickState[0];
+        var setJudgePick = judgePickState[1];
+
+        /* Quiz state */
+        var quizListState = useState(function () {
+          return CC.shuffle(QUIZ_BANK).map(function (q) {
+            return { q: q.q, tip: q.tip, opts: CC.shuffle(q.opts.map(function (t, i) { return { text: t, isAns: i === q.ans }; })) };
+          });
+        });
+        var quizList = quizListState[0];
+        var setQuizList = quizListState[1];
+
+        var qIdxState = useState(0);
+        var qIdx = qIdxState[0];
+        var setQIdx = qIdxState[1];
+
+        var qChoiceState = useState(null);
+        var qChoice = qChoiceState[0];
+        var setQChoice = qChoiceState[1];
+
+        var qScoreState = useState(0);
+        var qScore = qScoreState[0];
+        var setQScore = qScoreState[1];
+
+        var qDoneState = useState(false);
+        var qDone = qDoneState[0];
+        var setQDone = qDoneState[1];
+
+        var currentPat = PATTERNS[patIdx];
+        var currentEx = currentPat.examples[exIdx];
+        var chosenSub = SUBJECT_BRICKS[subIdx];
+        var chosenPred = PREDICATE_BRICKS[predIdx];
+        var isLogical = chosenPred.fits.indexOf(chosenSub.type) !== -1;
+        var builtSent = chosenSub.text + chosenPred.text + "。";
+        var currentJudge = JUDGE_CARDS[judgeIdx];
+        var currentQuiz = quizList[qIdx];
+
+        function resetQuiz() {
+          setQuizList(CC.shuffle(QUIZ_BANK).map(function (q) {
+            return { q: q.q, tip: q.tip, opts: CC.shuffle(q.opts.map(function (t, i) { return { text: t, isAns: i === q.ans }; })) };
+          }));
+          setQIdx(0); setQChoice(null); setQScore(0); setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen pb-8" },
+          h(CC.TopBar, {
+            grade: "P1",
+            title: "完整句子",
+            subtitle: "誰＋做甚麼 ／ 誰＋是甚麼 · 積木造句機",
+            strand: "句法標點",
+            dialect: dialect,
+            onToggleDialect: function () { setDialect(dialect === "yue" ? "cmn" : "yue"); },
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showHint: showHint,
+            onToggleHint: function () { setShowHint(!showHint); },
+            backHref: "../index.html",
+            hubHref: "../../index.html"
+          }),
+
+          h("main", { className: "max-w-5xl mx-auto px-3 sm:px-4" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl text-sm sm:text-base font-extrabold transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-gradient-to-r from-blue-600 to-orange-500 text-white border-blue-600 shadow-md"
+                      : "bg-white/90 text-slate-700 border-blue-200 hover:border-blue-400")
+                }, t.label);
+              })
+            ),
+
+            /* TAB 1: LEARN */
+            tab === "learn" && h("section", { className: "space-y-5" },
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                PATTERNS.map(function (pat, i) {
+                  var active = i === patIdx;
+                  return h("button", {
+                    key: pat.id,
+                    type: "button",
+                    onClick: function () { setPatIdx(i); setExIdx(0); },
+                    className: "p-4 rounded-3xl border-2 text-left transition cursor-pointer " +
+                      (active ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-white text-slate-800 border-blue-200 hover:bg-blue-50")
+                  },
+                    h("div", { className: "text-lg font-black" }, pat.name),
+                    h("div", { className: "text-xs font-bold mt-1 " + (active ? "text-blue-100" : "text-slate-500") }, pat.whoLabel + " ＋ " + pat.actLabel)
+                  );
+                })
+              ),
+
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 border-2 border-blue-200 shadow-md space-y-5" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  currentPat.examples.map(function (ex, idx) {
+                    var active = idx === exIdx;
+                    return h("button", {
+                      key: ex.full,
+                      type: "button",
+                      onClick: function () { setExIdx(idx); CC.speak(ex.full, { dialect: dialect, slow: slowAudio }); },
+                      className: "px-4 py-2 rounded-2xl border-2 text-sm font-black transition cursor-pointer " +
+                        (active ? "bg-orange-600 text-white border-orange-600 shadow" : "bg-amber-50 text-slate-800 border-amber-200 hover:bg-amber-100")
+                    }, ex.full);
+                  })
+                ),
+                h(BrickSVG, { who: currentEx.who, act: currentEx.act, ok: true }),
+                h("div", { className: "rounded-2xl bg-blue-50 border border-blue-200 p-4 flex flex-wrap items-center justify-between gap-2" },
+                  h("p", { className: "text-base font-black text-blue-950" }, "✨ 完整例句：「" + currentEx.full + "」"),
+                  h(CC.SpeakButton, { text: currentEx.full, dialect: dialect, slow: slowAudio, label: "朗讀句子" })
+                ),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                  h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200" },
+                    h("p", { className: "text-xs font-black text-rose-700 mb-1" }, "❌ 不完整例子（缺「做甚麼」）："),
+                    h("p", { className: "text-sm font-bold text-slate-700" }, "「可愛的小狗。」—— 小狗在做甚麼呢？")
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200" },
+                    h("p", { className: "text-xs font-black text-rose-700 mb-1" }, "❌ 不完整例子（缺「誰」）："),
+                    h("p", { className: "text-sm font-bold text-slate-700" }, "「在課室裏寫字。」—— 是誰在寫字呢？")
+                  )
+                )
+              )
+            ),
+
+            /* TAB 2: LAB */
+            tab === "lab" && h("section", { className: "bg-white rounded-3xl p-5 sm:p-7 border-2 border-blue-200 shadow-md space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "🧱 積木造句機"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600 font-semibold" }, "拼出通順合理的完整句子，或挑戰火眼金睛分辨完整與殘缺句子！")
+                ),
+                h("div", { className: "flex gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setLabMode("build"); },
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " + (labMode === "build" ? "bg-blue-600 text-white border-blue-600" : "bg-slate-50 text-slate-600 border-slate-200")
+                  }, "🧱 自由拼句機"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setLabMode("judge"); },
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " + (labMode === "judge" ? "bg-orange-600 text-white border-orange-600" : "bg-slate-50 text-slate-600 border-slate-200")
+                  }, "🔎 完整句檢測")
+                )
+              ),
+
+              labMode === "build"
+                ? h("div", { className: "space-y-5" },
+                    h(BrickSVG, { who: chosenSub.text, act: chosenPred.text, ok: isLogical }),
+                    h("div", {
+                      className: "p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-2 " +
+                        (isLogical ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                    },
+                      h("p", { className: "text-base font-black" },
+                        isLogical
+                          ? "✅ 太棒了！完整又合理：「" + builtSent + "」"
+                          : "😄 哈哈！「" + builtSent + "」聽起來很逗趣，換一塊合乎常理的積木試試！"
+                      ),
+                      h(CC.SpeakButton, { text: builtSent, dialect: dialect, slow: slowAudio, label: "朗讀拼好的句子" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                      h("div", { className: "p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2" },
+                        h("h3", { className: "text-sm font-black text-blue-900" }, "① 揀選藍色積木（誰／甚麼）："),
+                        h("div", { className: "grid grid-cols-3 gap-2" },
+                          SUBJECT_BRICKS.map(function (b, idx) {
+                            return h("button", {
+                              key: b.id,
+                              type: "button",
+                              onClick: function () { setSubIdx(idx); },
+                              className: "py-2.5 px-2 rounded-xl border-2 text-sm font-black cursor-pointer transition " +
+                                (idx === subIdx ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-white text-blue-900 border-blue-200 hover:bg-blue-100")
+                            }, b.text);
+                          })
+                        )
+                      ),
+                      h("div", { className: "p-4 rounded-2xl bg-orange-50/70 border border-orange-200 space-y-2" },
+                        h("h3", { className: "text-sm font-black text-orange-900" }, "② 揀選橙色積木（做甚麼／是甚麼）："),
+                        h("div", { className: "grid grid-cols-2 gap-2" },
+                          PREDICATE_BRICKS.map(function (b, idx) {
+                            return h("button", {
+                              key: b.id,
+                              type: "button",
+                              onClick: function () { setPredIdx(idx); },
+                              className: "py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-black cursor-pointer transition " +
+                                (idx === predIdx ? "bg-orange-600 text-white border-orange-600 shadow" : "bg-white text-orange-900 border-orange-200 hover:bg-orange-100")
+                            }, b.text);
+                          })
+                        )
+                      )
+                    )
+                  )
+                : h("div", { className: "space-y-4 text-center" },
+                    h("span", { className: "inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold" },
+                      "檢測卡 " + (judgeIdx + 1) + " / " + JUDGE_CARDS.length
+                    ),
+                    h("div", { className: "rounded-3xl bg-amber-50 border-2 border-amber-200 p-6 space-y-3" },
+                      h("p", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "「" + currentJudge.text + "」"),
+                      h(CC.SpeakButton, { text: currentJudge.text, dialect: dialect, slow: slowAudio, label: "朗讀檢驗" })
+                    ),
+                    h("div", { className: "flex justify-center gap-4" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setJudgePick(true); },
+                        className: "px-6 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base shadow cursor-pointer"
+                      }, "✅ 是完整句子"),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setJudgePick(false); },
+                        className: "px-6 py-3.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-black text-base shadow cursor-pointer"
+                      }, "❌ 不完整句子")
+                    ),
+                    judgePick !== null && h("div", {
+                      className: "p-4 rounded-2xl border text-sm font-bold " +
+                        (judgePick === currentJudge.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                    },
+                      h("p", null, (judgePick === currentJudge.ok ? "🎉 判斷正確！" : "🤔 再想想看！") + currentJudge.reason),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setJudgeIdx((judgeIdx + 1) % JUDGE_CARDS.length); setJudgePick(null); },
+                        className: "mt-3 px-4 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-extrabold cursor-pointer"
+                      }, "下一張卡 →")
+                    )
+                  )
+            ),
+
+            /* TAB 3: QUIZ */
+            tab === "quiz" && h("section", { className: "bg-white rounded-3xl p-5 sm:p-7 border-2 border-amber-200 shadow-md" },
+              qDone
+                ? h("div", { className: "text-center py-8 space-y-4" },
+                    h("div", { className: "text-6xl" }, qScore >= 7 ? "🏆" : "🌟"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "完整句子測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-blue-600" }, "得分：" + qScore + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: resetQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-orange-500 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-900 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題"),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold" }, "得分：" + qScore),
+                        h(CC.SpeakButton, { text: currentQuiz.q, dialect: dialect, slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, currentQuiz.q),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      currentQuiz.opts.map(function (opt, idx) {
+                        var picked = qChoice === idx;
+                        var cls = "bg-amber-50/60 hover:bg-amber-100 border-amber-200 text-slate-800";
+                        if (qChoice !== null) {
+                          if (opt.isAns) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (picked) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          disabled: qChoice !== null,
+                          onClick: function () {
+                            setQChoice(idx);
+                            if (opt.isAns) setQScore(function (s) { return s + 1; });
+                          },
+                          className: "text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt.text);
+                      })
+                    ),
+                    qChoice !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (currentQuiz.opts[qChoice].isAns ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                    },
+                      h("p", { className: "font-black text-sm mb-1" }, currentQuiz.opts[qChoice].isAns ? "✓ 答對了！" : "✗ 再想一想！"),
+                      h("p", { className: "text-sm font-medium" }, currentQuiz.tip),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setQChoice(null); }
+                          else { setQDone(true); }
+                        },
+                        className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看總成績 →")
+                    )
+                  )
+            )
+          ),
+
+          h(CC.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

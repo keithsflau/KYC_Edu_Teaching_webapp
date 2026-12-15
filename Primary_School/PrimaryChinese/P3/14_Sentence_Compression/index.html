@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三中文 · 14 縮句手術台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #fff1f2 0%, #fff7ed 50%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var CC = window.ChineseCommon;
+      var TopBar = CC.TopBar;
+      var Footer = CC.Footer;
+      var SpeakButton = CC.SpeakButton;
+      var speak = CC.speak;
+      var shuffle = CC.shuffle;
+
+      var DEMO_CASES = [
+        {
+          id: "tense",
+          title: "黃金案例一：保留動態助詞「著」",
+          orig: "活潑可愛的小鳥在茂密的樹枝上快樂地唱著動聽的歌。",
+          short: "小鳥唱著歌。",
+          parts: [
+            { t: "活潑可愛的", keep: false, role: "定語（刪）" },
+            { t: "小鳥", keep: true, role: "主語（留）" },
+            { t: "在茂密的樹枝上", keep: false, role: "地點狀語（刪）" },
+            { t: "快樂地", keep: false, role: "狀態狀語（刪）" },
+            { t: "唱", keep: true, role: "謂語（留）" },
+            { t: "著", keep: true, role: "時態助詞（必留！）", protect: "tense" },
+            { t: "動聽的", keep: false, role: "定語（刪）" },
+            { t: "歌。", keep: true, role: "賓語（留）" }
+          ],
+          note: "切記！「著」表示動作正在進行，刪掉就變了時態，所以必須保留為「小鳥唱著歌。」"
+        },
+        {
+          id: "neg",
+          title: "黃金案例二：絕不可刪去「否定詞」與「過」",
+          orig: "勇敢的消防員從來沒有害怕過熊熊燃燒的烈火。",
+          short: "消防員沒有害怕過烈火。",
+          parts: [
+            { t: "勇敢的", keep: false, role: "定語（刪）" },
+            { t: "消防員", keep: true, role: "主語（留）" },
+            { t: "從來", keep: false, role: "副詞修飾（刪）" },
+            { t: "沒有", keep: true, role: "否定詞（必留！）", protect: "neg" },
+            { t: "害怕", keep: true, role: "謂語（留）" },
+            { t: "過", keep: true, role: "時態助詞（必留！）", protect: "tense" },
+            { t: "熊熊燃燒的", keep: false, role: "定語（刪）" },
+            { t: "烈火。", keep: true, role: "賓語（留）" }
+          ],
+          note: "若誤刪「沒有」，意思就變成「消防員害怕過烈火」，與原句完全相反！否定詞與「過」一定要保留！"
+        },
+        {
+          id: "le",
+          title: "黃金案例三：「把」字句與完成助詞「了」",
+          orig: "猛烈的颱風昨晚把沙田公園裏的大樹吹倒了。",
+          short: "颱風把大樹吹倒了。",
+          parts: [
+            { t: "猛烈的", keep: false, role: "定語（刪）" },
+            { t: "颱風", keep: true, role: "主語（留）" },
+            { t: "昨晚", keep: false, role: "時間狀語（刪）" },
+            { t: "把", keep: true, role: "把字句標記（留）" },
+            { t: "沙田公園裏的", keep: false, role: "定語（刪）" },
+            { t: "大樹", keep: true, role: "受事賓語（留）" },
+            { t: "吹倒", keep: true, role: "謂語（留）" },
+            { t: "了。", keep: true, role: "時態助詞（必留！）", protect: "tense" }
+          ],
+          note: "「把」字句須保留「誰＋把＋甚麼＋怎麼樣了」，並保留表示完成的動態助詞「了」。"
+        }
+      ];
+
+      var SURGERY_CASES = [
+        {
+          hint: "刪去「的／地」及地點修飾，保留主謂賓和「著」！",
+          tokens: [
+            { t: "雪白的", cut: true },
+            { t: "白鷺", cut: false },
+            { t: "在平靜的湖面上", cut: true },
+            { t: "優雅地", cut: true },
+            { t: "展", cut: false },
+            { t: "開", cut: false },
+            { t: "著", cut: false, protect: "tense" },
+            { t: "寬闊的", cut: true },
+            { t: "翅膀。", cut: false }
+          ],
+          ans: "白鷺展開著翅膀。"
+        },
+        {
+          hint: "這句有否定詞「不」字，絕對不可誤切！",
+          tokens: [
+            { t: "聰明的", cut: true },
+            { t: "妹妹", cut: false },
+            { t: "從來", cut: true },
+            { t: "不", cut: false, protect: "neg" },
+            { t: "浪費", cut: false },
+            { t: "一丁點", cut: true },
+            { t: "珍貴的", cut: true },
+            { t: "食水。", cut: false }
+          ],
+          ans: "妹妹不浪費食水。"
+        },
+        {
+          hint: "保留「了」字時態，切掉時間、地點和「的／地」修飾！",
+          tokens: [
+            { t: "昨天下午，", cut: true },
+            { t: "勤奮的", cut: true },
+            { t: "志明", cut: false },
+            { t: "在課室裏", cut: true },
+            { t: "認真地", cut: true },
+            { t: "完成", cut: false },
+            { t: "了", cut: false, protect: "tense" },
+            { t: "所有中文", cut: true },
+            { t: "功課。", cut: false }
+          ],
+          ans: "志明完成了功課。"
+        },
+        {
+          hint: "保留「過」字經歷時態，切掉數量和形容修飾！",
+          tokens: [
+            { t: "熱愛閱讀的", cut: true },
+            { t: "表姐", cut: false },
+            { t: "曾經", cut: true },
+            { t: "看", cut: false },
+            { t: "過", cut: false, protect: "tense" },
+            { t: "許多本精彩的", cut: true },
+            { t: "科普書。", cut: false }
+          ],
+          ans: "表姐看過科普書。"
+        },
+        {
+          hint: "注意保留否定詞「沒有」與助詞「過」！",
+          tokens: [
+            { t: "膽小的", cut: true },
+            { t: "小貓", cut: false },
+            { t: "以前", cut: true },
+            { t: "沒有", cut: false, protect: "neg" },
+            { t: "見", cut: false },
+            { t: "過", cut: false, protect: "tense" },
+            { t: "這麼大的", cut: true },
+            { t: "海浪。", cut: false }
+          ],
+          ans: "小貓沒有見過海浪。"
+        },
+        {
+          hint: "「把」字句保留「誰把甚麼怎麼樣了」！",
+          tokens: [
+            { t: "溫暖的", cut: true },
+            { t: "春風", cut: false },
+            { t: "輕輕地", cut: true },
+            { t: "把", cut: false },
+            { t: "河岸邊的", cut: true },
+            { t: "柳樹", cut: false },
+            { t: "吹綠", cut: false },
+            { t: "了。", cut: false, protect: "tense" }
+          ],
+          ans: "春風把柳樹吹綠了。"
+        },
+        {
+          hint: "刪去「的／地」與時間地點狀語，保留「著」！",
+          tokens: [
+            { t: "星期天早上，", cut: true },
+            { t: "年邁的", cut: true },
+            { t: "爺爺", cut: false },
+            { t: "在維多利亞公園裏", cut: true },
+            { t: "緩慢地", cut: true },
+            { t: "打", cut: false },
+            { t: "著", cut: false, protect: "tense" },
+            { t: "強身健體的", cut: true },
+            { t: "太極拳。", cut: false }
+          ],
+          ans: "爺爺打著太極拳。"
+        },
+        {
+          hint: "刪去定語與狀語，保留「了」字！",
+          tokens: [
+            { t: "數百名熱情的", cut: true },
+            { t: "觀眾", cut: false },
+            { t: "在音樂廳內", cut: true },
+            { t: "專心地", cut: true },
+            { t: "欣賞", cut: false },
+            { t: "了", cut: false, protect: "tense" },
+            { t: "這場動人的", cut: true },
+            { t: "演奏會。", cut: false }
+          ],
+          ans: "觀眾欣賞了演奏會。"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "縮寫句子「金黃色的太陽在蔚藍的天空中照耀著大地。」，最準確的是：",
+          options: ["太陽照耀著大地。", "太陽照耀大地。", "金黃色太陽照耀著。", "太陽在天空中。"],
+          answer: "太陽照耀著大地。",
+          tip: "須保留主語「太陽」、謂語「照耀」及動態助詞「著」、賓語「大地」，刪去「金黃色的」「在蔚藍的天空中」。"
+        },
+        {
+          q: "縮寫句子時，以下哪一類詞語「絕對不可以」刪去？",
+          options: ["「著、了、過」時態助詞與「不、沒有」等否定詞", "「……的」定語修飾詞", "「……地」狀語修飾詞", "表示時間和地點的修飾詞語"],
+          answer: "「著、了、過」時態助詞與「不、沒有」等否定詞",
+          tip: "刪去「著、了、過」會改變動作時態，刪去「不、沒有」更會把句意徹底顛倒！"
+        },
+        {
+          q: "縮寫句子「誠實的牧童從來沒有說過一句謊話。」，正確答案是：",
+          options: ["牧童沒有說過謊話。", "牧童說謊話。", "誠實的牧童說過謊話。", "牧童沒有說。"],
+          answer: "牧童沒有說過謊話。",
+          tip: "保留主語「牧童」、否定詞「沒有」、謂語「說過」、賓語「謊話」，萬萬不可刪去「沒有」和「過」！"
+        },
+        {
+          q: "縮寫句子「一隻可愛的小白兔在綠油油的草地上歡快地啃著胡蘿蔔。」：",
+          options: ["小白兔啃著胡蘿蔔。", "小白兔啃胡蘿蔔。", "可愛的小白兔啃著胡蘿蔔。", "小白兔在草地上啃著。"],
+          answer: "小白兔啃著胡蘿蔔。",
+          tip: "刪去「一隻可愛的」「在綠油油的草地上」「歡快地」，保留主幹與時態「著」。"
+        },
+        {
+          q: "縮寫句子「親切的圖書館管理員耐心地解答了同學們的疑問。」：",
+          options: ["管理員解答了疑問。", "管理員解答疑問。", "圖書館解答了疑問。", "親切的管理員解答了疑問。"],
+          answer: "管理員解答了疑問。",
+          tip: "主語中心詞是「管理員」，謂語是「解答了」（保留「了」），賓語中心詞是「疑問」。"
+        },
+        {
+          q: "縮寫句子「清澈見底的溪水嘩啦嘩啦地流向遠方的大海。」：",
+          options: ["溪水流向大海。", "清澈溪水流向大海。", "溪水嘩啦地流向大海。", "溪水流。"],
+          answer: "溪水流向大海。",
+          tip: "刪去定語「清澈見底的」「遠方的」及擬聲狀語「嘩啦嘩啦地」，保留「溪水流向大海。」"
+        },
+        {
+          q: "小華把「媽媽已經在廚房裏煮好了香噴噴的晚餐。」縮成「媽媽煮晚餐。」，哪裏出錯了？",
+          options: [
+            "誤刪了表示動作完成的「好了」，改變了原本的時態意思",
+            "不應該刪去「香噴噴的」",
+            "應該把「媽媽」也刪掉",
+            "沒有任何錯誤"
+          ],
+          answer: "誤刪了表示動作完成的「好了」，改變了原本的時態意思",
+          tip: "原句說的是「煮好了」（已完成），縮成「媽媽煮晚餐」便失去完成狀態，應縮為「媽媽煮好了晚餐。」"
+        },
+        {
+          q: "縮寫「把」字句：「粗心的弟弟不小心把玻璃杯打破了。」：",
+          options: ["弟弟把玻璃杯打破了。", "弟弟打破。", "玻璃杯打破了。", "弟弟把玻璃杯打破。"],
+          answer: "弟弟把玻璃杯打破了。",
+          tip: "「把」字句保留「主語＋把＋賓語＋謂語＋了」，刪去定語「粗心的」和狀語「不小心」。"
+        },
+        {
+          q: "縮寫句子「我們班的同學都去過風景優美的香港濕地公園。」：",
+          options: ["同學去過香港濕地公園。", "同學去公園。", "我們班同學去過公園。", "同學都去過濕地。"],
+          answer: "同學去過香港濕地公園。",
+          tip: "「香港濕地公園」是完整專有名詞不可拆爛，且必須保留時態助詞「過」。"
+        },
+        {
+          q: "縮寫句子「我不喜歡味道太鹹的零食。」，正確結果是：",
+          options: ["我不喜歡零食。", "我喜歡零食。", "我不喜歡太鹹的零食。", "我喜歡味道。"],
+          answer: "我不喜歡零食。",
+          tip: "必須保留否定詞「不」，並刪去「味道太鹹的」這個定語，縮成「我不喜歡零食。」"
+        }
+      ];
+
+      function XRaySVG() {
+        return h("svg", { viewBox: "0 0 600 185", className: "w-full h-auto rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 border-2 border-emerald-300 shadow-lg" },
+          h("text", { x: 300, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#a7f3d0" }, "🩺 縮句 X 光掃描儀：切除「枝葉」，保留「主幹」與「四大護盾」"),
+          // Full sentence bar
+          h("rect", { x: 24, y: 42, width: 552, height: 42, rx: 12, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5 }),
+          h("text", { x: 80, y: 68, textAnchor: "middle", fontSize: 12, fontWeight: 700, fill: "#fca5a5", textDecoration: "line-through" }, "活潑的(刪)"),
+          h("rect", { x: 122, y: 49, width: 58, height: 28, rx: 8, fill: "#10b981" }),
+          h("text", { x: 151, y: 68, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#ffffff" }, "小鳥"),
+          h("text", { x: 242, y: 68, textAnchor: "middle", fontSize: 12, fontWeight: 700, fill: "#fca5a5", textDecoration: "line-through" }, "在樹上快樂地(刪)"),
+          h("rect", { x: 306, y: 49, width: 76, height: 28, rx: 8, fill: "#059669" }),
+          h("text", { x: 344, y: 68, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#ffffff" }, "唱著(留)"),
+          h("text", { x: 432, y: 68, textAnchor: "middle", fontSize: 12, fontWeight: 700, fill: "#fca5a5", textDecoration: "line-through" }, "動聽的(刪)"),
+          h("rect", { x: 484, y: 49, width: 72, height: 28, rx: 8, fill: "#10b981" }),
+          h("text", { x: 520, y: 68, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#ffffff" }, "歌。"),
+          // Arrow down
+          h("polygon", { points: "300,104 286,90 314,90", fill: "#34d399" }),
+          // Skeleton output + Shields
+          h("rect", { x: 32, y: 112, width: 254, height: 56, rx: 16, fill: "#064e3b", stroke: "#34d399", strokeWidth: 2 }),
+          h("text", { x: 159, y: 135, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#a7f3d0" }, "保留主幹（誰＋做甚麼）"),
+          h("text", { x: 159, y: 157, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#ffffff" }, "小鳥 ＋ 唱著 ＋ 歌。"),
+          h("rect", { x: 308, y: 112, width: 260, height: 56, rx: 16, fill: "#7f1d1d", stroke: "#fda4af", strokeWidth: 2 }),
+          h("text", { x: 438, y: 135, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fecdd3" }, "🛡️ 鐵律不可刪護盾"),
+          h("text", { x: 438, y: 156, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "時態「著·了·過」＆ 否定「不·沒有」")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"); var tab = _tab[0]; var setTab = _tab[1];
+        var _dialect = useState("yue"); var dialect = _dialect[0]; var setDialect = _dialect[1];
+        var _slow = useState(false); var slow = _slow[0]; var setSlow = _slow[1];
+        var _showHint = useState(true); var showHint = _showHint[0]; var setShowHint = _showHint[1];
+
+        var _demoIdx = useState(0); var demoIdx = _demoIdx[0]; var setDemoIdx = _demoIdx[1];
+
+        // Interactive Surgery State
+        var _sIdx = useState(0); var sIdx = _sIdx[0]; var setSIdx = _sIdx[1];
+        var _cutMap = useState({}); var cutMap = _cutMap[0]; var setCutMap = _cutMap[1];
+        var _diag = useState(null); var diag = _diag[0]; var setDiag = _diag[1];
+        var _sScore = useState(0); var sScore = _sScore[0]; var setSScore = _sScore[1];
+        var _solvedSet = useState({}); var solvedSet = _solvedSet[0]; var setSolvedSet = _solvedSet[1];
+
+        function buildQuiz() {
+          return shuffle(QUIZ_BANK).map(function (item) {
+            return Object.assign({}, item, { shuffledOpts: shuffle(item.options) });
+          });
+        }
+        var _qList = useState(buildQuiz); var qList = _qList[0]; var setQList = _qList[1];
+        var _qIdx = useState(0); var qIdx = _qIdx[0]; var setQIdx = _qIdx[1];
+        var _qPicked = useState(null); var qPicked = _qPicked[0]; var setQPicked = _qPicked[1];
+        var _qScore = useState(0); var qScore = _qScore[0]; var setQScore = _qScore[1];
+        var _qDone = useState(false); var qDone = _qDone[0]; var setQDone = _qDone[1];
+
+        function restartQuiz() {
+          setQList(buildQuiz()); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false);
+        }
+
+        function toggleToken(idx) {
+          setDiag(null);
+          setCutMap(function (prev) {
+            var next = Object.assign({}, prev);
+            next[idx] = !prev[idx];
+            return next;
+          });
+        }
+
+        function checkSurgery() {
+          var cur = SURGERY_CASES[sIdx];
+          var cutTense = false;
+          var cutNeg = false;
+          var cutCore = false;
+          var leftMod = false;
+          cur.tokens.forEach(function (tok, i) {
+            var isCut = Boolean(cutMap[i]);
+            if (tok.cut && !isCut) leftMod = true;
+            if (!tok.cut && isCut) {
+              if (tok.protect === "tense") cutTense = true;
+              else if (tok.protect === "neg") cutNeg = true;
+              else cutCore = true;
+            }
+          });
+          if (!cutTense && !cutNeg && !cutCore && !leftMod) {
+            setDiag({ ok: true, msg: "完美手術！成功保留主語、謂語、賓語及必留助詞／否定詞：「" + cur.ans + "」" });
+            if (!solvedSet[sIdx]) {
+              setSolvedSet(function (p) { var n = Object.assign({}, p); n[sIdx] = true; return n; });
+              setSScore(function (sc) { return sc + 1; });
+            }
+            speak(cur.ans, { dialect: dialect, slow: slow });
+          } else {
+            var warns = [];
+            if (cutTense) warns.push("⚠️ 你誤刪了時態助詞「著／了／過」！時態助詞不可切除！");
+            if (cutNeg) warns.push("⚠️ 你誤刪了否定詞「不／沒有」！刪掉會把原意徹底顛倒！");
+            if (cutCore) warns.push("⚠️ 你不小心把句子主幹（主語／謂語／賓語）切掉了！");
+            if (leftMod) warns.push("✂️ 還有「的／地」或時間、地點等修飾枝葉未切除乾淨喔！");
+            setDiag({ ok: false, msg: warns.join(" ") });
+          }
+        }
+
+        var demo = DEMO_CASES[demoIdx];
+        var curSurg = SURGERY_CASES[sIdx];
+        var previewText = curSurg.tokens.filter(function (_t, i) { return !cutMap[i]; }).map(function (t) { return t.t; }).join("");
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "14 · 縮句手術台",
+            subtitle: "留主幹（主＋謂＋賓）、刪枝葉（的／地定狀），鐵律必留「著／了／過」與否定詞！",
+            strand: "句式語法",
+            dialect: dialect,
+            onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(function (s) { return !s; }); },
+            showHint: showHint,
+            onToggleHint: function () { setShowHint(function (s) { return !s; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-6" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition shadow-sm cursor-pointer border-2 " +
+                    (active ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white border-rose-600 shadow-md scale-105" : "bg-white/90 text-slate-700 border-rose-200 hover:bg-rose-50")
+                }, t.label);
+              })
+            ),
+
+            // TAB 1
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "rounded-3xl bg-white/95 p-5 sm:p-6 shadow-md border border-rose-200 space-y-4" },
+                h(XRaySVG),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  DEMO_CASES.map(function (d, i) {
+                    return h("button", {
+                      key: d.id, type: "button", onClick: function () { setDemoIdx(i); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer " +
+                        (demoIdx === i ? "bg-emerald-600 text-white border-emerald-600 shadow" : "bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50")
+                    }, d.title);
+                  })
+                ),
+                h("div", { className: "p-5 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", { className: "font-black text-emerald-900" }, "原句拆解解剖圖："),
+                    h(SpeakButton, { text: "原句：" + demo.orig + "縮句後：" + demo.short, dialect: dialect, slow: slow, label: "對比朗讀" })
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    demo.parts.map(function (p, i) {
+                      var cls = p.keep
+                        ? (p.protect ? "bg-rose-600 text-white border-rose-700" : "bg-emerald-600 text-white border-emerald-700")
+                        : "bg-white text-slate-400 border-dashed border-slate-300 line-through";
+                      return h("div", { key: i, className: "px-3 py-2 rounded-xl border-2 text-center " + cls },
+                        h("div", { className: "text-base font-black" }, p.t),
+                        showHint ? h("div", { className: "text-[11px] font-bold opacity-90" }, p.role) : null
+                      );
+                    })
+                  ),
+                  h("div", { className: "p-4 rounded-xl bg-white border-2 border-emerald-300 flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("span", { className: "text-xs font-extrabold text-emerald-700 mr-2" }, "縮句結果："),
+                      h("span", { className: "text-xl font-black text-slate-800" }, demo.short)
+                    ),
+                    h(SpeakButton, { text: demo.short, dialect: dialect, slow: slow, label: "朗讀主幹" })
+                  ),
+                  showHint ? h("p", { className: "text-sm font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2" }, "💡 主刀醫生筆記：" + demo.note) : null
+                )
+              )
+            ) : null,
+
+            // TAB 2: SURGERY TABLE
+            tab === "lab" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-emerald-200 max-w-3xl mx-auto space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-emerald-900" }, "✂️ 縮句手術台（點擊要切除的「修飾枝葉」詞塊！）"),
+                  h("p", { className: "text-xs sm:text-sm font-bold text-slate-500" }, "進度：病例 " + (sIdx + 1) + " / " + SURGERY_CASES.length + " · 已成功完成 " + sScore + " 宗手術")
+                ),
+                h("div", { className: "flex gap-1.5" },
+                  SURGERY_CASES.map(function (_c, idx) {
+                    return h("button", {
+                      key: idx, type: "button",
+                      onClick: function () { setSIdx(idx); setCutMap({}); setDiag(null); },
+                      className: "w-8 h-8 rounded-full font-black text-xs border-2 cursor-pointer " +
+                        (idx === sIdx ? "bg-emerald-600 text-white border-emerald-700" : solvedSet[idx] ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-500 border-slate-200")
+                    }, idx + 1);
+                  })
+                )
+              ),
+              showHint ? h("div", { className: "px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-900" }, "💡 手術提示：" + curSurg.hint) : null,
+              h("div", { className: "p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-4" },
+                h("div", { className: "flex items-center justify-between" },
+                  h("span", { className: "text-xs font-extrabold text-slate-500" }, "點擊詞塊即可「✂️ 切除／復原」："),
+                  h(SpeakButton, { text: curSurg.tokens.map(function (t) { return t.t; }).join(""), dialect: dialect, slow: slow, label: "聽原句" })
+                ),
+                h("div", { className: "flex flex-wrap gap-2.5" },
+                  curSurg.tokens.map(function (tok, i) {
+                    var isCut = Boolean(cutMap[i]);
+                    return h("button", {
+                      key: i, type: "button",
+                      onClick: function () { toggleToken(i); },
+                      className: "px-3.5 py-2.5 rounded-2xl border-2 font-black text-base sm:text-lg transition cursor-pointer " +
+                        (isCut
+                          ? "bg-rose-50 border-rose-300 border-dashed text-rose-400 line-through scale-95"
+                          : "bg-white border-emerald-400 text-slate-800 hover:bg-emerald-50 shadow-sm")
+                    }, (isCut ? "✂️ " : "") + tok.t);
+                  })
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-xs font-bold text-emerald-700" }, "目前保留的句子："),
+                  h("div", { className: "text-xl font-black text-slate-800 mt-0.5" }, previewText || "（你把整句都切光啦！）")
+                ),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setCutMap({}); setDiag(null); },
+                    className: "px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-sm cursor-pointer"
+                  }, "↺ 復原全句"),
+                  h("button", {
+                    type: "button",
+                    onClick: checkSurgery,
+                    className: "px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow cursor-pointer"
+                  }, "🩺 檢驗縮句結果")
+                )
+              ),
+              diag ? h("div", {
+                className: "p-4 rounded-2xl border-2 " + (diag.ok ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("p", { className: "font-black text-sm sm:text-base" }, diag.msg),
+                diag.ok && sIdx + 1 < SURGERY_CASES.length ? h("button", {
+                  type: "button",
+                  onClick: function () { setSIdx(sIdx + 1); setCutMap({}); setDiag(null); },
+                  className: "mt-3 px-5 py-2 rounded-xl bg-emerald-600 text-white font-extrabold text-sm cursor-pointer"
+                }, "下一宗手術 →") : null
+              ) : null
+            ) : null,
+
+            // TAB 3
+            tab === "quiz" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "第 " + (qIdx + 1) + " / " + qList.length + " 題"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800" }, "分數：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-rose-500 to-pink-600 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                    h(SpeakButton, { text: cur.q, dialect: dialect, slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.shuffledOpts.map(function (opt) {
+                      var picked = qPicked !== null;
+                      var isRight = opt === cur.answer;
+                      var isSel = qPicked === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!picked) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50 text-slate-800";
+                      else if (isRight) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSel) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt, type: "button", disabled: picked,
+                        onClick: function () {
+                          setQPicked(opt);
+                          if (opt === cur.answer) setQScore(function (sc) { return sc + 1; });
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPicked !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPicked === cur.answer ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPicked === cur.answer ? "✓ 答對了！" : "✗ 正確答案：" + cur.answer),
+                    h("p", { className: "text-sm font-semibold leading-relaxed" }, cur.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPicked(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "查看成績 🏆" : "下一題 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🏆"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "縮句首席主刀醫生！"),
+                h("p", { className: "text-xl font-extrabold text-rose-700 mt-2" }, "最終成績：" + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button", onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰")
+              )
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

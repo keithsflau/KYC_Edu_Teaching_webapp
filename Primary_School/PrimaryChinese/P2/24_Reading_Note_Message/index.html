@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小二中文 · 24 實用文：便條與留言條</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='48'%3E%F0%9F%8F%AE%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #fffbeb 0%, #fff7ed 55%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      const h = React.createElement;
+      const useState = React.useState;
+      const CC = window.ChineseCommon;
+      const TopBar = CC.TopBar;
+      const Footer = CC.Footer;
+      const SpeakButton = CC.SpeakButton;
+      const speak = CC.speak;
+      const shuffle = CC.shuffle;
+
+      const PARTS = [
+        {
+          id: "salutation",
+          name: "一、稱謂",
+          rule: "寫在第一行最左邊（頂格），稱呼收條的人，後面加上冒號「：」。例如：「媽媽：」「陳老師：」「嘉敏：」。",
+          color: "#ea580c",
+          example: "媽媽："
+        },
+        {
+          id: "body",
+          name: "二、正文（簡明事由）",
+          rule: "另起一行空兩格寫起。用簡潔清楚的文字交代時間、地點和事情，不需要冗長的問候語。",
+          color: "#0284c7",
+          example: "　　我剛才跟子朗到公共圖書館借故事書，大約下午五時三十分回家，請不用擔心。"
+        },
+        {
+          id: "signature",
+          name: "三、署名",
+          rule: "在正文下方靠右邊寫上自己的名字（給長輩可在名字前加自稱，如「兒 浩然」「女兒 心怡」）。",
+          color: "#059669",
+          example: "兒 浩然"
+        },
+        {
+          id: "date",
+          name: "四、日期（及時間）",
+          rule: "寫在署名的正下方靠右邊，寫清楚月日；若是當天留言，更應寫明上／下午時間。",
+          color: "#7c3aed",
+          example: "十月十二日 下午四時"
+        }
+      ];
+
+      const SAMPLES = [
+        {
+          title: "給媽媽的回家留言條",
+          salutation: "媽媽：",
+          body: "　　放學後我留校參加書法班，下午四時四十五分乘坐校巴回家。飯盒已放進廚房洗手盆裏了。",
+          signature: "女兒 心怡",
+          date: "三月十五日 下午三時十五分"
+        },
+        {
+          title: "給同學的還書便條",
+          salutation: "志明：",
+          body: "　　謝謝你借給我《成語故事集》，非常好看！我把書放回你的書桌抽屜裏了，請查收。",
+          signature: "佩珊",
+          date: "五月八日 上午十時"
+        },
+        {
+          title: "給鄰居阿姨的取件便條",
+          salutation: "林阿姨：",
+          body: "　　剛才郵差送來一份包裹，因為您不在家，我代您收下了。您回來後請到八樓B室領取。",
+          signature: "子謙",
+          date: "十一月三日 下午二時"
+        }
+      ];
+
+      const BUGGY_NOTE = [
+        { id: "p1", text: "　　爸爸：", isBug: true, fix: "爸爸：", reason: "稱謂應該「頂格」寫在行首，不可以空兩格！" },
+        { id: "p2", text: "　　陳叔叔剛才打電話來，說星期六上午九時約您去飲茶，請您回家後回覆他。", isBug: false, fix: "", reason: "正文空兩格，清楚交代了人物、時間和事情，完全正確！" },
+        { id: "p3", text: "祝\n　　身體健康！", isBug: true, fix: "（直接刪去祝頌語）", reason: "重要規條：便條講求簡潔即時，毋須寫祝頌語（如「祝 身體健康」）！" },
+        { id: "p4", text: "十月二十日", isBug: true, fix: "署名應在日期之上：先寫「兒 俊希」，再於下方寫「十月二十日 下午五時」", reason: "漏了寫署名！便條必須有署名，而且署名要放在日期上方。" }
+      ];
+
+      const BUILDER_CHOICES = {
+        salutation: [
+          { text: "媽媽：", ok: true, tip: "稱謂頂格並加上冒號「：」，格式完全正確！" },
+          { text: "　　敬愛的媽媽，您好：", ok: false, tip: "便條稱謂要頂格，而且用冒號，不需要寫冗長問候語。" },
+          { text: "敬啟者：", ok: false, tip: "「敬啟者」用於正式公函，不適合給家人的便條。" }
+        ],
+        body: [
+          { text: "　　我剛才跟美美去公園練習跳繩，下午五時回家，請放心。", ok: true, tip: "另起一行空兩格，清楚寫明去處、事情和回家時間！" },
+          { text: "　　我出去了，一會兒回來。", ok: false, tip: "太含糊了！沒有交代去哪裏和何時回來，會令媽媽擔心。" },
+          { text: "我跟美美去公園跳繩五點返。", ok: false, tip: "正文漏了空兩格，而且「返」是口語，書面語應寫「回家」。" }
+        ],
+        closing: [
+          { text: "（不寫祝頌語，直接跳到署名）", ok: true, tip: "太聰明了！便條毋須寫祝頌語，簡明扼要才正確。" },
+          { text: "祝\n身體健康！", ok: false, tip: "切記：便條不是正式書信，毋須寫祝頌語！" }
+        ],
+        signDate: [
+          { text: "女兒 穎彤\n四月六日 下午三時三十分", ok: true, tip: "署名在上、日期時間在下，並靠右對齊，滿分！" },
+          { text: "四月六日\n女兒 穎彤", ok: false, tip: "次序顛倒了！應該先寫署名，下一行才寫日期。" }
+        ]
+      };
+
+      const QUIZ_POOL = [
+        {
+          q: "撰寫香港規範「便條／留言條」時，哪一項是不需要寫的？",
+          options: ["祝頌語（例如「祝 身體健康」）", "收條人的稱謂", "寫條人的署名", "日期（或時間）"],
+          ans: 0,
+          explain: "便條講求簡潔快捷，只須包括「稱謂、簡明事由、署名、日期」，毋須寫祝頌語！"
+        },
+        {
+          q: "便條第一行的「稱謂」應該怎樣書寫？",
+          options: ["頂格書寫，後面加上冒號「：」", "空兩格書寫，後面加上逗號「，」", "寫在右下方，不加標點", "寫在正文最後一行"],
+          ans: 0,
+          explain: "稱謂須頂格寫在第一行，後加全形冒號「：」。"
+        },
+        {
+          q: "便條的「署名」和「日期」應該放在哪個位置？",
+          options: ["右下方，署名在上，日期在下", "左上方，日期在上，署名在下", "右下方，日期在上，署名在下", "正文中間"],
+          ans: 0,
+          explain: "便條的署名與日期置於右下方，必須「先署名，後日期」。"
+        },
+        {
+          q: "閱讀便條：「奶奶：我已把您託我買的蘋果放進雪櫃裏。孫兒 柏軒 六月五日 下午二時」請問誰寫了這張便條？",
+          options: ["柏軒", "奶奶", "蘋果店老闆", "柏軒的媽媽"],
+          ans: 0,
+          explain: "右下方署名是「孫兒 柏軒」，所以寫便條的人是柏軒，收條人是奶奶。"
+        },
+        {
+          q: "承上題，柏軒在便條裏告訴奶奶甚麼事？",
+          options: ["已把買回來的蘋果放進雪櫃裏", "他下午二時才出發去買蘋果", "他忘記買蘋果了", "雪櫃裏沒有蘋果"],
+          ans: 0,
+          explain: "正文清楚寫明「已把您託我買的蘋果放進雪櫃裏」。"
+        },
+        {
+          q: "寫便條正文時，以下哪一種寫法最合適？",
+          options: ["另起一行空兩格，簡潔交代時間、地點與事情", "緊接稱謂同行寫，越長越好", "必須寫滿三百字並分四段", "一定要先寫「您好嗎？近來天氣轉涼」"],
+          ans: 0,
+          explain: "便條正文須另起一行空兩格，文字力求簡明清晰，不必寫客套問候。"
+        },
+        {
+          q: "小晴下午放學要到同學家做專題研習，她留便條給爸爸時，除了日期外，最好加上甚麼資料？",
+          options: ["寫上留言時間及預計回家時間", "寫上「此致 敬禮」", "畫十個表情符號代替文字", "省略自己的署名"],
+          ans: 0,
+          explain: "當天留言條寫明留言時間和預計回家時間，能讓家人一目了然、安心放心。"
+        },
+        {
+          q: "下列哪張便條的格式完全正確？",
+          options: [
+            "稱謂頂格加冒號 → 正文空兩格簡明敘事 → 右下先署名後日期",
+            "稱謂空兩格 → 正文頂格 → 寫祝頌語 → 右下先署名後日期",
+            "稱謂頂格 → 正文空兩格 → 寫祝頌語 → 左下寫日期",
+            "先寫日期 → 再寫稱謂 → 正文空兩格 → 不寫署名"
+          ],
+          ans: 0,
+          explain: "便條四要素：稱謂（頂格加冒號）、正文（空兩格簡明事由）、署名（右下）、日期（署名下），切忌加祝頌語！"
+        }
+      ];
+
+      function App() {
+        const [tab, setTab] = useState("learn");
+        const [dialect, setDialect] = useState("yue");
+        const [slowAudio, setSlowAudio] = useState(false);
+        const [showHint, setShowHint] = useState(true);
+        const [activePart, setActivePart] = useState("salutation");
+        const [sampleIdx, setSampleIdx] = useState(0);
+
+        // Lab states
+        const [labMode, setLabMode] = useState("doctor");
+        const [clickedBugs, setClickedBugs] = useState({});
+        const [builder, setBuilder] = useState({ salutation: null, body: null, closing: null, signDate: null });
+
+        // Quiz states
+        const [quizItems, setQuizItems] = useState(function () { return shuffle(QUIZ_POOL); });
+        const [qIdx, setQIdx] = useState(0);
+        const [picked, setPicked] = useState(null);
+        const [score, setScore] = useState(0);
+        const [done, setDone] = useState(false);
+
+        const curPart = PARTS.find(function (p) { return p.id === activePart; }) || PARTS[0];
+        const curSample = SAMPLES[sampleIdx];
+
+        function restartQuiz() {
+          setQuizItems(shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setDone(false);
+        }
+
+        function renderLearn() {
+          const sampleSpeech = curSample.salutation + curSample.body + " " + curSample.signature + " " + curSample.date;
+          return h("div", { className: "space-y-5" },
+            // Golden rule alert
+            h("div", { className: "rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 text-white p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+              h("div", null,
+                h("div", { className: "text-xs font-extrabold uppercase tracking-wider text-amber-100" }, "⚠️ 香港小學中文必考重點"),
+                h("div", { className: "text-base sm:text-lg font-black mt-0.5" }, "便條講求簡潔快捷：只有「稱謂、正文、署名、日期」四部分，毋須寫祝頌語！")
+              ),
+              h(SpeakButton, {
+                text: "請緊記！便條只有稱謂、簡明事由、署名和日期四個部分，毋須寫祝頌語！",
+                dialect: dialect,
+                slow: slowAudio,
+                label: "聽口訣",
+                className: "shrink-0 px-4 py-2 rounded-xl bg-white text-rose-700 font-black text-xs sm:text-sm shadow cursor-pointer"
+              })
+            ),
+
+            // Interactive Blueprint SVG + explanation
+            h("div", { className: "bg-white/95 rounded-3xl border border-amber-200 shadow-lg p-5 sm:p-6 grid md:grid-cols-2 gap-6 items-center" },
+              h("div", { className: "space-y-3" },
+                h("div", { className: "text-xs font-black text-amber-700 text-center" }, "👇 點擊便條紙上的彩色區域，查看格式要點"),
+                h("svg", { viewBox: "0 0 420 265", className: "w-full max-w-md mx-auto drop-shadow" },
+                  // Sticky note paper
+                  h("rect", { x: 16, y: 12, width: 388, height: 242, rx: 16, fill: "#fef9c3", stroke: "#eab308", strokeWidth: 3 }),
+                  // Tape on top
+                  h("rect", { x: 165, y: 2, width: 90, height: 20, rx: 4, fill: "#fda4af", fillOpacity: 0.75 }),
+                  // 1. Salutation
+                  h("g", { className: "cursor-pointer", onClick: function () { setActivePart("salutation"); } },
+                    h("rect", { x: 32, y: 34, width: 130, height: 34, rx: 8, fill: activePart === "salutation" ? "#ffedd5" : "#ffffff", stroke: "#ea580c", strokeWidth: activePart === "salutation" ? 3 : 1.5 }),
+                    h("text", { x: 42, y: 56, fontSize: 16, fontWeight: 900, fill: "#9a3412" }, "① 媽媽：")
+                  ),
+                  // 2. Body
+                  h("g", { className: "cursor-pointer", onClick: function () { setActivePart("body"); } },
+                    h("rect", { x: 32, y: 78, width: 356, height: 74, rx: 10, fill: activePart === "body" ? "#e0f2fe" : "#ffffff", stroke: "#0284c7", strokeWidth: activePart === "body" ? 3 : 1.5 }),
+                    h("text", { x: 44, y: 103, fontSize: 14, fontWeight: 700, fill: "#0c4a6e" }, "② 　　我到圖書館借書，下午五時"),
+                    h("text", { x: 44, y: 126, fontSize: 14, fontWeight: 700, fill: "#0c4a6e" }, "　三十分回家，請不用擔心。"),
+                    h("text", { x: 320, y: 144, fontSize: 11, fontWeight: 800, fill: "#0284c7" }, "← 空兩格")
+                  ),
+                  // Crossed-out greeting reminder
+                  h("rect", { x: 36, y: 162, width: 162, height: 26, rx: 8, fill: "#ffe4e6", stroke: "#f43f5e", strokeDasharray: "4 2" }),
+                  h("text", { x: 117, y: 179, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#be123c" }, "✗ 毋須寫「祝身體健康」"),
+                  // 3. Signature
+                  h("g", { className: "cursor-pointer", onClick: function () { setActivePart("signature"); } },
+                    h("rect", { x: 244, y: 168, width: 144, height: 32, rx: 8, fill: activePart === "signature" ? "#d1fae5" : "#ffffff", stroke: "#059669", strokeWidth: activePart === "signature" ? 3 : 1.5 }),
+                    h("text", { x: 316, y: 189, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#065f46" }, "③ 兒 浩然")
+                  ),
+                  // 4. Date
+                  h("g", { className: "cursor-pointer", onClick: function () { setActivePart("date"); } },
+                    h("rect", { x: 204, y: 208, width: 184, height: 32, rx: 8, fill: activePart === "date" ? "#ede9fe" : "#ffffff", stroke: "#7c3aed", strokeWidth: activePart === "date" ? 3 : 1.5 }),
+                    h("text", { x: 296, y: 229, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#5b21b6" }, "④ 十月十二日 下午四時")
+                  )
+                )
+              ),
+              h("div", { className: "space-y-3" },
+                h("div", { className: "flex flex-wrap gap-1.5" },
+                  PARTS.map(function (p) {
+                    return h("button", {
+                      key: p.id,
+                      type: "button",
+                      onClick: function () { setActivePart(p.id); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer transition " +
+                        (activePart === p.id ? "bg-orange-500 text-white border-orange-600 shadow" : "bg-amber-50 text-slate-700 border-amber-200")
+                    }, p.name);
+                  })
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2" },
+                  h("div", { className: "text-lg font-black text-slate-800" }, curPart.name),
+                  h("p", { className: "text-sm leading-relaxed text-slate-700 font-medium" }, curPart.rule),
+                  h("div", { className: "p-3 rounded-xl bg-white border border-amber-200 text-sm font-bold text-slate-800" }, "示範：" + curPart.example),
+                  h(SpeakButton, { text: curPart.name + "。" + curPart.rule, dialect: dialect, slow: slowAudio, label: "朗讀要點" })
+                ),
+                // Comparison table: Note vs Letter
+                h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5" },
+                  h("div", { className: "font-black text-slate-700" }, "📋 比一比：便條 vs 書信"),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    h("div", { className: "bg-amber-50 p-2 rounded-xl border border-amber-200" },
+                      h("div", { className: "font-black text-amber-800" }, "便條／留言條"),
+                      h("div", { className: "text-slate-600 mt-0.5" }, "簡短即時 · 交代一件事 · ✗ 無祝頌語")
+                    ),
+                    h("div", { className: "bg-sky-50 p-2 rounded-xl border border-sky-200" },
+                      h("div", { className: "font-black text-sky-800" }, "書信"),
+                      h("div", { className: "text-slate-600 mt-0.5" }, "較詳盡 · 有問候語 · ✓ 有祝頌語")
+                    )
+                  )
+                )
+              )
+            ),
+
+            // 3 Realistic HK Samples
+            h("div", { className: "bg-white/95 rounded-3xl border border-amber-200 shadow-md p-5 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("h3", { className: "text-base sm:text-lg font-black text-slate-800" }, "📝 香港生活便條範例"),
+                h("div", { className: "flex flex-wrap gap-1.5" },
+                  SAMPLES.map(function (s, idx) {
+                    return h("button", {
+                      key: idx,
+                      type: "button",
+                      onClick: function () { setSampleIdx(idx); },
+                      className: "px-3 py-1 rounded-full text-xs font-extrabold border cursor-pointer " +
+                        (sampleIdx === idx ? "bg-rose-500 text-white border-rose-600" : "bg-rose-50 text-rose-800 border-rose-200")
+                    }, s.title);
+                  })
+                )
+              ),
+              h("div", { className: "max-w-lg mx-auto bg-yellow-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm space-y-3" },
+                h("div", { className: "font-black text-base text-slate-800" }, curSample.salutation),
+                h("p", { className: "text-sm sm:text-base leading-relaxed text-slate-700 font-medium" }, curSample.body),
+                h("div", { className: "text-right font-black text-slate-800 pt-2" }, curSample.signature),
+                h("div", { className: "text-right text-xs sm:text-sm font-bold text-slate-600" }, curSample.date)
+              ),
+              h("div", { className: "text-center" },
+                h(SpeakButton, { text: sampleSpeech, dialect: dialect, slow: slowAudio, label: "朗讀這張便條" })
+              )
+            )
+          );
+        }
+
+        function renderLab() {
+          const foundBugs = BUGGY_NOTE.filter(function (b) { return b.isBug && clickedBugs[b.id]; }).length;
+          const allBuilt = builder.salutation !== null && builder.body !== null && builder.closing !== null && builder.signDate !== null;
+          const allCorrect = allBuilt &&
+            BUILDER_CHOICES.salutation[builder.salutation].ok &&
+            BUILDER_CHOICES.body[builder.body].ok &&
+            BUILDER_CHOICES.closing[builder.closing].ok &&
+            BUILDER_CHOICES.signDate[builder.signDate].ok;
+
+          return h("div", { className: "space-y-5" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 bg-white/90 p-3 rounded-2xl border border-amber-200 shadow-sm" },
+              h("button", {
+                type: "button",
+                onClick: function () { setLabMode("doctor"); },
+                className: "px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer " + (labMode === "doctor" ? "bg-orange-500 text-white shadow" : "bg-amber-50 text-amber-900")
+              }, "🩺 便條格式急診室 (" + foundBugs + "/3)"),
+              h("button", {
+                type: "button",
+                onClick: function () { setLabMode("builder"); },
+                className: "px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer " + (labMode === "builder" ? "bg-rose-500 text-white shadow" : "bg-rose-50 text-rose-900")
+              }, "✍️ 互動寫便條工坊")
+            ),
+
+            labMode === "doctor"
+              ? h("div", { className: "bg-white/95 rounded-3xl p-6 border border-amber-200 shadow-md max-w-2xl mx-auto space-y-4" },
+                  h("div", { className: "flex items-center justify-between" },
+                    h("h3", { className: "text-base sm:text-lg font-black text-slate-800" }, "找出這張便條的 3 處格式錯誤（點擊每個段落檢查）："),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setClickedBugs({}); },
+                      className: "px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 cursor-pointer"
+                    }, "↺ 重置")
+                  ),
+                  h("div", { className: "bg-yellow-50 border-2 border-amber-300 rounded-2xl p-5 space-y-3" },
+                    BUGGY_NOTE.map(function (part) {
+                      const checked = Boolean(clickedBugs[part.id]);
+                      let cls = "w-full text-left p-3.5 rounded-xl border-2 transition cursor-pointer whitespace-pre-line font-bold text-sm sm:text-base ";
+                      if (checked && part.isBug) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else if (checked && !part.isBug) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else cls += "bg-white/80 hover:bg-amber-100/70 border-amber-200 text-slate-800";
+                      return h("div", { key: part.id, className: "space-y-1.5" },
+                        h("button", {
+                          type: "button",
+                          onClick: function () {
+                            const next = Object.assign({}, clickedBugs);
+                            next[part.id] = true;
+                            setClickedBugs(next);
+                          },
+                          className: cls + (part.id === "p4" ? " text-right" : "")
+                        }, part.text),
+                        checked
+                          ? h("div", { className: "text-xs font-bold px-3 py-2 rounded-xl " + (part.isBug ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800") },
+                              (part.isBug ? "🔎 捉到錯處！" : "✓ 這裡無錯！") + part.reason + (part.fix ? " 正確寫法：" + part.fix : "")
+                            )
+                          : null
+                      );
+                    })
+                  ),
+                  foundBugs === 3
+                    ? h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-black text-center text-sm" },
+                        "🎉 全部 3 處錯誤已成功揪出並修復！你已經是便條格式小專家！"
+                      )
+                    : null
+                )
+              : h("div", { className: "grid md:grid-cols-2 gap-5 items-start" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 border border-amber-200 shadow-md space-y-4" },
+                    h("div", { className: "p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900" },
+                      "📌 寫作任務：穎彤在四月六日下午三時三十分，要跟美美去公園練習跳繩，五時回家。請替她揀選最規範的便條內容！"
+                    ),
+                    [
+                      { key: "salutation", label: "第 1 步：選擇稱謂" },
+                      { key: "body", label: "第 2 步：選擇正文" },
+                      { key: "closing", label: "第 3 步：是否寫祝頌語？" },
+                      { key: "signDate", label: "第 4 步：選擇署名與日期" }
+                    ].map(function (step) {
+                      return h("div", { key: step.key, className: "space-y-1.5" },
+                        h("div", { className: "text-xs font-black text-slate-600" }, step.label),
+                        BUILDER_CHOICES[step.key].map(function (ch, idx) {
+                          const selected = builder[step.key] === idx;
+                          let cls = "w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer whitespace-pre-line ";
+                          if (selected && ch.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (selected) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-slate-50 hover:bg-amber-50 border-slate-200 text-slate-700";
+                          return h("button", {
+                            key: idx,
+                            type: "button",
+                            onClick: function () {
+                              const next = Object.assign({}, builder);
+                              next[step.key] = idx;
+                              setBuilder(next);
+                            },
+                            className: cls
+                          }, ch.text);
+                        }),
+                        builder[step.key] !== null
+                          ? h("div", { className: "text-xs font-bold " + (BUILDER_CHOICES[step.key][builder[step.key]].ok ? "text-emerald-700" : "text-rose-700") },
+                              BUILDER_CHOICES[step.key][builder[step.key]].tip
+                            )
+                          : null
+                      );
+                    })
+                  ),
+
+                  // Live Note Preview
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 border border-amber-200 shadow-md space-y-4 sticky top-4" },
+                    h("div", { className: "flex items-center justify-between" },
+                      h("h3", { className: "text-base font-black text-slate-800" }, "🗒️ 即時便條預覽"),
+                      allCorrect
+                        ? h(SpeakButton, {
+                            text: "媽媽：我剛才跟美美去公園練習跳繩，下午五時回家，請放心。女兒穎彤，四月六日下午三時三十分。",
+                            dialect: dialect,
+                            slow: slowAudio,
+                            label: "朗讀成品"
+                          })
+                        : null
+                    ),
+                    h("div", { className: "min-h-[220px] bg-yellow-50 border-2 border-amber-300 rounded-2xl p-5 space-y-3 whitespace-pre-line" },
+                      h("div", { className: "font-black text-slate-800" }, builder.salutation !== null ? BUILDER_CHOICES.salutation[builder.salutation].text : "（等待選擇稱謂…）"),
+                      h("div", { className: "text-sm leading-relaxed text-slate-700 font-medium" }, builder.body !== null ? BUILDER_CHOICES.body[builder.body].text : "（等待選擇正文…）"),
+                      builder.closing === 1 ? h("div", { className: "text-sm font-bold text-rose-600 line-through" }, "祝\n身體健康！（便條不應有祝頌語）") : null,
+                      h("div", { className: "text-right text-sm font-bold text-slate-800 pt-4" }, builder.signDate !== null ? BUILDER_CHOICES.signDate[builder.signDate].text : "（等待選擇署名及日期…）")
+                    ),
+                    allCorrect
+                      ? h("div", { className: "p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 font-black text-xs sm:text-sm text-center" },
+                          "🌟 100 分標準香港便條完成！格式工整，內容簡明，無多餘祝頌語！"
+                        )
+                      : h("div", { className: "text-xs text-slate-500 font-semibold text-center" }, "完成左邊四個步驟並全部選對，即可獲得滿分便條印章！")
+                  )
+                )
+          );
+        }
+
+        function renderQuiz() {
+          if (done) {
+            const pct = Math.round((score / quizItems.length) * 100);
+            return h("div", { className: "bg-white/95 rounded-3xl border border-amber-200 shadow-lg p-8 text-center max-w-xl mx-auto space-y-4" },
+              h("div", { className: "text-5xl" }, pct >= 80 ? "🏆" : "📝"),
+              h("h2", { className: "text-2xl font-black text-slate-800" }, "便條精通測驗完成！"),
+              h("p", { className: "text-4xl font-black text-orange-600" }, score + " / " + quizItems.length + "（" + pct + "%）"),
+              h("p", { className: "text-sm font-semibold text-slate-600" }, pct >= 80 ? "太厲害了！以後寫便條給家人和同學一定零失誤！" : "記緊「便條四要素，毋須祝頌語」，再挑戰一次吧！"),
+              h("button", {
+                type: "button",
+                onClick: restartQuiz,
+                className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-extrabold shadow cursor-pointer"
+              }, "🔄 重新測驗")
+            );
+          }
+
+          const cur = quizItems[qIdx];
+          return h("div", { className: "bg-white/95 rounded-3xl border border-amber-200 shadow-lg p-6 sm:p-8 max-w-2xl mx-auto space-y-5" },
+            h("div", { className: "flex items-center justify-between" },
+              h("span", { className: "px-3 py-1 rounded-full text-xs font-black bg-orange-100 text-orange-800" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+              h("span", { className: "text-sm font-extrabold text-emerald-700" }, "得分：" + score),
+              h(SpeakButton, { text: cur.q, dialect: dialect, slow: slowAudio, label: "讀題" })
+            ),
+            h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, cur.q),
+            h("div", { className: "space-y-2.5" },
+              cur.options.map(function (opt, oi) {
+                let cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                if (picked !== null) {
+                  if (oi === cur.ans) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                  else if (oi === picked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                  else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                } else {
+                  cls += "bg-amber-50/50 hover:bg-orange-50 border-amber-200 text-slate-800";
+                }
+                return h("button", {
+                  key: oi,
+                  type: "button",
+                  disabled: picked !== null,
+                  onClick: function () {
+                    setPicked(oi);
+                    if (oi === cur.ans) setScore(function (s) { return s + 1; });
+                  },
+                  className: cls
+                }, String.fromCharCode(65 + oi) + ". " + opt);
+              })
+            ),
+            picked !== null
+              ? h("div", { className: "space-y-4" },
+                  h("div", { className: "p-4 rounded-2xl border text-sm " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900") },
+                    h("div", { className: "font-black mb-1" }, picked === cur.ans ? "✓ 答對了！" : "✗ 正確答案是 " + String.fromCharCode(65 + cur.ans) + "。"),
+                    cur.explain
+                  ),
+                  h("button", {
+                    type: "button",
+                    onClick: function () {
+                      if (qIdx + 1 >= quizItems.length) setDone(true);
+                      else { setQIdx(qIdx + 1); setPicked(null); }
+                    },
+                    className: "w-full py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-extrabold shadow cursor-pointer"
+                  }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                )
+              : null
+          );
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P2",
+            title: "實用文：便條與留言條",
+            subtitle: "掌握稱謂、簡明事由、署名與日期四要素——緊記便條毋須寫祝頌語！",
+            strand: "實用文閱讀",
+            dialect: dialect,
+            onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (s) { return !s; }); },
+            showHint: showHint,
+            onToggleHint: function () { setShowHint(function (v) { return !v; }); }
+          }),
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 bg-white/85 p-2 rounded-2xl border border-amber-200 shadow-sm max-w-xl mx-auto" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (tab === t.id ? "bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow" : "text-slate-600 hover:bg-amber-50")
+                }, t.label);
+              })
+            ),
+            tab === "learn" ? renderLearn() : (tab === "lab" ? renderLab() : renderQuiz())
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

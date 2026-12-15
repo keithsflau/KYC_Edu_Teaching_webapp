@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五中文 · 高階病句手術室（八大語病類型全診斷）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fdf4ff 0%, #fff1f2 48%, #fff7ed 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const EIGHT_AILMENTS = [
+      {
+        id: "missing", num: "01", name: "成分殘缺", tool: "補／刪", color: "#dc2626",
+        symptom: "缺少主語、謂語或賓語（最常考濫用「通過……使……」「在……下，使……」令全句失去主語！）",
+        sick: "通過這次濕地公園生態考察，使我們學會珍惜自然環境。",
+        cured: "這次濕地公園生態考察，使我們學會珍惜自然環境。（或刪去「使」）",
+        diagnosis: "介詞結構「通過……」和「使……」雙雙包住名詞，導致句子沒有主語！刪去其中一個即可痊癒。"
+      },
+      {
+        id: "mismatch", num: "02", name: "搭配不當", tool: "換", color: "#ea580c",
+        symptom: "主謂、動賓或修飾語與中心語無法合理配搭（如「看見……歌聲」「改善……態度」）。",
+        sick: "同學們要不斷提高學習成績和學習態度。",
+        cured: "同學們要不斷提高學習成績，並改善學習態度。",
+        diagnosis: "「提高」只能配「成績」，不能配「態度」（應配「端正／改善態度」），不可生硬共配一動詞！"
+      },
+      {
+        id: "order", num: "03", name: "詞序顛倒", tool: "調", color: "#d97706",
+        symptom: "動作先後違反事理邏輯，或定語、狀語擺放位置不合中文習慣。",
+        sick: "全體師生熱烈討論並認真聽取了校長的校慶報告。",
+        cured: "全體師生認真聽取並熱烈討論了校長的校慶報告。",
+        diagnosis: "必須先「聽取」報告內容，之後才能「討論」！兩組動詞邏輯先後次序倒置了。"
+      },
+      {
+        id: "redundant", num: "04", name: "重複累贅", tool: "刪", color: "#059669",
+        symptom: "意思相同的詞語重疊使用，畫蛇添足（如「約……左右」「忍不住情不自禁」「第一名冠軍」）。",
+        sick: "聽到香港代表隊奪金的消息，他忍不住情不自禁地歡呼起來。",
+        cured: "聽到香港代表隊奪金的消息，他情不自禁地歡呼起來。",
+        diagnosis: "「忍不住」與「情不自禁」意思完全重複，只需保留其中一個！"
+      },
+      {
+        id: "contradict", num: "05", name: "前後矛盾", tool: "刪／換", color: "#0284c7",
+        symptom: "句中前後詞語意思互相抵觸（如「大概一定」「差不多全部」「斷定可能」）。",
+        sick: "這次公益金便服日，五甲班差不多全體同學都參加了。",
+        cured: "這次公益金便服日，五甲班全體同學都參加了。（或「絕大部分同學」）",
+        diagnosis: "「差不多」（不完全）與「全體」（100%）水火不容，須二擇其一！"
+      },
+      {
+        id: "illogical", num: "06", name: "不合邏輯", tool: "刪／換", color: "#7c3aed",
+        symptom: "包含概念並列不當（如「蘋果和水果」）、否定失當（如「切忌不要」）或兩面對一面（能否…取決於努力）。",
+        sick: "這家街市攤檔售賣新鮮的蘋果、雪梨、香蕉和各種水果。",
+        cured: "這家街市攤檔售賣新鮮的蘋果、雪梨、香蕉等各種水果。",
+        diagnosis: "蘋果、雪梨、香蕉都屬於「水果」的一種，種屬包含概念不可用「和」並列，須把「和」改為「等」！"
+      },
+      {
+        id: "ambiguous", num: "07", name: "指代不明", tool: "換（寫明人名）", color: "#c026d3",
+        symptom: "句中出現兩個或以上人物／事物，後文用「他／它／這」導致讀者分不清究竟指哪一個。",
+        sick: "子浩遇見家朗時，連忙告訴他，他的中文作文獲選刊登在校報上了。",
+        cured: "子浩遇見家朗時，連忙告訴家朗，家朗的中文作文獲選刊登在校報上了。",
+        diagnosis: "兩個「他」令人無法判斷到底是子浩還是家朗的文章入選！改寫明確人名即可消除歧義。"
+      },
+      {
+        id: "connective", num: "08", name: "關聯誤用", tool: "換", color: "#be123c",
+        symptom: "關聯詞配對錯誤（如「只有……就……」「雖然……所以……」）或與句意邏輯不符。",
+        sick: "只有每天堅持閱讀課外書，你的語文水平就一定會穩步提升。",
+        cured: "只要每天堅持閱讀課外書，你的語文水平就一定會穩步提升。（或「只有……才……」）",
+        diagnosis: "固定配對鐵律：「只有……才……」（必要條件）vs「只要……就……」（充分條件），切忌張冠李戴！"
+      }
+    ];
+
+    const SURGERY_LAB = [
+      {
+        id: 1,
+        sick: "為了防止校園登革熱疫情不再發生，工友每天徹底清理花盆積水。",
+        typeAns: "不合邏輯",
+        typeOpts: ["不合邏輯", "指代不明", "詞序顛倒", "關聯誤用"],
+        fixAns: "為了防止校園登革熱疫情再次發生，工友每天徹底清理花盆積水。",
+        fixOpts: [
+          "為了防止校園登革熱疫情再次發生，工友每天徹底清理花盆積水。",
+          "因為防止校園登革熱疫情不再發生，所以工友清理積水。",
+          "工友每天徹底清理不再發生的花盆積水。"
+        ],
+        tip: "經典「否定失當」不合邏輯！「防止」本身含否定意思，加上「不再」變成雙重否定＝「希望它再發生」，應刪去「不」改為「再次」！"
+      },
+      {
+        id: 2,
+        sick: "在班主任的悉心教導下，使全班同學都養成了守時的好習慣。",
+        typeAns: "成分殘缺",
+        typeOpts: ["成分殘缺", "前後矛盾", "重複累贅", "指代不明"],
+        fixAns: "在班主任的悉心教導下，全班同學都養成了守時的好習慣。",
+        fixOpts: [
+          "在班主任的悉心教導下，全班同學都養成了守時的好習慣。",
+          "通過在班主任的悉心教導下，使全班同學養成好習慣。",
+          "全班同學在班主任的悉心教導下，使好習慣養成了。"
+        ],
+        tip: "刪去「使」字，「全班同學」便立刻恢復為句子的清晰主語！"
+      },
+      {
+        id: 3,
+        sick: "我們在校際音樂節上，聽到了合唱團動聽的歌聲和整齊的笑容。",
+        typeAns: "搭配不當",
+        typeOpts: ["搭配不當", "詞序顛倒", "前後矛盾", "關聯誤用"],
+        fixAns: "我們在校際音樂節上，聽到了合唱團動聽的歌聲，也看到了他們燦爛的笑容。",
+        fixOpts: [
+          "我們在校際音樂節上，聽到了合唱團動聽的歌聲，也看到了他們燦爛的笑容。",
+          "我們在校際音樂節上，聽到了合唱團整齊的歌聲和動聽的笑容。",
+          "我們在校際音樂節上，見到了合唱團動聽的歌聲。"
+        ],
+        tip: "「笑容」無法「聽到」，也不宜說「整齊的笑容」！應拆開配對：「聽到動聽的歌聲」＋「看到燦爛的笑容」。"
+      },
+      {
+        id: 4,
+        sick: "今天上午大約十時左右，太空館門外已排起長長的人龍。",
+        typeAns: "重複累贅",
+        typeOpts: ["重複累贅", "指代不明", "不合邏輯", "成分殘缺"],
+        fixAns: "今天上午約十時，太空館門外已排起長長的人龍。",
+        fixOpts: [
+          "今天上午約十時，太空館門外已排起長長的人龍。",
+          "今天上午大約十時左右前後，太空館門外排起人龍。",
+          "太空館門外排起長長的人龍今天上午大約十時左右。"
+        ],
+        tip: "「大約」與「左右」同表概數，連用屬重複累贅，刪去其一即可！"
+      },
+      {
+        id: 5,
+        sick: "小敏借了姐姐的新繪本，她說這本書星期五之前一定要還。",
+        typeAns: "指代不明",
+        typeOpts: ["指代不明", "搭配不當", "前後矛盾", "詞序顛倒"],
+        fixAns: "小敏借了姐姐的新繪本，姐姐叮囑這本書星期五之前一定要還。",
+        fixOpts: [
+          "小敏借了姐姐的新繪本，姐姐叮囑這本書星期五之前一定要還。",
+          "小敏借了姐姐的新繪本，她和她說這本書一定要還。",
+          "雖然小敏借了姐姐的新繪本，可是她說一定要還。"
+        ],
+        tip: "原句的「她」既可能指小敏又可能指姐姐，明確寫出「姐姐」就能一清二楚！"
+      },
+      {
+        id: 6,
+        sick: "即使今天天氣十分炎熱，所以同學們依然精神抖擻地完成慈善步行。",
+        typeAns: "關聯誤用",
+        typeOpts: ["關聯誤用", "成分殘缺", "指代不明", "詞序顛倒"],
+        fixAns: "雖然今天天氣十分炎熱，但是同學們依然精神抖擻地完成慈善步行。",
+        fixOpts: [
+          "雖然今天天氣十分炎熱，但是同學們依然精神抖擻地完成慈善步行。",
+          "因為今天天氣十分炎熱，即使同學們依然完成慈善步行。",
+          "既然今天天氣十分炎熱，而且同學們依然完成慈善步行。"
+        ],
+        tip: "「天氣炎熱」與「依然精神抖擻完成」屬已發生的轉折關係，必須用「雖然……但是……」，不可把「即使（假設）」和「所以（因果）」硬拼！"
+      },
+      {
+        id: 7,
+        sick: "我們應該先解決問題，然後才仔細發現問題的根源。",
+        typeAns: "詞序顛倒",
+        typeOpts: ["詞序顛倒", "重複累贅", "指代不明", "成分殘缺"],
+        fixAns: "我們應該先仔細發現問題的根源，然後才著手解決問題。",
+        fixOpts: [
+          "我們應該先仔細發現問題的根源，然後才著手解決問題。",
+          "我們應該解決並不要發現問題的根源。",
+          "我們應該差不多先解決問題的根源。"
+        ],
+        tip: "做事合乎事理的次序必是「先發現根源 → 後解決問題」！調換先後次序即可。"
+      },
+      {
+        id: 8,
+        sick: "看天空烏雲密布，我斷定下午大概一定會下傾盆大雨。",
+        typeAns: "前後矛盾",
+        typeOpts: ["前後矛盾", "指代不明", "成分殘缺", "關聯誤用"],
+        fixAns: "看天空烏雲密布，我估計下午大概會下傾盆大雨。",
+        fixOpts: [
+          "看天空烏雲密布，我估計下午大概會下傾盆大雨。",
+          "看天空烏雲密布，我斷定下午大概可能會下傾盆大雨。",
+          "看天空烏雲密布，下午大概一定會傾盆大雨。"
+        ],
+        tip: "「斷定／一定」（肯定語氣）與「大概」（猜測語氣）前後矛盾，須統一語氣！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "診斷病句病因：「能否在呈分試取得理想成績，關鍵在於平時認真溫習。」",
+        options: [
+          "不合邏輯（兩面對一面：「能否」包含成敗兩面，後半卻只說「認真溫習」一面）",
+          "指代不明",
+          "詞序顛倒",
+          "重複累贅"
+        ],
+        ans: 0,
+        exp: "呈分試頭號高階考點「兩面對一面」！應改為「能否……，關鍵在於平時是否認真溫習」或刪去「能否」。"
+      },
+      {
+        q: "診斷病句病因：「經過全校師生一個月的共同努力，使校慶義賣籌得十萬元善款。」",
+        options: ["成分殘缺（濫用「經過……使……」致缺少主語）", "前後矛盾", "詞序顛倒", "搭配不當"],
+        ans: 0,
+        exp: "刪去「經過」或刪去「使」，句子即恢復清晰主語！"
+      },
+      {
+        q: "診斷病句病因：「切忌不要在圖書館閱覽室內高聲談笑。」",
+        options: ["不合邏輯（否定失當：「切忌」與「不要」雙重否定反成肯定）", "指代不明", "關聯誤用", "成分殘缺"],
+        ans: 0,
+        exp: "「切忌」本身就是「千萬不要」，再加「不要」意思就顛倒了！刪去「不要」改為「切忌在……高聲談笑」。"
+      },
+      {
+        q: "診斷病句病因：「香港書展展出了歷史書、童話書、漫畫書和各類課外讀物。」",
+        options: ["不合邏輯（種屬概念並列不當，前三者均屬課外讀物）", "重複累贅", "詞序顛倒", "關聯誤用"],
+        ans: 0,
+        exp: "把「和」改為「等」即可解決包含關係並列的邏輯語病！"
+      },
+      {
+        q: "下列哪一句「沒有」任何語病？",
+        options: [
+          "只要我們堅持每天朗讀十分鐘，普通話發音就會越來越標準。",
+          "只有我們堅持每天朗讀十分鐘，普通話發音就一定標準。",
+          "通過每天朗讀十分鐘，使我的普通話發音越來越標準。",
+          "我每天大約朗讀十分鐘左右，普通話發音提高了許多成績。"
+        ],
+        ans: 0,
+        exp: "第一句「只要……就……」配對精準、主謂賓齊全！其餘三句分別犯了關聯誤用、缺主語、重複累贅與搭配不當。"
+      },
+      {
+        q: "「他的書法作品構圖工整，筆力蒼勁，在全港比賽中榮獲第一名冠軍。」這句的語病是：",
+        options: ["重複累贅（「第一名」與「冠軍」語意重複）", "詞序顛倒", "前後矛盾", "指代不明"],
+        ans: 0,
+        exp: "「第一名」即「冠軍」，保留其一即可精煉無誤！"
+      },
+      {
+        q: "「小傑和小強是好朋友，他經常在放學後教他彈結他。」這句犯了甚麼語病？",
+        options: ["指代不明（不知是誰教誰彈結他）", "成分殘缺", "前後矛盾", "搭配不當"],
+        ans: 0,
+        exp: "把兩個「他」改為明確人名（如「小傑經常在放學後教小強彈結他」），意思立即清晰！"
+      },
+      {
+        q: "「我們要認真改正並發掘作文中的缺點。」應如何運用修改符號／方法修正？",
+        options: [
+          "調換詞序，改為「我們要認真發掘並改正作文中的缺點。」",
+          "把「改正」刪去，只留「發掘」",
+          "把「缺點」改為「優點」",
+          "在開頭加上「通過」二字"
+        ],
+        ans: 0,
+        exp: "必須先「發掘」缺點，才能「改正」缺點！屬於典型的詞序顛倒。"
+      },
+      {
+        q: "修改病句四字黃金口訣「增、刪、調、換」中，遇到「搭配不當」或「關聯詞誤用」時，最常使用哪一招？",
+        options: ["換（更換不當詞語或關聯詞，使之配搭準確）", "全部整句刪掉不寫", "把句號換成問號", "只調整第一個字位置"],
+        ans: 0,
+        exp: "成分殘缺多用「補／刪」、重複累贅用「刪」、詞序顛倒用「調」、搭配／關聯不當用「換」！"
+      },
+      {
+        q: "選出把病句「老師耐心解決了同學們提出的許多疑難與知識。」修改得最準確的一句：",
+        options: [
+          "老師耐心解答了同學們提出的許多疑難，並傳授了豐富的知識。",
+          "老師耐心解決了同學們提出的許多知識與疑難。",
+          "老師通過耐心解答同學們的疑難，使獲得許多知識。",
+          "老師差不多全部解答了所有同學提出的疑難與知識。"
+        ],
+        ans: 0,
+        exp: "「知識」不能被「提出」或「解決」，拆開分別搭配「解答疑難」「傳授知識」，精準流暢！"
+      }
+    ];
+
+    function XRaySVG({ active, onSelect }) {
+      return h("svg", {
+        viewBox: "0 0 680 235",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "八大高階病句 X 光診斷儀"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 235, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#f5d0fe" },
+          "🩺 八大語病 X 光診斷面板 · 點擊病種查看手術方案（刪 · 調 · 換 · 補）"
+        ),
+        EIGHT_AILMENTS.map((a, idx) => {
+          const col = idx % 4;
+          const row = Math.floor(idx / 4);
+          const x = 22 + col * 162;
+          const y = 42 + row * 72;
+          const isAct = active.id === a.id;
+          return h("g", { key: a.id, className: "cursor-pointer", onClick: () => onSelect(idx) },
+            h("rect", {
+              x, y, width: 150, height: 60, rx: 12,
+              fill: isAct ? a.color : "#1e293b",
+              stroke: isAct ? "#fde047" : a.color,
+              strokeWidth: isAct ? 3 : 1.6
+            }),
+            h("text", { x: x + 12, y: y + 22, fontSize: 10.5, fontWeight: 900, fill: isAct ? "#fef08a" : "#94a3b8" }, "類型 " + a.num),
+            h("text", { x: x + 138, y: y + 22, textAnchor: "end", fontSize: 10, fontWeight: 900, fill: "#ffffff" }, "招式：" + a.tool),
+            h("text", { x: x + 75, y: y + 46, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#ffffff" }, a.name)
+          );
+        }),
+        h("rect", { x: 22, y: 188, width: 636, height: 34, rx: 10, fill: "#1e293b", stroke: active.color, strokeWidth: 1.5 }),
+        h("text", { x: 340, y: 210, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#fde68a" },
+          "🔬 當前聚焦【" + active.name + "】· 核心手術法：「" + active.tool + "」"
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [aIdx, setAIdx] = useState(0);
+
+      // Lab state (2-Step Surgery: Step 1 Diagnose Ailment -> Step 2 Pick Cure)
+      const [lIdx, setLIdx] = useState(0);
+      const [pickType, setPickType] = useState("");
+      const [pickFix, setPickFix] = useState("");
+      const [checked, setChecked] = useState(false);
+      const [solved, setSolved] = useState({});
+
+      const labItems = useMemo(() =>
+        SURGERY_LAB.map((s) => Object.assign({}, s, {
+          shTypes: shuffle(s.typeOpts),
+          shFixes: shuffle(s.fixOpts)
+        })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curAil = EIGHT_AILMENTS[aIdx];
+      const curLab = labItems[lIdx];
+      const curQ = quizItems[qIdx];
+
+      const readyLab = Boolean(pickType && pickFix);
+      const labOk = checked && pickType === curLab.typeAns && pickFix === curLab.fixAns;
+
+      function runSurgery() {
+        if (!readyLab) return;
+        setChecked(true);
+        const ok = pickType === curLab.typeAns && pickFix === curLab.fixAns;
+        if (ok) {
+          setSolved((m) => Object.assign({}, m, { [curLab.id]: true }));
+          speak(curLab.fixAns, { dialect, slow: slowAudio });
+        }
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "高階病句手術室",
+          subtitle: "八大語病全診斷：成分殘缺 · 搭配不當 · 詞序顛倒 · 重複累贅 · 前後矛盾 · 不合邏輯 · 指代不明 · 關聯誤用",
+          strand: "修辭語法",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-fuchsia-200 hover:bg-fuchsia-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-4" },
+              h(XRaySVG, { active: curAil, onSelect: (i) => {
+                setAIdx(i);
+                speak(EIGHT_AILMENTS[i].name + "。正確寫法：" + EIGHT_AILMENTS[i].cured, { dialect, slow: slowAudio });
+              }}),
+
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-fuchsia-50 via-white to-rose-50 border-2 border-fuchsia-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex items-center gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-600 text-white text-sm font-black" }, curAil.num + " · " + curAil.name),
+                    h("span", { className: "px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold" }, "手術招式：" + curAil.tool)
+                  ),
+                  h(SpeakButton, { text: "病句：" + curAil.sick + " 改正後：" + curAil.cured, dialect, slow: slowAudio, label: "對比朗讀" })
+                ),
+                h("p", { className: "text-xs sm:text-sm font-bold text-slate-700" }, "🔍 臨床特徵：" + curAil.symptom),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                  h("div", { className: "p-3.5 rounded-2xl bg-rose-50 border border-rose-300" },
+                    h("div", { className: "text-xs font-black text-rose-700 mb-1" }, "❌ 病句原貌"),
+                    h("div", { className: "text-sm sm:text-base font-bold text-rose-950" }, curAil.sick)
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300" },
+                    h("div", { className: "text-xs font-black text-emerald-700 mb-1" }, "✅ 治癒正句"),
+                    h("div", { className: "text-sm sm:text-base font-bold text-emerald-950" }, curAil.cured)
+                  )
+                ),
+                showHint && h("div", { className: "p-3 rounded-xl bg-white border border-fuchsia-200 text-xs sm:text-sm font-bold text-fuchsia-950" },
+                  "💡 主刀醫生筆記：" + curAil.diagnosis
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🏥 高階病句雙步驟外科手術台"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-fuchsia-800" }, "第一步：從八大類型中精準確診病因；第二步：揀選最徹底無誤的修正句子完成手術！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已治癒病例：" + Object.keys(solved).length + " / " + labItems.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-1.5" },
+              labItems.map((it, idx) =>
+                h("button", {
+                  key: it.id, type: "button",
+                  onClick: () => { setLIdx(idx); setPickType(""); setPickFix(""); setChecked(false); },
+                  className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                    (lIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600" : solved[it.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "病例 " + it.id + (solved[it.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-fuchsia-50 via-white to-rose-50 border-2 border-fuchsia-200 space-y-4" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black" }, "急診病句 #" + curLab.id),
+                h(SpeakButton, { text: curLab.sick, dialect, slow: slowAudio, label: "朗讀病句" })
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-slate-900 text-amber-200 text-base sm:text-xl font-black leading-relaxed" },
+                "「" + curLab.sick + "」"
+              ),
+
+              // Step 1: Diagnose
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-xs sm:text-sm font-black text-fuchsia-900" }, "🔍 步驟一 · 確診語病類型："),
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2" },
+                  curLab.shTypes.map((tp) => {
+                    const sel = pickType === tp;
+                    let cls = "py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black border-2 cursor-pointer transition ";
+                    if (!checked) cls += sel ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-white text-slate-800 border-slate-200 hover:border-fuchsia-400";
+                    else if (tp === curLab.typeAns) cls += "bg-emerald-100 text-emerald-900 border-emerald-500";
+                    else if (sel) cls += "bg-rose-100 text-rose-900 border-rose-500";
+                    else cls += "bg-slate-50 text-slate-400 border-slate-200";
+                    return h("button", {
+                      key: tp, type: "button",
+                      onClick: () => { setPickType(tp); setChecked(false); },
+                      className: cls
+                    }, tp);
+                  })
+                )
+              ),
+
+              // Step 2: Apply Cure
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-xs sm:text-sm font-black text-fuchsia-900" }, "🔧 步驟二 · 選擇正確手術修正方案："),
+                h("div", { className: "space-y-2" },
+                  curLab.shFixes.map((fx, fi) => {
+                    const sel = pickFix === fx;
+                    let cls = "w-full p-3.5 rounded-2xl text-left text-sm font-bold border-2 cursor-pointer transition ";
+                    if (!checked) cls += sel ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-800 border-slate-200 hover:border-rose-400";
+                    else if (fx === curLab.fixAns) cls += "bg-emerald-50 text-emerald-900 border-emerald-500";
+                    else if (sel) cls += "bg-rose-50 text-rose-900 border-rose-500";
+                    else cls += "bg-slate-50 text-slate-400 border-slate-200";
+                    return h("button", {
+                      key: fi, type: "button",
+                      onClick: () => { setPickFix(fx); setChecked(false); },
+                      className: cls
+                    }, String.fromCharCode(65 + fi) + "．" + fx);
+                  })
+                )
+              ),
+
+              h("div", { className: "text-center pt-1" },
+                h("button", {
+                  type: "button", onClick: runSurgery, disabled: !readyLab,
+                  className: "px-6 py-2.5 rounded-2xl font-black text-sm text-white shadow transition " +
+                    (!readyLab ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-r from-fuchsia-600 to-rose-600 cursor-pointer")
+                }, "🩺 執行病句手術")
+              ),
+
+              checked && h("div", {
+                className: "p-4 rounded-2xl border " + (labOk ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "font-black mb-1" }, labOk ? "✓ 妙手回春！診斷與改句雙雙滿分！" : "✗ 核對綠色框的正確病因（「" + curLab.typeAns + "」）與正句！"),
+                h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curLab.tip),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setLIdx((i) => (i + 1) % labItems.length); setPickType(""); setPickFix(""); setChecked(false); },
+                    className: "px-4 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                  }, "接診下一病例 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-fuchsia-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🩺"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "高階病句測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "語文外科名醫！八大語病無一漏網！" : "再溫習「兩面對一面」「否定失當」等高階考點，必獲高分！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-fuchsia-50/70 border border-fuchsia-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-400 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 精準確診！" : "✗ 牢記此類高階語病特徵！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

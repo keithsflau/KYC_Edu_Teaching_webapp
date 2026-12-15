@@ -76,22 +76,68 @@ def check_catalogs() -> dict:
 
     # PrimaryChinese
     pc_dir = PRIMARY / "PrimaryChinese"
-    pc_idx = (pc_dir / "index.html").read_text(encoding="utf-8", errors="replace")
-    pc_hrefs = set(re.findall(r'href=["\']([^"\']+)["\']', pc_idx))
-    for d in sorted(p for p in pc_dir.iterdir() if p.is_dir() and p.name not in SKIP):
-        has_idx = (d / "index.html").exists()
-        other_html = [f.name for f in d.glob("*.html")]
-        linked = any(d.name in unquote(h) for h in pc_hrefs)
-        if not linked:
-            issues.append({"area": "PrimaryChinese", "type": "unlinked_app", "folder": d.name})
-        if not has_idx and not other_html:
-            issues.append({"area": "PrimaryChinese", "type": "missing_html_entry", "folder": d.name})
-        elif not has_idx and other_html:
-            issues.append({"area": "PrimaryChinese", "type": "non_index_html_entry", "folder": d.name, "html": other_html})
-    if "中一成語" in pc_idx:
-        issues.append({"area": "PrimaryChinese", "type": "wrong_grade_label", "detail": "中一成語情境學習 inside PrimaryChinese/index.html"})
-    if "../index.html" not in pc_idx:
-        issues.append({"area": "PrimaryChinese", "type": "missing_back_link", "file": "Primary_School/PrimaryChinese/index.html"})
+    pc_idx_path = pc_dir / "index.html"
+    if not pc_idx_path.exists():
+        issues.append({"area": "PrimaryChinese", "type": "missing_index_html", "file": "Primary_School/PrimaryChinese/index.html"})
+    else:
+        pc_idx = pc_idx_path.read_text(encoding="utf-8", errors="replace")
+        pc_hrefs = set(re.findall(r'href\s*[:=]\s*["\']([^"\']+)["\']', pc_idx, re.I))
+        pc_skip = SKIP | {"common", "P1", "P2", "P3", "P4", "P5", "P6"}
+        for d in sorted(p for p in pc_dir.iterdir() if p.is_dir() and p.name not in pc_skip):
+            has_idx = (d / "index.html").exists()
+            other_html = [f.name for f in d.glob("*.html")]
+            linked = any(d.name in unquote(h) for h in pc_hrefs)
+            if not linked:
+                issues.append({"area": "PrimaryChinese", "type": "unlinked_app", "folder": d.name})
+            if not has_idx and not other_html:
+                issues.append({"area": "PrimaryChinese", "type": "missing_html_entry", "folder": d.name})
+            elif not has_idx and other_html:
+                issues.append({"area": "PrimaryChinese", "type": "non_index_html_entry", "folder": d.name, "html": other_html})
+        for g in ["P1", "P2", "P3", "P4", "P5", "P6"]:
+            if f"./{g}/index.html" not in pc_idx and f"{g}/index.html" not in pc_idx:
+                issues.append({"area": "PrimaryChinese", "type": "missing_grade_link", "grade": g, "file": "Primary_School/PrimaryChinese/index.html"})
+        if "中一成語" in pc_idx:
+            issues.append({"area": "PrimaryChinese", "type": "wrong_grade_label", "detail": "中一成語情境學習 inside PrimaryChinese/index.html"})
+        if "../index.html" not in pc_idx:
+            issues.append({"area": "PrimaryChinese", "type": "missing_back_link", "file": "Primary_School/PrimaryChinese/index.html"})
+
+    for g in ["P1", "P2", "P3", "P4", "P5", "P6"]:
+        g_dir = pc_dir / g
+        if not g_dir.is_dir():
+            issues.append({"area": f"PrimaryChinese/{g}", "type": "missing_grade_dir", "folder": g})
+            continue
+        dirs = sorted(p.name for p in g_dir.iterdir() if p.is_dir() and p.name not in SKIP)
+        g_idx_path = g_dir / "index.html"
+        if not g_idx_path.exists():
+            issues.append({"area": f"PrimaryChinese/{g}", "type": "missing_index_html", "file": f"Primary_School/PrimaryChinese/{g}/index.html"})
+            continue
+        g_idx = g_idx_path.read_text(encoding="utf-8", errors="replace")
+        if "../index.html" not in g_idx:
+            issues.append({"area": f"PrimaryChinese/{g}", "type": "missing_back_link", "file": f"Primary_School/PrimaryChinese/{g}/index.html"})
+        linked_folders = set()
+        for p_match in re.findall(r'(?:path|folder)\s*:\s*["\']([^"\']+)["\']', g_idx):
+            seg = p_match.strip().lstrip("./").split("/")[0]
+            if seg and seg not in {"..", ".", "index.html"} and not seg.startswith(("http:", "https:")):
+                linked_folders.add(seg)
+        for h_match in re.findall(r'href\s*[:=]\s*["\']([^"\']+)["\']', g_idx, re.I):
+            raw_h = unquote(h_match.strip()).split("#", 1)[0].split("?", 1)[0]
+            if not raw_h or raw_h.startswith(("#", "http:", "https:", "//", "data:", "mailto:", "javascript:", "..")):
+                continue
+            clean_h = raw_h[2:] if raw_h.startswith("./") else raw_h
+            parts = [pt for pt in clean_h.split("/") if pt]
+            if len(parts) >= 2 and parts[-1].lower() == "index.html" and parts[0] not in {"common", "dist"}:
+                linked_folders.add(parts[0])
+            elif len(parts) == 1 and re.match(r"^\d+_", parts[0]):
+                linked_folders.add(parts[0])
+        if len(dirs) != 30:
+            issues.append({"area": f"PrimaryChinese/{g}", "type": "unexpected_app_count", "expected": 30, "actual": len(dirs)})
+        for d in sorted(set(dirs) - linked_folders):
+            issues.append({"area": f"PrimaryChinese/{g}", "type": "unlinked_app", "folder": d})
+        for d in sorted(linked_folders - set(dirs)):
+            issues.append({"area": f"PrimaryChinese/{g}", "type": "missing_folder", "folder": d})
+        for d in dirs:
+            if not (g_dir / d / "index.html").exists():
+                issues.append({"area": f"PrimaryChinese/{g}", "type": "missing_index_html", "folder": d})
 
     # General_Studies
     gs_dir = PRIMARY / "General_Studies"

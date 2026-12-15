@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三中文 · 15 病句診所初階</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #fff1f2 0%, #fff7ed 50%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var CC = window.ChineseCommon;
+      var TopBar = CC.TopBar;
+      var Footer = CC.Footer;
+      var SpeakButton = CC.SpeakButton;
+      var speak = CC.speak;
+      var shuffle = CC.shuffle;
+
+      var CLINIC_TYPES = [
+        {
+          id: "missing",
+          name: "成分殘缺",
+          rx: "處方：增補（補回主語／謂語／賓語）",
+          color: "#e11d48",
+          bg: "bg-rose-50 border-rose-200",
+          desc: "句子缺少了主語（誰）、謂語（做甚麼）或賓語中心詞，讀起來不完整。",
+          cases: [
+            { bad: "通過這次馬鞍山考察，使我學會珍惜大自然。", good: "通過這次馬鞍山考察，我學會珍惜大自然。", why: "同時用「通過……」和「使……」，令句子失去主語！刪去「使」（或刪「通過」）即可。" },
+            { bad: "我們從小要養成講衛生的。", good: "我們從小要養成講衛生的好習慣。", why: "「養成」後面缺少賓語中心詞，須補上「好習慣」。" }
+          ]
+        },
+        {
+          id: "order",
+          name: "詞序顛倒",
+          rx: "處方：對調（理順時間先後與修飾位置）",
+          color: "#d97706",
+          bg: "bg-amber-50 border-amber-200",
+          desc: "詞語擺放位置不合理，或兩個動作的時間先後順序排反了。",
+          cases: [
+            { bad: "我改正並發現了作文裏的錯別字。", good: "我發現並改正了作文裏的錯別字。", why: "按事理先後，必先「發現」錯別字，然後才能「改正」！" },
+            { bad: "香甜的媽媽切了許多蘋果給我們吃。", good: "媽媽切了許多香甜的蘋果給我們吃。", why: "「香甜的」是用來形容「蘋果」而非「媽媽」，須調回「蘋果」前！" }
+          ]
+        },
+        {
+          id: "repeat",
+          name: "重複累贅",
+          rx: "處方：刪減（去掉意思重複的多餘詞語）",
+          color: "#0284c7",
+          bg: "bg-sky-50 border-sky-200",
+          desc: "把意思相同或相近的詞語堆疊在一起，或把大小類別同時並列。",
+          cases: [
+            { bad: "聽完這個笑話，我忍不住情不自禁地大笑起來。", good: "聽完這個笑話，我情不自禁地大笑起來。", why: "「忍不住」與「情不自禁」意思完全重複，只留其一即可。" },
+            { bad: "課室裏大約有三十多位左右同學。", good: "課室裏大約有三十位同學。", why: "「大約」「多」「左右」三個概數詞重疊使用，應刪去多餘部分。" }
+          ]
+        }
+      ];
+
+      var PATIENTS = [
+        {
+          disease: "repeat",
+          segments: ["這件往事", "發生在", "遙遠的", "過去以前", "。"],
+          faultIdx: 3,
+          fixLabel: "刪去重複詞「以前」→ 改為「過去」",
+          healed: "這件往事發生在遙遠的過去。",
+          why: "「過去」和「以前」都表示從前，意思重複，屬於「重複累贅」！"
+        },
+        {
+          disease: "order",
+          segments: ["全班同學", "積極討論並聽取", "了班長的", "環保建議", "。"],
+          faultIdx: 1,
+          fixLabel: "對調先後 → 改為「聽取並積極討論」",
+          healed: "全班同學聽取並積極討論了班長的環保建議。",
+          why: "必須先「聽取」建議，才能進行「討論」，屬於「詞序顛倒」！"
+        },
+        {
+          disease: "missing",
+          segments: ["在陳老師的鼓勵下，", "使我", "鼓起勇氣", "上台朗誦", "。"],
+          faultIdx: 1,
+          fixLabel: "刪去「使」補回主語 → 改為「我」",
+          healed: "在陳老師的鼓勵下，我鼓起勇氣上台朗誦。",
+          why: "「在……下」與「使」同用導致缺少主語，屬「成分殘缺」！刪去「使」即恢復主語「我」。"
+        },
+        {
+          disease: "repeat",
+          segments: ["媽媽從街市", "買回來", "新鮮的", "水果和香蕉", "。"],
+          faultIdx: 3,
+          fixLabel: "刪除重疊類別 → 改為「水果」（或「香蕉和蘋果」）",
+          healed: "媽媽從街市買回來新鮮的水果。",
+          why: "「水果」本身已包含「香蕉」，並列在一起屬於類別包含的「重複累贅」！"
+        },
+        {
+          disease: "missing",
+          segments: ["小三同學", "應該養成", "每天睡前閱讀", "。"],
+          faultIdx: 2,
+          fixLabel: "補回賓語中心詞 → 改為「每天睡前閱讀的好習慣」",
+          healed: "小三同學應該養成每天睡前閱讀的好習慣。",
+          why: "動詞「養成」後面缺少賓語中心詞「好習慣」，屬於「成分殘缺」！"
+        },
+        {
+          disease: "order",
+          segments: ["公園裏", "盛開著", "一朵朵", "美麗的鮮紅的香氣撲鼻", "杜鵑花。"],
+          faultIdx: 3,
+          fixLabel: "理順語序 → 改為「鮮紅美麗、香氣撲鼻的」",
+          healed: "公園裏盛開著一朵朵鮮紅美麗、香氣撲鼻的杜鵑花。",
+          why: "多重定語排列混亂且缺少連接「的」，理順後句子立刻流暢優美！"
+        },
+        {
+          disease: "repeat",
+          segments: ["今天早上", "上學時，", "我", "幾乎差點兒", "遲到了。"],
+          faultIdx: 3,
+          fixLabel: "刪去重複詞 → 保留「差點兒」（或「幾乎」）",
+          healed: "今天早上上學時，我差點兒遲到了。",
+          why: "「幾乎」和「差點兒」意思完全相同，屬「重複累贅」！保留一個便足夠。"
+        },
+        {
+          disease: "order",
+          segments: ["這隻", "會說早晨的", "哥哥送給我的", "小鸚鵡", "真聰明！"],
+          faultIdx: 1,
+          fixLabel: "調換定語順序 → 「哥哥送給我的這隻會說早晨的」",
+          healed: "哥哥送給我的這隻會說早晨的小鸚鵡真聰明！",
+          why: "表示領屬（「哥哥送給我的」）通常放在描寫性定語前，調整詞序後更自然通順！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "病句「經過大家一個星期的努力，使班級閱讀角佈置完成了。」的病因是甚麼？",
+          options: ["成分殘缺（缺少主語）", "詞序顛倒", "重複累贅", "標點錯誤"],
+          answer: "成分殘缺（缺少主語）",
+          tip: "「經過……」和「使……」連用令整句找不到主語，刪去「使」即可修正。"
+        },
+        {
+          q: "下列哪一句犯了「詞序顛倒」的語病？",
+          options: [
+            "這部電影我已經欣賞並買票看完了。",
+            "小狗看見主人回來，牠高興地搖起尾巴。",
+            "圖書館裏安靜極了，同學們都在專心看書。",
+            "秋天到了，大棠的楓葉漸漸變紅了。"
+          ],
+          answer: "這部電影我已經欣賞並買票看完了。",
+          tip: "按邏輯必先「買票」才能「欣賞看完」，前後動作次序顛倒了！"
+        },
+        {
+          q: "修改病句「小晴的書包裏裝著許多文具和鉛筆。」的最恰當方法是：",
+          options: [
+            "刪去「和鉛筆」（因為文具已包括鉛筆）",
+            "把「許多」改成「非常多」",
+            "把「書包裏」改成「課室裏」",
+            "在句末加上感嘆號"
+          ],
+          answer: "刪去「和鉛筆」（因為文具已包括鉛筆）",
+          tip: "「文具」是大類別，「鉛筆」屬文具之一，兩者不可並列，否則犯重複累贅毛病。"
+        },
+        {
+          q: "「放學後，我一定要完成老師佈置的。」這句有甚麼語病？",
+          options: ["成分殘缺（缺少賓語中心詞，應補上「功課」等）", "詞序顛倒", "重複累贅", "沒有任何語病"],
+          answer: "成分殘缺（缺少賓語中心詞，應補上「功課」等）",
+          tip: "「完成老師佈置的」後面沒交代完成甚麼，補上「功課」或「任務」才完整！"
+        },
+        {
+          q: "以下哪一句「重複累贅」，需要刪去多餘詞語？",
+          options: [
+            "奶奶經常常常講述自己年輕時的故事。",
+            "奶奶常常講述自己年輕時的故事。",
+            "奶奶喜歡一邊織毛衣，一邊聽粵曲。",
+            "奶奶煲的老火湯既清甜又滋潤。"
+          ],
+          answer: "奶奶經常常常講述自己年輕時的故事。",
+          tip: "「經常」和「常常」意思完全一樣，並用顯得累贅，刪去其一即可。"
+        },
+        {
+          q: "「校運會上，全體同學和三年級學生都熱烈鼓掌。」哪裏出錯了？",
+          options: [
+            "重複累贅（「全體同學」已經包含「三年級學生」）",
+            "缺少主語",
+            "詞序顛倒",
+            "沒有錯"
+          ],
+          answer: "重複累贅（「全體同學」已經包含「三年級學生」）",
+          tip: "三年級學生本來就是全體同學的一部分，並列寫在一起造成概念重疊！"
+        },
+        {
+          q: "修改「我大概大約需要二十分鐘左右才能做完這張工作紙。」，最通順的是：",
+          options: [
+            "我大約需要二十分鐘才能做完這張工作紙。",
+            "我大概大約需要二十分鐘才能做完這張工作紙。",
+            "我需要二十分鐘左右大約才能做完這張工作紙。",
+            "我大概需要二十分鐘左右才能做完這張工作紙。"
+          ],
+          answer: "我大約需要二十分鐘才能做完這張工作紙。",
+          tip: "「大概」「大約」「左右」都是概數詞，句子裏只需保留一個！"
+        },
+        {
+          q: "選出以下四句中「完全沒有語病」的健康句子：",
+          options: [
+            "在老師的悉心指導下，我的書法進步了不少。",
+            "在老師的悉心指導下，使我的書法進步了不少。",
+            "我的書法進步了不少，在老師的悉心指導下使我。",
+            "我從小就養成了練字。"
+          ],
+          answer: "在老師的悉心指導下，我的書法進步了不少。",
+          tip: "第一句主語明確（「我的書法」）、結構完整、毫無累贅，是標準好句！"
+        },
+        {
+          q: "「小明迅速地檢查並寫完了中文練習。」這句的正確改法是：",
+          options: [
+            "小明迅速地寫完並檢查了中文練習。",
+            "小明檢查並寫完了中文練習迅速地。",
+            "小明寫完並迅速地檢查了的中文練習。",
+            "小明檢查了中文練習並寫完。"
+          ],
+          answer: "小明迅速地寫完並檢查了中文練習。",
+          tip: "做練習必須先「寫完」再「檢查」，改正詞序顛倒即可。"
+        },
+        {
+          q: "修改病句最重要的基本原則是甚麼？",
+          options: [
+            "盡量保留句子原意，用最精簡的改動（增、刪、調、換）治好語病",
+            "把整句話完全重寫成另一個故事",
+            "把所有形容詞全部刪光",
+            "隨便加上兩個成語就好"
+          ],
+          answer: "盡量保留句子原意，用最精簡的改動（增、刪、調、換）治好語病",
+          tip: "修改病句四字訣：「增（補殘缺）、刪（去累贅）、調（正詞序）、換（改不當）」，且必須忠於原意！"
+        }
+      ];
+
+      function ClinicSVG(props) {
+        var activeId = props.activeId;
+        var onSelect = props.onSelect;
+        var rooms = [
+          { id: "missing", x: 20, title: "一號診室", name: "成分殘缺", sym: "➕ 增補號", sub: "缺主·缺謂·缺賓", c: "#e11d48" },
+          { id: "order", x: 212, title: "二號診室", name: "詞序顛倒", sym: "🔀 對調號", sub: "先後亂·位置錯", c: "#d97706" },
+          { id: "repeat", x: 404, title: "三號診室", name: "重複累贅", sym: "✂️ 刪除號", sub: "詞重複·類包含", c: "#0284c7" }
+        ];
+        return h("svg", { viewBox: "0 0 600 185", className: "w-full h-auto rounded-3xl bg-gradient-to-br from-rose-50 via-white to-sky-50 border-2 border-rose-200 shadow-inner" },
+          h("text", { x: 300, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#9f1239" }, "🏥 小三病句診所：三大專科門診（點擊診室看病例）"),
+          rooms.map(function (r) {
+            var isA = activeId === r.id;
+            return h("g", { key: r.id, className: "cursor-pointer", onClick: function () { onSelect(r.id); } },
+              h("rect", { x: r.x, y: 42, width: 176, height: 126, rx: 18, fill: isA ? r.c : "#ffffff", stroke: r.c, strokeWidth: isA ? 3.5 : 1.8 }),
+              h("text", { x: r.x + 88, y: 66, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: isA ? "#fef3c7" : "#64748b" }, r.title),
+              h("text", { x: r.x + 88, y: 94, textAnchor: "middle", fontSize: 19, fontWeight: 900, fill: isA ? "#ffffff" : r.c }, r.name),
+              h("rect", { x: r.x + 30, y: 106, width: 116, height: 26, rx: 13, fill: isA ? "rgba(255,255,255,0.22)" : "#f8fafc" }),
+              h("text", { x: r.x + 88, y: 123, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: isA ? "#ffffff" : "#334155" }, r.sym),
+              h("text", { x: r.x + 88, y: 154, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: isA ? "#ffe4e6" : "#475569" }, r.sub)
+            );
+          })
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"); var tab = _tab[0]; var setTab = _tab[1];
+        var _dialect = useState("yue"); var dialect = _dialect[0]; var setDialect = _dialect[1];
+        var _slow = useState(false); var slow = _slow[0]; var setSlow = _slow[1];
+        var _showHint = useState(true); var showHint = _showHint[0]; var setShowHint = _showHint[1];
+
+        var _activeId = useState("missing"); var activeId = _activeId[0]; var setActiveId = _activeId[1];
+
+        // Interactive Clinic Lab (2 steps per patient: 1 diagnose, 2 click faulty segment to heal)
+        var _pIdx = useState(0); var pIdx = _pIdx[0]; var setPIdx = _pIdx[1];
+        var _diagPick = useState(null); var diagPick = _diagPick[0]; var setDiagPick = _diagPick[1];
+        var _segPick = useState(null); var segPick = _segPick[0]; var setSegPick = _segPick[1];
+        var _healedCount = useState(0); var healedCount = _healedCount[0]; var setHealedCount = _healedCount[1];
+        var _pDone = useState(false); var pDone = _pDone[0]; var setPDone = _pDone[1];
+
+        function buildQuiz() {
+          return shuffle(QUIZ_BANK).map(function (item) {
+            return Object.assign({}, item, { shuffledOpts: shuffle(item.options) });
+          });
+        }
+        var _qList = useState(buildQuiz); var qList = _qList[0]; var setQList = _qList[1];
+        var _qIdx = useState(0); var qIdx = _qIdx[0]; var setQIdx = _qIdx[1];
+        var _qPicked = useState(null); var qPicked = _qPicked[0]; var setQPicked = _qPicked[1];
+        var _qScore = useState(0); var qScore = _qScore[0]; var setQScore = _qScore[1];
+        var _qDone = useState(false); var qDone = _qDone[0]; var setQDone = _qDone[1];
+
+        function restartQuiz() {
+          setQList(buildQuiz()); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false);
+        }
+
+        var activeClinic = CLINIC_TYPES.find(function (c) { return c.id === activeId; }) || CLINIC_TYPES[0];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "15 · 病句診所初階",
+            subtitle: "化身語文小醫生，診斷並點擊修復「成分殘缺、詞序顛倒、重複累贅」！",
+            strand: "句式語法",
+            dialect: dialect,
+            onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(function (s) { return !s; }); },
+            showHint: showHint,
+            onToggleHint: function () { setShowHint(function (s) { return !s; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-6" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition shadow-sm cursor-pointer border-2 " +
+                    (active ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white border-rose-600 shadow-md scale-105" : "bg-white/90 text-slate-700 border-rose-200 hover:bg-rose-50")
+                }, t.label);
+              })
+            ),
+
+            // TAB 1
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "rounded-3xl bg-white/95 p-5 sm:p-6 shadow-md border border-rose-200 space-y-4" },
+                h(ClinicSVG, { activeId: activeId, onSelect: setActiveId }),
+                h("div", { className: "p-5 rounded-2xl border-2 space-y-4 " + activeClinic.bg },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h3", { className: "text-2xl font-black", style: { color: activeClinic.color } }, activeClinic.name),
+                      h("p", { className: "text-xs sm:text-sm font-bold text-slate-600" }, activeClinic.rx)
+                    ),
+                    h(SpeakButton, { text: activeClinic.name + "。" + activeClinic.desc, dialect: dialect, slow: slow, label: "聽病因講解" })
+                  ),
+                  h("p", { className: "text-sm sm:text-base font-bold text-slate-700" }, activeClinic.desc),
+                  h("div", { className: "space-y-3" },
+                    activeClinic.cases.map(function (cs, idx) {
+                      return h("div", { key: idx, className: "p-4 rounded-2xl bg-white/95 border border-slate-200 space-y-2" },
+                        h("div", { className: "text-sm sm:text-base font-extrabold text-rose-700" }, "❌ 病句：" + cs.bad),
+                        h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h("span", { className: "text-sm sm:text-base font-black text-emerald-700" }, "✅ 康復：" + cs.good),
+                          h(SpeakButton, { text: cs.good, dialect: dialect, slow: slow, label: "聽正句" })
+                        ),
+                        showHint ? h("p", { className: "text-xs sm:text-sm font-semibold text-slate-600 bg-slate-50 rounded-xl px-3 py-1.5" }, "🩺 診斷：" + cs.why) : null
+                      );
+                    })
+                  )
+                )
+              )
+            ) : null,
+
+            // TAB 2
+            tab === "lab" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+              !pDone ? (function () {
+                var pat = PATIENTS[pIdx];
+                var diagOk = diagPick === pat.disease;
+                var segOk = segPick === pat.faultIdx;
+                return h("div", { className: "space-y-5" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                    h("span", null, "門診病例 " + (pIdx + 1) + " / " + PATIENTS.length),
+                    h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800" }, "已治癒：" + healedCount)
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-rose-50/70 border-2 border-rose-200 space-y-2" },
+                    h("div", { className: "flex items-center justify-between" },
+                      h("span", { className: "text-xs font-black text-rose-700" }, "🤒 病句患者："),
+                      h(SpeakButton, { text: pat.segments.join(""), dialect: dialect, slow: slow, label: "聽原病句" })
+                    ),
+                    h("div", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, pat.segments.join(""))
+                  ),
+
+                  // Step 1: Diagnose
+                  h("div", { className: "space-y-2" },
+                    h("div", { className: "text-sm font-black text-slate-700" }, "第一步：請先斷症，這是哪一種語病？"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                      [
+                        { id: "missing", label: "➕ 成分殘缺" },
+                        { id: "order", label: "🔀 詞序顛倒" },
+                        { id: "repeat", label: "✂️ 重複累贅" }
+                      ].map(function (b) {
+                        var cls = "py-3 px-3 rounded-2xl border-2 font-black text-sm cursor-pointer transition ";
+                        if (diagPick === null) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50";
+                        else if (b.id === pat.disease) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (diagPick === b.id) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                        return h("button", {
+                          key: b.id, type: "button", disabled: diagPick !== null,
+                          onClick: function () { setDiagPick(b.id); },
+                          className: cls
+                        }, b.label);
+                      })
+                    ),
+                    diagPick !== null ? h("div", { className: "text-xs font-bold " + (diagOk ? "text-emerald-700" : "text-amber-700") },
+                      diagOk ? "✓ 斷症準確！現在進行第二步點擊治療：" : "✗ 正確病因是「" + (pat.disease === "missing" ? "成分殘缺" : pat.disease === "order" ? "詞序顛倒" : "重複累贅") + "」！現在請點擊病灶修復："
+                    ) : null
+                  ),
+
+                  // Step 2: Click faulty segment to heal
+                  diagPick !== null ? h("div", { className: "space-y-3 pt-2 border-t border-slate-100" },
+                    h("div", { className: "text-sm font-black text-slate-700" }, "第二步：請點擊句子中「生病出錯」的詞段，施藥修復！"),
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      pat.segments.map(function (seg, si) {
+                        var isFault = si === pat.faultIdx;
+                        var cls = "px-3.5 py-2.5 rounded-2xl border-2 font-black text-base transition cursor-pointer ";
+                        if (segPick === null) cls += "bg-amber-50 border-amber-300 hover:bg-amber-100 text-slate-800";
+                        else if (isFault) cls += "bg-emerald-500 border-emerald-600 text-white shadow";
+                        else if (segPick === si) cls += "bg-rose-100 border-rose-400 text-rose-800";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-500";
+                        return h("button", {
+                          key: si, type: "button", disabled: segPick !== null,
+                          onClick: function () {
+                            setSegPick(si);
+                            if (si === pat.faultIdx && diagOk) setHealedCount(function (c) { return c + 1; });
+                            speak(pat.healed, { dialect: dialect, slow: slow });
+                          },
+                          className: cls
+                        }, seg);
+                      })
+                    ),
+                    segPick !== null ? h("div", {
+                      className: "p-4 rounded-2xl border-2 space-y-2 " + (segOk ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                    },
+                      h("div", { className: "font-black" }, segOk ? "🎉 精準找到病灶！處方：" + pat.fixLabel : "💡 病灶其實在「" + pat.segments[pat.faultIdx] + "」！" + pat.fixLabel),
+                      h("div", { className: "p-3 rounded-xl bg-white border border-emerald-200 font-black text-emerald-800" }, "✅ 康復好句：" + pat.healed),
+                      h("p", { className: "text-sm font-semibold" }, pat.why),
+                      h("div", { className: "flex flex-wrap gap-2 items-center pt-1" },
+                        h(SpeakButton, { text: pat.healed, dialect: dialect, slow: slow, label: "朗讀康復句" }),
+                        h("button", {
+                          type: "button",
+                          onClick: function () {
+                            if (pIdx + 1 >= PATIENTS.length) setPDone(true);
+                            else { setPIdx(pIdx + 1); setDiagPick(null); setSegPick(null); }
+                          },
+                          className: "px-5 py-2 rounded-xl bg-rose-600 text-white font-extrabold text-sm cursor-pointer"
+                        }, pIdx + 1 >= PATIENTS.length ? "查看門診報告 →" : "下一位病人 →")
+                      )
+                    ) : null
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6 space-y-3" },
+                h("div", { className: "text-5xl" }, "🏥"),
+                h("h3", { className: "text-2xl font-black" }, "病句診所門診圓滿結束！"),
+                h("p", { className: "text-lg font-extrabold text-emerald-700" }, "完全一次治癒：" + healedCount + " / " + PATIENTS.length + " 宗"),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setPIdx(0); setDiagPick(null); setSegPick(null); setHealedCount(0); setPDone(false); },
+                  className: "px-5 py-2.5 rounded-2xl bg-rose-600 text-white font-extrabold cursor-pointer"
+                }, "🔄 重新開診")
+              )
+            ) : null,
+
+            // TAB 3
+            tab === "quiz" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "第 " + (qIdx + 1) + " / " + qList.length + " 題"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800" }, "分數：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-rose-500 to-pink-600 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                    h(SpeakButton, { text: cur.q, dialect: dialect, slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.shuffledOpts.map(function (opt) {
+                      var picked = qPicked !== null;
+                      var isRight = opt === cur.answer;
+                      var isSel = qPicked === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!picked) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50 text-slate-800";
+                      else if (isRight) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSel) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt, type: "button", disabled: picked,
+                        onClick: function () {
+                          setQPicked(opt);
+                          if (opt === cur.answer) setQScore(function (sc) { return sc + 1; });
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPicked !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPicked === cur.answer ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPicked === cur.answer ? "✓ 答對了！" : "✗ 正確答案：" + cur.answer),
+                    h("p", { className: "text-sm font-semibold leading-relaxed" }, cur.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPicked(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "查看成績 🏆" : "下一題 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🏆"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "病句診所名醫！"),
+                h("p", { className: "text-xl font-extrabold text-rose-700 mt-2" }, "最終成績：" + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button", onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰")
+              )
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

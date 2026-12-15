@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四中文 · 篇章錯別字與標點綜合改錯手術台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fffbeb 0%, #ffedd5 45%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const ERROR_TYPES = [
+      {
+        id: "shape",
+        name: "形近字混淆",
+        badge: "差一點就變另一字",
+        color: "#dc2626",
+        pairs: [
+          { wrong: "分辯真假", right: "分辨真假", note: "「辨」從刀，用眼區別；「辯」從言，開口爭論。" },
+          { wrong: "拆斷樹枝", right: "折斷樹枝", note: "「拆」有「斥」多一點，指拆開拆除；「折」指折斷。" },
+          { wrong: "迫不及侍", right: "迫不及待", note: "「待」雙人旁（等待）；「侍」單人旁（服侍）。" }
+        ]
+      },
+      {
+        id: "sound",
+        name: "同音錯別字",
+        badge: "讀音相同，意義迥異",
+        color: "#d97706",
+        pairs: [
+          { wrong: "在接再厲", right: "再接再厲", note: "「再」表示重複再次；「在」表示地點或存在。" },
+          { wrong: "因該珍惜", right: "應該珍惜", note: "「應該」表理所當然；「因為」才用「因」。" },
+          { wrong: "性格急燥", right: "性格急躁", note: "脾氣焦急跺腳用足字旁「躁」；乾燥火燥才用火字旁「燥」。" }
+        ]
+      },
+      {
+        id: "punct",
+        name: "標點符號誤用",
+        badge: "頓號、書名號、引號規範",
+        color: "#0f766e",
+        pairs: [
+          { wrong: "蘋果，橙，香蕉和梨", right: "蘋果、橙、香蕉和梨", note: "並列詞語之間必須用頓號「、」，不可全部亂用逗號！" },
+          { wrong: "我最愛讀「西遊記」。", right: "我最愛讀《西遊記》。", note: "書籍、報刊、篇名必須使用雙書名號《》，不用引號「」。" },
+          { wrong: "媽媽說，「快回家吃飯！」", right: "媽媽說：「快回家吃飯！」", note: "說話人在引語前，提示語「說」後須用冒號「：」而非逗號！" }
+        ]
+      },
+      {
+        id: "word",
+        name: "詞彙搭配與代詞",
+        badge: "書面語規範＋動物「牠」",
+        color: "#4f46e5",
+        pairs: [
+          { wrong: "小貓搖著尾巴，它很可愛。", right: "小貓搖著尾巴，牠很可愛。", note: "香港繁體規範中，指稱動物用「牠」，指稱無生命物件用「它」。" },
+          { wrong: "尋物啟示", right: "尋物啟事", note: "張貼公告事情用「啟事」；思想啟發才用「啟示」。" },
+          { wrong: "已後要努力", right: "以後要努力", note: "時間先後作「以後／以前」；「已經／而已」才用「已」。" }
+        ]
+      }
+    ];
+
+    // Interactive Surgery Passages (students click flawed tokens directly!)
+    const SURGERY_CASES = [
+      {
+        id: "case1",
+        title: "手術一：香港動植物公園遊記（共 4 處病灶）",
+        tokens: [
+          { t: "星期日早上，我和家人參觀了香港動植物公園。園內種滿了榕樹" },
+          { id: "e1", wrong: "，", right: "、", opts: ["、", "；", "："], reason: "「榕樹」「紫荊花」「杜鵑」屬並列詞語，中間應用頓號「、」。" },
+          { t: "紫荊花和杜鵑，風景如畫。走近獸籠，一隻金毛猴正敏捷地盪鞦韆，" },
+          { id: "e2", wrong: "它", right: "牠", opts: ["牠", "他", "她"], reason: "金毛猴是動物，香港規範繁體代詞必須用「牠」！" },
+          { t: "頑皮的模樣逗得大家捧腹大笑。回程時，爸爸笑著說" },
+          { id: "e3", wrong: "，", right: "：", opts: ["：", "、", "；"], reason: "說話人在引語前面，「笑著說」後面必須加冒號「：」引出對話。" },
+          { t: "「我們" },
+          { id: "e4", wrong: "已", right: "以", opts: ["以", "己", "巳"], reason: "表示將來時間寫作「以後」（以），「已經」才用「已」。" },
+          { t: "後再來探望這些可愛的小動物吧！」" }
+        ]
+      },
+      {
+        id: "case2",
+        title: "手術二：閱讀週心得（共 4 處病灶）",
+        tokens: [
+          { t: "本月學校舉行「閱讀樂趣多」活動，我在圖書館借閱了名著" },
+          { id: "e1", wrong: "「三國演義」", right: "《三國演義》", opts: ["《三國演義》", "（三國演義）", "『三國演義』"], reason: "書籍名稱必須使用全形書名號《》，不可用引號代替。" },
+          { t: "。起初遇上文言詞彙，我性格" },
+          { id: "e2", wrong: "急燥", right: "急躁", opts: ["急躁", "急澡", "急操"], reason: "「急躁」形容性情焦急煩躁，從足字旁；乾燥才從火字旁「燥」。" },
+          { t: "，差點放棄閱讀。幸好老師提醒我" },
+          { id: "e3", wrong: "因該", right: "應該", opts: ["應該", "應刻", "因刻"], reason: "表示理當如此寫作「應該」，不可誤寫為「因該」。" },
+          { t: "善用字典慢慢查解。結果我越讀越入迷，更決定" },
+          { id: "e4", wrong: "在接再厲", right: "再接再厲", opts: ["再接再厲", "再接在厲", "在接在厲"], reason: "成語「再接再厲」意指一次又一次繼續努力，兩個都是「再」！" },
+          { t: "，完成全套四大名著！" }
+        ]
+      },
+      {
+        id: "case3",
+        title: "手術三：校園尋物記（共 4 處病灶）",
+        tokens: [
+          { t: "今天小息時，我不小心把文具盒遺留在操場，焦急得" },
+          { id: "e1", wrong: "迫不及侍", right: "迫不及待", opts: ["迫不及待", "迫不及持", "迫不及特"], reason: "「迫不及待」指急迫得不能等待，從雙人旁「待」而非「侍」。" },
+          { t: "地跑去校務處查詢。校務處布告板上貼著好幾張尋物" },
+          { id: "e2", wrong: "啟示", right: "啟事", opts: ["啟事", "起事", "啟視"], reason: "公開聲明尋找物品的實用文作「尋物啟事」（事），非「啟示」。" },
+          { t: "。原來班長早已拾到並交給老師！老師細心" },
+          { id: "e3", wrong: "分辯", right: "分辨", opts: ["分辨", "分辦", "紛辨"], reason: "仔細辨別真偽特徵用「分辨」（中間從刀）；開口辯解才用「分辯」。" },
+          { t: "了文具盒上的姓名貼紙後立刻歸還給我。這件小事讓我深感同學間互助的可貴" },
+          { id: "e4", wrong: "？", right: "！", opts: ["！", "、", "："], reason: "此句抒發強烈讚嘆感動之情，而非提出疑問，應用感嘆號「！」或句號「。」。" }
+        ]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "下列哪一個詞語「沒有」錯別字？",
+        options: ["再接再厲", "急燥不安", "迫不及侍", "尋物啟示"],
+        ans: 0,
+        exp: "正確寫法分別為：再接再厲、急躁不安（足部）、迫不及待（彳部）、尋物啟事（事）。"
+      },
+      {
+        q: "選出標點符號「完全正確」的句子：",
+        options: [
+          "爸爸微笑著問：「你想參觀香港科學館、歷史博物館，還是太空館？」",
+          "爸爸微笑著問，「你想參觀香港科學館、歷史博物館，還是太空館？」",
+          "爸爸微笑著問：「你想參觀香港科學館，歷史博物館，還是太空館」？",
+          "爸爸微笑著問：『你想參觀香港科學館、歷史博物館，還是太空館？』"
+        ],
+        ans: 0,
+        exp: "說話人在前用冒號「：」，單層引號用直角「」，並列詞語用頓號「、」，整句發問的問號置於引號內！"
+      },
+      {
+        q: "「我們要學會 ____ 是非黑白，不可輕信網上謠言。」橫線上應填哪個正字？",
+        options: ["分辨", "分辯", "分辦", "紛辯"],
+        ans: 0,
+        exp: "「分辨」指辨別區分；「分辯」指替自己辯解申辯；「辦」解作辦理。"
+      },
+      {
+        q: "「強風把公園大樹的兩根細枝吹 ____ 了，工人連忙把損毀的棚架 ____ 除。」兩處橫線依次應填：",
+        options: ["折；拆", "拆；折", "折；折", "拆；拆"],
+        ans: 0,
+        exp: "「折斷」（無點）指弄斷；「拆除」（多一點）指解開拆毀。"
+      },
+      {
+        q: "下列哪一句正確使用了書名號《》？",
+        options: [
+          "姐姐在書展買了一本《香港自然生態圖鑑》。",
+          "姐姐在書展買了一本「香港自然生態圖鑑」。",
+          "星期日我們乘搭《港鐵》到《太平山頂》遊玩。",
+          "今天早會的主題是《愛護環境，人人有責》。"
+        ],
+        ans: 0,
+        exp: "書名號專用於書名、篇名、報刊、影視歌曲名；交通工具、地名及活動口號不可使用書名號！"
+      },
+      {
+        q: "句子：「桌上有鉛筆，擦膠，直尺和筆記簿。」這句話的標點符號應該怎樣修改？",
+        options: [
+          "把並列文具名稱之間的逗號改為頓號：「桌上有鉛筆、擦膠、直尺和筆記簿。」",
+          "把所有標點全部改為分號「；」",
+          "把最後的句號改為問號「？」",
+          "完全正確，毋須修改"
+        ],
+        ans: 0,
+        exp: "句子內短小並列的名詞之間必須用頓號「、」停頓，最後兩項用「和」連接則不再加頓號！"
+      },
+      {
+        q: "找出句子中的錯別字並選出正確改正：「雖然比賽落敗了，但我們以經全力以赴，因該為自己鼓掌。」",
+        options: [
+          "「以經」改為「已經」；「因該」改為「應該」",
+          "「落敗」改為「落貝」；「全力」改為「全立」",
+          "「雖然」改為「雖燃」；「鼓掌」改為「古掌」",
+          "整句完全沒有錯別字"
+        ],
+        ans: 0,
+        exp: "「已經」（半封口「已」）與「應該」（應）是小四考試最高頻的同音錯別字！"
+      },
+      {
+        q: "句子：「那隻流浪小花貓躲在長椅下發抖，我們輕輕把溫水推到它面前。」按香港繁體標準，哪個字需要修正？",
+        options: [
+          "把「它」改為「牠」（指稱動物用「牠」）",
+          "把「隻」改為「條」",
+          "把「溫」改為「冷」",
+          "把「躲」改為「藏」"
+        ],
+        ans: 0,
+        exp: "香港繁體中文嚴格區分第三人稱代詞：男「他」、女「她」、動物「牠」、無生命事物「它」！"
+      },
+      {
+        q: "「這則寓言給了我莫大的 ____，令我明白謙虛的重要性。」橫線上應填：",
+        options: ["啟示", "啟事", "起示", "起事"],
+        ans: 0,
+        exp: "「啟示」指啟發指示、得到領悟；「啟事」則用於尋物啟事、招領啟事等公告。"
+      },
+      {
+        q: "下列哪一句中「即」與「既」使用完全正確？",
+        options: [
+          "這本詞典既實用又輕便，請立即帶回課室。",
+          "既然明天是假期，我既刻收拾背囊去郊遊。",
+          "他即聰明又勤奮，即時取得優異成績。",
+          "既使下雨，我們也要如期舉行室內活動。"
+        ],
+        ans: 0,
+        exp: "「既……又……」「既然」用「既」（並列／已經）；「立即」「即將」「即使」用「即」（立刻／假設）。其餘三句均有「既刻」「即聰明」「既使」錯別字！"
+      }
+    ];
+
+    function MicroscopeSVG({ curType }) {
+      return h("svg", {
+        viewBox: "0 0 680 215",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "篇章改錯顯微鏡示意圖：" + curType.name
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 215, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 28, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "🔬 改錯顯微鏡 · 當前病灶類型：「" + curType.name + "」（" + curType.badge + "）"
+        ),
+        // Magnifying lens graphic on left
+        h("circle", { cx: 92, cy: 112, r: 44, fill: "rgba(56,189,248,0.16)", stroke: curType.color, strokeWidth: 5 }),
+        h("line", { x1: 124, y1: 144, x2: 152, y2: 174, stroke: "#f59e0b", strokeWidth: 8, strokeLinecap: "round" }),
+        h("text", { x: 92, y: 108, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "捉蟲"),
+        h("text", { x: 92, y: 127, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#fde047" }, "顯微鏡"),
+
+        // 3 contrast cards on right
+        curType.pairs.map((p, idx) => {
+          const y = 46 + idx * 52;
+          return h("g", { key: idx },
+            h("rect", { x: 174, y: y, width: 482, height: 44, rx: 10, fill: "#1e293b", stroke: curType.color, strokeWidth: 1.6 }),
+            h("rect", { x: 184, y: y + 8, width: 144, height: 28, rx: 7, fill: "#7f1d1d" }),
+            h("text", { x: 256, y: y + 26, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fecaca" }, "✗ " + p.wrong),
+            h("text", { x: 342, y: y + 27, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#fde047" }, "→"),
+            h("rect", { x: 356, y: y + 8, width: 154, height: 28, rx: 7, fill: "#065f46" }),
+            h("text", { x: 433, y: y + 26, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#a7f3d0" }, "✓ " + p.right),
+            h("text", { x: 522, y: y + 26, fontSize: 10.5, fontWeight: 700, fill: "#cbd5e1" }, p.note.slice(0, 12) + "…")
+          );
+        })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [tIdx, setTIdx] = useState(0);
+
+      // Lab state (Interactive Surgery)
+      const [cIdx, setCIdx] = useState(0);
+      const [activeErr, setActiveErr] = useState(null);
+      const [fixedMap, setFixedMap] = useState({});
+      const [lastFeedback, setLastFeedback] = useState(null);
+      const [clearedCases, setClearedCases] = useState({});
+
+      const cases = useMemo(() =>
+        SURGERY_CASES.map((c) => Object.assign({}, c, {
+          tokens: c.tokens.map((tok) => tok.id ? Object.assign({}, tok, { shuffledOpts: shuffle(tok.opts) }) : tok)
+        })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curType = ERROR_TYPES[tIdx];
+      const curCase = cases[cIdx];
+      const errTokens = curCase.tokens.filter((tk) => Boolean(tk.id));
+      const fixedCount = errTokens.filter((tk) => fixedMap[curCase.id + "_" + tk.id]).length;
+      const curErrObj = errTokens.find((tk) => tk.id === activeErr);
+      const curQ = quizItems[qIdx];
+
+      function attemptFix(errTok, chosen) {
+        if (chosen === errTok.right) {
+          const nextMap = Object.assign({}, fixedMap, { [curCase.id + "_" + errTok.id]: true });
+          setFixedMap(nextMap);
+          setLastFeedback({ ok: true, msg: "✓ 手術成功！把「" + errTok.wrong + "」修正為「" + errTok.right + "」。" + errTok.reason });
+          const allDoneNow = errTokens.every((tk) => nextMap[curCase.id + "_" + tk.id]);
+          if (allDoneNow) {
+            setClearedCases((m) => Object.assign({}, m, { [curCase.id]: true }));
+            const cleanText = curCase.tokens.map((tk) => tk.id ? tk.right : tk.t).join("");
+            speak(cleanText, { dialect, slow: slowAudio });
+          }
+          setActiveErr(null);
+        } else {
+          setLastFeedback({ ok: false, msg: "✗ 「" + chosen + "」並非最準確修正，再細想一下語境或標點規則！" });
+        }
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "篇章錯別字與標點綜合改錯手術台",
+          subtitle: "形近字 · 同音字 · 標點符號 · 繁體代詞精準診治",
+          strand: "綜合改錯",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-red-500 to-amber-600 text-white border-red-500 shadow-md"
+                    : "bg-white/90 text-slate-700 border-amber-200 hover:bg-amber-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  ERROR_TYPES.map((et, idx) =>
+                    h("button", {
+                      key: et.id, type: "button", onClick: () => setTIdx(idx),
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border cursor-pointer transition " +
+                        (tIdx === idx ? "bg-red-600 text-white border-red-600" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100")
+                    }, et.name)
+                  )
+                ),
+                h(SpeakButton, { text: curType.pairs.map((p) => p.right + "，" + p.note).join(" "), dialect, slow: slowAudio, label: "朗讀辨析要點" })
+              ),
+
+              h(MicroscopeSVG, { curType }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                curType.pairs.map((p, pi) =>
+                  h("div", { key: pi, className: "p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1.5" },
+                    h("div", { className: "flex items-center gap-2 text-sm font-black" },
+                      h("span", { className: "line-through text-rose-600" }, p.wrong),
+                      h("span", null, "→"),
+                      h("span", { className: "text-emerald-700" }, p.right)
+                    ),
+                    showHint && h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" }, p.note)
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🏥 篇章綜合改錯手術台"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-amber-800" }, "點擊文章中標有紅底線的可疑字詞或標點，從手術工具盒選出正確字標完成修復！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "本篇已修復：" + fixedCount + " / " + errTokens.length + " · 完成篇章：" + Object.keys(clearedCases).length + " / " + cases.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-2" },
+              cases.map((cs, idx) =>
+                h("button", {
+                  key: cs.id, type: "button",
+                  onClick: () => { setCIdx(idx); setActiveErr(null); setLastFeedback(null); },
+                  className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                    (cIdx === idx ? "bg-red-600 text-white border-red-600" : clearedCases[cs.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, cs.title.split("（")[0] + (clearedCases[cs.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-amber-50 via-white to-rose-50 border-2 border-amber-200 space-y-4" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("h3", { className: "text-base font-black text-slate-900" }, curCase.title),
+                h(SpeakButton, { text: curCase.tokens.map((tk) => tk.id ? tk.right : tk.t).join(""), dialect, slow: slowAudio, label: "聽正確全文" })
+              ),
+
+              h("div", { className: "p-4 sm:p-5 rounded-2xl bg-white border border-amber-200 text-base sm:text-lg font-bold text-slate-800 leading-loose" },
+                curCase.tokens.map((tk, idx) => {
+                  if (!tk.id) return h("span", { key: idx }, tk.t);
+                  const isFixed = Boolean(fixedMap[curCase.id + "_" + tk.id]);
+                  const isAct = activeErr === tk.id;
+                  return h("button", {
+                    key: tk.id, type: "button",
+                    onClick: () => { if (!isFixed) { setActiveErr(tk.id); setLastFeedback(null); } },
+                    className: "inline-flex items-center px-2 py-0.5 mx-0.5 rounded-lg border-2 font-black transition cursor-pointer " +
+                      (isFixed
+                        ? "bg-emerald-100 border-emerald-500 text-emerald-900"
+                        : isAct
+                          ? "bg-amber-200 border-red-600 text-red-900 shadow-sm"
+                          : "bg-rose-50 border-rose-400 text-rose-700 underline decoration-wavy decoration-rose-500 hover:bg-rose-100")
+                  }, isFixed ? ("✓" + tk.right) : tk.wrong);
+                })
+              ),
+
+              curErrObj && h("div", { className: "p-4 rounded-2xl bg-amber-100/75 border-2 border-amber-300 space-y-3" },
+                h("div", { className: "text-sm font-black text-red-900" }, "🔧 請為「" + curErrObj.wrong + "」選擇最準確的修正："),
+                h("div", { className: "flex flex-wrap gap-2.5" },
+                  curErrObj.shuffledOpts.map((op) =>
+                    h("button", {
+                      key: op, type: "button", onClick: () => attemptFix(curErrObj, op),
+                      className: "px-5 py-2.5 rounded-2xl bg-white hover:bg-red-600 hover:text-white border-2 border-red-300 text-slate-900 text-base font-black shadow-sm cursor-pointer transition"
+                    }, op)
+                  )
+                )
+              ),
+
+              lastFeedback && h("div", {
+                className: "p-3.5 rounded-2xl border text-xs sm:text-sm font-bold " +
+                  (lastFeedback.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              }, lastFeedback.msg),
+
+              fixedCount === errTokens.length && h("div", { className: "p-4 rounded-2xl bg-emerald-600 text-white font-black flex flex-wrap items-center justify-between gap-2" },
+                h("span", null, "🏆 本篇所有錯別字與標點已完全康復！"),
+                h("button", {
+                  type: "button",
+                  onClick: () => { setCIdx((i) => (i + 1) % cases.length); setActiveErr(null); setLastFeedback(null); },
+                  className: "px-4 py-1.5 rounded-xl bg-white text-emerald-800 text-xs sm:text-sm font-black cursor-pointer"
+                }, "下一檯改錯手術 →")
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🩺"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "改錯手術精通測驗：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "火眼金睛！錯別字與標點破綻統統逃不過你法眼！" : "再細看形近字、同音字與標點規範，重新挑戰！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-red-500 to-amber-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q.replace("____", "甚麼"), dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-amber-50/70 border border-amber-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-red-400 hover:bg-amber-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 診斷精準！" : "✗ 記住這條改錯鐵律！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-red-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

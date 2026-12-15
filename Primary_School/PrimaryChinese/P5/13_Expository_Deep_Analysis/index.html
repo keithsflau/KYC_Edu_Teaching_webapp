@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五中文 · 科普說明文精讀：限制詞與語言準確性</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ctext y=%2752%27 font-size=%2752%27%3E%F0%9F%8F%AE%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(155deg, #ecfeff 0%, #fdf2f8 50%, #fffbeb 100%);
+      min-height: 100vh;
+    }
+    .font-serif-tc { font-family: 'Noto Serif TC', 'Noto Sans TC', serif; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const LIMITERS = [
+      {
+        id: "approx",
+        word: "約／大約",
+        category: "限制數量（表概數）",
+        original: "中華白海豚成年後的身長約兩米半，體重約二百公斤。",
+        deleted: "中華白海豚成年後的身長兩米半，體重二百公斤。",
+        meaning: "表示估計的大概數值，並非每一隻都分毫不差。",
+        danger: "刪去後變成「每一隻中華白海豚都剛好是兩米半、二百公斤」，與大自然個體差異的事實不符！",
+        color: "#0284c7"
+      },
+      {
+        id: "currently",
+        word: "目前／截至現時",
+        category: "限制時間範圍",
+        original: "科學家目前已在太陽系外發現了數千顆系外行星。",
+        deleted: "科學家已在太陽系外發現了數千顆系外行星。",
+        meaning: "限定了這個數字僅反映「截至目前為止」的科學發現。",
+        danger: "科學研究日新月異！刪去「目前」便沒有交代時間界線，日後發現更多行星時原句就會顯得不夠嚴謹。",
+        color: "#7c3aed"
+      },
+      {
+        id: "oneof",
+        word: "之一",
+        category: "限制範圍（非唯一）",
+        original: "米埔自然保護區是香港最重要的濕地生態區之一。",
+        deleted: "米埔自然保護區是香港最重要的濕地生態區。",
+        meaning: "表示米埔屬於重要濕地當中的「其中一個」，並非唯一。",
+        danger: "刪去「之一」會變成「米埔是香港唯一最重要的濕地」，排除了其他同樣珍貴的濕地，語意過於絕對！",
+        color: "#db2777"
+      },
+      {
+        id: "mainly",
+        word: "主要／大多數",
+        category: "限制程度與比例",
+        original: "香港的食水主要來自廣東東江，部分則由本地水塘收集雨水。",
+        deleted: "香港的食水來自廣東東江，部分則由本地水塘收集雨水。",
+        meaning: "說明東江水佔最主要比例，但並非全部來源。",
+        danger: "刪去「主要」既無法突出東江水佔大多數的事實，亦容易與後半句「本地水塘」產生邏輯模糊！",
+        color: "#059669"
+      },
+      {
+        id: "almost",
+        word: "幾乎／據估計",
+        category: "限制推斷與程度",
+        original: "北極熊的毛髮幾乎是透明中空的，能幫助牠有效留住體溫。",
+        deleted: "北極熊的毛髮是透明中空的，能幫助牠有效留住體溫。",
+        meaning: "「幾乎」表非常接近但留有餘地，體現科學客觀態度。",
+        danger: "科普說明文講求留有科學餘地，避免武斷地把接近百分之百的情況說死！",
+        color: "#ea580c"
+      }
+    ];
+
+    const EDITOR_CASES = [
+      {
+        id: 1,
+        passage: "大熊貓的食物【主要】是竹子，但牠偶爾也會吃少量野果或其他植物。",
+        word: "主要",
+        q: "如果小編輯把「主要」刪去，會造成甚麼問題？",
+        options: [
+          { txt: "會變成大熊貓「只吃竹子」，與後文偶爾吃野果矛盾，失去說明文準確性。", ok: true },
+          { txt: "會令句子變得更簡短優美，沒有任何問題。", ok: false },
+          { txt: "會把說明文變成記敘文。", ok: false }
+        ],
+        formula: "標準三步答法：① 不能刪去。② 「主要」表示竹子是大熊貓最核心的食物來源，但並非唯一。③ 若刪去則變成牠只吃竹子，與事實不符，保留能體現說明文語言的準確性與嚴謹性。"
+      },
+      {
+        id: 2,
+        passage: "港珠澳大橋全長【約】五十五公里，是世界上最長的橋隧組合跨海通道【之一】。",
+        word: "約／之一",
+        q: "句中「約」和「之一」兩個限制詞，分別限制了甚麼？",
+        options: [
+          { txt: "「約」表概數估計；「之一」表示它是其中一座而非唯一，避免說得過於絕對。", ok: true },
+          { txt: "「約」表示作者忘記長度；「之一」表示只有一條車道。", ok: false },
+          { txt: "兩者都是多餘的修飾詞，刪去後更權威。", ok: false }
+        ],
+        formula: "雙詞拆解：遇見兩個限制詞，必須逐一解釋各自意思（「約」＝大概數值；「之一」＝其中一個），最後總結「體現說明文語言的嚴謹與準確」！"
+      },
+      {
+        id: 3,
+        passage: "【目前】全球已知的昆蟲種類已超過一百萬種，仍有大量物種有待發現。",
+        word: "目前",
+        q: "為甚麼句首必須保留「目前」一詞？",
+        options: [
+          { txt: "限定時間範圍為「截至現在」，因為日後科學家還會繼續發現新物種。", ok: true },
+          { txt: "表示昆蟲只會在白天出現。", ok: false },
+          { txt: "用來營造緊張懸疑的故事氣氛。", ok: false }
+        ],
+        formula: "時間限制詞（「目前」「迄今」「至今」）在科普文中極常考！必答「限制時間範圍，反映現階段的科學認知」。"
+      },
+      {
+        id: 4,
+        passage: "根據天文台記錄，香港夏季【大多數】暴雨均由西南季候風或熱帶氣旋帶來。",
+        word: "大多數",
+        q: "把「大多數」改成「全部」可以嗎？為甚麼？",
+        options: [
+          { txt: "不可以，因為夏季偶爾也有其他天氣系統引發暴雨，「大多數」留有餘地更符合科學事實。", ok: true },
+          { txt: "可以，「全部」語氣更強硬，更能說服讀者。", ok: false },
+          { txt: "可以，因為「大多數」與「全部」意思完全一樣。", ok: false }
+        ],
+        formula: "偷換詞語題同樣考語言嚴謹性：比較原詞（大多數＝絕大部分，不排除例外）與替換詞（全部＝毫無例外，過於絕對）！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "科普說明文最核心的語言特點是甚麼？",
+        options: ["準確、嚴謹、簡明、客觀", "華麗、誇張、充滿奇幻想像", "抒情哀怨、跌宕起伏", "大量使用口語及反問句"],
+        ans: 0,
+        tip: "說明文以傳遞科學與客觀知識為目的，語言首重「準確與嚴謹」。"
+      },
+      {
+        q: "「趙州橋修建於公元六百零五年左右。」句中的「左右」能否刪去？為甚麼？",
+        options: ["不能，「左右」表概數，刪去後就變成完全確切的一年，與歷史考證實況不符", "可以，刪去後顯得作者對歷史更有信心", "可以，「左右」是指橋的左邊和右邊，屬於多餘字眼", "不能，因為「左右」屬於比喻修辭"],
+        ans: 0,
+        tip: "「左右」「約」「大概」皆屬概數限制詞，體現歷史與科學表述的嚴謹性。"
+      },
+      {
+        q: "「維多利亞港是世界著名的天然良港之一。」如果刪去「之一」，意思會有甚麼改變？",
+        options: ["變成維港是世界上「唯一」著名的天然良港，過於絕對而失實", "變成維港不是天然良港", "完全沒有任何語意改變", "句子會失去主語變成病句"],
+        ans: 0,
+        tip: "「之一」限制範圍為「其中一個」，刪去後即犯「以偏概全／過於絕對」的毛病！"
+      },
+      {
+        q: "「科學家目前尚未在火星發現高等生命跡象。」句中的「目前」發揮了甚麼限制作用？",
+        options: ["限制時間範圍，表明只是截至現時為止的研究結果", "限制火星的地理面積", "限制科學家的人數", "表示作者對科學毫無興趣"],
+        ans: 0,
+        tip: "「目前」保留了未來新發現的空間，展現嚴謹的科學精神。"
+      },
+      {
+        q: "「沙漠植物主要依靠發達的根系吸收地下水。」句中的「主要」屬於哪一類限制詞？",
+        options: ["限制程度／主次比例", "限制時間先後", "限制地點方位", "限制人物情感"],
+        ans: 0,
+        tip: "「主要」點明這是最大比例的方式，但同時承認還有其他輔助途徑（如葉面吸收露水）。"
+      },
+      {
+        q: "解答「句中加點詞『約』字能否刪去？」這類呈分試題目，最齊全的「三步黃金答法」是？",
+        options: ["① 表明不能刪去 ➔ ② 解釋該詞意思 ➔ ③ 說明刪去後會過於絕對或失實，保留體現語言準確嚴謹", "只寫「不能刪去」四個字", "寫「因為作者想寫長一點」", "把整段說明文抄寫一遍"],
+        ans: 0,
+        tip: "緊記三步結構：立場 ＋ 詞義 ＋ 刪去後果與「準確性／嚴謹性」關鍵詞，滿分穩拿！"
+      },
+      {
+        q: "「這隻珍稀海龜的壽命估計可達八十年以上。」句中哪兩個詞共同體現了說明文語言的嚴謹性？",
+        options: ["「估計」和「以上」", "「珍稀」和「海龜」", "「這隻」和「壽命」", "「可達」和「八十年」"],
+        ans: 0,
+        tip: "「估計」表明屬科學推算，「以上」限定下限而不把上限寫死，非常準確！"
+      },
+      {
+        q: "下列哪一個科普句子在語言準確性方面寫得「最不嚴謹」？",
+        options: ["所有雀鳥全部都會在天空飛翔，絕無例外。", "大多數雀鳥具備飛翔能力，但企鵝和鴕鳥等少數品種則不能飛行。", "據科學家統計，全球目前已知鳥類約有一萬種。", "香港米埔濕地是東亞候鳥遷徙路線上的重要中途站之一。"],
+        ans: 0,
+        tip: "企鵝、鴕鳥都是鳥類卻不會飛！說「所有……全部……絕無例外」正犯了不嚴謹、以偏概全的錯誤。"
+      },
+      {
+        q: "「據研究顯示，鯨魚並非魚類，而是生活在海洋中的哺乳動物。」句中「據研究顯示」有何作用？",
+        options: ["交代資料來源，增強科學說服力與可信度", "表示這是作者隨口猜測的", "純粹為了拖慢文章節奏", "運用了擬人修辭手法"],
+        ans: 0,
+        tip: "交代出處（如「據統計」「據研究顯示」「據文獻記載」）也是說明文嚴謹客觀的重要標誌！"
+      }
+    ];
+
+    function PrecisionScaleSVG({ item, deleted }) {
+      const tilt = deleted ? 14 : 0;
+      return h("svg", {
+        viewBox: "0 0 640 245",
+        className: "w-full h-auto rounded-2xl shadow-inner border border-sky-200",
+        role: "img",
+        "aria-label": "科普說明文語言準確性天平示意圖"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 245, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 320, y: 26, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: deleted ? "#fda4af" : "#67e8f9" },
+          deleted
+            ? "⚠️ 警報！刪去限制詞「" + item.word + "」後，科學天平失衡——語意過於絕對／失實！"
+            : "⚖️ 科學語言精密天平：保留限制詞「" + item.word + "」➔ 客觀・嚴謹・平衡！"
+        ),
+
+        // Stand
+        h("rect", { x: 312, y: 80, width: 16, height: 102, rx: 4, fill: "#475569" }),
+        h("rect", { x: 255, y: 176, width: 130, height: 14, rx: 7, fill: "#64748b" }),
+        h("circle", { cx: 320, cy: 82, r: 10, fill: deleted ? "#ef4444" : "#10b981" }),
+
+        // Tilting Beam
+        h("g", { transform: "rotate(" + tilt + " 320 82)" },
+          h("rect", { x: 110, y: 77, width: 420, height: 10, rx: 5, fill: deleted ? "#f43f5e" : "#38bdf8" }),
+          // Left Pan: 客觀事實
+          h("line", { x1: 150, y1: 87, x2: 150, y2: 130, stroke: "#94a3b8", strokeWidth: 2 }),
+          h("rect", { x: 75, y: 128, width: 150, height: 38, rx: 12, fill: "#1e293b", stroke: "#38bdf8", strokeWidth: 2 }),
+          h("text", { x: 150, y: 152, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#e0f2fe" }, "🔬 真實客觀事實"),
+
+          // Right Pan: 文章表述
+          h("line", { x1: 490, y1: 87, x2: 490, y2: 130, stroke: "#94a3b8", strokeWidth: 2 }),
+          h("rect", { x: 405, y: 128, width: 170, height: 38, rx: 12, fill: deleted ? "#881337" : "#065f46", stroke: deleted ? "#fda4af" : "#6ee7b7", strokeWidth: 2 }),
+          h("text", { x: 490, y: 152, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" },
+            deleted ? "✗ 過度絕對（缺限制詞）" : "✓ 精準表述（含" + item.word.split("／")[0] + "）"
+          )
+        ),
+
+        // Bottom live sentence display
+        h("rect", { x: 24, y: 198, width: 592, height: 36, rx: 10, fill: "#1e293b", stroke: deleted ? "#fb7185" : "#34d399", strokeWidth: 1.5 }),
+        h("text", { x: 320, y: 221, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: deleted ? "#fecdd3" : "#d1fae5" },
+          deleted ? "✗ 刪詞後：" + item.deleted : "✓ 原句：" + item.original
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      const [lIdx, setLIdx] = useState(0);
+      const [isDeleted, setIsDeleted] = useState(false);
+
+      // Lab state
+      const [eIdx, setEIdx] = useState(0);
+      const [ePick, setEPick] = useState(null);
+      const [eSolved, setESolved] = useState({});
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curL = LIMITERS[lIdx];
+      const curE = EDITOR_CASES[eIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "科普說明文精讀：說明語言準確性",
+          subtitle: "聚焦「約」「目前」「之一」「主要」「幾乎」等限制詞，攻克香港呈分試必考問答題！",
+          strand: "小五說明文 · 語言準確性",
+          dialect,
+          onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showHint,
+          onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", sub: "限制詞刪減實驗天平" },
+              { id: "lab", label: "🎮 互動實驗室", sub: "科普編輯審稿室" },
+              { id: "quiz", label: "🏆 精通測驗", sub: "（9題）" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-rose-200 hover:bg-rose-50")
+              }, t.label, h("span", { className: "ml-1.5 text-xs opacity-85" }, t.sub))
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-1.5" },
+                  LIMITERS.map((lm, idx) =>
+                    h("button", {
+                      key: lm.id, type: "button",
+                      onClick: () => { setLIdx(idx); setIsDeleted(false); },
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-black border transition cursor-pointer " +
+                        (lIdx === idx ? "bg-fuchsia-600 text-white border-fuchsia-600 shadow" : "bg-sky-50 text-slate-700 border-sky-200 hover:bg-sky-100")
+                    }, "「" + lm.word + "」")
+                  )
+                ),
+                h("div", { className: "flex items-center gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => {
+                      const next = !isDeleted;
+                      setIsDeleted(next);
+                      speak(next ? curL.deleted : curL.original, { dialect, slow: slowAudio });
+                    },
+                    className: "px-4 py-2 rounded-2xl text-xs sm:text-sm font-black shadow cursor-pointer transition " +
+                      (isDeleted ? "bg-emerald-600 text-white" : "bg-rose-600 text-white")
+                  }, isDeleted ? "↩ 還原限制詞「" + curL.word + "」" : "✂️ 試試刪去「" + curL.word + "」！"),
+                  h(SpeakButton, { text: isDeleted ? curL.deleted : curL.original, dialect, slow: slowAudio })
+                )
+              ),
+
+              h(PrecisionScaleSVG, { item: curL, deleted: isDeleted }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-1.5" },
+                  h("div", { className: "text-xs font-black text-sky-800" }, "🔍 限制類型：" + curL.category),
+                  h("p", { className: "text-sm font-bold text-slate-800 leading-relaxed" }, "詞義作用：" + curL.meaning)
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "text-xs font-black text-rose-800" }, "⚠️ 刪詞後果分析"),
+                  h("p", { className: "text-sm font-bold text-rose-950 leading-relaxed" }, curL.danger)
+                )
+              ),
+
+              showHint && h("div", { className: "p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-1" },
+                h("div", { className: "text-xs font-black text-amber-900" }, "🏆 香港小五呈分試「能否刪去」三步滿分公式"),
+                h("p", { className: "text-sm font-extrabold text-slate-800 leading-relaxed" },
+                  "① 表態：「不能刪去。」 ➔ ② 釋義：「『" + curL.word.split("／")[0] + "』字表示" + curL.category + "……」 ➔ ③ 影響：「若刪去便會與事實不符／過於絕對，保留該詞充分體現了說明文語言的準確性與嚴謹性。」"
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-rose-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "📰 科普編輯審稿室"),
+                h("p", { className: "text-sm font-semibold text-fuchsia-700" }, "你現在是《香港兒童科學雜誌》總編輯，審核稿件中的限制詞能否刪改！")
+              ),
+              h("span", { className: "px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已審核：" + Object.keys(eSolved).length + " / " + EDITOR_CASES.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-1.5" },
+              EDITOR_CASES.map((ec, i) =>
+                h("button", {
+                  key: ec.id, type: "button",
+                  onClick: () => { setEIdx(i); setEPick(null); },
+                  className: "px-3 py-1 rounded-full text-xs font-black border cursor-pointer " +
+                    (eIdx === i ? "bg-fuchsia-600 text-white border-fuchsia-600" :
+                      eSolved[ec.id] ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-600 border-slate-200")
+                }, (eSolved[ec.id] ? "✓ " : "") + "稿件 #" + ec.id + "「" + ec.word + "」")
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-sky-50 via-white to-rose-50 border-2 border-sky-200 space-y-4" },
+              h("div", { className: "flex items-center justify-between" },
+                h("span", { className: "px-3 py-1 rounded-full bg-sky-600 text-white text-xs font-black" }, "審核重點詞：「" + curE.word + "」"),
+                h(SpeakButton, { text: curE.passage.replace(/【|】/g, ""), dialect, slow: slowAudio, label: "朗讀文句" })
+              ),
+              h("div", { className: "p-5 rounded-2xl bg-slate-900 text-white font-serif-tc text-lg sm:text-xl leading-relaxed" },
+                curE.passage.split(/(【[^】]+】)/).map((seg, i) =>
+                  seg.startsWith("【")
+                    ? h("span", { key: i, className: "px-2 py-0.5 mx-0.5 rounded-lg bg-amber-400 text-slate-950 font-black" }, seg.slice(1, -1))
+                    : h("span", { key: i }, seg)
+                )
+              ),
+              h("div", { className: "text-base font-black text-slate-800" }, "❓ " + curE.q),
+              h("div", { className: "space-y-2.5" },
+                curE.options.map((opt, oi) => {
+                  let cls = "w-full p-4 rounded-2xl font-extrabold text-sm border-2 transition cursor-pointer text-left ";
+                  if (ePick === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                  else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                  else if (ePick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                  else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                  return h("button", {
+                    key: oi, type: "button",
+                    onClick: () => {
+                      setEPick(oi);
+                      if (opt.ok) {
+                        setESolved((s) => Object.assign({}, s, { [curE.id]: true }));
+                        speak("審稿正確！保留限制詞才能維持說明文語言的嚴謹與準確！", { dialect, slow: slowAudio });
+                      }
+                    },
+                    className: cls
+                  }, opt.txt);
+                })
+              ),
+              ePick !== null && h("div", {
+                className: "p-4 rounded-2xl border " + (curE.options[ePick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-950" : "bg-rose-50 border-rose-300 text-rose-950")
+              },
+                h("div", { className: "font-black" }, curE.options[ePick].ok ? "✓ 專業總編輯！判斷無懈可擊！" : "✗ 再想一想刪詞後會不會太絕對？"),
+                h("p", { className: "text-xs sm:text-sm font-bold mt-1.5 leading-relaxed" }, "📝 " + curE.formula),
+                h("div", { className: "text-right mt-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setEIdx((i) => (i + 1) % EDITOR_CASES.length); setEPick(null); },
+                    className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                  }, "審核下一篇 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-rose-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 7 ? "🏆" : "🔬"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "科普說明文測驗成績：" + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-sky-50/70 border border-sky-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再核對語言嚴謹性原則！"),
+                    h("p", { className: "text-sm font-semibold mt-1 leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四中文 · 語境成語完形填空競技場</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fffbeb 0%, #ffedd5 45%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const IDIOM_GROUPS = [
+      {
+        id: "help",
+        dim: "語境區分 · 時機不同",
+        a: { idiom: "雪中送炭", tone: "褒義", meaning: "在別人急需幫助、處境困難時伸出援手。", ex: "社區義工在寒流下向獨居長者派發禦寒衣物，真是雪中送炭。" },
+        b: { idiom: "錦上添花", tone: "褒義", meaning: "本來已經很好，再加上美好事物令它更加出色。", ex: "他考獲全級第一又贏得朗誦冠軍，實在是錦上添花。" },
+        keyDiff: "「雪中送炭」必用於危難急需時；「錦上添花」用於本來已很好之上再增光彩！"
+      },
+      {
+        id: "object",
+        dim: "適用對象 · 切忌錯配",
+        a: { idiom: "美輪美奐", tone: "褒義", meaning: "形容房屋、殿堂等「建築物」高大華麗壯觀。", ex: "香港故宮文化博物館設計典雅，建築美輪美奐。" },
+        b: { idiom: "琳琅滿目", tone: "褒義", meaning: "形容「商品、書籍、工藝品或展品」極多且精美。", ex: "香港書展攤位裏圖書琳琅滿目，令讀者愛不釋手。" },
+        keyDiff: "極易考陷阱！「美輪美奐」只形容建築物，不可用來形容貨物、食物或服裝！"
+      },
+      {
+        id: "attitude",
+        dim: "勤學與堅持 · 正反對比",
+        a: { idiom: "鍥而不捨", tone: "褒義", meaning: "比喻有恆心毅力，堅持不懈地雕刻鑽研。", ex: "運動員憑著鍥而不捨的精神，終於打破大會紀錄。" },
+        b: { idiom: "半途而廢", tone: "貶義", meaning: "做事做到一半便放棄停止，有始無終。", ex: "學習樂器需要恆心，絕不可遇到少許困難就半途而廢。" },
+        keyDiff: "「鍥（kit3）而不捨」讚揚堅持到底；「半途而廢」批評中途放棄，感情色彩正好相反！"
+      },
+      {
+        id: "effect",
+        dim: "行動結果 · 多此一舉 vs 關鍵點睛",
+        a: { idiom: "畫龍點睛", tone: "褒義", meaning: "在關鍵處加上一兩筆精闢語句或細節，令整體頓時生動傳神。", ex: "這篇記敘文的結尾簡短有力，起到畫龍點睛的效果。" },
+        b: { idiom: "畫蛇添足", tone: "貶義", meaning: "做了多餘無益的事，不但不討好，反而壞事。", ex: "這幅水彩畫已經構圖完美，再塗上雜亂線條只會畫蛇添足。" },
+        keyDiff: "「點睛」是畫出神韻（加分）；「添足」是多此一舉（扣分）！"
+      }
+    ];
+
+    const CLOZE_ARENAS = [
+      {
+        id: "arena1",
+        title: "第一場：校際水火箭大賽",
+        bank: ["胸有成竹", "一絲不苟", "萬無一失", "功虧一簣", "半途而廢"],
+        segments: [
+          { type: "text", val: "科學學會代表隊為了備戰水火箭比賽，連日來反覆測量瓶身角度與氣壓，做事態度" },
+          { type: "blank", id: "b1", ans: "一絲不苟", clue: "形容反覆測量、極度嚴謹細心" },
+          { type: "text", val: "。起初發射失敗了五次，但隊長鼓勵大家絕不可" },
+          { type: "blank", id: "b2", ans: "半途而廢", clue: "前面有「絕不可」，指中途放棄" },
+          { type: "text", val: "。到了決賽當天，隊員經過周詳測試，對這枚改良火箭早已" },
+          { type: "blank", id: "b3", ans: "胸有成竹", clue: "做事之前早已有充分把握" },
+          { type: "text", val: "，結果火箭一飛沖天，順利勇奪冠軍！" }
+        ]
+      },
+      {
+        id: "arena2",
+        title: "第二場：香港書展與建築之美",
+        bank: ["琳琅滿目", "美輪美奐", "目不暇給", "畫蛇添足", "雪中送炭"],
+        segments: [
+          { type: "text", val: "星期六早上，我們先到西九文化區參觀外形" },
+          { type: "blank", id: "b1", ans: "美輪美奐", clue: "專形容建築物高大華麗！" },
+          { type: "text", val: "的戲曲中心，隨後乘車前往會展逛書展。會場內各類繪本、科普讀物與文具" },
+          { type: "blank", id: "b2", ans: "琳琅滿目", clue: "形容精美商品／書籍繁多" },
+          { type: "text", val: "，精彩講座一個接一個，看得我" },
+          { type: "blank", id: "b3", ans: "目不暇給", clue: "美景或事物太多，眼睛看不過來" },
+          { type: "text", val: "，真不想這麼快就回家呢！" }
+        ]
+      },
+      {
+        id: "arena3",
+        title: "第三場：風雨中的暖流",
+        bank: ["雪中送炭", "錦上添花", "急中生智", "畫龍點睛", "束手無策"],
+        segments: [
+          { type: "text", val: "放學後突然狂風暴雨，我沒帶雨傘又忘帶電話，站在校門外急得" },
+          { type: "blank", id: "b1", ans: "束手無策", clue: "形容遇到困境毫無辦法" },
+          { type: "text", val: "。正當我不知如何是好之際，同班同學阿軒主動借給我一把備用摺傘，簡直是" },
+          { type: "blank", id: "b2", ans: "雪中送炭", clue: "在極度需要幫助時給予援手" },
+          { type: "text", val: "！我把這段暖心經歷寫進週記，結尾引用了一句名言，老師讚賞結尾起到" },
+          { type: "blank", id: "b3", ans: "畫龍點睛", clue: "關鍵處一筆令全文頓添神采" },
+          { type: "text", val: "之妙。" }
+        ]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "「這座剛落成的文化藝術館設計莊嚴華麗，真是 ____。」橫線上最適合填入哪個成語？",
+        options: ["美輪美奐", "琳琅滿目", "雪中送炭", "畫蛇添足"],
+        ans: 0,
+        exp: "「美輪美奐」專門形容房屋與建築物宏偉華麗！"
+      },
+      {
+        q: "「超市年貨架上的賀年糖果和禮盒 ____，令顧客挑得眼花繚亂。」應填入：",
+        options: ["琳琅滿目", "美輪美奐", "對牛彈琴", "揠苗助長"],
+        ans: 0,
+        exp: "形容精美商品、工藝品、書籍極多，應使用「琳琅滿目」。"
+      },
+      {
+        q: "「小浩忘記帶午餐盒，正餓得發慌時，同桌把半份三文治分給他，這份情誼可謂 ____。」應填：",
+        options: ["雪中送炭", "錦上添花", "火上加油", "畫餅充饑"],
+        ans: 0,
+        exp: "在對方急需解困時給予幫助，才是「雪中送炭」；「錦上添花」用於本來已很好的情況。"
+      },
+      {
+        q: "下列哪一句「錯誤」使用了成語？",
+        options: [
+          "媽媽端出一桌美輪美奐的點心，香噴噴的令人垂涎三尺。",
+          "經過兩個月苦練，隊員們對今天的決賽早已胸有成竹。",
+          "王羲之練字鍥而不捨，終於成為一代書聖。",
+          "文章已經收結得恰到好處，再多添一段反而畫蛇添足。"
+        ],
+        ans: 0,
+        exp: "「美輪美奐」不可用來形容食物點心，它只適用於建築物！"
+      },
+      {
+        q: "「這次數學比賽準備得十分充分，他走進考場時臉上掛著自信笑容，顯得 ____。」最適合填入：",
+        options: ["胸有成竹", "舉棋不定", "驚弓之鳥", "杯弓蛇影"],
+        ans: 0,
+        exp: "「胸有成竹」比喻做事之前已經有完整打算與充分把握。"
+      },
+      {
+        q: "「同學之間應該互相幫助，即使遇到難題也不要 ____，只要堅持到底就必有收穫。」橫線上應填：",
+        options: ["半途而廢", "鍥而不捨", "一絲不苟", "專心致志"],
+        ans: 0,
+        exp: "前面有否定詞「不要」，必須填入貶義的「半途而廢」（中途放棄）才能與後文「堅持到底」構成對比！"
+      },
+      {
+        q: "成語「萬人空巷」的正確意思其實是甚麼？（小心望文生義！）",
+        options: [
+          "家家戶戶的人都從巷子湧出街上慶祝或迎候，形容場面極為熱鬧盛大",
+          "整條街空無一人，非常荒涼冷清",
+          "巷子太窄，只能容納一個人走過",
+          "一萬個人迷失在小巷裏"
+        ],
+        ans: 0,
+        exp: "經典望文生義陷阱！「空巷」是因為居民全都走出街上參加盛會，所以巷裏空了，形容盛況空前而非冷清！"
+      },
+      {
+        q: "「老師批改功課向來 ____，連一個微小的標點錯誤也不會放過。」橫線應填：",
+        options: ["一絲不苟", "粗心大意", "敷衍塞責", "走馬看花"],
+        ans: 0,
+        exp: "「一絲不苟」形容辦事極其認真細緻，一點兒也不馬虎。"
+      },
+      {
+        q: "「她在校際音樂節奪得鋼琴金獎後，又獲頒『最佳台風獎』，真是 ____！」最貼切的成語是：",
+        options: ["錦上添花", "雪中送炭", "亡羊補牢", "刻舟求劍"],
+        ans: 0,
+        exp: "先得金獎（已有好事），再添「最佳台風獎」（好上加好），正是「錦上添花」！"
+      },
+      {
+        q: "「做完實驗發現數據出錯，幸好及時查出原因重新校正，正如古語所說『____，猶未為晚』。」橫線應填：",
+        options: ["亡羊補牢", "畫蛇添足", "掩耳盜鈴", "守株待兔"],
+        ans: 0,
+        exp: "「亡羊補牢」比喻犯錯或受損後及時補救，防止再蒙受損失。"
+      }
+    ];
+
+    function CompassSVG({ group }) {
+      return h("svg", {
+        viewBox: "0 0 680 230",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "成語語境五維羅盤對比圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 230, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          "🧭 成語語境辨析羅盤 · " + group.dim
+        ),
+
+        // Left Card A
+        h("rect", { x: 24, y: 44, width: 280, height: 126, rx: 14, fill: "#7c2d12", stroke: "#fdba74", strokeWidth: 2 }),
+        h("text", { x: 42, y: 74, fontSize: 22, fontWeight: 900, fill: "#ffffff" }, group.a.idiom),
+        h("rect", { x: 222, y: 54, width: 66, height: 24, rx: 12, fill: "#059669" }),
+        h("text", { x: 255, y: 70, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, group.a.tone),
+        h("text", { x: 42, y: 104, fontSize: 11.5, fontWeight: 700, fill: "#ffedd5" }, group.a.meaning.slice(0, 20)),
+        h("text", { x: 42, y: 124, fontSize: 11.5, fontWeight: 700, fill: "#ffedd5" }, group.a.meaning.slice(20)),
+        h("text", { x: 42, y: 152, fontSize: 10.5, fontWeight: 800, fill: "#fde047" }, "例：" + group.a.ex.slice(0, 21) + "…"),
+
+        // Center VS medallion
+        h("circle", { cx: 340, cy: 107, r: 26, fill: "#dc2626", stroke: "#fde047", strokeWidth: 3 }),
+        h("text", { x: 340, y: 113, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#ffffff" }, "VS"),
+
+        // Right Card B
+        h("rect", { x: 376, y: 44, width: 280, height: 126, rx: 14, fill: "#1e3a8a", stroke: "#93c5fd", strokeWidth: 2 }),
+        h("text", { x: 394, y: 74, fontSize: 22, fontWeight: 900, fill: "#ffffff" }, group.b.idiom),
+        h("rect", { x: 574, y: 54, width: 66, height: 24, rx: 12, fill: group.b.tone === "貶義" ? "#e11d48" : "#0284c7" }),
+        h("text", { x: 607, y: 70, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, group.b.tone),
+        h("text", { x: 394, y: 104, fontSize: 11.5, fontWeight: 700, fill: "#dbeafe" }, group.b.meaning.slice(0, 20)),
+        h("text", { x: 394, y: 124, fontSize: 11.5, fontWeight: 700, fill: "#dbeafe" }, group.b.meaning.slice(20)),
+        h("text", { x: 394, y: 152, fontSize: 10.5, fontWeight: 800, fill: "#fde047" }, "例：" + group.b.ex.slice(0, 21) + "…"),
+
+        // Bottom Key Difference bar
+        h("rect", { x: 24, y: 182, width: 632, height: 34, rx: 10, fill: "#1e293b", stroke: "#f59e0b", strokeWidth: 1.4 }),
+        h("text", { x: 340, y: 204, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fef3c7" }, "⚡ 核心分野：" + group.keyDiff)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      // Learn state
+      const [gIdx, setGIdx] = useState(0);
+
+      // Lab state (Interactive Multi-Blank Cloze Arena)
+      const [aIdx, setAIdx] = useState(0);
+      const [activeBlank, setActiveBlank] = useState("b1");
+      const [fills, setFills] = useState({});
+      const [checked, setChecked] = useState(false);
+      const [clearedArenas, setClearedArenas] = useState({});
+
+      const arenas = useMemo(() =>
+        CLOZE_ARENAS.map((ar) => Object.assign({}, ar, { shuffledBank: shuffle(ar.bank) })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curGroup = IDIOM_GROUPS[gIdx];
+      const curArena = arenas[aIdx];
+      const curBlanks = curArena.segments.filter((s) => s.type === "blank");
+      const allFilled = curBlanks.every((b) => Boolean(fills[b.id]));
+      const allCorrect = checked && curBlanks.every((b) => fills[b.id] === b.ans);
+      const curQ = quizItems[qIdx];
+
+      function assignWord(word) {
+        if (!activeBlank) return;
+        const nextFills = Object.assign({}, fills, { [activeBlank]: word });
+        setFills(nextFills);
+        setChecked(false);
+        const nextEmpty = curBlanks.find((b) => b.id !== activeBlank && !nextFills[b.id]);
+        if (nextEmpty) setActiveBlank(nextEmpty.id);
+      }
+
+      function verifyArena() {
+        if (!allFilled) return;
+        setChecked(true);
+        const ok = curBlanks.every((b) => fills[b.id] === b.ans);
+        if (ok) {
+          setClearedArenas((m) => Object.assign({}, m, { [curArena.id]: true }));
+          const fullTxt = curArena.segments.map((s) => s.type === "text" ? s.val : s.ans).join("");
+          speak(fullTxt, { dialect, slow: slowAudio });
+        }
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "語境成語完形填空競技場",
+          subtitle: "辨析近義成語 · 鎖定對象與褒貶 · 實戰多空語境填空",
+          strand: "成語運用",
+          dialect, onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showHint, onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-red-500 to-amber-600 text-white border-red-500 shadow-md"
+                    : "bg-white/90 text-slate-700 border-amber-200 hover:bg-amber-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  IDIOM_GROUPS.map((g, idx) =>
+                    h("button", {
+                      key: g.id, type: "button", onClick: () => setGIdx(idx),
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold border cursor-pointer transition " +
+                        (gIdx === idx ? "bg-red-600 text-white border-red-600" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100")
+                    }, g.a.idiom + " vs " + g.b.idiom)
+                  )
+                ),
+                h(SpeakButton, { text: curGroup.a.idiom + "：" + curGroup.a.ex + " " + curGroup.b.idiom + "：" + curGroup.b.ex, dialect, slow: slowAudio, label: "朗讀雙例句" })
+              ),
+
+              h(CompassSVG, { group: curGroup }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                [curGroup.a, curGroup.b].map((card, ci) =>
+                  h("div", { key: card.idiom, className: "p-4 rounded-2xl border " + (ci === 0 ? "bg-amber-50 border-amber-200" : "bg-sky-50 border-sky-200") + " space-y-1.5" },
+                    h("div", { className: "flex items-center justify-between" },
+                      h("span", { className: "text-lg font-black text-slate-900" }, card.idiom),
+                      h(SpeakButton, { text: card.idiom + "。" + card.ex, dialect, slow: slowAudio })
+                    ),
+                    h("p", { className: "text-xs sm:text-sm font-bold text-slate-700" }, "釋義：" + card.meaning),
+                    h("p", { className: "text-xs sm:text-sm font-semibold text-slate-600" }, "例句：" + card.ex)
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🏟️ 篇章成語完形填空競技場"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-amber-800" }, "先點擊文中空格（黃框），再從詞庫點擊最適合語境的成語填入！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "已通關：" + Object.keys(clearedArenas).length + " / " + arenas.length
+              )
+            ),
+
+            h("div", { className: "flex flex-wrap gap-2" },
+              arenas.map((ar, idx) =>
+                h("button", {
+                  key: ar.id, type: "button",
+                  onClick: () => { setAIdx(idx); setActiveBlank("b1"); setFills({}); setChecked(false); },
+                  className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                    (aIdx === idx ? "bg-red-600 text-white border-red-600" : clearedArenas[ar.id] ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, ar.title + (clearedArenas[ar.id] ? " ✓" : ""))
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-amber-50 via-white to-rose-50 border-2 border-amber-200 space-y-5" },
+              h("div", { className: "p-4 sm:p-5 rounded-2xl bg-white border border-amber-200 text-base sm:text-lg font-bold text-slate-800 leading-loose" },
+                curArena.segments.map((seg, si) => {
+                  if (seg.type === "text") return h("span", { key: si }, seg.val);
+                  const val = fills[seg.id];
+                  const isAct = activeBlank === seg.id;
+                  let bCls = "inline-flex items-center px-3 py-0.5 mx-1 rounded-xl border-2 font-black text-sm sm:text-base cursor-pointer transition ";
+                  if (checked) {
+                    bCls += val === seg.ans ? "bg-emerald-100 border-emerald-500 text-emerald-900" : "bg-rose-100 border-rose-500 text-rose-900";
+                  } else if (isAct) {
+                    bCls += "bg-amber-200 border-red-600 text-red-900 shadow-sm";
+                  } else if (val) {
+                    bCls += "bg-amber-50 border-amber-400 text-amber-950";
+                  } else {
+                    bCls += "bg-slate-100 border-dashed border-slate-400 text-slate-500";
+                  }
+                  return h("button", {
+                    key: seg.id, type: "button",
+                    onClick: () => setActiveBlank(seg.id),
+                    className: bCls
+                  }, val || "【" + seg.id.replace("b", "空") + "】");
+                })
+              ),
+
+              showHint && activeBlank && (() => {
+                const targetBlank = curBlanks.find((b) => b.id === activeBlank);
+                return targetBlank ? h("div", { className: "text-xs sm:text-sm font-extrabold text-amber-900 bg-amber-100/70 px-3.5 py-2 rounded-xl border border-amber-200" },
+                  "💡 語境線索（" + activeBlank.replace("b", "空格 ") + "）：" + targetBlank.clue
+                ) : null;
+              })(),
+
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-xs font-black text-slate-600" }, "🎯 點選成語填入「" + (activeBlank ? activeBlank.replace("b", "空格 ") : "") + "」：（詞庫含干擾項！）"),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  curArena.shuffledBank.map((w) => {
+                    const used = Object.values(fills).indexOf(w) !== -1;
+                    return h("button", {
+                      key: w, type: "button", onClick: () => assignWord(w),
+                      className: "px-4 py-2 rounded-2xl text-sm sm:text-base font-black border-2 cursor-pointer transition " +
+                        (used ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-white border-slate-200 text-slate-800 hover:border-red-500 hover:bg-amber-50")
+                    }, w);
+                  })
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap items-center justify-center gap-3" },
+                h("button", {
+                  type: "button", onClick: verifyArena, disabled: !allFilled,
+                  className: "px-6 py-2.5 rounded-2xl font-black text-sm text-white shadow transition " +
+                    (!allFilled ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-r from-red-500 to-amber-600 cursor-pointer")
+                }, "✓ 提交競技場填空"),
+                h("button", {
+                  type: "button", onClick: () => { setFills({}); setActiveBlank("b1"); setChecked(false); },
+                  className: "px-4 py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-extrabold text-xs sm:text-sm cursor-pointer hover:bg-slate-200"
+                }, "清空重填")
+              ),
+
+              checked && h("div", {
+                className: "p-4 rounded-2xl border " + (allCorrect ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "font-black mb-1" }, allCorrect ? "🏆 全部精準命中！完美通關！" : "✗ 紅框位置有誤，核對下方正解："),
+                !allCorrect && h("div", { className: "text-xs sm:text-sm font-bold space-y-1 mt-1" },
+                  curBlanks.map((b) =>
+                    h("div", { key: b.id }, b.id.replace("b", "空格 ") + " 正解：「" + b.ans + "」（" + b.clue + "）")
+                  )
+                ),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setAIdx((i) => (i + 1) % arenas.length); setActiveBlank("b1"); setFills({}); setChecked(false); },
+                    className: "px-4 py-2 rounded-xl bg-red-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                  }, "挑戰下一場 →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🎯"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "成語競技場測驗：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "成語小霸王！語境陷阱全都被你識破！" : "多留意「適用對象」和「望文生義」陷阱，再戰一局！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-red-500 to-amber-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新挑戰")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q.replace("____", "甚麼"), dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-amber-50/70 border border-amber-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-red-400 hover:bg-amber-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 命中靶心！" : "✗ 小心成語語境陷阱！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-red-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

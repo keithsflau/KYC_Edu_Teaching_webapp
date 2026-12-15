@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五中文 · 閱讀策略：長文撮要與歸納主旨</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ctext y=%2752%27 font-size=%2752%27%3E%F0%9F%8F%AE%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(155deg, #ecfdf5 0%, #fdf2f8 50%, #eff6ff 100%);
+      min-height: 100vh;
+    }
+    .font-serif-tc { font-family: 'Noto Serif TC', 'Noto Sans TC', serif; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const CC = window.ChineseCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = CC;
+
+    const SIX_W = [
+      { k: "何時", ex: "上星期六清晨", keep: true },
+      { k: "何地", ex: "大嶼山大澳海灘", keep: true },
+      { k: "何人", ex: "本校五年級環保義工隊", keep: true },
+      { k: "何事", ex: "冒著炎熱天氣清理岸邊塑膠垃圾", keep: true },
+      { k: "為何", ex: "保護海洋生態環境", keep: true },
+      { k: "如何／結果", ex: "齊心清理逾百公斤廢物，還海灘潔淨面貌", keep: true }
+    ];
+
+    const RULES = [
+      {
+        id: "cut",
+        title: "✂️ 刪去「枝葉」（例子、修飾、對話細節）",
+        items: ["具體舉例（如「例如膠樽、發泡膠、舊拖鞋……」➔ 概括為「塑膠垃圾」）", "華麗形容詞與景物細寫（如「金黃色的陽光灑在波光粼粼的海面上」）", "逐字對話內容（把長篇人物對話轉成簡明間接轉述）", "重複或過渡性的客套話"]
+      },
+      {
+        id: "keep",
+        title: "🌳 保留「主幹」（六何核心＋中心句）",
+        items: ["段落首尾的中心句（總起句／總結句）", "主要人物、核心事件、關鍵原因與最終結果", "文章蘊含的道理或作者的核心情感（歸納主旨！）", "嚴格遵守字數上限，保持語句通順完整"]
+      }
+    ];
+
+    const PRUNE_PASSAGES = [
+      {
+        id: 1,
+        title: "短文一：《校園惜食日》",
+        limit: "目標：只保留「核心主幹」塊，剪掉「例子／景物／重複枝葉」！",
+        chunks: [
+          { id: "a", text: "今天天朗氣清，白雲像棉花糖般飄浮在蔚藍天空上。", keep: false, tag: "景物描寫（可刪）" },
+          { id: "b", text: "為減少廚餘浪費，本校今日舉辦了「校園惜食日」。", keep: true, tag: "核心主幹（必留）" },
+          { id: "c", text: "同學們在禮堂熱烈討論，有的說不要挑食青菜，有的說要先盛少一點飯，還有的說可以把吃剩的麵包帶回家。", keep: false, tag: "具體對話與例子（可刪）" },
+          { id: "d", text: "活動透過海報展覽及光盤挑戰，鼓勵全校師生按食量取餐，最終令全日廚餘量大幅減少一半。", keep: true, tag: "核心經過與結果（必留）" }
+        ],
+        summary: "為減少廚餘，本校舉辦「校園惜食日」，透過展覽及挑戰鼓勵師生按量取餐，令全日廚餘量減半。",
+        mainIdea: "本文記述「校園惜食日」的經過與成效，宣揚珍惜食物、減少浪費的環保意識。"
+      },
+      {
+        id: 2,
+        title: "短文二：《舊單車上的父愛》",
+        limit: "目標：剪掉外貌與細微動作枝葉，濃縮出事件主幹！",
+        chunks: [
+          { id: "a", text: "去年暑假，爸爸決定教會我踏單車。", keep: true, tag: "時間人物事件（必留）" },
+          { id: "b", text: "爸爸那天穿著一件洗得發白的藍色圓領衫，額角滲出豆大的汗珠，單車鈴鐺叮噹作響。", keep: false, tag: "外貌與聲音細節（可刪）" },
+          { id: "c", text: "起初我多次摔倒擦傷膝蓋，灰心想放棄；爸爸卻一直扶著車尾耐心鼓勵我再試。", keep: true, tag: "關鍵困難與幫助（必留）" },
+          { id: "d", text: "公園旁的小狗也跑過來汪汪叫了兩聲，樹上的知了不停地鳴叫著。", keep: false, tag: "無關旁枝環境（可刪）" },
+          { id: "e", text: "經過一星期反覆練習，我終於學會獨立騎行，也深刻體會到爸爸無微不至的關愛。", keep: true, tag: "結果與主旨（必留）" }
+        ],
+        summary: "去年暑假爸爸耐心教導多次摔倒的作者踏單車，助其最終學會騎行，展現深厚父愛。",
+        mainIdea: "透過記述爸爸耐心教「我」學踏單車的經歷，歌頌父愛的無私，並說明面對挫折應堅持不懈。"
+      },
+      {
+        id: 3,
+        title: "短文三：《奇妙的紅樹林》",
+        limit: "目標：撮寫科普段落，刪去列舉細節，保留核心生態功能！",
+        chunks: [
+          { id: "a", text: "紅樹林是生長在熱帶與亞熱帶海岸潮間帶的珍貴木本植物群落。", keep: true, tag: "定義主幹（必留）" },
+          { id: "b", text: "當遊人沿著木棧道漫步時，常會驚喜地拍照留念，笑聲此起彼落。", keep: false, tag: "遊人細節（可刪）" },
+          { id: "c", text: "它們發達的支柱根能穩固海岸、抵禦風浪侵襲，並為大量魚蝦及候鳥提供棲息與覓食家園。", keep: true, tag: "核心功能（必留）" },
+          { id: "d", text: "例如招潮蟹會舉起一隻大鉗子揮舞，彈塗魚則在泥灘上蹦蹦跳跳十分可愛。", keep: false, tag: "具體生物舉例（可刪）" }
+        ],
+        summary: "紅樹林是生長於潮間帶的植物群落，能穩固海岸、抵禦風浪，並為海洋生物及候鳥提供棲息地。",
+        mainIdea: "本文說明紅樹林的生長環境及重要生態價值，提醒人們保育珍貴濕地資源。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "撰寫「長文撮要」時，哪一類內容最應該率先刪去？",
+        options: ["具體的例子列舉、華麗景物形容及冗長的人物對話細節", "文章的中心句與核心結果", "主要人物與關鍵事件", "事件的根本原因"],
+        ans: 0,
+        tip: "「刪枝留幹」原則：具體例子、修飾描寫與細碎對話都屬枝葉，須大膽刪減或以一詞概括！"
+      },
+      {
+        q: "撮寫記敘文時常用的「六何濃縮法」是指哪六個問題？",
+        options: ["何時、何地、何人、何事、為何、如何（結果）", "論點、論據、論證、舉例、對比、比喻", "稱呼、正文、祝頌、署名、日期、此致", "外貌、動作、語言、神態、心理、環境"],
+        ans: 0,
+        tip: "運用「何時、何地、何人、何事、為何、如何」六何法，能迅速抽出記敘文完整骨幹！"
+      },
+      {
+        q: "原文：「果園裏種滿了紅彤彤的蘋果、黃澄澄的香梨、紫瑩瑩的葡萄、圓滾滾的西瓜和清甜的蜜桃。」撮要時應怎樣濃縮？",
+        options: ["果園裏種滿了各種水果。", "果園裏有蘋果、香梨、葡萄、西瓜和蜜桃。", "蘋果是紅彤彤的，西瓜是圓滾滾的。", "我喜歡吃水果。"],
+        ans: 0,
+        tip: "「歸類概括法」：將同類具體列舉（蘋果、梨、葡萄……）合併成上位總稱「各種水果」，簡潔精煉！"
+      },
+      {
+        q: "「撮要」（段意／內容大意）與「文章主旨」（中心思想）有甚麼關鍵區別？",
+        options: ["撮要概括「寫了甚麼事」，主旨則進一步點出作者「想表達的情感、讚美或道理」", "撮要必須比原文更長，主旨只需寫兩個字", "撮要只寫道理不寫事件，主旨只抄第一句", "兩者完全相同，沒有分別"],
+        ans: 0,
+        tip: "香港呈分試標準公式：主旨 ＝ 「本文透過記述／描寫＿＿（撮要），表達／歌頌／說明了＿＿（情感或道理）」！"
+      },
+      {
+        q: "如果一個自然段的開頭寫著「香港的公共交通系統非常發達便利」，後面全是地鐵、巴士、渡輪和電車的班次介紹，這段話的核心撮要句在哪裏？",
+        options: ["開頭的總起中心句：「香港的公共交通系統非常發達便利。」", "最後提到電車車費的那一句", "中間描寫巴士顏色的那一句", "這段沒有重點"],
+        ans: 0,
+        tip: "「摘取中心句法」：先看段首總起句和段尾總結句，往往一句就能提煉全段核心！"
+      },
+      {
+        q: "撮要題目規定「用不超過 40 字概括第 3 段內容」，小俊寫了 48 字，請問應怎樣處理？",
+        options: ["進一步刪去形容詞與次要細節，用更精煉詞語控制在 40 字以內（含標點）", "寫小一點字塞進格子，超字數沒關係", "直接把最後半句砍掉，即使句子不完整也沒關係", "改寫成另一段無關的故事"],
+        ans: 0,
+        tip: "呈分試撮要嚴格計算字數（通常連標點符號計算），必須既不超字數又保持語句通順完整！"
+      },
+      {
+        q: "將直接對話「媽媽拍著我的肩膀溫柔地說：『孩子，失敗並不可怕，只要找出錯處重新再來，媽媽永遠支持你！』」濃縮成撮要句，最恰當的是？",
+        options: ["媽媽鼓勵我不要害怕失敗，並支持我重新嘗試。", "媽媽說孩子失敗並不可怕只要找出錯處重新再來。", "媽媽拍了拍我的肩膀。", "失敗是可怕的，媽媽永遠支持我。"],
+        ans: 0,
+        tip: "「改直為間」：把繁複的引號直接對話，壓縮為簡短精準的間接轉述句！"
+      },
+      {
+        q: "閱讀寫人記事文時，歸納文章主旨最穩妥的句式模板是？",
+        options: ["本文透過記述＿＿的經歷，讚揚／表達／說明了＿＿的情感或道理。", "本文一共有五個段落，寫得非常精彩。", "這篇文章的主角是小明，他讀五年級。", "我覺得這篇文章很有趣，值得大家學習。"],
+        ans: 0,
+        tip: "「透過（主要事件）＋ 抒發／讚美／揭示（深層中心）」，涵蓋「事」與「情／理」，永不失分！"
+      }
+    ];
+
+    function TreePruneSVG({ pruned }) {
+      return h("svg", {
+        viewBox: "0 0 640 230",
+        className: "w-full h-auto rounded-2xl shadow-inner border border-emerald-200",
+        role: "img",
+        "aria-label": "長文撮要刪枝留幹大樹示意圖"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 230, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 320, y: 26, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#a7f3d0" },
+          pruned ? "✂️ 已修剪枝葉：剩下清晰精煉的「六何主幹 ＋ 核心主旨」！" : "🌳 原始長文：樹幹被大量例子、對話、修飾等「枝葉」遮蓋！"
+        ),
+
+        // Trunk = 核心主幹 (always strong)
+        h("rect", { x: 288, y: 98, width: 64, height: 112, rx: 10, fill: "#92400e", stroke: "#fbbf24", strokeWidth: 2.5 }),
+        h("text", { x: 320, y: 144, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fef08a" }, "核心主幹"),
+        h("text", { x: 320, y: 166, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#fde68a" }, "六何要素"),
+        h("text", { x: 320, y: 186, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#fde68a" }, "中心主旨"),
+
+        // Core crown (center green circle)
+        h("circle", { cx: 320, cy: 84, r: 44, fill: "#059669", stroke: "#6ee7b7", strokeWidth: 3 }),
+        h("text", { x: 320, y: 80, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "中心句"),
+        h("text", { x: 320, y: 99, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#d1fae5" }, "必須保留！"),
+
+        // Extra branches/leaves (dim & crossed out when pruned!)
+        [
+          { cx: 158, cy: 76, label: "具體例子列舉", sub: "如甲、乙、丙…" },
+          { cx: 482, cy: 76, label: "華麗景物形容", sub: "陽光灑滿大地…" },
+          { cx: 142, cy: 148, label: "長篇人物對話", sub: "「你說……我說……」" },
+          { cx: 498, cy: 148, label: "重複客套細節", sub: "與主幹無關" }
+        ].map((br, i) =>
+          h("g", { key: i, opacity: pruned ? 0.28 : 1 },
+            h("line", { x1: br.cx > 320 ? 360 : 280, y1: 110, x2: br.cx, y2: br.cy, stroke: pruned ? "#ef4444" : "#34d399", strokeWidth: 3, strokeDasharray: pruned ? "5 4" : "none" }),
+            h("rect", { x: br.cx - 88, y: br.cy - 24, width: 176, height: 48, rx: 14, fill: pruned ? "#450a0a" : "#1e293b", stroke: pruned ? "#f87171" : "#34d399", strokeWidth: 2 }),
+            h("text", { x: br.cx, y: br.cy - 3, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: pruned ? "#fca5a5" : "#ffffff" }, (pruned ? "✂️ " : "🍃 ") + br.label),
+            h("text", { x: br.cx, y: br.cy + 14, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: pruned ? "#fecaca" : "#94a3b8" }, br.sub)
+          )
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [dialect, setDialect] = useState("yue");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showHint, setShowHint] = useState(true);
+
+      const [prunedDemo, setPrunedDemo] = useState(false);
+
+      // Lab state: click chunks to prune them!
+      const [pIdx, setPIdx] = useState(0);
+      const [cutMap, setCutMap] = useState({});
+      const [checked, setChecked] = useState(false);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curP = PRUNE_PASSAGES[pIdx];
+      const curQ = quizItems[qIdx];
+
+      const keptText = curP.chunks.filter((c) => !cutMap[c.id]).map((c) => c.text).join("");
+      const perfectPrune = curP.chunks.every((c) => Boolean(cutMap[c.id]) === !c.keep);
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "閱讀策略：長文撮要與歸納主旨",
+          subtitle: "學會「刪枝留幹」與「六何濃縮法」，精準提煉段意並寫出滿分中心思想！",
+          strand: "小五閱讀策略 · 撮要與主旨",
+          dialect,
+          onToggleDialect: () => setDialect((d) => d === "yue" ? "cmn" : "yue"),
+          slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showHint,
+          onToggleHint: () => setShowHint((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", sub: "刪枝留幹＋六何濃縮法" },
+              { id: "lab", label: "🎮 互動實驗室", sub: "長文修剪壓縮機" },
+              { id: "quiz", label: "🏆 精通測驗", sub: "（8題）" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-rose-200 hover:bg-rose-50")
+              }, t.label, h("span", { className: "ml-1.5 text-xs opacity-85" }, t.sub))
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("h2", { className: "text-lg font-black text-slate-800" }, "🌳 刪枝留幹可視化示範"),
+                h("div", { className: "flex items-center gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => setPrunedDemo((v) => !v),
+                    className: "px-4 py-2 rounded-2xl text-xs sm:text-sm font-black shadow cursor-pointer " +
+                      (prunedDemo ? "bg-emerald-600 text-white" : "bg-fuchsia-600 text-white")
+                  }, prunedDemo ? "↩ 還原完整長文枝葉" : "✂️ 一鍵修剪枝葉看主幹！"),
+                  h(SpeakButton, { text: "撮要秘訣：刪去具體例子、形容描寫與對話細節，保留六何核心主幹與中心主旨。", dialect, slow: slowAudio })
+                )
+              ),
+
+              h(TreePruneSVG, { pruned: prunedDemo }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                RULES.map((r) =>
+                  h("div", {
+                    key: r.id,
+                    className: "p-4 rounded-2xl border space-y-2 " + (r.id === "cut" ? "bg-rose-50 border-rose-200" : "bg-emerald-50 border-emerald-200")
+                  },
+                    h("div", { className: "font-black text-sm sm:text-base " + (r.id === "cut" ? "text-rose-900" : "text-emerald-900") }, r.title),
+                    h("ul", { className: "space-y-1 text-xs sm:text-sm font-bold text-slate-700 list-disc pl-5" },
+                      r.items.map((it, i) => h("li", { key: i }, it))
+                    )
+                  )
+                )
+              )
+            ),
+
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-100 space-y-3" },
+              h("h3", { className: "text-lg font-black text-slate-800" }, "🧭 六何濃縮法示範（六個問題串成一句高分撮要！）"),
+              h("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" },
+                SIX_W.map((w, i) =>
+                  h("div", { key: i, className: "p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-center" },
+                    h("div", { className: "text-xs font-black text-fuchsia-700" }, w.k),
+                    h("div", { className: "text-xs sm:text-sm font-bold text-slate-800 mt-1" }, w.ex)
+                  )
+                )
+              ),
+              showHint && h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-300 text-sm font-extrabold text-amber-950" },
+                "✨ 濃縮成品：「上星期六，本校五年級環保義工隊到大澳海灘清理逾百公斤塑膠垃圾，以保護海洋生態。」（40字，六何俱全！）"
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-rose-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "✂️ 長文修剪壓縮機"),
+                h("p", { className: "text-sm font-semibold text-fuchsia-700" }, "點擊應該「剪掉的枝葉句子」（例子／景物／對話），只保留核心主幹！")
+              ),
+              h("div", { className: "flex gap-1.5" },
+                PRUNE_PASSAGES.map((ps, i) =>
+                  h("button", {
+                    key: ps.id, type: "button",
+                    onClick: () => { setPIdx(i); setCutMap({}); setChecked(false); },
+                    className: "px-3 py-1.5 rounded-full text-xs font-black border cursor-pointer " +
+                      (pIdx === i ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-600 border-slate-200")
+                  }, "短文 " + ps.id)
+                )
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-indigo-50 border-2 border-emerald-200 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h3", { className: "text-base sm:text-lg font-black text-slate-900" }, curP.title),
+                  h("p", { className: "text-xs font-bold text-emerald-800" }, curP.limit)
+                ),
+                h("div", { className: "flex items-center gap-2" },
+                  h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "目前保留字數：" + keptText.length + " 字"),
+                  h(SpeakButton, { text: curP.chunks.map((c) => c.text).join(""), dialect, slow: slowAudio, label: "朗讀原文" })
+                )
+              ),
+
+              h("div", { className: "space-y-2.5" },
+                curP.chunks.map((ch) => {
+                  const isCut = Boolean(cutMap[ch.id]);
+                  let cls = "w-full p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-start justify-between gap-3 ";
+                  if (checked) {
+                    const correct = isCut === !ch.keep;
+                    cls += correct ? "bg-emerald-50 border-emerald-400" : "bg-rose-50 border-rose-400";
+                  } else {
+                    cls += isCut ? "bg-slate-100 border-dashed border-rose-300 opacity-60 line-through text-slate-500" : "bg-white border-emerald-300 text-slate-900 shadow-sm";
+                  }
+                  return h("button", {
+                    key: ch.id, type: "button",
+                    onClick: () => { setCutMap((m) => Object.assign({}, m, { [ch.id]: !m[ch.id] })); setChecked(false); },
+                    className: cls
+                  },
+                    h("span", { className: "font-serif-tc text-sm sm:text-base font-bold leading-relaxed" }, ch.text),
+                    h("span", { className: "shrink-0 px-2.5 py-1 rounded-full text-xs font-black " + (isCut ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800") },
+                      checked ? ch.tag : (isCut ? "✂️ 已剪除" : "🌳 保留")
+                    )
+                  );
+                })
+              ),
+
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("button", {
+                  type: "button",
+                  onClick: () => {
+                    setChecked(true);
+                    speak(perfectPrune ? "修剪得非常精準！已成功抽出文章核心主幹！" : "再核對一下哪些是枝葉細節、哪些是核心主幹吧！", { dialect, slow: slowAudio });
+                  },
+                  className: "px-6 py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-black text-sm shadow cursor-pointer"
+                }, "✓ 檢查修剪成果"),
+                h("button", {
+                  type: "button",
+                  onClick: () => { setCutMap({}); setChecked(false); },
+                  className: "px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer"
+                }, "重置")
+              ),
+
+              checked && h("div", {
+                className: "p-4 rounded-2xl border space-y-2 " + (perfectPrune ? "bg-emerald-50 border-emerald-300 text-emerald-950" : "bg-amber-50 border-amber-300 text-amber-950")
+              },
+                h("div", { className: "font-black" }, perfectPrune ? "🏆 完美刪枝留幹！" : "💡 對照參考撮要與主旨："),
+                h("p", { className: "text-sm font-bold" }, "📝 精煉撮要：" + curP.summary),
+                h("p", { className: "text-sm font-extrabold text-fuchsia-900" }, "🌟 文章主旨：" + curP.mainIdea)
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-rose-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 7 ? "🏆" : "✂️"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "長文撮要與主旨測驗成績：" + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 再挑戰一次")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, dialect, slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再核對刪枝留幹原則！"),
+                    h("p", { className: "text-sm font-semibold mt-1 leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

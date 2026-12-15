@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ea580c'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Noto Sans TC,sans-serif' font-weight='900' font-size='24' fill='white'%3E書面%3C/text%3E%3C/svg%3E" />
+  <title>小二中文 · 口語轉書面語進階轉換橋</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../../common/chinese-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(135deg, #fffbeb 0%, #ffedd5 48%, #ffe4e6 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    var React = window.React;
+    var ReactDOM = window.ReactDOM;
+    var h = React.createElement;
+    var useState = React.useState;
+    var CC = window.ChineseCommon;
+
+    var PAIRS = [
+      { spoken: "琴日", written: "昨天", jyut: "zok3 tin1", cat: "時間詞", spSent: "琴日我去咗海洋公園。", wrSent: "昨天我去了海洋公園。" },
+      { spoken: "聽日", written: "明天", jyut: "ming4 tin1", cat: "時間詞", spSent: "聽日學校有陸運會。", wrSent: "明天學校舉行陸運會。" },
+      { spoken: "啱啱", written: "剛才", jyut: "gong1 coi4", cat: "時間詞", spSent: "佢啱啱先返到課室。", wrSent: "他剛才才回到課室。" },
+      { spoken: "而家", written: "現在", jyut: "jin6 zoi6", cat: "時間詞", spSent: "我哋而家開始上堂。", wrSent: "我們現在開始上課。" },
+      { spoken: "邊度", written: "哪裏", jyut: "naa5 leoi5", cat: "疑問詞", spSent: "你把雨傘放咗喺邊度？", wrSent: "你把雨傘放在哪裏？" },
+      { spoken: "點解", written: "為甚麼", jyut: "wai6 sam6 mo1", cat: "疑問詞", spSent: "點解天空係藍色嘅？", wrSent: "為甚麼天空是藍色的？" },
+      { spoken: "返屋企", written: "回家", jyut: "wui4 gaa1", cat: "動作詞", spSent: "放學後我搭校巴返屋企。", wrSent: "放學後我乘校巴回家。" },
+      { spoken: "搵嘢", written: "找東西", jyut: "zaau2 dung1 sai1", cat: "動作詞", spSent: "妹妹喺書房搵緊橡皮擦。", wrSent: "妹妹在書房尋找橡皮擦。" }
+    ];
+
+    var LAB_TRANSLATIONS = [
+      {
+        spoken: "琴日落大雨，我返屋企時濕晒身。",
+        chunks: [
+          { pre: "", bad: "琴日", good: "昨天", opts: ["昨天", "明天", "剛才"] },
+          { pre: "下大雨，我", bad: "返屋企", good: "回家", opts: ["回家", "上學", "出門"] }
+        ],
+        finalSent: "昨天下大雨，我回家時全身都濕透了。"
+      },
+      {
+        spoken: "點解聽日唔使返學呀？",
+        chunks: [
+          { pre: "", bad: "點解", good: "為甚麼", opts: ["為甚麼", "哪裏", "剛才"] },
+          { pre: "", bad: "聽日", good: "明天", opts: ["明天", "昨天", "現在"] }
+        ],
+        finalSent: "為甚麼明天不用上學呢？"
+      },
+      {
+        spoken: "你啱啱去咗邊度呀？",
+        chunks: [
+          { pre: "你", bad: "啱啱", good: "剛才", opts: ["剛才", "明天", "昨天"] },
+          { pre: "去了", bad: "邊度", good: "哪裏", opts: ["哪裏", "為甚麼", "回家"] }
+        ],
+        finalSent: "你剛才去了哪裏呢？"
+      },
+      {
+        spoken: "我而家要返屋企食飯。",
+        chunks: [
+          { pre: "我", bad: "而家", good: "現在", opts: ["現在", "昨天", "剛才"] },
+          { pre: "要", bad: "返屋企", good: "回家", opts: ["回家", "哪裏", "為甚麼"] }
+        ],
+        finalSent: "我現在要回家吃飯。"
+      }
+    ];
+
+    var QUIZ_BANK = [
+      {
+        q: "把香港口語「琴日」改寫成規範書面語，應寫作：",
+        options: ["昨天", "明天", "今天", "前天"],
+        ans: 0,
+        exp: "「琴日」對應書面語「昨天」（或昨日）；「聽日」才對應「明天」。"
+      },
+      {
+        q: "「邊度」寫在作文裏，按照香港繁體規範應寫作：",
+        options: ["哪裏", "那裏", "這邊", "這裏"],
+        ans: 0,
+        exp: "發問地點「邊度」用口字旁的「哪」組成「哪裏」（香港規範用「裏」字）。"
+      },
+      {
+        q: "「點解樹葉秋天會變黃？」改為規範書面語是：",
+        options: ["為甚麼樹葉秋天會變黃？", "哪裏樹葉秋天會變黃？", "剛才樹葉秋天會變黃？", "怎麼解樹葉秋天會變黃？"],
+        ans: 0,
+        exp: "粵語口語「點解」對應書面語「為甚麼」（香港教育局規範用「甚麼」）。"
+      },
+      {
+        q: "「哥哥啱啱做完功課。」把「啱啱」改為書面語，最準確的是：",
+        options: ["剛才", "將來", "明天", "從前"],
+        ans: 0,
+        exp: "「啱啱」表示事情在很短時間前發生，書面語是「剛才」或「剛剛」。"
+      },
+      {
+        q: "「放學鐘聲響了，我開心地返屋企。」書面語應改寫為：",
+        options: ["放學鐘聲響了，我開心地回家。", "放學鐘聲響了，我開心地返家屋。", "放學鐘聲響了，我開心地去屋企。", "放學鐘聲響了，我開心地返屋裏。"],
+        ans: 0,
+        exp: "「返屋企」的規範書面語是「回家」。"
+      },
+      {
+        q: "「聽日係星期六，我哋去海灘游水。」下列哪句書面語改寫最流暢準確？",
+        options: ["明天是星期六，我們去海灘游泳。", "聽天是星期六，我們去海灘游水。", "明天係星期六，我們去海灘游泳。", "昨天是星期六，我們去海灘游泳。"],
+        ans: 0,
+        exp: "聽日→明天、係→是、我哋→我們、游水→游泳，全部轉換得整齊地道！"
+      },
+      {
+        q: "香港同學日常講親切的粵語，寫作文時則用書面語。下列哪一句完全沒有口語詞？",
+        options: [
+          "剛才媽媽問我為甚麼還不回家。",
+          "啱啱媽媽問我點解仲未返屋企。",
+          "剛才媽媽問我點解還不回家。",
+          "昨天我喺公園搵到隻小貓。"
+        ],
+        ans: 0,
+        exp: "第一句「剛才、為甚麼、還不、回家」全為規範書面語；其餘句子皆混入了「啱啱、點解、喺、搵」等口語字。"
+      },
+      {
+        q: "「你而家喺邊度睇書？」改寫為書面語：",
+        options: ["你現在在哪裏看書？", "你現在在那裏睇書？", "你剛才在哪裏看書？", "你明天在哪裏看書？"],
+        ans: 0,
+        exp: "而家→現在、喺→在、邊度→哪裏、睇書→看書！"
+      },
+      {
+        q: "「琴日我唔見咗枝筆，搵咗好耐。」句中「琴日」和「搵」的書面語分別是：",
+        options: ["昨天、尋找", "明天、尋找", "剛才、看見", "昨天、忘記"],
+        ans: 0,
+        exp: "「琴日」是昨天，「搵」是找／尋找，「唔見咗」是遺失了／不見了。"
+      }
+    ];
+
+    function BridgeSvg(props) {
+      var p = props.pair;
+      return h(
+        "svg",
+        {
+          viewBox: "0 0 460 190",
+          className: "w-full h-auto rounded-2xl border border-orange-100 bg-gradient-to-br from-amber-50 via-sky-50 to-emerald-50 shadow-inner",
+          role: "img",
+          "aria-label": p.spoken + "轉書面語" + p.written + "轉換橋"
+        },
+        /* River & Arch Bridge */
+        h("rect", { x: "0", y: "138", width: "460", height: "52", fill: "#38bdf8", opacity: "0.35" }),
+        h("path", { d: "M126 142 Q230 64 334 142", fill: "none", stroke: "#ea580c", strokeWidth: "10", strokeLinecap: "round" }),
+        h("path", { d: "M154 136 Q230 82 306 136", fill: "none", stroke: "#fdba74", strokeWidth: "4", strokeDasharray: "6 5" }),
+        /* Arrow on top of bridge */
+        h("polygon", { points: "242,84 260,94 242,104", fill: "#e11d48" }),
+        h("text", { x: "230", y: "66", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#c2410c" }, "寫作文轉換橋"),
+
+        /* Left Spoken Pill */
+        h("rect", { x: "20", y: "44", width: "148", height: "94", rx: "20", fill: "#ffffff", stroke: "#f59e0b", strokeWidth: "3" }),
+        h("rect", { x: "42", y: "54", width: "104", height: "22", rx: "11", fill: "#fef3c7" }),
+        h("text", { x: "94", y: "69", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#92400e" }, "🗣️ 日常粵語口語"),
+        h("text", { x: "94", y: "114", textAnchor: "middle", fontSize: p.spoken.length >= 3 ? "28" : "34", fontWeight: "900", fill: "#b45309" }, p.spoken),
+
+        /* Right Written Pill */
+        h("rect", { x: "292", y: "44", width: "148", height: "94", rx: "20", fill: "#ffffff", stroke: "#059669", strokeWidth: "3" }),
+        h("rect", { x: "314", y: "54", width: "104", height: "22", rx: "11", fill: "#d1fae5" }),
+        h("text", { x: "366", y: "69", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#065f46" }, "✍️ 規範書面語"),
+        h("text", { x: "366", y: "114", textAnchor: "middle", fontSize: p.written.length >= 3 ? "28" : "34", fontWeight: "900", fill: "#047857" }, p.written),
+
+        /* Bottom Comparison */
+        h("rect", { x: "24", y: "152", width: "412", height: "28", rx: "14", fill: "rgba(255,255,255,0.94)" }),
+        h("text", { x: "230", y: "170", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#0f172a" }, "書面語例句：" + p.wrSent)
+      );
+    }
+
+    function App() {
+      var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+      var _dialect = useState("yue"), dialect = _dialect[0], setDialect = _dialect[1];
+      var _slow = useState(false), slow = _slow[0], setSlow = _slow[1];
+      var _showHint = useState(true), showHint = _showHint[0], setShowHint = _showHint[1];
+      var _pIdx = useState(0), pIdx = _pIdx[0], setPIdx = _pIdx[1];
+
+      /* Lab State */
+      var _tIdx = useState(0), tIdx = _tIdx[0], setTIdx = _tIdx[1];
+      var _picks = useState(["", ""]), picks = _picks[0], setPicks = _picks[1];
+      var _labStatus = useState(null), labStatus = _labStatus[0], setLabStatus = _labStatus[1];
+      var _labScore = useState(0), labScore = _labScore[0], setLabScore = _labScore[1];
+
+      /* Quiz State */
+      var _quizItems = useState(function () {
+        return CC.shuffle(QUIZ_BANK).map(function (item) {
+          var tagged = item.options.map(function (txt, oi) { return { txt: txt, ok: oi === item.ans }; });
+          return { q: item.q, opts: CC.shuffle(tagged), exp: item.exp };
+        });
+      }), quizItems = _quizItems[0], setQuizItems = _quizItems[1];
+      var _qIdx = useState(0), qIdx = _qIdx[0], setQIdx = _qIdx[1];
+      var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+      var _score = useState(0), score = _score[0], setScore = _score[1];
+      var _done = useState(false), done = _done[0], setDone = _done[1];
+
+      var curPair = PAIRS[pIdx];
+      var curTrans = LAB_TRANSLATIONS[tIdx];
+      var curQ = quizItems[qIdx];
+
+      function pickChunk(ci, val) {
+        var next = picks.slice();
+        next[ci] = val;
+        setPicks(next);
+        setLabStatus(null);
+      }
+
+      function checkLab() {
+        if (!picks[0] || !picks[1]) {
+          setLabStatus({ ok: false, text: "請先把兩個口語詞都轉換成書面語！" });
+          return;
+        }
+        if (picks[0] === curTrans.chunks[0].good && picks[1] === curTrans.chunks[1].good) {
+          setLabScore(function (s) { return s + 1; });
+          setLabStatus({ ok: true, text: "轉換完美！規範書面語：「" + curTrans.finalSent + "」" });
+          CC.speak(curTrans.finalSent, { dialect: dialect, slow: slow });
+        } else {
+          setLabStatus({ ok: false, text: "有一處還可以改得更準確！留意口語詞的意思再試一次。" });
+        }
+      }
+
+      function switchLab(ni) {
+        setTIdx(ni);
+        setPicks(["", ""]);
+        setLabStatus(null);
+      }
+
+      function restartQuiz() {
+        setQuizItems(CC.shuffle(QUIZ_BANK).map(function (item) {
+          var tagged = item.options.map(function (txt, oi) { return { txt: txt, ok: oi === item.ans }; });
+          return { q: item.q, opts: CC.shuffle(tagged), exp: item.exp };
+        }));
+        setQIdx(0); setPicked(null); setScore(0); setDone(false);
+      }
+
+      return h(
+        "div",
+        { className: "min-h-screen flex flex-col" },
+        h(CC.TopBar, {
+          grade: "P2",
+          title: "口語轉書面語進階",
+          subtitle: "親切粵語日常講，優美書面語作文寫！掌握小二必學口語書面語對譯。",
+          strand: "詞彙與書面語",
+          dialect: dialect,
+          onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+          slowAudio: slow,
+          onToggleSlow: function () { setSlow(function (s) { return !s; }); },
+          showHint: showHint,
+          onToggleHint: function () { setShowHint(function (x) { return !x; }); }
+        }),
+
+        h(
+          "main",
+          { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+          h(
+            "div",
+            { className: "flex flex-wrap gap-2 mb-5 bg-white/90 p-1.5 rounded-2xl border border-orange-100 shadow-sm", role: "tablist" },
+            [
+              { id: "learn", label: "📖 重點學習", sub: "八大口語書面轉換橋" },
+              { id: "lab", label: "🎮 互動實驗室", sub: "書面語改寫翻譯機" },
+              { id: "quiz", label: "🏆 精通測驗", sub: "九題對譯測驗" }
+            ].map(function (t) {
+              var active = tab === t.id;
+              return h("button", {
+                key: t.id, type: "button", role: "tab", "aria-selected": active,
+                onClick: function () { setTab(t.id); },
+                className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                  (active ? "bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow" : "text-slate-600 hover:bg-orange-50")
+              }, t.label, h("span", { className: "block text-[11px] font-bold opacity-90" }, t.sub));
+            })
+          ),
+
+          tab === "learn"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-orange-100 shadow-md p-5 sm:p-6 space-y-5" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  PAIRS.map(function (p, i) {
+                    return h("button", {
+                      key: p.spoken, type: "button",
+                      onClick: function () { setPIdx(i); CC.speak(p.written + "。" + p.wrSent, { dialect: dialect, slow: slow }); },
+                      className: "px-3.5 py-2 rounded-2xl text-sm font-black border transition cursor-pointer " +
+                        (i === pIdx ? "bg-gradient-to-r from-orange-500 to-rose-500 text-white border-transparent shadow" : "bg-amber-50 text-slate-800 border-amber-200 hover:border-orange-400")
+                    }, p.spoken + " → " + p.written);
+                  })
+                ),
+                h(BridgeSvg, { pair: curPair }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                  h("div", { className: "rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5" },
+                    h("span", { className: "px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-xs font-extrabold" }, "🗣️ 粵語口語（平時說話）"),
+                    h("p", { className: "text-base font-black text-slate-800 pt-1" }, curPair.spSent)
+                  ),
+                  h("div", { className: "rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between gap-3" },
+                    h("div", { className: "space-y-1" },
+                      h("span", { className: "px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-xs font-extrabold" }, "✍️ 書面語（寫作必用）"),
+                      h("p", { className: "text-base font-black text-emerald-900 pt-1" }, curPair.wrSent),
+                      showHint ? h("p", { className: "text-xs font-bold text-emerald-700" }, "書面詞粵拼：" + curPair.jyut) : null
+                    ),
+                    h(CC.SpeakButton, { text: curPair.wrSent, dialect: dialect, slow: slow })
+                  )
+                )
+              )
+            : null,
+
+          tab === "lab"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-orange-100 shadow-md p-5 sm:p-6 space-y-5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🌉 書面語改寫翻譯機"),
+                    h("p", { className: "text-sm text-slate-600" }, "把口語句子中的兩個廣東話詞語，點選轉換成規範書面語！")
+                  ),
+                  h("span", { className: "px-4 py-2 rounded-2xl bg-emerald-100 text-emerald-900 text-sm font-black border border-emerald-200" }, "翻譯成功：" + labScore + " 句")
+                ),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  LAB_TRANSLATIONS.map(function (_t, ti) {
+                    return h("button", {
+                      key: ti, type: "button", onClick: function () { switchLab(ti); },
+                      className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (ti === tIdx ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-700 border-slate-200")
+                    }, "任務 " + (ti + 1));
+                  })
+                ),
+                h("div", { className: "rounded-2xl bg-amber-50 border border-amber-200 p-4 text-center" },
+                  h("div", { className: "text-xs font-extrabold text-amber-800 mb-1" }, "🗣️ 原來口語句子"),
+                  h("div", { className: "text-lg sm:text-xl font-black text-slate-900" }, curTrans.spoken)
+                ),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                  curTrans.chunks.map(function (ck, ci) {
+                    return h("div", { key: ci, className: "rounded-2xl bg-white border-2 border-orange-200 p-4 space-y-3" },
+                      h("div", { className: "text-sm font-black text-slate-800" },
+                        "替換第 " + (ci + 1) + " 個口語詞：",
+                        h("span", { className: "px-2.5 py-0.5 rounded-lg bg-rose-100 text-rose-800 mx-1" }, ck.bad),
+                        " → ",
+                        h("span", { className: "px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 mx-1" }, picks[ci] || "？")
+                      ),
+                      h("div", { className: "flex flex-wrap gap-2" },
+                        ck.opts.map(function (o) {
+                          return h("button", {
+                            key: o, type: "button", onClick: function () { pickChunk(ci, o); },
+                            className: "px-4 py-2 rounded-xl text-sm font-black border-2 cursor-pointer transition " +
+                              (picks[ci] === o ? "bg-orange-600 text-white border-orange-600" : "bg-amber-50/50 text-slate-800 border-amber-200 hover:border-orange-400")
+                          }, o);
+                        })
+                      )
+                    );
+                  })
+                ),
+                h("div", { className: "flex flex-wrap justify-center gap-3" },
+                  h("button", { type: "button", onClick: checkLab, className: "px-6 py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-extrabold shadow cursor-pointer" }, "✅ 檢查書面語"),
+                  h("button", { type: "button", onClick: function () { switchLab((tIdx + 1) % LAB_TRANSLATIONS.length); }, className: "px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold cursor-pointer" }, "下一個任務 →")
+                ),
+                labStatus
+                  ? h("div", { className: "rounded-2xl p-4 border text-center text-sm font-bold " + (labStatus.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                      (labStatus.ok ? "✓ " : "✗ ") + labStatus.text
+                    )
+                  : null
+              )
+            : null,
+
+          tab === "quiz"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-orange-100 shadow-md p-5 sm:p-6" },
+                done
+                  ? h("div", { className: "text-center py-8 space-y-4" },
+                      h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                      h("h2", { className: "text-2xl font-black text-slate-900" }, "對譯測驗完成！得分：" + score + " / " + quizItems.length),
+                      h("p", { className: "text-slate-600 text-sm" }, score >= 8 ? "太出色了！以後寫中文作文一定通順又規範！" : "多看課外書，自然就能輕鬆寫出優美書面語！"),
+                      h("button", { type: "button", onClick: restartQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-extrabold shadow cursor-pointer" }, "🔄 重新挑戰")
+                    )
+                  : h("div", { className: "space-y-4" },
+                      h("div", { className: "flex items-center justify-between" },
+                        h("span", { className: "px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                        h("span", { className: "text-sm font-black text-emerald-700" }, "得分：" + score)
+                      ),
+                      h("div", { className: "w-full h-2.5 bg-amber-100 rounded-full overflow-hidden" },
+                        h("div", { className: "h-full bg-gradient-to-r from-orange-500 to-rose-500 transition-all", style: { width: (((qIdx + 1) / quizItems.length) * 100) + "%" } })
+                      ),
+                      h("div", { className: "flex items-start justify-between gap-3 pt-2" },
+                        h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, curQ.q),
+                        h(CC.SpeakButton, { text: curQ.q, dialect: dialect, slow: slow })
+                      ),
+                      h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                        curQ.opts.map(function (opt, oi) {
+                          var cls = "p-4 rounded-2xl border-2 text-left font-bold transition cursor-pointer ";
+                          if (picked === null) cls += "bg-amber-50/40 border-amber-200 hover:border-orange-400 hover:bg-orange-50";
+                          else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (picked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                          return h("button", {
+                            key: oi, type: "button", disabled: picked !== null,
+                            onClick: function () { setPicked(oi); if (opt.ok) setScore(function (s) { return s + 1; }); },
+                            className: cls
+                          }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                        })
+                      ),
+                      picked !== null
+                        ? h("div", { className: "rounded-2xl p-4 bg-amber-50 border border-amber-200 space-y-3" },
+                            h("p", { className: "text-sm font-bold text-slate-800" }, (curQ.opts[picked].ok ? "✓ 答對了！" : "✗ 再想一想！") + curQ.exp),
+                            h("button", {
+                              type: "button",
+                              onClick: function () { if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); } else setDone(true); },
+                              className: "px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white text-sm font-extrabold cursor-pointer"
+                            }, qIdx + 1 < quizItems.length ? "下一題 →" : "查看成績 🏆")
+                          )
+                        : null
+                    )
+              )
+            : null
+        ),
+        h(CC.Footer)
+      );
+    }
+
+    var root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(h(App));
+  })();
+  </script>
+</body>
+</html>

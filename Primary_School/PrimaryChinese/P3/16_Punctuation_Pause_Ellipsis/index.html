@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三中文 · 16 頓號、省略號與書名號</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/chinese-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #fff1f2 0%, #fff7ed 50%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var CC = window.ChineseCommon;
+      var TopBar = CC.TopBar;
+      var Footer = CC.Footer;
+      var SpeakButton = CC.SpeakButton;
+      var speak = CC.speak;
+      var shuffle = CC.shuffle;
+
+      var MARKS = [
+        {
+          id: "dun",
+          sym: "、",
+          name: "頓號",
+          grid: "佔一格（左下角或居中）",
+          color: "#e11d48",
+          bg: "bg-rose-50 border-rose-200",
+          uses: [
+            "用於句中「並列詞語」之間的短暫停頓（停頓時間比逗號短）。例：書包裏有課本、鉛筆盒、水壺和環保袋。",
+            "辨析並列詞語 vs 並列分句：並列「詞語」用頓號（、）；並列「分句」用逗號（，）或分號（；）！例：春天百花開，夏天樹成蔭，秋天楓葉紅。"
+          ],
+          traps: [
+            "❌ 最後兩個並列詞之間有「和、與、及」時，不可再加頓號！（「蘋果、梨、和橙」錯 → 「蘋果、梨和橙」對！）",
+            "❌ 表約數的相鄰數字中間不加頓號！（「這棵樹有七八米高」對；但「三、四年級同學」指兩個確切年級，要加頓號！）"
+          ]
+        },
+        {
+          id: "ellipsis",
+          sym: "……",
+          name: "省略號",
+          grid: "佔兩格（共六個圓點）",
+          color: "#0284c7",
+          bg: "bg-sky-50 border-sky-200",
+          uses: [
+            "① 表示列舉事物的省略：花墟裏有玫瑰、百合、康乃馨、鬱金香……真是百花爭艷！",
+            "② 表示說話斷斷續續或欲言又止：小華不好意思地說：「我……我忘了帶中文作業。」",
+            "③ 表示語意未盡、留給讀者回味：望著維港燦爛的煙花，我心想……"
+          ],
+          traps: [
+            "❌ 省略號本身已表示「等等」，絕不可再與「等／等等」同時連用！（「有蘋果、香蕉……等等」錯！）",
+            "❌ 必須寫足六個點（佔兩個全形方格），不可隨便只寫三個點（...）或亂點一堆點！"
+          ]
+        },
+        {
+          id: "book",
+          sym: "《》",
+          name: "書名號",
+          grid: "左右各佔一格（雙尖括弧）",
+          color: "#7c3aed",
+          bg: "bg-violet-50 border-violet-200",
+          uses: [
+            "標示書籍、文章、詩詞、報紙、雜誌、電影、歌曲、電視節目等「文化作品名稱」。",
+            "例：我最喜歡閱讀《西遊記》，每天早上還會翻閱《兒童周刊》，並背誦唐詩《山行》。"
+          ],
+          traps: [
+            "❌ 地名、學校名、建築物名、人名、活動比賽名均「不可」用書名號！（例：「香港太空館」「秋季大旅行」「朗誦比賽」不可加《》！）",
+            "💡 若要強調某項活動或稱謂，應改用引號「」，例如「清潔沙灘日」活動。"
+          ]
+        }
+      ];
+
+      var FILL_TASKS = [
+        {
+          parts: ["文具店售賣鉛筆", "擦膠", "間尺和筆記簿。"],
+          blanks: ["、", "、"],
+          opts: ["、", "，", "……", "《》"],
+          full: "文具店售賣鉛筆、擦膠、間尺和筆記簿。",
+          why: "「鉛筆」「擦膠」「間尺」是句中並列名詞，中間用頓號「、」；最後已有「和」，不加頓號。"
+        },
+        {
+          parts: ["春天微風拂面", "夏天驕陽似火", "秋天丹桂飄香。"],
+          blanks: ["，", "，"],
+          opts: ["、", "，", "……", "《》"],
+          full: "春天微風拂面，夏天驕陽似火，秋天丹桂飄香。",
+          why: "「春天微風拂面」等屬於完整的並列分句（各有主謂結構），分句之間必須用逗號「，」（或分號），不可用頓號！"
+        },
+        {
+          parts: ["我今年九歲了，最喜歡讀", "十萬個為甚麼", "這本科普書。"],
+          blanks: ["《", "》"],
+          opts: ["《》", "「」", "、", "……"],
+          pairMode: true,
+          ansPair: "《》",
+          full: "我今年九歲了，最喜歡讀《十萬個為甚麼》這本科普書。",
+          why: "《十萬個為甚麼》是書籍名稱，必須加上書名號《》！"
+        },
+        {
+          parts: ["海灘上滿是形態各異的貝殼：有的像扇子，有的像號角，有的像星星", "數也數不清。"],
+          blanks: ["……"],
+          opts: ["……", "、", "，", "《》"],
+          full: "海灘上滿是形態各異的貝殼：有的像扇子，有的像號角，有的像星星……數也數不清。",
+          why: "表示列舉尚未窮盡，而且後面沒有「等」字，用佔兩格六點的省略號「……」！",
+          single: true
+        },
+        {
+          parts: ["這個星期六，我們班將參觀", "香港歷史博物館", "。"],
+          blanks: ["不用標點"],
+          opts: ["不用標點", "《》", "……", "、"],
+          pairMode: true,
+          ansPair: "不用標點",
+          full: "這個星期六，我們班將參觀香港歷史博物館。",
+          why: "「香港歷史博物館」是場館地名，不是書名或文化作品名，絕對不可加上書名號《》！"
+        },
+        {
+          parts: ["小明氣喘吁吁地說：「老師，我", "我終於把書包找回來了！」"],
+          blanks: ["……"],
+          opts: ["……", "、", "《》", "。"],
+          full: "小明氣喘吁吁地說：「老師，我……我終於把書包找回來了！」",
+          why: "表示說話因為喘氣而斷斷續續，用省略號「……」。",
+          single: true
+        }
+      ];
+
+      var FIX_TASKS = [
+        {
+          bad: "超市裏有蘋果、香蕉、橙、和西瓜。",
+          opts: [
+            { text: "超市裏有蘋果、香蕉、橙和西瓜。", ok: true, tip: "正確！「和」前面不可再加頓號！" },
+            { text: "超市裏有蘋果，香蕉，橙，和西瓜。", ok: false, tip: "並列詞語應用頓號而非逗號，且「和」前不可加標點。" },
+            { text: "超市裏有蘋果、香蕉、橙……和西瓜。", ok: false, tip: "省略號後接「和西瓜」並不通順。" }
+          ]
+        },
+        {
+          bad: "海洋公園裏有海豚、海獅、熊貓、企鵝……等等動物。",
+          opts: [
+            { text: "海洋公園裏有海豚、海獅、熊貓、企鵝……", ok: true, tip: "正確！省略號與「等等」不能同時使用，留其一即可（或寫「……等動物」改成「、企鵝等動物。」）！" },
+            { text: "海洋公園裏有海豚、海獅、熊貓、企鵝...等等動物。", ok: false, tip: "省略號必須六個點，且依然不可與「等等」連用。" },
+            { text: "海洋公園裏有海豚，海獅，熊貓，企鵝……等等動物。", ok: false, tip: "仍然犯了「……等等」重複的錯誤。" }
+          ]
+        },
+        {
+          bad: "下星期五是本校一年一度的《陸運會》。",
+          opts: [
+            { text: "下星期五是本校一年一度的陸運會。", ok: true, tip: "正確！「陸運會」是學校活動名稱，不是書籍或作品，不可用書名號《》！" },
+            { text: "下星期五是本校一年一度的《陸運會》……", ok: false, tip: "仍錯用書名號，且句尾無需省略號。" },
+            { text: "下星期五是本校一年一度的、陸運會。", ok: false, tip: "「的」與名詞之間不能加頓號。" }
+          ]
+        },
+        {
+          bad: "清晨，公雞喔喔啼、小鳥吱吱叫、微風輕輕吹。",
+          opts: [
+            { text: "清晨，公雞喔喔啼，小鳥吱吱叫，微風輕輕吹。", ok: true, tip: "正確！「公雞喔喔啼」「小鳥吱吱叫」「微風輕輕吹」是三個並列分句，應用逗號「，」分隔，不用頓號！" },
+            { text: "清晨、公雞喔喔啼、小鳥吱吱叫、微風輕輕吹。", ok: false, tip: "時間詞後及並列分句間都不可用頓號。" },
+            { text: "清晨，公雞喔喔啼……小鳥吱吱叫、微風輕輕吹。", ok: false, tip: "後面並列分句依然錯用了頓號。" }
+          ]
+        },
+        {
+          bad: "這隻小狗看起來大約只有三、四個月大。",
+          opts: [
+            { text: "這隻小狗看起來大約只有三四個月大。", ok: true, tip: "正確！「三四個月」是表示約數的相鄰數字，中間不加頓號！" },
+            { text: "這隻小狗看起來大約只有三，四個月大。", ok: false, tip: "約數中間同樣不可加逗號。" },
+            { text: "這隻小狗看起來大約只有《三四》個月大。", ok: false, tip: "數字不是書名，不可用書名號。" }
+          ]
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "以下哪一句的頓號（、）運用完全正確？",
+          options: [
+            "媽媽買了番茄、雞蛋、豆腐和青菜。",
+            "媽媽買了番茄、雞蛋、豆腐、和青菜。",
+            "媽媽在廚房洗菜、爸爸在客廳掃地、我在書桌做功課。",
+            "這座橋大約有七、八十年歷史。"
+          ],
+          answer: "媽媽買了番茄、雞蛋、豆腐和青菜。",
+          tip: "並列詞語間用頓號，「和」前不加頓號；並列分句應用逗號或分號；約數「七八十年」中間不加頓號。"
+        },
+        {
+          q: "規範的中文省略號（……）在方格稿紙上應該怎樣書寫？",
+          options: [
+            "佔兩個方格，一共六個居中圓點",
+            "佔一個方格，寫三個圓點",
+            "佔三個方格，寫九個圓點",
+            "想點多少個點都可以"
+          ],
+          answer: "佔兩個方格，一共六個居中圓點",
+          tip: "香港繁體中文標點規範：省略號「……」（六個居中圓點）共佔兩個全形字位。"
+        },
+        {
+          q: "以下哪一句的省略號運用是「錯誤」的？",
+          options: [
+            "動物園裏有獅子、長頸鹿、大象……等等。",
+            "菜市場真熱鬧，有魚、蝦、蟹、貝殼……應有盡有。",
+            "他低著頭結結巴巴地說：「對……對不起，我打碎了花瓶。」",
+            "老師說：「大家猜一猜，這個謎語的答案是……」"
+          ],
+          answer: "動物園裏有獅子、長頸鹿、大象……等等。",
+          tip: "省略號本身已經代表列舉未盡（「等等」），絕不可與「等／等等」重複連用！"
+        },
+        {
+          q: "下列哪一個名稱「應該」加上書名號（《》）？",
+          options: ["唐詩三百首（詩集名稱）", "香港中央圖書館（場館名稱）", "春季大旅行（學校活動）", "馬鞍山海濱長廊（地點名稱）"],
+          answer: "唐詩三百首（詩集名稱）",
+          tip: "書名號只用於書籍、報刊、文章、詩詞、電影、歌曲等文化作品名稱，不用於地名、場館或活動。"
+        },
+        {
+          q: "「小貓的毛色很漂亮，牠的耳朵尖尖的（　）眼睛亮亮的（　）尾巴長長的。」括號裏應該填甚麼標點？",
+          options: ["，　，", "、　、", "……　……", "《　》"],
+          answer: "，　，",
+          tip: "「耳朵尖尖的」「眼睛亮亮的」「尾巴長長的」是三個並列分句（各有主謂），停頓較長，應用逗號「，」而非頓號！"
+        },
+        {
+          q: "選出書名號運用完全正確的一句：",
+          options: [
+            "妹妹每天晚上都會看《格林童話》，還學會了唱《小星星》。",
+            "我們在《香港太空館》觀看了一部電影。",
+            "陳老師邀請大家參加《普通話朗誦比賽》。",
+            "爸爸最喜歡逛《維多利亞公園》花市。"
+          ],
+          answer: "妹妹每天晚上都會看《格林童話》，還學會了唱《小星星》。",
+          tip: "《格林童話》是書名，《小星星》是歌曲名，皆屬作品，須用書名號；場館、比賽、公園皆不用書名號。"
+        },
+        {
+          q: "比較以下兩句，哪一句的「數字頓號」使用正確？",
+          options: [
+            "本校三、四年級同學將於星期五參加植樹活動。",
+            "本校三四、年級同學將於星期五參加植樹活動。",
+            "這隻小鳥大約只有一、兩個月大。",
+            "從我家走到港鐵站只需要五、六分鐘。"
+          ],
+          answer: "本校三、四年級同學將於星期五參加植樹活動。",
+          tip: "「三、四年級」確指三年級和四年級兩個並列項目，必須加頓號；「一兩個月」「五六分鐘」表約數，不加頓號！"
+        },
+        {
+          q: "「他望著窗外連綿的細雨，輕聲嘆道：『甚麼時候才會放晴呢……』」這裏的省略號有甚麼作用？",
+          options: ["表示語意未盡，引人思索與回味", "表示列舉了很多種天氣", "表示書本名稱", "表示並列詞語的停頓"],
+          answer: "表示語意未盡，引人思索與回味",
+          tip: "這裏沒有列舉多項事物，也沒有說話結巴，而是表現淡淡的期盼與語意未盡。"
+        },
+        {
+          q: "選出標點符號「完全正確」的句子：",
+          options: [
+            "我喜歡吃菠蘿包、蛋撻、燒賣和魚蛋。",
+            "我喜歡吃菠蘿包、蛋撻、燒賣、和魚蛋。",
+            "我喜歡吃《菠蘿包》、蛋撻、燒賣和魚蛋。",
+            "我喜歡吃菠蘿包、蛋撻、燒賣……等。"
+          ],
+          answer: "我喜歡吃菠蘿包、蛋撻、燒賣和魚蛋。",
+          tip: "並列詞語用頓號，「和」前不加頓號，食物名稱不用書名號，省略號不配「等」。"
+        },
+        {
+          q: "下列哪一項最準確說明「頓號」與「逗號」的分別？",
+          options: [
+            "頓號用於並列詞語間的短停頓；逗號用於分句之間的停頓",
+            "頓號停頓時間比逗號長",
+            "逗號只能用在句尾",
+            "兩者完全沒有分別，可以隨便互換"
+          ],
+          answer: "頓號用於並列詞語間的短停頓；逗號用於分句之間的停頓",
+          tip: "停頓由短到長：頓號（並列詞語）＜ 逗號（分句）＜ 分號（並列複句大層次）＜ 句號（全句結束）！"
+        }
+      ];
+
+      function PunctuationGridSVG(props) {
+        var activeId = props.activeId;
+        var onSelect = props.onSelect;
+        var items = [
+          { id: "dun", x: 22, sym: "、", name: "頓號", grid: "佔 1 格 · 並列詞語", c: "#e11d48" },
+          { id: "ellipsis", x: 214, sym: "……", name: "省略號", grid: "佔 2 格 · 共 6 點", c: "#0284c7" },
+          { id: "book", x: 406, sym: "《》", name: "書名號", grid: "左右各 1 格 · 作品名", c: "#7c3aed" }
+        ];
+        return h("svg", { viewBox: "0 0 600 185", className: "w-full h-auto rounded-3xl bg-gradient-to-br from-amber-50 via-white to-rose-50 border-2 border-rose-200 shadow-inner" },
+          h("text", { x: 300, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#9f1239" }, "✒️ 香港全形標點稿紙格示範（點擊卡片看詳解與避錯）"),
+          items.map(function (it) {
+            var isA = activeId === it.id;
+            return h("g", { key: it.id, className: "cursor-pointer", onClick: function () { onSelect(it.id); } },
+              h("rect", { x: it.x, y: 42, width: 172, height: 128, rx: 18, fill: isA ? it.c : "#ffffff", stroke: it.c, strokeWidth: isA ? 3.5 : 1.8 }),
+              // Manuscript grid box preview
+              h("rect", { x: it.x + 36, y: 56, width: 100, height: 48, rx: 10, fill: "#fffbeb", stroke: "#f59e0b", strokeWidth: 1.5, strokeDasharray: "4 3" }),
+              h("line", { x1: it.x + 86, y1: 56, x2: it.x + 86, y2: 104, stroke: "#fcd34d", strokeWidth: 1, strokeDasharray: "3 3" }),
+              h("text", { x: it.x + 86, y: 90, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: it.c }, it.sym),
+              h("text", { x: it.x + 86, y: 129, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: isA ? "#ffffff" : "#1e293b" }, it.name),
+              h("text", { x: it.x + 86, y: 151, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: isA ? "#fef3c7" : "#64748b" }, it.grid)
+            );
+          })
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"); var tab = _tab[0]; var setTab = _tab[1];
+        var _dialect = useState("yue"); var dialect = _dialect[0]; var setDialect = _dialect[1];
+        var _slow = useState(false); var slow = _slow[0]; var setSlow = _slow[1];
+        var _showHint = useState(true); var showHint = _showHint[0]; var setShowHint = _showHint[1];
+
+        var _activeId = useState("dun"); var activeId = _activeId[0]; var setActiveId = _activeId[1];
+        var _labMode = useState("fill"); var labMode = _labMode[0]; var setLabMode = _labMode[1];
+
+        // Fill Lab
+        var _fIdx = useState(0); var fIdx = _fIdx[0]; var setFIdx = _fIdx[1];
+        var _fPick = useState(null); var fPick = _fPick[0]; var setFPick = _fPick[1];
+        var _fScore = useState(0); var fScore = _fScore[0]; var setFScore = _fScore[1];
+        var _fDone = useState(false); var fDone = _fDone[0]; var setFDone = _fDone[1];
+
+        // Fix Lab
+        var _xIdx = useState(0); var xIdx = _xIdx[0]; var setXIdx = _xIdx[1];
+        var _xPick = useState(null); var xPick = _xPick[0]; var setXPick = _xPick[1];
+        var _xScore = useState(0); var xScore = _xScore[0]; var setXScore = _xScore[1];
+        var _xDone = useState(false); var xDone = _xDone[0]; var setXDone = _xDone[1];
+
+        function buildQuiz() {
+          return shuffle(QUIZ_BANK).map(function (item) {
+            return Object.assign({}, item, { shuffledOpts: shuffle(item.options) });
+          });
+        }
+        var _qList = useState(buildQuiz); var qList = _qList[0]; var setQList = _qList[1];
+        var _qIdx = useState(0); var qIdx = _qIdx[0]; var setQIdx = _qIdx[1];
+        var _qPicked = useState(null); var qPicked = _qPicked[0]; var setQPicked = _qPicked[1];
+        var _qScore = useState(0); var qScore = _qScore[0]; var setQScore = _qScore[1];
+        var _qDone = useState(false); var qDone = _qDone[0]; var setQDone = _qDone[1];
+
+        function restartQuiz() {
+          setQList(buildQuiz()); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false);
+        }
+
+        var activeMark = MARKS.find(function (m) { return m.id === activeId; }) || MARKS[0];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "16 · 頓號、省略號與書名號",
+            subtitle: "掌握「、」「……」「《》」規範用法，精準辨析並列詞語與並列分句標點！",
+            strand: "標點符號",
+            dialect: dialect,
+            onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(function (s) { return !s; }); },
+            showHint: showHint,
+            onToggleHint: function () { setShowHint(function (s) { return !s; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-6" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition shadow-sm cursor-pointer border-2 " +
+                    (active ? "bg-gradient-to-r from-rose-500 to-pink-600 text-white border-rose-600 shadow-md scale-105" : "bg-white/90 text-slate-700 border-rose-200 hover:bg-rose-50")
+                }, t.label);
+              })
+            ),
+
+            // TAB 1
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "rounded-3xl bg-white/95 p-5 sm:p-6 shadow-md border border-rose-200 space-y-4" },
+                h(PunctuationGridSVG, { activeId: activeId, onSelect: setActiveId }),
+                h("div", { className: "p-5 rounded-2xl border-2 space-y-3 " + activeMark.bg },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h3", { className: "text-2xl font-black", style: { color: activeMark.color } }, activeMark.name + "（" + activeMark.sym + "）"),
+                      h("p", { className: "text-xs sm:text-sm font-bold text-slate-600" }, "稿紙佔格：" + activeMark.grid)
+                    ),
+                    h(SpeakButton, { text: activeMark.name + "。" + activeMark.uses.join(" "), dialect: dialect, slow: slow, label: "朗讀規則" })
+                  ),
+                  h("div", { className: "space-y-2" },
+                    activeMark.uses.map(function (u, i) {
+                      return h("div", { key: i, className: "p-3 rounded-xl bg-white/90 border border-slate-200 text-sm sm:text-base font-bold text-slate-800" }, u);
+                    })
+                  ),
+                  showHint ? h("div", { className: "space-y-1.5 pt-1" },
+                    activeMark.traps.map(function (tr, i) {
+                      return h("div", { key: i, className: "p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900" }, tr);
+                    })
+                  ) : null
+                )
+              )
+            ) : null,
+
+            // TAB 2
+            tab === "lab" ? h("div", { className: "space-y-5" },
+              h("div", { className: "flex justify-center gap-3" },
+                h("button", {
+                  type: "button", onClick: function () { setLabMode("fill"); },
+                  className: "px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer " + (labMode === "fill" ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-700 border-rose-200")
+                }, "✒️ 關卡一：標點神探填空台"),
+                h("button", {
+                  type: "button", onClick: function () { setLabMode("fix"); },
+                  className: "px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer " + (labMode === "fix" ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-700 border-violet-200")
+                }, "🔍 關卡二：標點捉錯處")
+              ),
+
+              labMode === "fill" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+                !fDone ? (function () {
+                  var item = FILL_TASKS[fIdx];
+                  var expected = item.pairMode ? item.ansPair : item.blanks[0];
+                  var ok = fPick === expected;
+                  return h("div", { className: "space-y-4" },
+                    h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                      h("span", null, "標點填空 " + (fIdx + 1) + " / " + FILL_TASKS.length),
+                      h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800" }, "得分：" + fScore)
+                    ),
+                    h("div", { className: "p-5 rounded-2xl bg-amber-50 border-2 border-amber-200 text-lg sm:text-xl font-black text-slate-800 leading-relaxed" },
+                      item.pairMode ? h("span", null,
+                        item.parts[0],
+                        h("span", { className: "px-2 py-0.5 mx-1 rounded-lg bg-white border-2 border-dashed border-rose-400 text-rose-600" }, fPick === "《》" ? "《" : fPick === "「」" ? "「" : fPick === "不用標點" ? "" : "□"),
+                        item.parts[1],
+                        h("span", { className: "px-2 py-0.5 mx-1 rounded-lg bg-white border-2 border-dashed border-rose-400 text-rose-600" }, fPick === "《》" ? "》" : fPick === "「」" ? "」" : fPick === "不用標點" ? "" : "□"),
+                        item.parts[2]
+                      ) : item.single ? h("span", null,
+                        item.parts[0],
+                        h("span", { className: "px-2.5 py-0.5 mx-1 rounded-lg bg-white border-2 border-dashed border-rose-400 text-rose-600" }, fPick || "□"),
+                        item.parts[1]
+                      ) : h("span", null,
+                        item.parts[0],
+                        h("span", { className: "px-2 py-0.5 mx-1 rounded-lg bg-white border-2 border-dashed border-rose-400 text-rose-600" }, fPick || "□"),
+                        item.parts[1],
+                        h("span", { className: "px-2 py-0.5 mx-1 rounded-lg bg-white border-2 border-dashed border-rose-400 text-rose-600" }, fPick || "□"),
+                        item.parts[2]
+                      )
+                    ),
+                    h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5" },
+                      item.opts.map(function (opt) {
+                        var chosen = fPick !== null;
+                        var cls = "py-3 px-3 rounded-2xl border-2 font-black text-base cursor-pointer transition ";
+                        if (!chosen) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50";
+                        else if (opt === expected) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (fPick === opt) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                        return h("button", {
+                          key: opt, type: "button", disabled: chosen,
+                          onClick: function () {
+                            setFPick(opt);
+                            if (opt === expected) {
+                              setFScore(function (sc) { return sc + 1; });
+                              speak(item.full, { dialect: dialect, slow: slow });
+                            }
+                          },
+                          className: cls
+                        }, opt);
+                      })
+                    ),
+                    fPick !== null ? h("div", {
+                      className: "p-4 rounded-2xl border-2 " + (ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                    },
+                      h("div", { className: "font-black mb-1" }, ok ? "✓ 標點精準！" : "✗ 正確應填：「" + expected + "」"),
+                      h("p", { className: "text-sm font-semibold" }, item.why),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (fIdx + 1 >= FILL_TASKS.length) setFDone(true);
+                          else { setFIdx(fIdx + 1); setFPick(null); }
+                        },
+                        className: "mt-3 px-5 py-2 rounded-xl bg-rose-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, fIdx + 1 >= FILL_TASKS.length ? "查看結果 →" : "下一題 →")
+                    ) : null
+                  );
+                })() : h("div", { className: "text-center py-6 space-y-3" },
+                  h("div", { className: "text-5xl" }, "✒️"),
+                  h("h3", { className: "text-2xl font-black" }, "標點神探填空完成！"),
+                  h("p", { className: "text-lg font-extrabold text-rose-700" }, "你的得分：" + fScore + " / " + FILL_TASKS.length),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setFIdx(0); setFPick(null); setFScore(0); setFDone(false); },
+                    className: "px-5 py-2.5 rounded-2xl bg-rose-600 text-white font-extrabold cursor-pointer"
+                  }, "🔄 再練一次")
+                )
+              ) : h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-violet-200 max-w-2xl mx-auto" },
+                !xDone ? (function () {
+                  var item = FIX_TASKS[xIdx];
+                  return h("div", { className: "space-y-4" },
+                    h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                      h("span", null, "捉錯處 " + (xIdx + 1) + " / " + FIX_TASKS.length),
+                      h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-800" }, "得分：" + xScore)
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-rose-50 border-2 border-rose-200" },
+                      h("div", { className: "text-xs font-black text-rose-600 mb-1" }, "❌ 含有標點錯誤的原句："),
+                      h("div", { className: "text-lg font-black text-slate-800" }, item.bad)
+                    ),
+                    h("div", { className: "space-y-2.5" },
+                      item.opts.map(function (o, oi) {
+                        var chosen = xPick !== null;
+                        var cls = "w-full text-left p-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (!chosen) cls += "bg-slate-50 border-slate-200 hover:border-violet-400 hover:bg-violet-50";
+                        else if (o.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (xPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                        return h("button", {
+                          key: o.text, type: "button", disabled: chosen,
+                          onClick: function () {
+                            setXPick(oi);
+                            if (o.ok) setXScore(function (sc) { return sc + 1; });
+                          },
+                          className: cls
+                        }, o.text);
+                      })
+                    ),
+                    xPick !== null ? h("div", {
+                      className: "p-4 rounded-2xl border-2 " + (item.opts[xPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                    },
+                      h("p", { className: "text-sm font-bold" }, item.opts[xPick].tip),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (xIdx + 1 >= FIX_TASKS.length) setXDone(true);
+                          else { setXIdx(xIdx + 1); setXPick(null); }
+                        },
+                        className: "mt-3 px-5 py-2 rounded-xl bg-violet-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, xIdx + 1 >= FIX_TASKS.length ? "查看結果 →" : "下一題 →")
+                    ) : null
+                  );
+                })() : h("div", { className: "text-center py-6 space-y-3" },
+                  h("div", { className: "text-5xl" }, "🔍"),
+                  h("h3", { className: "text-2xl font-black" }, "標點捉錯處完成！"),
+                  h("p", { className: "text-lg font-extrabold text-violet-700" }, "你的得分：" + xScore + " / " + FIX_TASKS.length),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setXIdx(0); setXPick(null); setXScore(0); setXDone(false); },
+                    className: "px-5 py-2.5 rounded-2xl bg-violet-600 text-white font-extrabold cursor-pointer"
+                  }, "🔄 再查一次")
+                )
+              )
+            ) : null,
+
+            // TAB 3
+            tab === "quiz" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-rose-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "第 " + (qIdx + 1) + " / " + qList.length + " 題"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800" }, "分數：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-rose-500 to-pink-600 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                    h(SpeakButton, { text: cur.q, dialect: dialect, slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.shuffledOpts.map(function (opt) {
+                      var picked = qPicked !== null;
+                      var isRight = opt === cur.answer;
+                      var isSel = qPicked === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!picked) cls += "bg-slate-50 border-slate-200 hover:border-rose-400 hover:bg-rose-50 text-slate-800";
+                      else if (isRight) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSel) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt, type: "button", disabled: picked,
+                        onClick: function () {
+                          setQPicked(opt);
+                          if (opt === cur.answer) setQScore(function (sc) { return sc + 1; });
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPicked !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPicked === cur.answer ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPicked === cur.answer ? "✓ 答對了！" : "✗ 正確答案：" + cur.answer),
+                    h("p", { className: "text-sm font-semibold leading-relaxed" }, cur.tip),
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPicked(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "查看成績 🏆" : "下一題 →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🏆"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "三寶標點神探！"),
+                h("p", { className: "text-xl font-extrabold text-rose-700 mt-2" }, "最終成績：" + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button", onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰")
+              )
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

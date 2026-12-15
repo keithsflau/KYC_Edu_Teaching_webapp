@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ea580c'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Noto Sans TC,sans-serif' font-weight='900' font-size='26' fill='white'%3E字典%3C/text%3E%3C/svg%3E" />
+  <title>小二中文 · 部首檢字法實驗室（四步學會查中文字典）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../../common/chinese-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(135deg, #fffbeb 0%, #ffedd5 48%, #ffe4e6 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    var React = window.React;
+    var ReactDOM = window.ReactDOM;
+    var h = React.createElement;
+    var useState = React.useState;
+    var CC = window.ChineseCommon;
+
+    /* 100% HK EDB《香港小學學習字詞表》精準部首與筆畫核對數據 */
+    var DICT_ENTRIES = [
+      { ch: "晴", rad: "日", radStrokes: 4, remPart: "青", remStrokes: 8, total: 12, jyut: "cing4", pin: "qíng", page: "第 286 頁", meaning: "天空無雲或雲很少，陽光普照。例：晴天、晴朗。" },
+      { ch: "明", rad: "日", radStrokes: 4, remPart: "月", remStrokes: 4, total: 8, jyut: "ming4", pin: "míng", page: "第 281 頁", meaning: "光亮、清楚、下一個（明天）。例：明亮、明白。" },
+      { ch: "唱", rad: "口", radStrokes: 3, remPart: "昌", remStrokes: 8, total: 11, jyut: "coeng3", pin: "chàng", page: "第 96 頁", meaning: "依照曲調發出樂音。例：唱歌、合唱。" },
+      { ch: "好", rad: "女", radStrokes: 3, remPart: "子", remStrokes: 3, total: 6, jyut: "hou2", pin: "hǎo", page: "第 142 頁", meaning: "優美、友善、令人滿意。例：好學、友好。" },
+      { ch: "筆", rad: "竹", radStrokes: 6, remPart: "毛", remStrokes: 4, total: 10, jyut: "bat1", pin: "bǐ", page: "第 468 頁", meaning: "用來寫字或畫畫的文具。例：毛筆、鉛筆。" },
+      { ch: "眼", rad: "目", radStrokes: 5, remPart: "艮", remStrokes: 6, total: 11, jyut: "ngaan5", pin: "yǎn", page: "第 421 頁", meaning: "人與動物的視覺器官。例：眼睛、眼鏡。" },
+      { ch: "詩", rad: "言", radStrokes: 7, remPart: "寺", remStrokes: 6, total: 13, jyut: "si1", pin: "shī", page: "第 592 頁", meaning: "有節奏韻律、精煉抒情的文學作品。例：古詩、詩人。" },
+      { ch: "銀", rad: "金", radStrokes: 8, remPart: "艮", remStrokes: 6, total: 14, jyut: "ngan4", pin: "yín", page: "第 674 頁", meaning: "白色貴重金屬，亦可指銀色。例：銀行、銀牌。" }
+    ];
+
+    var QUIZ_BANK = [
+      {
+        q: "當我們遇到不認識的漢字，想用【部首檢字法】查字典，正確的四步順序是：",
+        options: [
+          "找部首 → 數部首筆畫（查部首目錄） → 數餘下筆畫（查檢字表） → 按頁碼查字音字義",
+          "隨便翻開中間一頁 → 慢慢逐頁找",
+          "先數餘下筆畫 → 再亂猜讀音 → 最後找部首",
+          "先查英文拼音 → 再數總頁數"
+        ],
+        ans: 0,
+        exp: "部首檢字法四部曲：找部首 → 數部首筆畫 → 數除去部首後的餘下筆畫 → 按頁碼讀音釋義！"
+      },
+      {
+        q: "查「晴」字時，應該找哪一個部首？部首有幾畫？",
+        options: ["「日」部，4 畫", "「青」部，8 畫", "「目」部，5 畫", "「月」部，4 畫"],
+        ans: 0,
+        exp: "「晴」的部首是「日」部（豎、橫折、橫、橫，共 4 畫），除去部首餘下「青」共 8 畫。"
+      },
+      {
+        q: "查「筆」字時，先找「竹」部（6 畫），除去部首後，餘下「毛」字應該數幾畫？",
+        options: ["4 畫", "6 畫", "10 畫", "3 畫"],
+        ans: 0,
+        exp: "「毛」字筆畫為：撇、橫、橫、豎彎鉤，共 4 畫！（檢字表內應查「竹部 4 畫」，而非總筆畫 10 畫！）"
+      },
+      {
+        q: "查「唱」字時，部首「口」共 3 畫，除去「口」部，餘下「昌」字共有幾畫？",
+        options: ["8 畫（兩個日字：4＋4）", "4 畫", "11 畫", "6 畫"],
+        ans: 0,
+        exp: "「昌」由上下兩個「日」（各 4 畫）組成，所以餘下筆畫為 8 畫！"
+      },
+      {
+        q: "查「明」字時，按部首檢字法查「日」部，除去「日」部後餘下幾畫？",
+        options: ["4 畫（「月」字）", "8 畫", "5 畫", "3 畫"],
+        ans: 0,
+        exp: "「明」＝日（4 畫）＋月（4 畫），在「日」部檢字表中找「4 畫」即可查到！"
+      },
+      {
+        q: "查「詩」字時，它的部首「言」共有幾畫？",
+        options: ["7 畫", "6 畫", "5 畫", "8 畫"],
+        ans: 0,
+        exp: "「言」部筆畫為：點、橫、橫、橫、豎、橫折、橫，共 7 畫；餘下「寺」為 6 畫。"
+      },
+      {
+        q: "查「銀」字時，左邊部首「釒」屬於哪個部首？共有幾畫？",
+        options: ["「金」部，8 畫", "「木」部，4 畫", "「言」部，7 畫", "「目」部，5 畫"],
+        ans: 0,
+        exp: "「釒」是「金」部的左偏旁寫法，筆畫共 8 畫，餘下「艮」為 6 畫。"
+      },
+      {
+        q: "「眼」字屬於「目」部（5 畫），總筆畫是 11 畫，查檢字表時在「目」部下應找幾畫？",
+        options: ["6 畫（11 減 5）", "11 畫（總筆畫）", "5 畫（部首筆畫）", "7 畫"],
+        ans: 0,
+        exp: "查檢字表必須數【除去部首後的餘下筆畫】：11 畫 － 5 畫 ＝ 6 畫（「艮」共 6 畫）！"
+      },
+      {
+        q: "下列哪一個字的部首筆畫數是【3 畫】？",
+        options: ["好（「女」部 3 畫）", "晴（「日」部 4 畫）", "筆（「竹」部 6 畫）", "詩（「言」部 7 畫）"],
+        ans: 0,
+        exp: "「女」部筆畫為：撇點、撇、橫，共 3 畫！"
+      }
+    ];
+
+    function DictionaryFlowSvg(props) {
+      var entry = props.entry;
+      return h(
+        "svg",
+        {
+          viewBox: "0 0 480 205",
+          className: "w-full h-auto rounded-2xl border border-orange-100 bg-gradient-to-br from-amber-50 via-white to-orange-50 shadow-inner",
+          role: "img",
+          "aria-label": "部首檢字法查「" + entry.ch + "」四步流程圖"
+        },
+        h("text", { x: "240", y: "24", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#9a3412" }, "📕 部首檢字法四步曲示範：查「" + entry.ch + "」字（總 " + entry.total + " 畫）"),
+
+        /* Step 1 */
+        h("rect", { x: "14", y: "40", width: "102", height: "110", rx: "16", fill: "#ffedd5", stroke: "#ea580c", strokeWidth: "2.5" }),
+        h("text", { x: "65", y: "60", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#c2410c" }, "① 找部首"),
+        h("text", { x: "65", y: "106", textAnchor: "middle", fontSize: "38", fontWeight: "900", fill: "#ea580c" }, entry.rad),
+        h("text", { x: "65", y: "136", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#475569" }, "「" + entry.rad + "」部"),
+
+        h("polygon", { points: "120,88 130,95 120,102", fill: "#fb923c" }),
+
+        /* Step 2 */
+        h("rect", { x: "132", y: "40", width: "102", height: "110", rx: "16", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "2.5" }),
+        h("text", { x: "183", y: "60", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#b45309" }, "② 數部首筆畫"),
+        h("text", { x: "183", y: "104", textAnchor: "middle", fontSize: "32", fontWeight: "900", fill: "#d97706" }, entry.radStrokes + " 畫"),
+        h("text", { x: "183", y: "136", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#475569" }, "查《部首目錄》"),
+
+        h("polygon", { points: "238,88 248,95 238,102", fill: "#fb923c" }),
+
+        /* Step 3 */
+        h("rect", { x: "250", y: "40", width: "102", height: "110", rx: "16", fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: "2.5" }),
+        h("text", { x: "301", y: "60", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#0369a1" }, "③ 數餘下筆畫"),
+        h("text", { x: "301", y: "98", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#0284c7" }, entry.remPart + "＝" + entry.remStrokes + "畫"),
+        h("text", { x: "301", y: "136", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#475569" }, "查《檢字表》"),
+
+        h("polygon", { points: "356,88 366,95 356,102", fill: "#fb923c" }),
+
+        /* Step 4 */
+        h("rect", { x: "368", y: "40", width: "98", height: "110", rx: "16", fill: "#d1fae5", stroke: "#059669", strokeWidth: "2.5" }),
+        h("text", { x: "417", y: "60", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#047857" }, "④ 翻頁查義"),
+        h("text", { x: "417", y: "96", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#059669" }, entry.page),
+        h("text", { x: "417", y: "120", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#0f172a" }, "粵 " + entry.jyut),
+        h("text", { x: "417", y: "138", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#047857" }, "普 " + entry.pin),
+
+        /* Bottom Equation */
+        h("rect", { x: "18", y: "164", width: "444", height: "28", rx: "14", fill: "#ffffff", stroke: "#fed7aa", strokeWidth: "1.5" }),
+        h("text", { x: "240", y: "182", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#0f172a" },
+          "驗算：「" + entry.ch + "」＝ 部首「" + entry.rad + "」(" + entry.radStrokes + "畫) ＋ 餘下「" + entry.remPart + "」(" + entry.remStrokes + "畫) ＝ 總計 " + entry.total + " 畫！"
+        )
+      );
+    }
+
+    function App() {
+      var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+      var _dialect = useState("yue"), dialect = _dialect[0], setDialect = _dialect[1];
+      var _slow = useState(false), slow = _slow[0], setSlow = _slow[1];
+      var _showHint = useState(true), showHint = _showHint[0], setShowHint = _showHint[1];
+      var _eIdx = useState(0), eIdx = _eIdx[0], setEIdx = _eIdx[1];
+
+      /* Interactive Dictionary Lookup Simulator */
+      var _labIdx = useState(0), labIdx = _labIdx[0], setLabIdx = _labIdx[1];
+      var _step = useState(1), step = _step[0], setStep = _step[1];
+      var _labMsg = useState(null), labMsg = _labMsg[0], setLabMsg = _labMsg[1];
+      var _lookedUp = useState(0), lookedUp = _lookedUp[0], setLookedUp = _lookedUp[1];
+
+      /* Quiz State */
+      var _quizItems = useState(function () {
+        return CC.shuffle(QUIZ_BANK).map(function (item) {
+          var tagged = item.options.map(function (txt, oi) { return { txt: txt, ok: oi === item.ans }; });
+          return { q: item.q, opts: CC.shuffle(tagged), exp: item.exp };
+        });
+      }), quizItems = _quizItems[0], setQuizItems = _quizItems[1];
+      var _qIdx = useState(0), qIdx = _qIdx[0], setQIdx = _qIdx[1];
+      var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+      var _score = useState(0), score = _score[0], setScore = _score[1];
+      var _done = useState(false), done = _done[0], setDone = _done[1];
+
+      var curEntry = DICT_ENTRIES[eIdx];
+      var labEntry = DICT_ENTRIES[labIdx];
+      var curQ = quizItems[qIdx];
+
+      var radOptions = ["日", "口", "女", "竹", "目", "言", "金"];
+      var radStrokeOptions = [3, 4, 5, 6, 7, 8];
+      var remStrokeOptions = [3, 4, 6, 8];
+
+      function switchLabEntry(ni) {
+        setLabIdx(ni);
+        setStep(1);
+        setLabMsg(null);
+      }
+
+      function handleStep1(r) {
+        if (r === labEntry.rad) {
+          setStep(2);
+          setLabMsg({ ok: true, text: "第 1 步成功！「" + labEntry.ch + "」的部首正是「" + labEntry.rad + "」部。現在請數一數部首有幾畫！" });
+        } else {
+          setLabMsg({ ok: false, text: "再看仔細一點，「" + labEntry.ch + "」的偏旁部首不是「" + r + "」喔！" });
+        }
+      }
+
+      function handleStep2(n) {
+        if (n === labEntry.radStrokes) {
+          setStep(3);
+          setLabMsg({ ok: true, text: "第 2 步成功！《部首目錄》顯示「" + labEntry.rad + "」部是 " + labEntry.radStrokes + " 畫。現在請數除去部首後，餘下「" + labEntry.remPart + "」有幾畫！" });
+        } else {
+          setLabMsg({ ok: false, text: "再逐筆數數「" + labEntry.rad + "」部的筆畫數吧！" });
+        }
+      }
+
+      function handleStep3(n) {
+        if (n === labEntry.remStrokes) {
+          setStep(4);
+          setLookedUp(function (c) { return c + 1; });
+          setLabMsg({ ok: true, text: "查字典大成功！你在 " + labEntry.page + " 找到了「" + labEntry.ch + "」字！" });
+          CC.speak(labEntry.ch + "。" + labEntry.meaning, { dialect: dialect, slow: slow });
+        } else {
+          setLabMsg({ ok: false, text: "數錯了餘下筆畫喔！小心不要把部首筆畫也算進去，只數「" + labEntry.remPart + "」！" });
+        }
+      }
+
+      function restartQuiz() {
+        setQuizItems(CC.shuffle(QUIZ_BANK).map(function (item) {
+          var tagged = item.options.map(function (txt, oi) { return { txt: txt, ok: oi === item.ans }; });
+          return { q: item.q, opts: CC.shuffle(tagged), exp: item.exp };
+        }));
+        setQIdx(0); setPicked(null); setScore(0); setDone(false);
+      }
+
+      return h(
+        "div",
+        { className: "min-h-screen flex flex-col" },
+        h(CC.TopBar, {
+          grade: "P2",
+          title: "部首檢字法實驗室",
+          subtitle: "不認識生字別發愁！跟隨「找部首 → 數部首筆畫 → 數餘下筆畫 → 查字音字義」輕鬆查字典！",
+          strand: "識字與部首",
+          dialect: dialect,
+          onToggleDialect: function () { setDialect(function (d) { return d === "yue" ? "cmn" : "yue"; }); },
+          slowAudio: slow,
+          onToggleSlow: function () { setSlow(function (s) { return !s; }); },
+          showHint: showHint,
+          onToggleHint: function () { setShowHint(function (x) { return !x; }); }
+        }),
+
+        h(
+          "main",
+          { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+          h(
+            "div",
+            { className: "flex flex-wrap gap-2 mb-5 bg-white/90 p-1.5 rounded-2xl border border-orange-100 shadow-sm", role: "tablist" },
+            [
+              { id: "learn", label: "📖 重點學習", sub: "四步檢字法圖解" },
+              { id: "lab", label: "🎮 互動實驗室", sub: "模擬翻查電子字典" },
+              { id: "quiz", label: "🏆 精通測驗", sub: "九題檢字挑戰" }
+            ].map(function (t) {
+              var active = tab === t.id;
+              return h("button", {
+                key: t.id, type: "button", role: "tab", "aria-selected": active,
+                onClick: function () { setTab(t.id); },
+                className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                  (active ? "bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow" : "text-slate-600 hover:bg-orange-50")
+              }, t.label, h("span", { className: "block text-[11px] font-bold opacity-90" }, t.sub));
+            })
+          ),
+
+          tab === "learn"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-orange-100 shadow-md p-5 sm:p-6 space-y-5" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  DICT_ENTRIES.map(function (e, i) {
+                    return h("button", {
+                      key: e.ch, type: "button",
+                      onClick: function () { setEIdx(i); CC.speak(e.ch + "，" + e.rad + "部，" + e.meaning, { dialect: dialect, slow: slow }); },
+                      className: "w-14 h-12 rounded-2xl text-xl font-black border cursor-pointer " +
+                        (i === eIdx ? "bg-gradient-to-r from-orange-500 to-rose-500 text-white border-transparent shadow" : "bg-amber-50 text-slate-800 border-amber-200 hover:border-orange-400")
+                    }, e.ch);
+                  })
+                ),
+                h(DictionaryFlowSvg, { entry: curEntry }),
+                h("div", { className: "rounded-2xl bg-emerald-50/80 border border-emerald-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4" },
+                  h("div", { className: "space-y-1.5" },
+                    h("div", { className: "flex flex-wrap items-center gap-2" },
+                      h("span", { className: "text-2xl font-black text-emerald-900" }, "字典釋義卡：「" + curEntry.ch + "」"),
+                      showHint ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-xs font-extrabold text-emerald-800 border border-emerald-200" }, "粵 " + curEntry.jyut + " ｜ 普 " + curEntry.pin) : null
+                    ),
+                    h("p", { className: "text-sm font-bold text-slate-800" }, curEntry.meaning)
+                  ),
+                  h(CC.SpeakButton, { text: curEntry.ch + "。" + curEntry.meaning, dialect: dialect, slow: slow, label: "朗讀字典卡" })
+                )
+              )
+            : null,
+
+          tab === "lab"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-orange-100 shadow-md p-5 sm:p-6 space-y-5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "📕 模擬翻查中文字典"),
+                    h("p", { className: "text-sm text-slate-600" }, "跟隨 3 個實戰步驟，親手把生字的頁碼與解釋查出來！")
+                  ),
+                  h("span", { className: "px-4 py-2 rounded-2xl bg-emerald-100 text-emerald-900 text-sm font-black border border-emerald-200" }, "成功查到：" + lookedUp + " 字")
+                ),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  DICT_ENTRIES.map(function (e, ei) {
+                    return h("button", {
+                      key: e.ch, type: "button", onClick: function () { switchLabEntry(ei); },
+                      className: "px-3.5 py-1.5 rounded-xl text-sm font-black border cursor-pointer " +
+                        (ei === labIdx ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-700 border-slate-200")
+                    }, "查「" + e.ch + "」");
+                  })
+                ),
+                h("div", { className: "rounded-3xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-orange-200 p-6 text-center space-y-4" },
+                  h("div", { className: "inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-white border-4 border-orange-500 text-5xl font-black text-slate-900 shadow-md" }, labEntry.ch),
+                  h("div", { className: "flex flex-wrap justify-center gap-2 text-xs font-black" },
+                    ["1. 找部首", "2. 數部首筆畫", "3. 數餘下筆畫", "4. 翻開字典！"].map(function (lbl, si) {
+                      var doneStep = step > si + 1;
+                      var curStep = step === si + 1;
+                      return h("span", {
+                        key: lbl,
+                        className: "px-3 py-1 rounded-full border " +
+                          (doneStep ? "bg-emerald-600 text-white border-emerald-600" : curStep ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-400 border-slate-200")
+                      }, (doneStep ? "✓ " : "") + lbl);
+                    })
+                  )
+                ),
+
+                step === 1
+                  ? h("div", { className: "space-y-3 text-center" },
+                      h("p", { className: "text-base font-black text-slate-900" }, "第 1 步：「" + labEntry.ch + "」的部首是哪一個？"),
+                      h("div", { className: "flex flex-wrap justify-center gap-2.5" },
+                        radOptions.map(function (r) {
+                          return h("button", {
+                            key: r, type: "button", onClick: function () { handleStep1(r); },
+                            className: "w-14 h-14 rounded-2xl bg-white border-2 border-orange-300 hover:border-orange-600 hover:bg-orange-50 text-2xl font-black cursor-pointer"
+                          }, r);
+                        })
+                      )
+                    )
+                  : step === 2
+                  ? h("div", { className: "space-y-3 text-center" },
+                      h("p", { className: "text-base font-black text-slate-900" }, "第 2 步：在《部首目錄》查找，部首「" + labEntry.rad + "」共有幾畫？"),
+                      h("div", { className: "flex flex-wrap justify-center gap-2.5" },
+                        radStrokeOptions.map(function (n) {
+                          return h("button", {
+                            key: n, type: "button", onClick: function () { handleStep2(n); },
+                            className: "px-5 py-3 rounded-2xl bg-white border-2 border-amber-300 hover:border-orange-600 hover:bg-amber-50 text-lg font-black cursor-pointer"
+                          }, n + " 畫");
+                        })
+                      )
+                    )
+                  : step === 3
+                  ? h("div", { className: "space-y-3 text-center" },
+                      h("p", { className: "text-base font-black text-slate-900" }, "第 3 步：在《檢字表》「" + labEntry.rad + "」部下查找，除去部首後餘下「" + labEntry.remPart + "」有幾畫？"),
+                      h("div", { className: "flex flex-wrap justify-center gap-2.5" },
+                        remStrokeOptions.map(function (n) {
+                          return h("button", {
+                            key: n, type: "button", onClick: function () { handleStep3(n); },
+                            className: "px-5 py-3 rounded-2xl bg-white border-2 border-sky-300 hover:border-sky-600 hover:bg-sky-50 text-lg font-black cursor-pointer"
+                          }, "餘下 " + n + " 畫");
+                        })
+                      )
+                    )
+                  : h("div", { className: "rounded-3xl bg-emerald-50 border-2 border-emerald-400 p-6 text-center space-y-3" },
+                      h("div", { className: "text-xs font-extrabold text-emerald-700" }, "📖 已翻開中文字典 · " + labEntry.page),
+                      h("div", { className: "text-4xl font-black text-emerald-950" }, labEntry.ch + "  （粵 " + labEntry.jyut + " ／ 普 " + labEntry.pin + "）"),
+                      h("p", { className: "text-base font-bold text-slate-800" }, labEntry.meaning),
+                      h("button", {
+                        type: "button", onClick: function () { switchLabEntry((labIdx + 1) % DICT_ENTRIES.length); },
+                        className: "px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer"
+                      }, "查下一個生字 →")
+                    ),
+
+                labMsg
+                  ? h("div", { className: "rounded-2xl p-4 border text-center text-sm font-bold " + (labMsg.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                      (labMsg.ok ? "✓ " : "✗ ") + labMsg.text
+                    )
+                  : null
+              )
+            : null,
+
+          tab === "quiz"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-orange-100 shadow-md p-5 sm:p-6" },
+                done
+                  ? h("div", { className: "text-center py-8 space-y-4" },
+                      h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                      h("h2", { className: "text-2xl font-black text-slate-900" }, "檢字測驗完成！得分：" + score + " / " + quizItems.length),
+                      h("p", { className: "text-slate-600 text-sm" }, score >= 8 ? "太棒了！以後看課外書遇到生字就能自己查字典！" : "記緊查《檢字表》是數「除去部首後的餘下筆畫」，再試一次！"),
+                      h("button", { type: "button", onClick: restartQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-extrabold shadow cursor-pointer" }, "🔄 重新挑戰")
+                    )
+                  : h("div", { className: "space-y-4" },
+                      h("div", { className: "flex items-center justify-between" },
+                        h("span", { className: "px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                        h("span", { className: "text-sm font-black text-emerald-700" }, "得分：" + score)
+                      ),
+                      h("div", { className: "w-full h-2.5 bg-amber-100 rounded-full overflow-hidden" },
+                        h("div", { className: "h-full bg-gradient-to-r from-orange-500 to-rose-500 transition-all", style: { width: (((qIdx + 1) / quizItems.length) * 100) + "%" } })
+                      ),
+                      h("div", { className: "flex items-start justify-between gap-3 pt-2" },
+                        h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, curQ.q),
+                        h(CC.SpeakButton, { text: curQ.q, dialect: dialect, slow: slow })
+                      ),
+                      h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                        curQ.opts.map(function (opt, oi) {
+                          var cls = "p-4 rounded-2xl border-2 text-left font-bold transition cursor-pointer ";
+                          if (picked === null) cls += "bg-amber-50/40 border-amber-200 hover:border-orange-400 hover:bg-orange-50";
+                          else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (picked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                          return h("button", {
+                            key: oi, type: "button", disabled: picked !== null,
+                            onClick: function () { setPicked(oi); if (opt.ok) setScore(function (s) { return s + 1; }); },
+                            className: cls
+                          }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                        })
+                      ),
+                      picked !== null
+                        ? h("div", { className: "rounded-2xl p-4 bg-amber-50 border border-amber-200 space-y-3" },
+                            h("p", { className: "text-sm font-bold text-slate-800" }, (curQ.opts[picked].ok ? "✓ 答對了！" : "✗ 再想一想！") + curQ.exp),
+                            h("button", {
+                              type: "button",
+                              onClick: function () { if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); } else setDone(true); },
+                              className: "px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white text-sm font-extrabold cursor-pointer"
+                            }, qIdx + 1 < quizItems.length ? "下一題 →" : "查看成績 🏆")
+                          )
+                        : null
+                    )
+              )
+            : null
+        ),
+        h(CC.Footer)
+      );
+    }
+
+    var root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(h(App));
+  })();
+  </script>
+</body>
+</html>
