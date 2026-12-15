@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星期與月曆閱讀 | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='28' font-family='serif' font-weight='bold' fill='white'%3E曆%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var M = window.MathCoreCommon;
+
+      var WEEKDAYS = [
+        { short: "日", full: "星期日", en: "Sunday", isWeekend: true },
+        { short: "一", full: "星期一", en: "Monday", isWeekend: false },
+        { short: "二", full: "星期二", en: "Tuesday", isWeekend: false },
+        { short: "三", full: "星期三", en: "Wednesday", isWeekend: false },
+        { short: "四", full: "星期四", en: "Thursday", isWeekend: false },
+        { short: "五", full: "星期五", en: "Friday", isWeekend: false },
+        { short: "六", full: "星期六", en: "Saturday", isWeekend: true }
+      ];
+
+      var CONCEPTS = [
+        {
+          id: "week",
+          title: "一星期有 7 天",
+          en: "7 Days in a Week",
+          icon: "🔄",
+          summary: "星期日、一、二、三、四、五、六不停循環，過了星期六又回到星期日。",
+          detail: "星期一至星期五通常是上學日；星期六和星期日是週末。若今天是星期三，昨天就是星期二，明天就是星期四！",
+          tip: "在同一份月曆中，每直行往下一格就是加 7 日，星期幾完全相同！"
+        },
+        {
+          id: "months",
+          title: "一年有 12 個月",
+          en: "12 Months in a Year",
+          icon: "🗓️",
+          summary: "一年分為 1 月至 12 月，每月日數分為大月（31 日）、小月（30 日）和特別的 2 月。",
+          detail: "大月（31 日）：1、3、5、7、8、10、12 月（共 7 個月）。小月（30 日）：4、6、9、11 月（共 4 個月）。2 月在平年有 28 日，閏年有 29 日。",
+          tip: "記得口訣：「一三五七八十臘（12 月），三十一天永不差！」"
+        },
+        {
+          id: "span",
+          title: "計算活動日數秘訣",
+          en: "Counting Event Days",
+          icon: "🎯",
+          summary: "由某日開始至某日結束，記得把第一天也數進去，公式是：結束日 − 開始日 + 1。",
+          detail: "例如香港學校書展由 10 月 5 日至 10 月 8 日舉行，逐日數是 5 日、6 日、7 日、8 日，共有 8 − 5 + 1 = 4 天，不是 3 天！",
+          tip: "避坑貼士：千萬不要直接「尾減頭」便停手，必須加回開始那 1 天！"
+        }
+      ];
+
+      var VOCAB = [
+        { zh: "星期", en: "Week" },
+        { zh: "月曆", en: "Calendar" },
+        { zh: "昨天 / 今天 / 明天", en: "Yesterday / Today / Tomorrow" },
+        { zh: "大月（31 日）", en: "31-day Month" },
+        { zh: "小月（30 日）", en: "30-day Month" },
+        { zh: "公眾假期", en: "Public Holiday" }
+      ];
+
+      /* 經精準曆法驗證之 2026 年香港月曆數據 */
+      var HK_MONTHS = [
+        {
+          id: "2026-10",
+          label: "2026 年 10 月（大月 · 31 日）",
+          year: 2026,
+          month: 10,
+          days: 31,
+          startDow: 4, /* 2026-10-01 為星期四 */
+          holidays: {
+            1: "國慶日",
+            18: "重陽節",
+            19: "重陽節翌日"
+          },
+          events: {
+            12: "閱讀週開始",
+            15: "閱讀週結束"
+          }
+        },
+        {
+          id: "2026-12",
+          label: "2026 年 12 月（大月 · 31 日）",
+          year: 2026,
+          month: 12,
+          days: 31,
+          startDow: 2, /* 2026-12-01 為星期二 */
+          holidays: {
+            25: "聖誕節",
+            26: "聖誕節後首個周日"
+          },
+          events: {
+            18: "聖誕聯歡會"
+          }
+        },
+        {
+          id: "2026-02",
+          label: "2026 年 2 月（平年 · 28 日）",
+          year: 2026,
+          month: 2,
+          days: 28,
+          startDow: 0, /* 2026-02-01 為星期日 */
+          holidays: {
+            17: "農曆年初一",
+            18: "農曆年初二",
+            19: "農曆年初三"
+          },
+          events: {
+            14: "迎春市集"
+          }
+        }
+      ];
+
+      var MISSIONS = [
+        {
+          id: "m1",
+          monthId: "2026-10",
+          text: "在 2026 年 10 月月曆中，點選「國慶日（10 月 1 日）」，看看它是星期幾。",
+          check: function (st) { return st.monthId === "2026-10" && st.selectedDay === 1; },
+          okText: "找到了！2026 年 10 月 1 日是星期四（紅字公眾假期）。"
+        },
+        {
+          id: "m2",
+          monthId: "2026-10",
+          text: "開啟「計算活動日數」模式，點選由 10 月 12 日至 10 月 15 日的校園閱讀週，驗證共有多少天。",
+          check: function (st) {
+            return st.monthId === "2026-10" && st.mode === "range" &&
+              ((st.rangeStart === 12 && st.rangeEnd === 15) || (st.rangeStart === 15 && st.rangeEnd === 12));
+          },
+          okText: "驗算成功！12、13、14、15 日一共是 15 − 12 + 1 = 4 天！"
+        },
+        {
+          id: "m3",
+          monthId: "2026-12",
+          text: "切換到「2026 年 12 月」，點選 12 月 25 日聖誕節，看看這一天是星期幾。",
+          check: function (st) { return st.monthId === "2026-12" && st.selectedDay === 25; },
+          okText: "正確！2026 年 12 月 25 日聖誕節剛好是星期五！"
+        },
+        {
+          id: "m4",
+          monthId: "2026-02",
+          text: "切換到「2026 年 2 月」，並點選 2 月的最後一天（28 日），看看平年 2 月剛剛好有多少個完整星期。",
+          check: function (st) { return st.monthId === "2026-02" && st.selectedDay === 28; },
+          okText: "太棒了！2026 年 2 月有 28 天，28 = 7 + 7 + 7 + 7，剛剛好 4 個完整星期！"
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "一個星期一共有多少天？",
+          options: ["7 天", "5 天", "6 天", "10 天"],
+          ans: 0,
+          exp: "一星期有 7 天：星期日、星期一、星期二、星期三、星期四、星期五、星期六。"
+        },
+        {
+          q: "如果今天是星期四，那麼「昨天」和「明天」分別是星期幾？",
+          options: ["昨天是星期三，明天是星期五", "昨天是星期五，明天是星期三", "昨天是星期二，明天是星期六", "昨天是星期三，明天是星期六"],
+          ans: 0,
+          exp: "星期四的前一天是星期三（昨天），後一天是星期五（明天）。"
+        },
+        {
+          q: "如果今天是星期六，那麼「明天」是星期幾？",
+          options: ["星期日", "星期五", "星期一", "星期七"],
+          ans: 0,
+          exp: "星期是 7 天循環，過了星期六就會回到星期日。"
+        },
+        {
+          q: "一年一共有多少個月？",
+          options: ["12 個月", "10 個月", "7 個月", "24 個月"],
+          ans: 0,
+          exp: "一年有 12 個月，由 1 月順序數到 12 月。"
+        },
+        {
+          q: "以下哪一個月份屬於「大月」（共有 31 日）？",
+          options: ["8 月", "4 月", "6 月", "11 月"],
+          ans: 0,
+          exp: "1、3、5、7、8、10、12 月都是 31 日的大月；4、6、9、11 月是 30 日的小月。"
+        },
+        {
+          q: "在月曆上，如果某個月的 3 日是星期二，那麼同一個月的 10 日是星期幾？",
+          options: ["星期二", "星期三", "星期一", "星期四"],
+          ans: 0,
+          exp: "3 + 7 = 10，隔了剛好 1 個星期（7 天），所以 10 日同樣是星期二！"
+        },
+        {
+          q: "學校科技展由 10 月 5 日開始，直到 10 月 8 日結束，一共舉行了多少天？",
+          options: ["4 天", "3 天", "5 天", "2 天"],
+          ans: 0,
+          exp: "數一數：5 日、6 日、7 日、8 日，共有 8 − 5 + 1 = 4 天（切勿漏算 5 日當天）。"
+        },
+        {
+          q: "以下哪一個月份的日數最少（平年只有 28 日，閏年有 29 日）？",
+          options: ["2 月", "1 月", "9 月", "12 月"],
+          ans: 0,
+          exp: "2 月是全年日數最少的月份，平年 28 日，閏年 29 日。"
+        },
+        {
+          q: "香港小學生的「週末」通常是指每星期哪兩天？",
+          options: ["星期六和星期日", "星期一和星期二", "星期五和星期六", "星期日和星期一"],
+          ans: 0,
+          exp: "星期一至星期五是平日上學天，星期六和星期日是週末。"
+        }
+      ];
+
+      function buildQuiz() {
+        return M.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, options: M.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+        var cIdxS = useState(0); var cIdx = cIdxS[0]; var setCIdx = cIdxS[1];
+
+        /* 互動實驗室狀態 */
+        var mIdS = useState("2026-10"); var monthId = mIdS[0]; var setMonthId = mIdS[1];
+        var modeS = useState("inspect"); var mode = modeS[0]; var setMode = modeS[1];
+        var dayS = useState(1); var selectedDay = dayS[0]; var setSelectedDay = dayS[1];
+        var rStartS = useState(12); var rangeStart = rStartS[0]; var setRangeStart = rStartS[1];
+        var rEndS = useState(15); var rangeEnd = rEndS[0]; var setRangeEnd = rEndS[1];
+        var pickingEndS = useState(false); var pickingEnd = pickingEndS[0]; var setPickingEnd = pickingEndS[1];
+        var clearedS = useState({}); var cleared = clearedS[0]; var setCleared = clearedS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curConcept = CONCEPTS[cIdx];
+        var curMonth = HK_MONTHS.find(function (m) { return m.id === monthId; }) || HK_MONTHS[0];
+
+        function evaluateMissions(nextState) {
+          var updated = Object.assign({}, cleared);
+          var changed = false;
+          MISSIONS.forEach(function (ms) {
+            if (!updated[ms.id] && ms.check(nextState)) {
+              updated[ms.id] = true;
+              changed = true;
+              M.speak(ms.okText, { lang: "zh-HK", slow: slowAudio });
+            }
+          });
+          if (changed) setCleared(updated);
+        }
+
+        function handleSelectMonth(newId) {
+          setMonthId(newId);
+          setSelectedDay(1);
+          setRangeStart(5);
+          setRangeEnd(8);
+          setPickingEnd(false);
+          evaluateMissions({ monthId: newId, mode: mode, selectedDay: 1, rangeStart: 5, rangeEnd: 8 });
+        }
+
+        function handleDayClick(d) {
+          if (mode === "inspect") {
+            setSelectedDay(d);
+            var dow = (curMonth.startDow + d - 1) % 7;
+            M.speak(curMonth.month + "月" + d + "日是" + WEEKDAYS[dow].full, { lang: "zh-HK", slow: slowAudio });
+            evaluateMissions({ monthId: monthId, mode: mode, selectedDay: d, rangeStart: rangeStart, rangeEnd: rangeEnd });
+          } else {
+            if (!pickingEnd) {
+              setRangeStart(d);
+              setRangeEnd(d);
+              setPickingEnd(true);
+            } else {
+              setRangeEnd(d);
+              setPickingEnd(false);
+              var lo = Math.min(rangeStart, d);
+              var hi = Math.max(rangeStart, d);
+              var count = hi - lo + 1;
+              M.speak("由" + lo + "日至" + hi + "日，一共有" + count + "天。", { lang: "zh-HK", slow: slowAudio });
+              evaluateMissions({ monthId: monthId, mode: mode, selectedDay: selectedDay, rangeStart: rangeStart, rangeEnd: d });
+            }
+          }
+        }
+
+        var selDow = (curMonth.startDow + selectedDay - 1) % 7;
+        var prevDow = (selDow + 6) % 7;
+        var nextDow = (selDow + 1) % 7;
+        var spanLo = Math.min(rangeStart, rangeEnd);
+        var spanHi = Math.max(rangeStart, rangeEnd);
+        var spanDays = spanHi - spanLo + 1;
+
+        /* 建構月曆格子陣列 */
+        var cells = [];
+        for (var b = 0; b < curMonth.startDow; b++) cells.push(null);
+        for (var d = 1; d <= curMonth.days; d++) cells.push(d);
+        while (cells.length % 7 !== 0) cells.push(null);
+
+        /* 計算本月各星期幾出現次數 */
+        var dowCount = 0;
+        for (var k = 1; k <= curMonth.days; k++) {
+          if ((curMonth.startDow + k - 1) % 7 === selDow) dowCount++;
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(M.TopBar, {
+            grade: "P1",
+            title: "星期與月曆閱讀",
+            subtitle: "掌握一星期七天、十二個月大小月，以及查閱香港月曆與計算日數",
+            strand: "度量 · 第 16 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* 分頁一：重點學習 */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-4" },
+                  h("h2", { className: "text-xl font-black text-indigo-950" }, "📅 星期循環與 12 個月日數圖解"),
+                  h(M.SpeakButton, {
+                    text: curConcept.title + "。" + curConcept.summary + curConcept.tip,
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("div", { className: "flex flex-wrap gap-2 mb-4" },
+                  CONCEPTS.map(function (c, idx) {
+                    var active = idx === cIdx;
+                    return h("button", {
+                      key: c.id,
+                      type: "button",
+                      onClick: function () { setCIdx(idx); },
+                      className: "px-4 py-2 rounded-xl text-sm font-extrabold border-2 transition cursor-pointer " +
+                        (active
+                          ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                          : "bg-indigo-50/70 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                    }, c.icon + " " + c.title);
+                  })
+                ),
+
+                /* 專屬精準 SVG 圖解（寬鬆座標，零重疊零裁切） */
+                h("svg", { viewBox: "0 0 680 320", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 via-white to-violet-50/40 border border-indigo-100" },
+                  cIdx === 0 && h("g", null,
+                    h("text", { x: "340", y: "30", textAnchor: "middle", fontSize: "16", fontWeight: "800", fill: "#312e81" }, "一星期 7 天順序循環圖"),
+                    /* 星期日到星期六七個大圓角卡 */
+                    WEEKDAYS.map(function (w, i) {
+                      var x = 32 + i * 90;
+                      var fill = w.isWeekend ? "#fef2f2" : "#eef2ff";
+                      var stroke = w.isWeekend ? "#ef4444" : "#4f46e5";
+                      var txtFill = w.isWeekend ? "#b91c1c" : "#312e81";
+                      return h("g", { key: w.short },
+                        h("rect", { x: x, y: "66", width: "76", height: "86", rx: "16", fill: fill, stroke: stroke, strokeWidth: "2.5" }),
+                        h("text", { x: x + 38, y: "94", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: txtFill }, "星期"),
+                        h("text", { x: x + 38, y: "126", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: txtFill }, w.short),
+                        h("text", { x: x + 38, y: "145", textAnchor: "middle", fontSize: "10", fontWeight: "700", fill: "#64748b" }, showEn ? w.en.slice(0, 3) : (w.isWeekend ? "週末" : "上學日")),
+                        i < 6 && h("text", { x: x + 83, y: "115", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#6366f1" }, "→")
+                      );
+                    }),
+                    /* 循環回頭箭頭 */
+                    h("path", { d: "M 610 162 C 610 202 70 202 70 164", fill: "none", stroke: "#7c3aed", strokeWidth: "3", strokeDasharray: "6 4" }),
+                    h("polygon", { points: "70,156 63,170 77,170", fill: "#7c3aed" }),
+                    h("rect", { x: "230", y: "178", width: "220", height: "28", rx: "14", fill: "#ede9fe", stroke: "#7c3aed", strokeWidth: "1.5" }),
+                    h("text", { x: "340", y: "197", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#5b21b6" }, "過了星期六 → 回到星期日循環"),
+                    /* 昨天今天明天示例 */
+                    h("rect", { x: "70", y: "228", width: "160", height: "64", rx: "14", fill: "#f8fafc", stroke: "#94a3b8", strokeWidth: "2" }),
+                    h("text", { x: "150", y: "252", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#475569" }, "昨天（前 1 天）"),
+                    h("text", { x: "150", y: "278", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#1e293b" }, "星期二"),
+                    h("rect", { x: "260", y: "228", width: "160", height: "64", rx: "14", fill: "#4f46e5", stroke: "#312e81", strokeWidth: "2.5" }),
+                    h("text", { x: "340", y: "252", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#e0e7ff" }, "今天（現在）"),
+                    h("text", { x: "340", y: "278", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#ffffff" }, "星期三"),
+                    h("rect", { x: "450", y: "228", width: "160", height: "64", rx: "14", fill: "#f0fdf4", stroke: "#10b981", strokeWidth: "2" }),
+                    h("text", { x: "530", y: "252", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#047857" }, "明天（後 1 天）"),
+                    h("text", { x: "530", y: "278", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#065f46" }, "星期四")
+                  ),
+
+                  cIdx === 1 && h("g", null,
+                    h("text", { x: "340", y: "30", textAnchor: "middle", fontSize: "16", fontWeight: "800", fill: "#312e81" }, "一年 12 個月日數一覽（大月 31 日 · 小月 30 日 · 特別 2 月）"),
+                    [
+                      { m: "1月", d: 31 }, { m: "2月", d: 28 }, { m: "3月", d: 31 }, { m: "4月", d: 30 },
+                      { m: "5月", d: 31 }, { m: "6月", d: 30 }, { m: "7月", d: 31 }, { m: "8月", d: 31 },
+                      { m: "9月", d: 30 }, { m: "10月", d: 31 }, { m: "11月", d: 30 }, { m: "12月", d: 31 }
+                    ].map(function (item, i) {
+                      var col = i % 6;
+                      var row = Math.floor(i / 6);
+                      var x = 44 + col * 100;
+                      var y = 58 + row * 94;
+                      var isBig = item.d === 31;
+                      var isFeb = item.d === 28;
+                      var bg = isBig ? "#eef2ff" : (isFeb ? "#fef3c7" : "#ecfdf5");
+                      var bd = isBig ? "#4f46e5" : (isFeb ? "#d97706" : "#059669");
+                      var tx = isBig ? "#312e81" : (isFeb ? "#92400e" : "#065f46");
+                      return h("g", { key: item.m },
+                        h("rect", { x: x, y: y, width: "86", height: "76", rx: "14", fill: bg, stroke: bd, strokeWidth: "2.2" }),
+                        h("text", { x: x + 43, y: y + 29, textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: tx }, item.m),
+                        h("text", { x: x + 43, y: y + 52, textAnchor: "middle", fontSize: "14", fontWeight: "800", fill: tx }, isFeb ? "28/29日" : item.d + " 日"),
+                        h("text", { x: x + 43, y: y + 69, textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#64748b" }, isBig ? "大月" : (isFeb ? "特別月" : "小月"))
+                      );
+                    }),
+                    /* 圖例說明列 */
+                    h("rect", { x: "56", y: "258", width: "178", height: "38", rx: "12", fill: "#eef2ff", stroke: "#4f46e5", strokeWidth: "1.5" }),
+                    h("text", { x: "145", y: "282", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#312e81" }, "大月 31 日（7 個月）"),
+                    h("rect", { x: "252", y: "258", width: "178", height: "38", rx: "12", fill: "#ecfdf5", stroke: "#059669", strokeWidth: "1.5" }),
+                    h("text", { x: "341", y: "282", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#065f46" }, "小月 30 日（4 個月）"),
+                    h("rect", { x: "448", y: "258", width: "178", height: "38", rx: "12", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "1.5" }),
+                    h("text", { x: "537", y: "282", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#92400e" }, "2 月平年 28 / 閏年 29")
+                  ),
+
+                  cIdx === 2 && h("g", null,
+                    h("text", { x: "340", y: "30", textAnchor: "middle", fontSize: "16", fontWeight: "800", fill: "#312e81" }, "計算活動日數示範：10 月 5 日至 10 月 8 日共多少天？"),
+                    [4, 5, 6, 7, 8, 9].map(function (num, i) {
+                      var x = 66 + i * 94;
+                      var inSpan = num >= 5 && num <= 8;
+                      return h("g", { key: num },
+                        h("rect", {
+                          x: x, y: "54", width: "78", height: "110", rx: "16",
+                          fill: inSpan ? "#4f46e5" : "#f1f5f9",
+                          stroke: inSpan ? "#312e81" : "#cbd5e1",
+                          strokeWidth: inSpan ? "3" : "2"
+                        }),
+                        h("text", { x: x + 39, y: "80", textAnchor: "middle", fontSize: "12", fontWeight: "700", fill: inSpan ? "#c7d2fe" : "#64748b" }, "10 月"),
+                        h("text", { x: x + 39, y: "116", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: inSpan ? "#ffffff" : "#475569" }, num + "日"),
+                        inSpan && h("text", { x: x + 39, y: "150", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#fde68a" }, "第 " + (num - 4) + " 天")
+                      );
+                    }),
+                    h("rect", { x: "90", y: "190", width: "500", height: "98", rx: "18", fill: "#eef2ff", stroke: "#4f46e5", strokeWidth: "2" }),
+                    h("text", { x: "340", y: "222", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#312e81" }, "活動日數 ＝ 結束日 − 開始日 ＋ 1"),
+                    h("text", { x: "340", y: "252", textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: "#4f46e5" }, "8 − 5 ＋ 1 ＝ 4 天（5日、6日、7日、8日）"),
+                    h("text", { x: "340", y: "276", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#b91c1c" }, "切記：不可只算 8 − 5 = 3，否則漏計了開始那一天！")
+                  )
+                ),
+
+                h("div", { className: "mt-5 p-4 sm:p-5 rounded-2xl bg-indigo-50/80 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4" },
+                  h("div", null,
+                    h("div", { className: "flex flex-wrap items-center gap-2 mb-1" },
+                      h("span", { className: "text-2xl" }, curConcept.icon),
+                      h("span", { className: "text-lg font-black text-indigo-950" }, curConcept.title),
+                      showEn && h("span", { className: "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-bold" }, curConcept.en)
+                    ),
+                    h("p", { className: "text-sm font-bold text-indigo-900" }, curConcept.summary),
+                    h("p", { className: "text-sm text-slate-700 mt-1 leading-relaxed" }, curConcept.detail),
+                    h("p", { className: "text-xs sm:text-sm font-bold text-rose-700 mt-1.5" }, "💡 " + curConcept.tip)
+                  ),
+                  showEn && h(M.SpeakButton, { text: curConcept.en, lang: "en-GB", slow: slowAudio, label: "English" })
+                )
+              ),
+
+              showEn && h("div", { className: "bg-white rounded-3xl p-5 shadow-md border border-indigo-100" },
+                h("h3", { className: "text-base font-black text-indigo-900 mb-3" }, "📐 本課中英數學詞彙對照"),
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-3" },
+                  VOCAB.map(function (v) {
+                    return h("div", { key: v.en, className: "p-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between gap-2" },
+                      h("div", null,
+                        h("div", { className: "font-black text-sm text-slate-800" }, v.zh),
+                        h("div", { className: "text-xs font-bold text-indigo-700" }, v.en)
+                      ),
+                      h(M.SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio })
+                    );
+                  })
+                )
+              )
+            ),
+
+            /* 分頁二：互動實驗室 — 香港互動月曆查閱與日數計算台 */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-950" }, "🗓️ 香港互動月曆與日數實驗室"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "點選日期查閱星期幾、紅日假期與「加 7 日」規律，或切換模式計算活動天數！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs sm:text-sm font-extrabold" },
+                  "已完成任務：" + Object.keys(cleared).length + " / " + MISSIONS.length
+                )
+              ),
+
+              /* 月份與模式切換 */
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  HK_MONTHS.map(function (mo) {
+                    var active = mo.id === monthId;
+                    return h("button", {
+                      key: mo.id,
+                      type: "button",
+                      onClick: function () { handleSelectMonth(mo.id); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                        (active ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-white text-slate-700 border-indigo-200 hover:border-indigo-400")
+                    }, mo.label);
+                  })
+                ),
+                h("div", { className: "flex gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setMode("inspect"); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer " +
+                      (mode === "inspect" ? "bg-violet-600 text-white border-violet-600" : "bg-slate-50 text-slate-600 border-slate-200")
+                  }, "🔎 查星期幾模式"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setMode("range"); setPickingEnd(false); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer " +
+                      (mode === "range" ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-600 border-slate-200")
+                  }, "📏 計算活動日數")
+                )
+              ),
+
+              /* 互動月曆網格 */
+              h("div", { className: "rounded-3xl border-2 border-indigo-200 overflow-hidden shadow-sm" },
+                h("div", { className: "bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-5 py-3 flex items-center justify-between" },
+                  h("div", { className: "font-black text-lg" }, curMonth.year + " 年 " + curMonth.month + " 月 · 香港月曆"),
+                  h("div", { className: "text-xs sm:text-sm font-bold text-indigo-100" },
+                    mode === "inspect" ? "點按任意日期查閱詳情" : (pickingEnd ? "請點選結束日期（已選起點：" + rangeStart + " 日）" : "請先點選開始日期，再點選結束日期")
+                  )
+                ),
+                h("div", { className: "grid grid-cols-7 bg-indigo-50 border-b border-indigo-200" },
+                  WEEKDAYS.map(function (w) {
+                    return h("div", {
+                      key: w.short,
+                      className: "py-2 text-center text-xs sm:text-sm font-black " + (w.isWeekend ? "text-rose-600" : "text-indigo-900")
+                    }, "星期" + w.short);
+                  })
+                ),
+                h("div", { className: "grid grid-cols-7 bg-white" },
+                  cells.map(function (d, idx) {
+                    if (d === null) {
+                      return h("div", { key: "e-" + idx, className: "h-16 sm:h-20 border-b border-r border-indigo-100 bg-slate-50/60" });
+                    }
+                    var dow = (curMonth.startDow + d - 1) % 7;
+                    var hol = curMonth.holidays[d];
+                    var ev = curMonth.events[d];
+                    var isRed = dow === 0 || Boolean(hol);
+                    var isSelected = mode === "inspect" && d === selectedDay;
+                    var isNextWeek = mode === "inspect" && d === selectedDay + 7;
+                    var inRange = mode === "range" && d >= spanLo && d <= spanHi;
+
+                    var cellCls = "h-16 sm:h-20 border-b border-r border-indigo-100 p-1.5 flex flex-col items-center justify-between cursor-pointer transition ";
+                    if (isSelected) cellCls += "bg-indigo-600 text-white shadow-inner";
+                    else if (inRange) cellCls += "bg-emerald-500 text-white";
+                    else if (isNextWeek) cellCls += "bg-violet-100 ring-2 ring-inset ring-violet-400";
+                    else cellCls += "hover:bg-indigo-50";
+
+                    return h("button", {
+                      key: "d-" + d,
+                      type: "button",
+                      onClick: function () { handleDayClick(d); },
+                      className: cellCls
+                    },
+                      h("span", {
+                        className: "text-base sm:text-lg font-black leading-none " +
+                          (isSelected || inRange ? "text-white" : (isRed ? "text-rose-600" : (dow === 6 ? "text-indigo-700" : "text-slate-800")))
+                      }, d),
+                      hol
+                        ? h("span", { className: "text-[10px] font-extrabold leading-tight truncate max-w-full px-1 rounded " + (isSelected || inRange ? "bg-white/25 text-white" : "bg-rose-100 text-rose-700") }, hol)
+                        : ev
+                          ? h("span", { className: "text-[10px] font-extrabold leading-tight truncate max-w-full px-1 rounded " + (isSelected || inRange ? "bg-white/25 text-white" : "bg-amber-100 text-amber-800") }, ev)
+                          : isNextWeek
+                            ? h("span", { className: "text-[10px] font-extrabold text-violet-800" }, "+7日同星期")
+                            : h("span", { className: "text-[10px] opacity-0" }, ".")
+                    );
+                  })
+                )
+              ),
+
+              /* 即時分析資訊卡 */
+              mode === "inspect"
+                ? h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3" },
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                      h("div", { className: "text-xs font-bold text-indigo-700" }, "目前點選日期"),
+                      h("div", { className: "text-xl font-black text-indigo-950 mt-0.5" }, curMonth.month + " 月 " + selectedDay + " 日 · " + WEEKDAYS[selDow].full),
+                      showEn && h("div", { className: "text-xs font-bold text-indigo-600 mt-0.5" }, WEEKDAYS[selDow].en),
+                      curMonth.holidays[selectedDay] && h("div", { className: "mt-1 inline-block px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold" }, "🇭🇰 香港公眾假期：" + curMonth.holidays[selectedDay])
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-violet-50 border border-violet-200" },
+                      h("div", { className: "text-xs font-bold text-violet-700" }, "前後一天推算"),
+                      h("div", { className: "text-sm font-black text-slate-800 mt-1" }, "昨天：" + WEEKDAYS[prevDow].full),
+                      h("div", { className: "text-sm font-black text-slate-800 mt-1" }, "明天：" + WEEKDAYS[nextDow].full)
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200" },
+                      h("div", { className: "text-xs font-bold text-amber-800" }, "直行「+7 日」規律與統計"),
+                      h("div", { className: "text-sm font-black text-slate-800 mt-1" },
+                        selectedDay + 7 <= curMonth.days
+                          ? "一星期後是 " + curMonth.month + " 月 " + (selectedDay + 7) + " 日（同為" + WEEKDAYS[selDow].full + "）"
+                          : "再過 7 日已經踏入下一個月了！"
+                      ),
+                      h("div", { className: "text-xs font-bold text-amber-900 mt-1" }, "本月共有 " + dowCount + " 個" + WEEKDAYS[selDow].full)
+                    )
+                  )
+                : h("div", { className: "p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 flex flex-wrap items-center justify-between gap-4" },
+                    h("div", null,
+                      h("div", { className: "text-xs font-extrabold text-emerald-700" }, "活動日數即時驗算"),
+                      h("div", { className: "text-xl font-black text-emerald-950 mt-0.5" },
+                        "由 " + curMonth.month + " 月 " + spanLo + " 日 至 " + curMonth.month + " 月 " + spanHi + " 日 ＝ 共有 " + spanDays + " 天"
+                      ),
+                      h("div", { className: "text-sm font-bold text-emerald-800 mt-1" },
+                        "算式：" + spanHi + " − " + spanLo + " ＋ 1 ＝ " + spanDays + " 天（包含首尾兩天）"
+                      )
+                    ),
+                    h(M.SpeakButton, {
+                      text: "由" + spanLo + "日至" + spanHi + "日，算式是" + spanHi + "減" + spanLo + "加1，等於" + spanDays + "天。",
+                      lang: "zh-HK",
+                      slow: slowAudio,
+                      label: "粵語驗算"
+                    })
+                  ),
+
+              /* 4 個月曆小任務 */
+              h("div", { className: "space-y-2" },
+                h("h3", { className: "text-sm font-black text-indigo-900" }, "🎯 月曆偵探任務清單（按提示操作即可解鎖）"),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                  MISSIONS.map(function (ms, idx) {
+                    var ok = Boolean(cleared[ms.id]);
+                    return h("div", {
+                      key: ms.id,
+                      className: "p-3.5 rounded-2xl border-2 text-xs sm:text-sm font-bold " +
+                        (ok ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-slate-50 border-slate-200 text-slate-700")
+                    },
+                      h("div", { className: "font-black mb-0.5" }, (ok ? "✅ 任務 " : "⬜ 任務 ") + (idx + 1)),
+                      h("div", null, ms.text),
+                      ok && h("div", { className: "text-xs text-emerald-700 mt-1 font-extrabold" }, ms.okText)
+                    );
+                  })
+                )
+              )
+            ),
+
+            /* 分頁三：精通測驗 */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "星期與月曆精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false); },
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(M.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { setPicked(oi); if (opt.ok) setScore(score + 1); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+                          else setQuizDone(true);
+                        },
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+          h(M.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

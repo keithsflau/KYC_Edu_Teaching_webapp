@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 歸一法與倍比法解題</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-size='26' font-weight='900' fill='%2334d399'%3E4%E2%86%921%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #ecfdf5 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "歸一法", en: "Unitary Method", desc: "先用除法求出「1 單位」的數量或價錢，再用乘法求目標份量" },
+      { zh: "倍比法", en: "Multiple / Direct Proportion Method", desc: "直接找出目標份量是已知份量的幾倍，再乘以該倍數（避免除不盡！）" },
+      { zh: "單一量（單位率）", en: "Unit Rate", desc: "每 1 盒價錢、每 1 分鐘字數、每 1 輛車載客量等基準數值" },
+      { zh: "正比例", en: "Direct Proportion", desc: "份數增加為原來的 k 倍，總價或總量亦同步增加為原來的 k 倍" }
+    ];
+
+    const SCENARIOS = [
+      {
+        id: "juice",
+        method: "unitary",
+        tag: "歸一法經典例題",
+        title: "4 盒果汁售 $34，買 7 盒需要多少元？",
+        givenCount: 4, givenTotal: 34, targetCount: 7,
+        itemUnit: "盒果汁", valPrefix: "$", valSuffix: "",
+        step1Title: "步驟 1：歸一（先除以 4 求 1 盒）",
+        step1Calc: "$34 ÷ 4 = $8.5",
+        step2Title: "步驟 2：求目標（再乘以 7 求 7 盒）",
+        step2Calc: "$8.5 × 7 = $59.5",
+        answer: "$59.5",
+        why: "7 不是 4 的整數倍，但 34 ÷ 4 = 8.5 剛剛好除盡，故「歸一法」最清晰準確！"
+      },
+      {
+        id: "pen",
+        method: "multiple",
+        tag: "倍比法必殺絕招",
+        title: "3 枝原子筆售 $16，買 9 枝需要多少元？",
+        givenCount: 3, givenTotal: 16, targetCount: 9,
+        itemUnit: "枝筆", valPrefix: "$", valSuffix: "",
+        step1Title: "步驟 1：求倍數（9 枝是 3 枝的幾倍？）",
+        step1Calc: "9 ÷ 3 = 3 倍",
+        step2Title: "步驟 2：直接乘倍數（避免 16 ÷ 3 除不盡！）",
+        step2Calc: "$16 × 3 = $48",
+        answer: "$48",
+        why: "若硬用歸一法，16 ÷ 3 = 5.333… 除不盡！用倍比法發現 9 枝是 3 枝的 3 倍，立即 $16 × 3 = $48，零誤差！"
+      },
+      {
+        id: "typing",
+        method: "unitary",
+        tag: "歸一法 · 速率",
+        title: "小敏 5 分鐘打字 240 個，8 分鐘可打字多少個？",
+        givenCount: 5, givenTotal: 240, targetCount: 8,
+        itemUnit: "分鐘", valPrefix: "", valSuffix: " 字",
+        step1Title: "步驟 1：歸一（求每 1 分鐘打字數）",
+        step1Calc: "240 ÷ 5 = 48 字",
+        step2Title: "步驟 2：求 8 分鐘總打字數",
+        step2Calc: "48 × 8 = 384 字",
+        answer: "384 字",
+        why: "先算出 1 分鐘效率（48 字／分鐘），再乘以目標時間 8 分鐘！"
+      },
+      {
+        id: "tart",
+        method: "multiple",
+        tag: "倍比法 · 香港蛋撻",
+        title: "4 盒蛋撻售 $54，買 12 盒需要多少元？",
+        givenCount: 4, givenTotal: 54, targetCount: 12,
+        itemUnit: "盒蛋撻", valPrefix: "$", valSuffix: "",
+        step1Title: "步驟 1：求倍數（12 盒是 4 盒的幾倍？）",
+        step1Calc: "12 ÷ 4 = 3 倍",
+        step2Title: "步驟 2：價錢同步擴大 3 倍",
+        step2Calc: "$54 × 3 = $162",
+        answer: "$162",
+        why: "12 剛好是 4 的 3 倍，用倍比法一步到位 $54 × 3 = $162（歸一法 $13.5 × 12 亦得 $162，但倍比法更快！）。"
+      },
+      {
+        id: "bus",
+        method: "unitary",
+        tag: "歸一法 · 校巴載客",
+        title: "6 輛校巴可載 270 名學生，4 輛校巴可載多少人？",
+        givenCount: 6, givenTotal: 270, targetCount: 4,
+        itemUnit: "輛校巴", valPrefix: "", valSuffix: " 人",
+        step1Title: "步驟 1：歸一（求每 1 輛校巴載客量）",
+        step1Calc: "270 ÷ 6 = 45 人",
+        step2Title: "步驟 2：求 4 輛校巴載客量",
+        step2Calc: "45 × 4 = 180 人",
+        answer: "180 人",
+        why: "目標數量比已知少也一樣適用歸一法：先除以 6 求 1 輛（45 人），再乘以 4 得 180 人！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "4 盒果汁售 $34，照此單價計算，買 7 盒同樣的果汁需要多少元？",
+        options: ["$59.5", "$56.5", "$60.5", "$58.5"],
+        ans: 0,
+        exp: "運用歸一法：1 盒果汁 = $34 ÷ 4 = $8.5；7 盒果汁 = $8.5 × 7 = $59.5。"
+      },
+      {
+        q: "3 枝原子筆售 $16，照此比率計算，買 9 枝同樣的原子筆需要多少元？",
+        options: ["$48", "$45", "$54", "$32"],
+        ans: 0,
+        exp: "運用倍比法避免 16 ÷ 3 除不盡：9 枝是 3 枝的 9 ÷ 3 = 3 倍，所以總價 = $16 × 3 = $48！"
+      },
+      {
+        q: "小敏 5 分鐘可打字 240 個，照此速度，她 8 分鐘可打字多少個？",
+        options: ["384 個", "360 個", "400 個", "320 個"],
+        ans: 0,
+        exp: "歸一法：每分鐘打字 240 ÷ 5 = 48 個；8 分鐘共打 48 × 8 = 384 個。"
+      },
+      {
+        q: "5 本練習簿共售 $32.5，小晴帶了 $52，她剛好可以買多少本同樣的練習簿？",
+        options: ["8 本", "7 本", "9 本", "6 本"],
+        ans: 0,
+        exp: "歸一反求法：1 本練習簿 = $32.5 ÷ 5 = $6.5；$52 可買 52 ÷ 6.5 = 8 本（驗算：6.5 × 8 = 52 ✓）。"
+      },
+      {
+        q: "6 輛旅遊巴剛好載 270 名學生，那麼 4 輛同樣的旅遊巴可載多少名學生？",
+        options: ["180 名", "160 名", "200 名", "190 名"],
+        ans: 0,
+        exp: "1 輛旅遊巴載客 270 ÷ 6 = 45 名；4 輛載客 45 × 4 = 180 名。"
+      },
+      {
+        q: "一輛汽車行駛 50 公里耗油 4 升，照此比率，行駛 150 公里需要耗油多少升？",
+        options: ["12 升", "8 升", "16 升", "10 升"],
+        ans: 0,
+        exp: "倍比法：150 公里是 50 公里的 3 倍（150 ÷ 50 = 3），耗油量同步乘以 3：4 × 3 = 12 升。"
+      },
+      {
+        q: "甚麼情況下採用「倍比法」會比「歸一法」更巧妙快捷？",
+        options: [
+          "當目標份數剛好是已知份數的整數倍，特別是求 1 單位會出現除不盡循環小數時",
+          "只有當目標份數等於 1 時才可以用",
+          "任何時候都不應該用倍比法",
+          "當題目只求單價時用倍比法"
+        ],
+        ans: 0,
+        exp: "像「3 枝 $16 求 9 枝」，直接看出 9 ÷ 3 = 3 倍再 $16 × 3 = $48，完美避開 16 ÷ 3 除不盡的誤差！"
+      },
+      {
+        q: "烘焙 4 個鬆餅需要麵粉 180 克，照此食譜比例，烘焙 10 個同樣的鬆餅需要麵粉多少克？",
+        options: ["450 克", "400 克", "500 克", "360 克"],
+        ans: 0,
+        exp: "歸一法：1 個鬆餅需 180 ÷ 4 = 45 克；10 個需 45 × 10 = 450 克。"
+      },
+      {
+        q: "玩具工廠 3 小時可生產 135 個模型，若要生產 315 個模型，需要工作多少小時？",
+        options: ["7 小時", "6 小時", "8 小時", "9 小時"],
+        ans: 0,
+        exp: "先歸一求每小時產量：135 ÷ 3 = 45 個；所需時間 = 315 ÷ 45 = 7 小時（驗算：45 × 7 = 315 ✓）。"
+      }
+    ];
+
+    function DualPathLearnSVG() {
+      return h("svg", {
+        viewBox: "0 0 680 280",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "歸一法與倍比法雙路徑解題對照圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 280, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "🚀 兩大比例解題絕招：歸一法（先求 1 份）vs 倍比法（直接找倍數）"
+        ),
+
+        // Top row: Unitary Method (4 -> 1 -> 7)
+        h("rect", { x: 24, y: 44, width: 632, height: 102, rx: 14, fill: "#1e293b", stroke: "#6366f1", strokeWidth: 2 }),
+        h("text", { x: 42, y: 68, fontSize: 13, fontWeight: 900, fill: "#a5b4fc" }, "① 歸一法（Unitary）：4 盒果汁 $34，求 7 盒價錢"),
+        // Box 1
+        h("rect", { x: 42, y: 80, width: 150, height: 50, rx: 10, fill: "#312e81", stroke: "#818cf8" }),
+        h("text", { x: 117, y: 101, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#e0e7ff" }, "已知 4 盒"),
+        h("text", { x: 117, y: 120, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" }, "$34"),
+        // Arrow ÷4
+        h("line", { x1: 196, y1: 105, x2: 254, y2: 105, stroke: "#38bdf8", strokeWidth: 3 }),
+        h("polygon", { points: "252,98 265,105 252,112", fill: "#38bdf8" }),
+        h("text", { x: 226, y: 95, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#38bdf8" }, "÷ 4 歸一"),
+        // Box 2 (1 unit)
+        h("rect", { x: 268, y: 80, width: 150, height: 50, rx: 10, fill: "#0369a1", stroke: "#38bdf8" }),
+        h("text", { x: 343, y: 101, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "先求 1 盒"),
+        h("text", { x: 343, y: 120, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" }, "$34 ÷ 4 = $8.5"),
+        // Arrow ×7
+        h("line", { x1: 422, y1: 105, x2: 480, y2: 105, stroke: "#34d399", strokeWidth: 3 }),
+        h("polygon", { points: "478,98 491,105 478,112", fill: "#34d399" }),
+        h("text", { x: 452, y: 95, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#34d399" }, "× 7 目標"),
+        // Box 3 (target)
+        h("rect", { x: 494, y: 80, width: 146, height: 50, rx: 10, fill: "#065f46", stroke: "#34d399" }),
+        h("text", { x: 567, y: 101, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#a7f3d0" }, "目標 7 盒"),
+        h("text", { x: 567, y: 120, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#ffffff" }, "$8.5 × 7 = $59.5"),
+
+        // Bottom row: Multiple Method (3 -> 9 directly ×3)
+        h("rect", { x: 24, y: 162, width: 632, height: 102, rx: 14, fill: "#1e293b", stroke: "#a855f7", strokeWidth: 2 }),
+        h("text", { x: 42, y: 186, fontSize: 13, fontWeight: 900, fill: "#e9d5ff" }, "② 倍比法（Multiple）：3 枝筆 $16，求 9 枝價錢（避開 16 ÷ 3 除不盡！）"),
+        h("rect", { x: 42, y: 198, width: 185, height: 50, rx: 10, fill: "#4c1d95", stroke: "#c084fc" }),
+        h("text", { x: 134, y: 219, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#f3e8ff" }, "已知 3 枝筆"),
+        h("text", { x: 134, y: 238, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" }, "$16"),
+        // Direct jump arrow ×3
+        h("line", { x1: 234, y1: 223, x2: 438, y2: 223, stroke: "#f472b6", strokeWidth: 3.5 }),
+        h("polygon", { points: "436,215 450,223 436,231", fill: "#f472b6" }),
+        h("text", { x: 340, y: 212, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#f9a8d4" }, "9 ÷ 3 = 3 倍（直接 × 3！）"),
+        h("rect", { x: 454, y: 198, width: 186, height: 50, rx: 10, fill: "#065f46", stroke: "#34d399" }),
+        h("text", { x: 547, y: 219, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#a7f3d0" }, "目標 9 枝筆"),
+        h("text", { x: 547, y: 238, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#ffffff" }, "$16 × 3 = $48")
+      );
+    }
+
+    function StepSimSVG(props) {
+      const sc = props.scenario;
+      const step = props.step; // 0: given, 1: step1, 2: step2
+
+      const maxBars = Math.max(sc.givenCount, sc.targetCount);
+      const cellW = Math.min(46, Math.floor(540 / maxBars) - 4);
+
+      const renderRow = (count, y, color, label, active) => {
+        const blocks = [];
+        for (let i = 0; i < count; i++) {
+          blocks.push(h("rect", {
+            key: i,
+            x: 112 + i * (cellW + 4),
+            y: y,
+            width: cellW,
+            height: 28,
+            rx: 6,
+            fill: active ? color : "#334155",
+            stroke: active ? "#ffffff" : "#475569",
+            strokeWidth: 1.5
+          }));
+        }
+        return h("g", { opacity: active ? 1 : 0.3 },
+          h("text", { x: 100, y: y + 19, textAnchor: "end", fontSize: 12, fontWeight: 900, fill: active ? "#e2e8f0" : "#64748b" }, label),
+          blocks
+        );
+      };
+
+      const isMulti = sc.method === "multiple";
+
+      return h("svg", {
+        viewBox: "0 0 680 245",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "歸一法與倍比法份量方塊模擬圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 245, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          "🎬 " + sc.title
+        ),
+
+        // Row 1: Given
+        renderRow(sc.givenCount, 46, "#6366f1", "已知 " + sc.givenCount + " 份", true),
+        h("text", { x: 120 + sc.givenCount * (cellW + 4), y: 65, fontSize: 12.5, fontWeight: 900, fill: "#a5b4fc" },
+          "= " + sc.valPrefix + sc.givenTotal + sc.valSuffix
+        ),
+
+        // Row 2: Intermediate (1 unit for unitary OR multiple groups for multiple)
+        isMulti
+          ? h("g", { opacity: step >= 1 ? 1 : 0.25 },
+              h("text", { x: 100, y: 122, textAnchor: "end", fontSize: 12, fontWeight: 900, fill: "#f9a8d4" }, "找倍數"),
+              h("rect", { x: 112, y: 102, width: 420, height: 30, rx: 8, fill: "#581c87", stroke: "#c084fc", strokeWidth: 1.5 }),
+              h("text", { x: 322, y: 122, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fde047" },
+                sc.step1Title + " → " + sc.step1Calc
+              )
+            )
+          : h("g", null,
+              renderRow(1, 102, "#0ea5e9", "歸一 1 份", step >= 1),
+              step >= 1 && h("text", { x: 120 + (cellW + 4), y: 121, fontSize: 13, fontWeight: 900, fill: "#38bdf8" },
+                sc.step1Calc
+              )
+            ),
+
+        // Row 3: Target
+        renderRow(sc.targetCount, 158, "#10b981", "目標 " + sc.targetCount + " 份", step >= 2),
+        step >= 2 && h("text", { x: 340, y: 222, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#6ee7b7" },
+          "✅ " + sc.step2Title + " → " + sc.step2Calc + "（答案：" + sc.answer + "）"
+        ),
+        step < 2 && h("text", { x: 340, y: 222, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#94a3b8" },
+          "點擊下方「下一步」推進解題模擬……"
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Lab state
+      const [scIdx, setScIdx] = useState(0);
+      const [step, setStep] = useState(2);
+
+      // Custom Unitary calculator state
+      const [cGiven, setCGiven] = useState(4);
+      const [cPrice, setCPrice] = useState(34);
+      const [cTarget, setCTarget] = useState(7);
+      const customUnit = cPrice / cGiven;
+      const customAns = customUnit * cTarget;
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curSc = SCENARIOS[scIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "歸一法與倍比法解題",
+          subtitle: "先求 1 單位份量再求目標份量（如 4 盒果汁 $34 求 7 盒）· 倍比法巧解",
+          strand: "數範疇 · 應用策略",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "歸一法係先用除法計出一個單位嘅價錢或數量，再用乘法計出目標份量，例如四盒果汁三十四元，先除四得每盒八元五角，再乘七得五十九元五角！如果目標剛好係已知嘅整數倍，用倍比法直接乘倍數仲快仲準！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀解題策略"
+                })
+              ),
+              h(DualPathLearnSVG),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 歸一法通用兩步"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "先除後乘！第一步「總數 ÷ 已知份數」求 1 單位（歸一），第二步「1 單位 × 目標份數」求總額；若反求份數則用「目標總額 ÷ 1 單位」。"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-1.5" },
+                  h("div", { className: "font-black text-purple-900" }, "② 倍比法避開除不盡"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "見到「3 枝筆 $16，求 9 枝」，立即看出 9 ÷ 3 = 3 倍，把價錢同乘 3 倍得 $48，完美避開 16 ÷ 3 的無限循環小數！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "③ 檢查合理性（估算）"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "4 盒 $34，7 盒接近 8 盒（$68）但少 1 盒，結果 $59.5 介乎 $34 與 $68 之間，合情合理！"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "🎬 歸一法與倍比法分步模擬器"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "揀選香港生活情景題，逐步推進看看如何化繁為簡！")
+                ),
+                h("span", { className: "px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-xs font-black" }, curSc.tag)
+              ),
+
+              h("div", { className: "flex flex-wrap gap-1.5" },
+                SCENARIOS.map((s, idx) =>
+                  h("button", {
+                    key: s.id, type: "button",
+                    onClick: () => { setScIdx(idx); setStep(0); },
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (scIdx === idx ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, (idx + 1) + ". " + s.itemUnit)
+                )
+              ),
+
+              h(StepSimSVG, { scenario: curSc, step }),
+
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", { className: "flex gap-2" },
+                  [
+                    { s: 0, label: "① 已知資料" },
+                    { s: 1, label: curSc.method === "multiple" ? "② 找倍數" : "② 歸一求 1 份" },
+                    { s: 2, label: "③ 求出目標" }
+                  ].map((b) =>
+                    h("button", {
+                      key: b.s, type: "button", onClick: () => setStep(b.s),
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                        (step === b.s ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-indigo-200 hover:bg-indigo-50")
+                    }, b.label)
+                  )
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: () => setStep((s) => (s + 1) % 3),
+                  className: "px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-black cursor-pointer"
+                }, step < 2 ? "下一步 →" : "↺ 重新播放")
+              ),
+
+              h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs sm:text-sm font-bold text-indigo-950" },
+                "💡 策略點評：" + curSc.why
+              )
+            ),
+
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("h3", { className: "text-lg font-black text-slate-800" }, "🧮 自訂歸一法練習計算機（果汁單價模擬）"),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200" },
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "已知盒數"), h("span", { className: "text-indigo-700" }, cGiven + " 盒")),
+                  h("input", { type: "range", min: 2, max: 8, step: 1, value: cGiven, onChange: (e) => setCGiven(Number(e.target.value)), className: "w-full accent-indigo-600 cursor-pointer" })
+                ),
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "已知總價"), h("span", { className: "text-amber-700" }, "$" + cPrice)),
+                  h("input", { type: "range", min: 16, max: 80, step: 2, value: cPrice, onChange: (e) => setCPrice(Number(e.target.value)), className: "w-full accent-amber-600 cursor-pointer" })
+                ),
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "目標盒數"), h("span", { className: "text-emerald-700" }, cTarget + " 盒")),
+                  h("input", { type: "range", min: 1, max: 12, step: 1, value: cTarget, onChange: (e) => setCTarget(Number(e.target.value)), className: "w-full accent-emerald-600 cursor-pointer" })
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-black text-indigo-950" },
+                h("span", null, "① 1 盒單價 = $" + cPrice + " ÷ " + cGiven + " = $" + customUnit.toFixed(2)),
+                h("span", { className: "text-emerald-800" }, "② " + cTarget + " 盒總價 = $" + customUnit.toFixed(2) + " × " + cTarget + " = $" + customAns.toFixed(2))
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🚀"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "比例解題宗師！歸一法與倍比法靈活運用自如！" : "審題先看能否用「倍比法」直接找整數倍，否則用「歸一法」先求 1 單位！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對歸一／倍比步驟！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

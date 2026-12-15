@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小數除以 10、100、1000 · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%234f46e5%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E移%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(79, 70, 229, 0.15), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(124, 58, 237, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.10), transparent 42%),
+        #eef2ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      /* Exact pure-string decimal left-shift engine: ZERO floating-point error, ZERO trailing-dot bugs */
+      function sanitizeInput(raw) {
+        var cleaned = String(raw || "").replace(/[^0-9.]/g, "");
+        var firstDot = cleaned.indexOf(".");
+        if (firstDot !== -1) {
+          cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, "");
+        }
+        if (!cleaned || cleaned === ".") return "45.6";
+        var parts = cleaned.split(".");
+        var intPart = (parts[0] || "0").replace(/^0+(?=\d)/, "") || "0";
+        var fracPart = (parts[1] || "").slice(0, 4);
+        intPart = intPart.slice(0, 5);
+        return fracPart.length > 0 ? (intPart + "." + fracPart) : intPart;
+      }
+
+      function formatAtDot(paddedStr, dotIdx) {
+        var left = paddedStr.slice(0, dotIdx).replace(/^0+(?=\d)/, "") || "0";
+        var right = paddedStr.slice(dotIdx);
+        if (!right) return left;
+        var trimmedRight = right.replace(/0+$/, "");
+        if (!trimmedRight) return left;
+        return left + "." + trimmedRight;
+      }
+
+      function buildShiftModel(rawStr, totalSteps) {
+        var safe = sanitizeInput(rawStr);
+        var parts = safe.split(".");
+        var intPart = parts[0];
+        var fracPart = parts[1] || "";
+        var digits = intPart + fracPart;
+        var origPos = intPart.length;
+        var finalPos = origPos - totalSteps;
+        var needZeros = finalPos <= 0 ? (1 - finalPos) : 0;
+        var zeros = "";
+        for (var z = 0; z < needZeros; z++) zeros += "0";
+        var padded = zeros + digits;
+        var origDotIdx = needZeros + origPos;
+
+        var stepStrings = [];
+        for (var s = 0; s <= totalSteps; s++) {
+          stepStrings.push(formatAtDot(padded, origDotIdx - s));
+        }
+        return {
+          safeInput: safe,
+          padded: padded,
+          digitsArr: padded.split(""),
+          needZeros: needZeros,
+          origDotIdx: origDotIdx,
+          finalDotIdx: origDotIdx - totalSteps,
+          totalSteps: totalSteps,
+          stepStrings: stepStrings,
+          finalStr: stepStrings[totalSteps]
+        };
+      }
+
+      var CONCEPTS = [
+        {
+          icon: "⬅️",
+          zh: "除 10、100、1000 移位口訣",
+          en: "Shift Decimal Point Left",
+          desc: "除以 10，小數點向左移 1 位；除以 100，向左移 2 位；除以 1000，向左移 3 位！（除數尾有多少個 0，小數點就向左跳幾步，數值縮小！）"
+        },
+        {
+          icon: "🟢",
+          zh: "前方數位不足必須補「0」",
+          en: "Leading Zero Padding",
+          desc: "例如 45.6 ÷ 1000：向左跳 1 步變 4.56，跳 2 步變 0.456，跳 3 步前方數位不夠，必須在十分位及個位補 0，點出小數點得 0.0456（切勿漏寫個位 0 或點錯位置！）。"
+        },
+        {
+          icon: "🔢",
+          zh: "整數的隱藏小數點在最右邊",
+          en: "Hidden Decimal Point of Whole Numbers",
+          desc: "整數（例如 7 或 320）看似沒有小數點，其實小數點藏在個位右旁（7.0、320.0）。計算 7 ÷ 100 時，從 7 的右邊向左跳 2 位補零，即得 0.07！"
+        },
+        {
+          icon: "📏",
+          zh: "香港度量衡小單位化大單位",
+          en: "Metric Unit Conversion",
+          desc: "日常生活中小單位化大單位全靠這招：厘米化米（÷100）、米化公里（÷1000）、毫升化升（÷1000）、克化公斤（÷1000）！例如 450 m = 0.45 km。"
+        }
+      ];
+
+      var PRESETS = [
+        { label: "⭐ 45.6 ÷ 1000 = 0.0456", val: "45.6", steps: 3 },
+        { label: "7 ÷ 100 = 0.07", val: "7", steps: 2 },
+        { label: "7 ÷ 1000 = 0.007", val: "7", steps: 3 },
+        { label: "0.85 ÷ 10 = 0.085", val: "0.85", steps: 1 },
+        { label: "320 ÷ 100 = 3.2", val: "320", steps: 2 },
+        { label: "6.05 ÷ 100 = 0.0605", val: "6.05", steps: 2 }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "計算 45.6 ÷ 1000，精準的答案是多少？",
+          options: ["0.0456", "0.456", "0.00456", "4.56"],
+          ans: 0,
+          tip: "除以 1000 小數點向左移動 3 位並於前方補零：45.6 → 4.56 → 0.456 → 0.0456！"
+        },
+        {
+          q: "計算 7 ÷ 100，正確答案是多少？",
+          options: ["0.07", "0.7", "0.007", "700"],
+          ans: 0,
+          tip: "整數 7 的小數點在 7 右方：向左移 2 位補零得 7 → 0.7 → 0.07。"
+        },
+        {
+          q: "計算 0.38 ÷ 10，答案是多少？",
+          options: ["0.038", "3.8", "0.0038", "0.380"],
+          ans: 0,
+          tip: "除以 10 小數點向左移 1 位：0.38 → 0.038。"
+        },
+        {
+          q: "計算 820 ÷ 1000，化簡末位多餘的零後答案是多少？",
+          options: ["0.82", "8.2", "0.082", "82"],
+          ans: 0,
+          tip: "820 ÷ 1000：小數點由個位 0 右旁向左移 3 位得 0.820，刪去小數末尾的 0 即為 0.82。"
+        },
+        {
+          q: "小心中間的 0！計算 6.05 ÷ 100，答案是多少？",
+          options: ["0.0605", "0.605", "0.065", "0.00605"],
+          ans: 0,
+          tip: "小數點向左移 2 位：6.05 → 0.605 → 0.0605；原來在 6 與 5 中間的 0 絕對不可刪去！"
+        },
+        {
+          q: "單位換算：一條緩跑徑長 450 米（m），等於多少公里（km）？",
+          options: ["0.45 km", "4.5 km", "0.045 km", "45 km"],
+          ans: 0,
+          tip: "1 km = 1,000 m，由米化公里須除以 1000：450 ÷ 1000 = 0.45 km。"
+        },
+        {
+          q: "單位換算：一小瓶益力多容量為 65 毫升（mL），等於多少升（L）？",
+          options: ["0.065 L", "0.65 L", "0.0065 L", "6.5 L"],
+          ans: 0,
+          tip: "1 L = 1,000 mL，65 ÷ 1000 小數點左移 3 位補零：65 → 6.5 → 0.65 → 0.065 L。"
+        },
+        {
+          q: "單位換算：一條橡皮筋長 8 厘米（cm），等於多少米（m）？",
+          options: ["0.08 m", "0.8 m", "0.008 m", "800 m"],
+          ans: 0,
+          tip: "1 m = 100 cm，8 ÷ 100 小數點左移 2 位得 0.08 m。"
+        },
+        {
+          q: "逆推除數：在算式「5.4 ÷ □ = 0.054」中，□ 應該是哪個數？",
+          options: ["100", "10", "1000", "0.01"],
+          ans: 0,
+          tip: "比較 5.4 與 0.054，小數點向左移動了 2 位，所以除數 □ 是 100！"
+        },
+        {
+          q: "計算 0.9 ÷ 100，正確答案是多少？",
+          options: ["0.009", "0.09", "0.0009", "90"],
+          ans: 0,
+          tip: "0.9 向左移 1 位得 0.09，再向左移 1 位補零得 0.009！"
+        }
+      ];
+
+      /* Reusable Precision Digit-Box + Left-Hop SVG Renderer */
+      function DigitShiftTrackSVG(props) {
+        var model = props.model;
+        var currentStep = props.currentStep;
+        var showTitle = props.showTitle;
+        var digits = model.digitsArr;
+        var nBoxes = digits.length;
+        var boxW = nBoxes > 7 ? 56 : 68;
+        var gap = nBoxes > 7 ? 20 : 26;
+        var stepW = boxW + gap;
+        var totalW = nBoxes * boxW + (nBoxes - 1) * gap;
+        var startX = Math.round((740 - totalW) / 2);
+        var boxY = 108;
+        var boxH = 66;
+
+        function gapX(dotIdx) {
+          /* Exact horizontal centre between box[dotIdx - 1] and box[dotIdx] */
+          if (dotIdx <= 0) return startX - gap / 2;
+          if (dotIdx >= nBoxes) return startX + nBoxes * boxW + (nBoxes - 1) * gap + gap / 2;
+          return startX + dotIdx * boxW + (dotIdx - 0.5) * gap;
+        }
+
+        var curDot = model.origDotIdx - currentStep;
+        var minActiveIdx = Math.min(curDot - 1, model.needZeros);
+        var curDotX = gapX(curDot);
+        var origDotX = gapX(model.origDotIdx);
+
+        /* Hop arcs from step 1 to currentStep */
+        var arcs = [];
+        for (var k = 1; k <= currentStep; k++) {
+          var fromX = gapX(model.origDotIdx - (k - 1));
+          var toX = gapX(model.origDotIdx - k);
+          var midX = (fromX + toX) / 2;
+          arcs.push(h("g", { key: "arc-" + k },
+            h("path", {
+              d: "M " + fromX + " " + (boxY - 6) + " Q " + midX + " " + (boxY - 46) + " " + toX + " " + (boxY - 6),
+              fill: "none",
+              stroke: "#e11d48",
+              strokeWidth: 3,
+              strokeLinecap: "round"
+            }),
+            h("polygon", {
+              points: toX + "," + (boxY - 3) + " " + (toX - 5) + "," + (boxY - 14) + " " + (toX + 6) + "," + (boxY - 12),
+              fill: "#e11d48"
+            }),
+            h("circle", { cx: midX, cy: boxY - 34, r: 10, fill: "#e11d48" }),
+            h("text", { x: midX, y: boxY - 30, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#ffffff" }, String(k))
+          ));
+        }
+
+        /* Place value labels relative to current dot position */
+        function placeLabel(idx) {
+          var rel = curDot - 1 - idx;
+          var map = {
+            "4": "萬位", "3": "千位", "2": "百位", "1": "十位", "0": "個位",
+            "-1": "十分位", "-2": "百分位", "-3": "千分位", "-4": "萬分位", "-5": "十萬分位", "-6": "百萬分位"
+          };
+          return map[String(rel)] || "";
+        }
+
+        return h("svg", {
+          viewBox: "0 0 740 242",
+          className: "w-full h-auto rounded-2xl border border-indigo-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": model.safeInput + " 除以 " + Math.pow(10, model.totalSteps) + " 小數點左移數位盒圖解"
+        },
+          h("rect", { x: 0, y: 0, width: 740, height: 242, rx: 16, fill: "#f8fafc" }),
+          h("text", { x: 370, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#312e81" },
+            showTitle || ("小數點向左跳躍軌道：" + model.safeInput + " ÷ " + Math.pow(10, model.totalSteps) + " = " + model.finalStr)
+          ),
+          h("text", { x: 370, y: 46, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#6366f1" },
+            "過程：" + model.stepStrings.slice(0, currentStep + 1).join("  →  ")
+          ),
+
+          /* Hop arcs */
+          arcs,
+
+          /* Digit boxes */
+          digits.map(function (ch, i) {
+            var bx = startX + i * stepW;
+            var isPaddedZero = i < model.needZeros;
+            var isActive = i >= minActiveIdx;
+            var fillCol = !isActive ? "#f1f5f9" : (isPaddedZero ? "#dcfce7" : "#eef2ff");
+            var strokeCol = !isActive ? "#cbd5e1" : (isPaddedZero ? "#10b981" : "#4f46e5");
+            var txtCol = !isActive ? "#cbd5e1" : (isPaddedZero ? "#047857" : "#1e1b4b");
+            return h("g", { key: "box-" + i },
+              h("rect", {
+                x: bx, y: boxY, width: boxW, height: boxH, rx: 12,
+                fill: fillCol, stroke: strokeCol,
+                strokeWidth: isActive ? 2.4 : 1.5,
+                strokeDasharray: isActive ? "none" : "5 4"
+              }),
+              h("text", { x: bx + boxW / 2, y: boxY + 44, textAnchor: "middle", fontSize: 30, fontWeight: 900, fill: txtCol }, ch),
+              isActive && isPaddedZero
+                ? h("text", { x: bx + boxW / 2, y: boxY + boxH + 17, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#059669" }, "補零")
+                : null,
+              isActive
+                ? h("text", { x: bx + boxW / 2, y: boxY + boxH + 34, textAnchor: "middle", fontSize: 10.5, fontWeight: 800, fill: "#475569" }, placeLabel(i))
+                : h("text", { x: bx + boxW / 2, y: boxY + boxH + 17, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#94a3b8" }, "待補位")
+            );
+          }),
+
+          /* Ghost original dot when moved */
+          currentStep > 0 && model.origDotIdx < nBoxes ? h("circle", {
+            cx: origDotX, cy: boxY + boxH - 12, r: 5.5,
+            fill: "none", stroke: "#94a3b8", strokeWidth: 2, strokeDasharray: "2 2"
+          }) : null,
+
+          /* Active decimal point strictly in the gap between box[curDot-1] and box[curDot] (only shown when fractional digits exist or shifted inside) */
+          curDot < nBoxes ? h("g", null,
+            h("circle", { cx: curDotX, cy: boxY + boxH - 12, r: 8.5, fill: "#e11d48", stroke: "#ffffff", strokeWidth: 2.5 }),
+            h("text", { x: curDotX, y: boxY + boxH + 54, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#be123c" }, "▲ 精準小數點")
+          ) : h("g", null,
+            h("circle", { cx: curDotX, cy: boxY + boxH - 12, r: 6.5, fill: "none", stroke: "#94a3b8", strokeWidth: 2, strokeDasharray: "3 2" }),
+            h("text", { x: curDotX, y: boxY + boxH + 54, textAnchor: "middle", fontSize: 10.5, fontWeight: 800, fill: "#64748b" }, "整數隱藏小數點")
+          )
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Learn flagship model: 45.6 ÷ 1000 = 0.0456 */
+        var learnModel = useMemo(function () { return buildShiftModel("45.6", 3); }, []);
+
+        /* Interactive Lab state */
+        var rawInputS = useState("45.6");
+        var rawInput = rawInputS[0], setRawInput = rawInputS[1];
+        var stepsS = useState(3); /* 1 = ÷10, 2 = ÷100, 3 = ÷1000 */
+        var totalSteps = stepsS[0], setTotalSteps = stepsS[1];
+        var curStepS = useState(3);
+        var curStep = curStepS[0], setCurStep = curStepS[1];
+
+        var labModel = useMemo(function () { return buildShiftModel(rawInput, totalSteps); }, [rawInput, totalSteps]);
+        var clampedStep = Math.min(curStep, totalSteps);
+
+        function applyPreset(p) {
+          setRawInput(p.val);
+          setTotalSteps(p.steps);
+          setCurStep(p.steps);
+        }
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "小數除以 10、100、1000",
+            subtitle: "精準核驗小數點向左移位與前方補零法則：45.6 → 4.56 → 0.456 → 0.0456",
+            strand: "數 · 小數除法",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-blue-700 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "1. 旗艦範例詳解：45.6 ÷ 1000 = 0.0456"),
+                  h(SpeakButton, {
+                    text: "計算小數除以十、一百、一千，只要把小數點向左移一位、兩位或三位！例如四十五點六除以一千，小數點向左跳三步，由四十五點六變四點五六，再變零點四五六，最後前方補零變成零點零四五六！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(DigitShiftTrackSVG, {
+                  model: learnModel,
+                  currentStep: 3,
+                  showTitle: "旗艦精準核驗：45.6 ÷ 1000 = 0.0456" + (showEn ? " (Shift Left 3 Places & Pad Zeros)" : "")
+                }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-indigo-50/70 border border-indigo-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🎮 互動小數點向左跳躍軌道實驗室"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "輸入任意數字並選擇 ÷ 10、÷ 100 或 ÷ 1000，逐步點擊「左跳一步」親眼見證精準補零！")
+                ),
+                h("span", { className: "px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-sm font-black" },
+                  labModel.safeInput + " ÷ " + Math.pow(10, clampedStep) + " = " + labModel.stepStrings[clampedStep]
+                )
+              ),
+
+              /* Presets */
+              h("div", { className: "flex flex-wrap gap-2" },
+                PRESETS.map(function (p) {
+                  return h("button", {
+                    key: p.label,
+                    type: "button",
+                    onClick: function () { applyPreset(p); },
+                    className: "px-3 py-1.5 rounded-full text-xs font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 cursor-pointer"
+                  }, p.label);
+                })
+              ),
+
+              /* Input & Divisor Controls */
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                h("div", { className: "rounded-2xl p-3.5 bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("label", { className: "block text-xs font-extrabold text-indigo-900" }, "✏️ 自訂被除數（如 45.6、7、0.85）："),
+                  h("input", {
+                    type: "text",
+                    value: rawInput,
+                    onChange: function (e) { setRawInput(e.target.value); },
+                    maxLength: 8,
+                    "aria-label": "輸入被除數",
+                    className: "w-full px-3 py-2 rounded-xl border border-indigo-300 bg-white font-black text-base text-indigo-950 focus:outline-none focus:border-indigo-600"
+                  })
+                ),
+                h("div", { className: "rounded-2xl p-3.5 bg-violet-50 border border-violet-200 space-y-1.5" },
+                  h("div", { className: "text-xs font-extrabold text-violet-900" }, "➗ 選擇除數（決定總左移位數）："),
+                  h("div", { className: "grid grid-cols-3 gap-1.5" },
+                    [
+                      { s: 1, lbl: "÷ 10" },
+                      { s: 2, lbl: "÷ 100" },
+                      { s: 3, lbl: "÷ 1000" }
+                    ].map(function (d) {
+                      return h("button", {
+                        key: d.s,
+                        type: "button",
+                        onClick: function () { setTotalSteps(d.s); setCurStep(d.s); },
+                        className: "py-2 rounded-xl text-xs font-black border cursor-pointer " +
+                          (totalSteps === d.s ? "bg-violet-700 text-white border-violet-700 shadow" : "bg-white text-violet-900 border-violet-200 hover:bg-violet-100")
+                      }, d.lbl);
+                    })
+                  )
+                ),
+                h("div", { className: "rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "text-xs font-extrabold text-emerald-900" }, "👣 逐步跳躍檢視（第 " + clampedStep + " / " + totalSteps + " 步）："),
+                  h("div", { className: "flex gap-1.5" },
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setCurStep(0); },
+                      className: "px-2.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-emerald-300 text-emerald-900 cursor-pointer"
+                    }, "原數"),
+                    h("button", {
+                      type: "button",
+                      disabled: clampedStep >= totalSteps,
+                      onClick: function () { setCurStep(Math.min(totalSteps, clampedStep + 1)); },
+                      className: "flex-1 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white cursor-pointer"
+                    }, "⬅ 左跳一步"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setCurStep(totalSteps); },
+                      className: "px-2.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white cursor-pointer"
+                    }, "終點")
+                  )
+                )
+              ),
+
+              /* Live Digit Box SVG */
+              h(DigitShiftTrackSVG, {
+                model: labModel,
+                currentStep: clampedStep,
+                showTitle: labModel.safeInput + " ÷ " + Math.pow(10, totalSteps) + "（目前展示：左移 " + clampedStep + " 位 → " + labModel.stepStrings[clampedStep] + "）"
+              }),
+
+              /* Step-by-Step Trail */
+              h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-indigo-50 to-emerald-50 border border-indigo-200 space-y-2" },
+                h("div", { className: "text-xs sm:text-sm font-black text-indigo-900" }, "🔍 完整移位階梯（絕無浮點誤差、絕無錯誤尾點）："),
+                h("div", { className: "flex flex-wrap items-center gap-2 text-xs sm:text-sm font-black" },
+                  labModel.stepStrings.map(function (st, idx) {
+                    var active = idx === clampedStep;
+                    return h("span", { key: "st-" + idx, className: "inline-flex items-center gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setCurStep(idx); },
+                        className: "px-3 py-1 rounded-xl border cursor-pointer " +
+                          (active ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-slate-200 hover:bg-indigo-50")
+                      }, (idx === 0 ? "原數 " : ("÷" + Math.pow(10, idx) + " ➔ ")) + st),
+                      idx < labModel.stepStrings.length - 1 ? h("span", { className: "text-indigo-400" }, "→") : null
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🏆 精通測驗：小數除以 10、100、1000"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-violet-700 to-blue-700 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 9 ? "🎉 移位神槍手！小數除 10/100/1000 零失誤！" : "💪 已完成測驗！核對補零步驟再衝滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-indigo-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

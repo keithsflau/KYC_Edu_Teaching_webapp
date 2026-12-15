@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三數學核心課 · 23 乘法巧算與湊整策略</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 52%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+      var TopBar = MC.TopBar;
+      var Footer = MC.Footer;
+      var SpeakButton = MC.SpeakButton;
+      var speak = MC.speak;
+      var shuffle = MC.shuffle;
+
+      var CONCEPTS = [
+        {
+          id: "pairs",
+          icon: "⚡",
+          zh: "三大黃金拍檔（25×4=100, 125×8=1000）",
+          en: "Golden Multiplication Pairs",
+          keyRule: "5 × 2 = 10　｜　25 × 4 = 100　｜　125 × 8 = 1000",
+          detail: "在心算乘法時，看到 25 立即找 4（例如 25 × 12 = 25 × 4 × 3 = 100 × 3 = 300）；看到 125 立即找 8（例如 125 × 16 = 125 × 8 × 2 = 1000 × 2 = 2000）！",
+          tip: "連乘時可以自由調換次序與分組（乘法交換律與結合律），讓黃金拍檔先手牽手！"
+        },
+        {
+          id: "minus",
+          icon: "✂️",
+          zh: "減法湊整：99 × 6 = (100 − 1) × 6",
+          en: "Distributive Subtraction Strategy",
+          keyRule: "把接近整百的 99 看成「100 − 1」，先乘 100 再減多算的 1 份！",
+          detail: "把 99 × 6 想像成一塊寬 6、長 100 的大長方形，剪掉最右邊寬 6、長 1 的小長條：600 − 6 = 594，一秒心算不用列直式！",
+          tip: "同樣地，98 × 5 = (100 − 2) × 5 = 500 − 10 = 490！"
+        },
+        {
+          id: "plus",
+          icon: "🧩",
+          zh: "加法面積拆分：102 × 7 = (100 + 2) × 7",
+          en: "Area Model Addition Split",
+          keyRule: "把多出整十或整百的數拆成兩塊長方形分別相乘，再相加！",
+          detail: "計算 102 × 7 時，把 102 拆成 100 + 2：左塊面積 100 × 7 = 700，右塊面積 2 × 7 = 14，合共 700 + 14 = 714！",
+          tip: "兩位數乘一位數也可以這樣拆：例如 24 × 6 = 20 × 6 + 4 × 6 = 120 + 24 = 144。"
+        }
+      ];
+
+      var PAIR_PRESETS = [
+        { expr: "25 × 12", split: "25 × (4 × 3)", step: "(25 × 4) × 3 = 100 × 3", ans: 300 },
+        { expr: "25 × 24", split: "25 × (4 × 6)", step: "(25 × 4) × 6 = 100 × 6", ans: 600 },
+        { expr: "125 × 16", split: "125 × (8 × 2)", step: "(125 × 8) × 2 = 1000 × 2", ans: 2000 },
+        { expr: "125 × 24", split: "125 × (8 × 3)", step: "(125 × 8) × 3 = 1000 × 3", ans: 3000 },
+        { expr: "36 × 5", split: "(18 × 2) × 5", step: "18 × (2 × 5) = 18 × 10", ans: 180 }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "運用黃金拍檔巧算「25 × 4 × 9」，答案是多少？",
+          options: ["900", "90", "1000", "450"],
+          ans: 0,
+          exp: "先算 25 × 4 = 100，再算 100 × 9 = 900！"
+        },
+        {
+          q: "巧算「125 × 8 × 7」，答案是多少？",
+          options: ["7000", "700", "5600", "8000"],
+          ans: 0,
+          exp: "125 × 8 = 1000，再乘以 7 得 7000。"
+        },
+        {
+          q: "把 12 拆成「4 × 3」來巧算「25 × 12」，正確答案是多少？",
+          options: ["300", "250", "400", "350"],
+          ans: 0,
+          exp: "25 × 12 = (25 × 4) × 3 = 100 × 3 = 300。"
+        },
+        {
+          q: "把 16 拆成「8 × 2」來巧算「125 × 16」，正確答案是多少？",
+          options: ["2000", "1600", "1800", "2500"],
+          ans: 0,
+          exp: "125 × 16 = (125 × 8) × 2 = 1000 × 2 = 2000。"
+        },
+        {
+          q: "運用湊整策略「99 × 6 = (100 − 1) × 6」，答案是多少？",
+          options: ["594", "599", "606", "584"],
+          ans: 0,
+          exp: "100 × 6 − 1 × 6 = 600 − 6 = 594。"
+        },
+        {
+          q: "心算「99 × 8」，答案是多少？",
+          options: ["792", "798", "782", "808"],
+          ans: 0,
+          exp: "99 × 8 = 100 × 8 − 8 = 800 − 8 = 792。"
+        },
+        {
+          q: "運用面積拆分「102 × 7 = (100 + 2) × 7」，答案是多少？",
+          options: ["714", "702", "724", "709"],
+          ans: 0,
+          exp: "100 × 7 + 2 × 7 = 700 + 14 = 714。"
+        },
+        {
+          q: "巧算「36 × 5」，把 36 拆成 18 × 2 再與 5 湊整，答案是多少？",
+          options: ["180", "150", "160", "190"],
+          ans: 0,
+          exp: "36 × 5 = 18 × (2 × 5) = 18 × 10 = 180。"
+        },
+        {
+          q: "下列哪一條乘法巧算推導「完全正確」？",
+          options: ["98 × 5 = 100 × 5 − 2 × 5 = 490", "98 × 5 = 100 × 5 − 2 = 498", "25 × 8 = 25 × 4 + 4 = 104", "103 × 4 = 100 × 4 + 3 = 403"],
+          ans: 0,
+          exp: "括號內的每一項都要乘以 5：98 × 5 = (100 − 2) × 5 = 500 − 10 = 490！"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_RAW).map(function (item) {
+          var mixed = shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: mixed.findIndex(function (x) { return x.ok; }), exp: item.exp };
+        });
+      }
+
+      function AreaSplitSvg(props) {
+        var mode = props.mode; // "minus" | "plus" | "pairs"
+        var n = props.n || 6;
+        var k = props.k || 1;
+        if (mode === "minus") {
+          var whole = 100 * n;
+          var cut = k * n;
+          var ans = whole - cut;
+          return h("svg", { viewBox: "0 0 600 218", className: "w-full max-w-3xl mx-auto rounded-2xl border border-blue-200 bg-white shadow-sm" },
+            h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" },
+              "面積減法湊整：" + (100 - k) + " × " + n + " = (100 − " + k + ") × " + n
+            ),
+            h("text", { x: 52, y: 108, textAnchor: "end", fontSize: 14, fontWeight: 900, fill: "#1d4ed8" }, "闊 " + n),
+            h("rect", { x: 64, y: 58, width: 396, height: 88, rx: 10, fill: "#dbeafe", stroke: "#2563eb", strokeWidth: 2.5 }),
+            h("rect", { x: 460, y: 58, width: 88, height: 88, rx: 10, fill: "#fee2e2", stroke: "#dc2626", strokeWidth: 2.5, strokeDasharray: "6 4" }),
+            h("text", { x: 262, y: 50, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#1d4ed8" }, "保留長度：" + (100 - k)),
+            h("text", { x: 504, y: 50, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#dc2626" }, "剪掉：" + k),
+            h("text", { x: 262, y: 98, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#1e3a8a" }, "大長方形 = 100 × " + n + " = " + whole),
+            h("text", { x: 262, y: 124, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#047857" }, "剪去紅塊後剩下 " + ans),
+            h("text", { x: 504, y: 100, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#991b1b" }, "− " + k + " × " + n),
+            h("text", { x: 504, y: 120, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#991b1b" }, "= −" + cut),
+            h("rect", { x: 85, y: 164, width: 430, height: 38, rx: 12, fill: "#eff6ff", stroke: "#3b82f6", strokeWidth: 1.5 }),
+            h("text", { x: 300, y: 188, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" },
+              (100 - k) + " × " + n + " = " + whole + " − " + cut + " = " + ans
+            )
+          );
+        }
+        if (mode === "plus") {
+          var p1 = 100 * n, p2 = k * n, sum = p1 + p2;
+          return h("svg", { viewBox: "0 0 600 218", className: "w-full max-w-3xl mx-auto rounded-2xl border border-blue-200 bg-white shadow-sm" },
+            h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" },
+              "面積加法拆分：" + (100 + k) + " × " + n + " = (100 + " + k + ") × " + n
+            ),
+            h("text", { x: 52, y: 108, textAnchor: "end", fontSize: 14, fontWeight: 900, fill: "#1d4ed8" }, "闊 " + n),
+            h("rect", { x: 64, y: 58, width: 364, height: 88, rx: 10, fill: "#dbeafe", stroke: "#2563eb", strokeWidth: 2.5 }),
+            h("rect", { x: 432, y: 58, width: 116, height: 88, rx: 10, fill: "#d1fae5", stroke: "#059669", strokeWidth: 2.5 }),
+            h("text", { x: 246, y: 50, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#1d4ed8" }, "100"),
+            h("text", { x: 490, y: 50, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#047857" }, "+ " + k),
+            h("text", { x: 246, y: 106, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#1e3a8a" }, "100 × " + n + " = " + p1),
+            h("text", { x: 490, y: 106, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#065f46" }, k + " × " + n + " = " + p2),
+            h("rect", { x: 85, y: 164, width: 430, height: 38, rx: 12, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 1.5 }),
+            h("text", { x: 300, y: 188, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#065f46" },
+              (100 + k) + " × " + n + " = " + p1 + " + " + p2 + " = " + sum
+            )
+          );
+        }
+        return h("svg", { viewBox: "0 0 600 218", className: "w-full max-w-3xl mx-auto rounded-2xl border border-blue-200 bg-white shadow-sm" },
+          h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" }, "乘法三大黃金拍檔：先湊整十、整百、整千！"),
+          [
+            { x: 24, a: "5 × 2", res: "10", bg: "#fef3c7", bd: "#d97706", tx: "#92400e", ex: "例：36×5 = 18×10" },
+            { x: 212, a: "25 × 4", res: "100", bg: "#dbeafe", bd: "#2563eb", tx: "#1e3a8a", ex: "例：25×12 = 100×3" },
+            { x: 400, a: "125 × 8", res: "1000", bg: "#ede9fe", bd: "#7c3aed", tx: "#4c1d95", ex: "例：125×16 = 1000×2" }
+          ].map(function (card) {
+            return h("g", { key: card.a },
+              h("rect", { x: card.x, y: 46, width: 176, height: 150, rx: 16, fill: card.bg, stroke: card.bd, strokeWidth: 2.5 }),
+              h("text", { x: card.x + 88, y: 84, textAnchor: "middle", fontSize: 19, fontWeight: 900, fill: card.tx }, card.a),
+              h("text", { x: card.x + 88, y: 122, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: "#0f172a" }, "= " + card.res),
+              h("text", { x: card.x + 88, y: 168, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: card.tx }, card.ex)
+            );
+          })
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _selId = useState("minus");
+        var selId = _selId[0], setSelId = _selId[1];
+
+        // Lab
+        var _labMode = useState("minus");
+        var labMode = _labMode[0], setLabMode = _labMode[1];
+        var _n = useState(6);
+        var n = _n[0], setN = _n[1];
+        var _k = useState(1);
+        var k = _k[0], setK = _k[1];
+        var _pIdx = useState(0);
+        var pIdx = _pIdx[0], setPIdx = _pIdx[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var activeC = CONCEPTS.find(function (c) { return c.id === selId; }) || CONCEPTS[0];
+        var activePair = PAIR_PRESETS[pIdx];
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          if (idx === cur.ans) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "數範疇 · 乘法巧算",
+            title: "23. 乘法巧算與湊整策略",
+            subtitle: "掌握 25 × 4 = 100、125 × 8 = 1000 及「99 × 6 = (100 − 1) × 6」面積拆分心算",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-blue-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h(AreaSplitSvg, { mode: selId, n: 6, k: selId === "plus" ? 2 : 1 }),
+              h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                CONCEPTS.map(function (c) {
+                  var on = c.id === selId;
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { setSelId(c.id); },
+                    className: "px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (on ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100")
+                  }, c.icon + " " + c.zh);
+                })
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, activeC.icon + " " + activeC.zh),
+                    showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-blue-800 border border-blue-200 text-xs font-extrabold" }, activeC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: activeC.zh + "。" + activeC.keyRule + "。" + activeC.detail + activeC.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                    showEn ? h(SpeakButton, { text: activeC.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                  )
+                ),
+                h("div", { className: "inline-block px-3 py-1 rounded-full bg-white text-blue-800 border border-blue-200 text-xs sm:text-sm font-black" }, "📌 巧算秘訣：" + activeC.keyRule),
+                h("p", { className: "text-base font-semibold text-slate-700 leading-relaxed" }, activeC.detail),
+                h("div", { className: "p-3 rounded-2xl bg-white border border-amber-200 text-sm font-extrabold text-amber-900" }, "💡 考試貼士：" + activeC.tip)
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "⚡ 乘法面積拆分與湊整實驗台"),
+                  h("p", { className: "text-sm font-semibold text-slate-600" }, "切換減法湊整、加法拆分或黃金拍檔，親自調校數字體驗一秒心算！")
+                ),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  [
+                    { id: "minus", l: "✂️ 99/98 減法湊整" },
+                    { id: "plus", l: "🧩 101–105 加法拆分" },
+                    { id: "pairs", l: "⚡ 25×4 / 125×8" }
+                  ].map(function (m) {
+                    return h("button", {
+                      key: m.id, type: "button", onClick: function () { setLabMode(m.id); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-black border-2 cursor-pointer " + (labMode === m.id ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-blue-200")
+                    }, m.l);
+                  })
+                )
+              ),
+              h(AreaSplitSvg, { mode: labMode, n: n, k: k }),
+              labMode !== "pairs" ? h("div", { className: "grid sm:grid-cols-2 gap-4" },
+                h("div", { className: "p-4 rounded-2xl bg-blue-50/70 border border-blue-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold mb-1" },
+                    h("span", null, labMode === "minus" ? "差多少湊成 100（1–5）" : "比 100 多多少（1–9）"),
+                    h("span", { className: "text-blue-700" }, labMode === "minus" ? (100 - k) + " = 100 − " + k : (100 + k) + " = 100 + " + k)
+                  ),
+                  h("input", { type: "range", min: 1, max: labMode === "minus" ? 5 : 9, value: k, onChange: function (e) { setK(Number(e.target.value)); }, className: "w-full accent-blue-600" })
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold mb-1" },
+                    h("span", null, "乘數 n（2–9）"),
+                    h("span", { className: "text-indigo-700" }, "× " + n)
+                  ),
+                  h("input", { type: "range", min: 2, max: 9, value: n, onChange: function (e) { setN(Number(e.target.value)); }, className: "w-full accent-indigo-600" })
+                )
+              ) : h("div", { className: "space-y-3" },
+                h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                  PAIR_PRESETS.map(function (pr, idx) {
+                    return h("button", {
+                      key: pr.expr, type: "button", onClick: function () { setPIdx(idx); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border-2 cursor-pointer " + (pIdx === idx ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200")
+                    }, pr.expr);
+                  })
+                ),
+                h("div", { className: "p-5 rounded-2xl bg-indigo-50 border border-indigo-200 text-center space-y-2" },
+                  h("div", { className: "text-sm font-black text-indigo-700" }, "拆出黃金拍檔推導步驟"),
+                  h("div", { className: "text-lg sm:text-xl font-black text-slate-800" },
+                    activePair.expr + "  =  " + activePair.split + "  =  " + activePair.step + "  =  " + activePair.ans
+                  )
+                )
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "⚡"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-blue-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (idx === cur.ans) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "p-4 rounded-2xl border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (picked === cur.ans ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

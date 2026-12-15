@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>可能性與公平遊戲初探 · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%235b21b6%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2728%27 fill=%27white%27%3E概%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(109, 40, 217, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(37, 99, 235, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(14, 165, 233, 0.10), transparent 44%),
+        #f5f7ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return (a || []).slice(); };
+
+      function gcd(a, b) {
+        a = Math.abs(Math.round(a));
+        b = Math.abs(Math.round(b));
+        while (b !== 0) { var t = a % b; a = b; b = t; }
+        return a || 1;
+      }
+      function fmtFrac(num, den) {
+        if (num === 0) return "0";
+        if (num === den) return "1";
+        var g = gcd(num, den);
+        return (num / g) + "/" + (den / g);
+      }
+
+      var VOCAB = [
+        { zh: "概率（可能性）", en: "Probability", note: "衡量某事件發生機會大小的數值，介乎 0（不可能）與 1（必然）之間。" },
+        { zh: "理論概率公式", en: "Theoretical Probability", note: "P(事件) = 有利結果數目 ÷ 所有等可能結果總數（通常化為最簡分數）。" },
+        { zh: "公平遊戲", en: "Fair Game", note: "每一位參加者獲勝的概率完全相等的遊戲，例如擲骰子比單雙數（各 1/2）。" },
+        { zh: "實驗頻率", en: "Experimental Frequency", note: "透過多次重複抽樣或轉動轉盤記錄到的實際比例，次數越多越接近理論概率。" }
+      ];
+
+      var SPINNERS = [
+        {
+          id: "fair4",
+          name: "轉盤甲（4 格均分：2 藍 2 橙）",
+          slices: [
+            { label: "藍 (甲贏)", deg: 90, col: "#3b82f6", owner: "A" },
+            { label: "橙 (乙贏)", deg: 90, col: "#f59e0b", owner: "B" },
+            { label: "藍 (甲贏)", deg: 90, col: "#3b82f6", owner: "A" },
+            { label: "橙 (乙贏)", deg: 90, col: "#f59e0b", owner: "B" }
+          ],
+          pA: "1/2（180°/360°）",
+          pB: "1/2（180°/360°）",
+          fair: true,
+          reason: "藍色與橙色總角度皆為 180°，甲、乙勝率均為 1/2，遊戲完全公平！"
+        },
+        {
+          id: "unfair_area",
+          name: "轉盤乙（面積不等：藍 240° vs 橙 120°）",
+          slices: [
+            { label: "藍 (甲贏)", deg: 240, col: "#3b82f6", owner: "A" },
+            { label: "橙 (乙贏)", deg: 120, col: "#f59e0b", owner: "B" }
+          ],
+          pA: "2/3（240°/360°）",
+          pB: "1/3（120°/360°）",
+          fair: false,
+          reason: "甲贏區域面積是乙贏的 2 倍（2/3 > 1/3），遊戲偏向甲方，不公平！"
+        },
+        {
+          id: "unfair_8",
+          name: "轉盤丙（8 格均分：3 藍 5 橙）",
+          slices: [
+            { label: "藍", deg: 45, col: "#3b82f6", owner: "A" },
+            { label: "橙", deg: 45, col: "#f59e0b", owner: "B" },
+            { label: "藍", deg: 45, col: "#3b82f6", owner: "A" },
+            { label: "橙", deg: 45, col: "#f59e0b", owner: "B" },
+            { label: "橙", deg: 45, col: "#f59e0b", owner: "B" },
+            { label: "藍", deg: 45, col: "#3b82f6", owner: "A" },
+            { label: "橙", deg: 45, col: "#f59e0b", owner: "B" },
+            { label: "橙", deg: 45, col: "#f59e0b", owner: "B" }
+          ],
+          pA: "3/8（37.5%）",
+          pB: "5/8（62.5%）",
+          fair: false,
+          reason: "雖然每格大小相等，但橙色有 5 格而藍色只有 3 格，乙勝率較高，不公平！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "在可能性數線上，「必然會發生」和「不可能發生」的事件，其概率分別是多少？",
+          options: ["1 和 0", "100 和 1", "1/2 和 0", "0 和 1"],
+          ans: 0,
+          tip: "概率數值永遠在 0 到 1 之間：必然事件 = 1（100%），不可能事件 = 0（0%）。"
+        },
+        {
+          q: "抽波箱內有 3 個紅波、5 個藍波和 2 個黃波（形狀大小完全相同）。隨機抽 1 個波，抽到紅波的概率是多少？",
+          options: ["3/10", "3/7", "1/3", "3/5"],
+          ans: 0,
+          tip: "總波數 = 3 + 5 + 2 = 10 個；抽到紅波的概率 = 3/10。"
+        },
+        {
+          q: "承上題（3 紅、5 藍、2 黃，共 10 個波），隨機抽到「藍波」的概率化成最簡分數是多少？",
+          options: ["1/2", "5/8", "1/5", "2/5"],
+          ans: 0,
+          tip: "藍波有 5 個，總共 10 個：P(藍波) = 5/10 = 1/2。"
+        },
+        {
+          q: "擲一顆均勻的六面骰子（1 至 6 點），擲出「偶數（2、4、6 點）」的概率是多少？",
+          options: ["1/2", "1/3", "1/6", "2/3"],
+          ans: 0,
+          tip: "有利結果為 {2, 4, 6} 共 3 個，總結果 6 個，故概率 = 3/6 = 1/2。"
+        },
+        {
+          q: "擲一顆均勻的六面骰子，擲出「大於 4 的點數」的概率是多少？",
+          options: ["1/3", "1/2", "2/3", "1/6"],
+          ans: 0,
+          tip: "大於 4 的點數只有 5 和 6（共 2 個結果），故概率 = 2/6 = 1/3。"
+        },
+        {
+          q: "一個均分成 8 等份的轉盤，其中 3 格紅色、5 格綠色。規則：「轉到紅小明贏，轉到綠小美贏」。這個遊戲公平嗎？",
+          options: ["不公平，小美勝率 5/8 大於小明 3/8", "公平，因為每人都有機會贏", "不公平，小明勝率較高", "公平，因為只有兩種顏色"],
+          ans: 0,
+          tip: "公平遊戲必須雙方獲勝概率完全相等；此處 5/8 ≠ 3/8，明顯偏向小美，不公平！"
+        },
+        {
+          q: "用一顆均勻六面骰子設計二人遊戲，下列哪一項規則對甲、乙兩人完全公平？",
+          options: ["擲出單數（1, 3, 5）甲贏；擲出雙數（2, 4, 6）乙贏", "擲出 1 或 2 甲贏；其餘乙贏", "擲出 6 甲贏；擲出 1 至 5 乙贏", "擲出質數（2, 3, 5）甲贏；擲出 1 乙贏"],
+          ans: 0,
+          tip: "單數與雙數各有 3 種結果，甲、乙勝率皆為 3/6 = 1/2，完全公平！"
+        },
+        {
+          q: "一個袋子裏全部 6 個都是白波。從袋裏隨機抽出 1 個波，抽到「黑波」的概率是多少？",
+          options: ["0", "1/6", "1", "6"],
+          ans: 0,
+          tip: "袋中沒有黑波，抽到黑波是「不可能事件」，概率為 0。"
+        }
+      ];
+
+      function prepareQuiz(bank) {
+        return shuffle(bank).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          var mixed = shuffle(tagged);
+          var newAns = 0;
+          for (var i = 0; i < mixed.length; i++) { if (mixed[i].ok) { newAns = i; break; } }
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: newAns, tip: item.tip };
+        });
+      }
+
+      function wedgePath(cx, cy, r, startDeg, endDeg) {
+        var s = (startDeg - 90) * Math.PI / 180;
+        var e = (endDeg - 90) * Math.PI / 180;
+        var x1 = cx + r * Math.cos(s), y1 = cy + r * Math.sin(s);
+        var x2 = cx + r * Math.cos(e), y2 = cy + r * Math.sin(e);
+        var large = (endDeg - startDeg) > 180 ? 1 : 0;
+        return "M " + cx + " " + cy + " L " + x1.toFixed(1) + " " + y1.toFixed(1) + " A " + r + " " + r + " 0 " + large + " 1 " + x2.toFixed(1) + " " + y2.toFixed(1) + " Z";
+      }
+
+      function ProbabilityScaleSVG() {
+        var marks = [
+          { x: 64, frac: "0", pct: "0%", zh: "不可能", ex: "骰子擲出 7 點", col: "#e11d48" },
+          { x: 217, frac: "1/4", pct: "25%", zh: "機會較低", ex: "4 選 1 猜中", col: "#f59e0b" },
+          { x: 370, frac: "1/2", pct: "50%", zh: "一半機會", ex: "擲硬幣公字", col: "#6366f1" },
+          { x: 523, frac: "3/4", pct: "75%", zh: "機會較高", ex: "4 球中 3 紅", col: "#0ea5e9" },
+          { x: 676, frac: "1", pct: "100%", zh: "必然發生", ex: "太陽東邊升起", col: "#10b981" }
+        ];
+        return h(
+          "svg",
+          { viewBox: "0 0 740 190", className: "w-full h-auto rounded-2xl bg-white border border-indigo-200/80" },
+          h("text", { x: 370, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#312e81" }, "可能性（概率）數線：0（不可能）→ 1（必然發生）"),
+          h("line", { x1: 64, y1: 88, x2: 676, y2: 88, stroke: "#cbd5e1", strokeWidth: 8, strokeLinecap: "round" }),
+          marks.map(function (m, i) {
+            return h("g", { key: i },
+              h("circle", { cx: m.x, cy: 88, r: 9, fill: m.col, stroke: "#ffffff", strokeWidth: 2.5 }),
+              h("text", { x: m.x, y: 64, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: m.col }, m.frac + " (" + m.pct + ")"),
+              h("text", { x: m.x, y: 120, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#1e293b" }, m.zh),
+              h("text", { x: m.x, y: 140, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#64748b" }, m.ex)
+            );
+          }),
+          h("rect", { x: 110, y: 154, width: 520, height: 26, rx: 13, fill: "#eef2ff", stroke: "#c7d2fe" }),
+          h("text", { x: 370, y: 171, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#312e81" }, "計算公式：P(事件) = 有利結果數目 ÷ 所有等可能結果總數")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab A: Marble Box Simulator */
+        var redS = useState(3);
+        var red = redS[0], setRed = redS[1];
+        var blueS = useState(5);
+        var blue = blueS[0], setBlue = blueS[1];
+        var yellowS = useState(2);
+        var yellow = yellowS[0], setYellow = yellowS[1];
+        var histS = useState({ r: 0, b: 0, y: 0, last: null });
+        var hist = histS[0], setHist = histS[1];
+
+        /* Lab B: Fair Game Spinner */
+        var spIdxS = useState(0);
+        var spIdx = spIdxS[0], setSpIdx = spIdxS[1];
+        var spRotS = useState(0);
+        var spRot = spRotS[0], setSpRot = spRotS[1];
+        var spStatsS = useState({ A: 0, B: 0, last: null });
+        var spStats = spStatsS[0], setSpStats = spStatsS[1];
+
+        /* Quiz */
+        var qListS = useState(function () { return prepareQuiz(QUIZ_BANK); });
+        var quizList = qListS[0], setQuizList = qListS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var qPickS = useState(null);
+        var qPick = qPickS[0], setQPick = qPickS[1];
+        var qScoreS = useState(0);
+        var qScore = qScoreS[0], setQScore = qScoreS[1];
+        var qDoneS = useState(false);
+        var qDone = qDoneS[0], setQDone = qDoneS[1];
+
+        var totalBalls = red + blue + yellow;
+        var totalDraws = hist.r + hist.b + hist.y;
+
+        function drawBalls(times) {
+          var dr = 0, db = 0, dy = 0, last = null;
+          for (var i = 0; i < times; i++) {
+            var rnd = Math.floor(Math.random() * totalBalls);
+            if (rnd < red) { dr++; last = "🔴 紅波"; }
+            else if (rnd < red + blue) { db++; last = "🔵 藍波"; }
+            else { dy++; last = "🟡 黃波"; }
+          }
+          setHist(function (prev) { return { r: prev.r + dr, b: prev.b + db, y: prev.y + dy, last: last }; });
+        }
+
+        var curSp = SPINNERS[spIdx];
+        function spinWheel(times) {
+          var wA = 0, wB = 0, lastAng = 0, lastWin = "";
+          for (var t = 0; t < times; t++) {
+            var a = Math.random() * 360;
+            lastAng = a;
+            var acc = 0;
+            for (var s = 0; s < curSp.slices.length; s++) {
+              acc += curSp.slices[s].deg;
+              if (a <= acc) {
+                if (curSp.slices[s].owner === "A") { wA++; lastWin = "🔵 甲贏"; }
+                else { wB++; lastWin = "🟠 乙贏"; }
+                break;
+              }
+            }
+          }
+          setSpRot(Math.round(lastAng));
+          setSpStats(function (prev) { return { A: prev.A + wA, B: prev.B + wB, last: lastWin }; });
+        }
+
+        function renderSpinnerSVG() {
+          var cx = 120, cy = 126, r = 94;
+          var acc = 0;
+          return h(
+            "svg",
+            { viewBox: "0 0 240 240", className: "w-full max-w-[230px] mx-auto h-auto" },
+            h("g", { transform: "rotate(" + (-spRot) + " " + cx + " " + cy + ")" },
+              curSp.slices.map(function (sl, i) {
+                var start = acc;
+                var end = acc + sl.deg;
+                acc = end;
+                var mid = ((start + end) / 2 - 90) * Math.PI / 180;
+                return h("g", { key: i },
+                  h("path", { d: wedgePath(cx, cy, r, start, end), fill: sl.col, stroke: "#ffffff", strokeWidth: 2 }),
+                  h("text", { x: cx + r * 0.58 * Math.cos(mid), y: cy + r * 0.58 * Math.sin(mid) + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, sl.owner === "A" ? "甲" : "乙")
+                );
+              })
+            ),
+            /* Top pointer arrow */
+            h("polygon", { points: "120,26 111,8 129,8", fill: "#e11d48", stroke: "#ffffff", strokeWidth: 1.5 }),
+            h("circle", { cx: cx, cy: cy, r: 10, fill: "#1e293b", stroke: "#ffffff", strokeWidth: 2 })
+          );
+        }
+
+        function resetQuiz() {
+          setQuizList(prepareQuiz(QUIZ_BANK));
+          setQIdx(0); setQPick(null); setQScore(0); setQDone(false);
+        }
+        function handleQuizAnswer(oi) {
+          if (qPick !== null) return;
+          setQPick(oi);
+          if (oi === quizList[qIdx].ans) setQScore(function (s) { return s + 1; });
+        }
+        function nextQuiz() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setQPick(null); }
+          else setQDone(true);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            strand: "數據處理 · 增潤",
+            title: "可能性與公平遊戲初探",
+            subtitle: "以分數精準計算簡單事件概率，並檢驗抽波與轉盤遊戲是否公平",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (s) { return !s; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (s) { return !s; }); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/90 p-1.5 rounded-2xl border border-indigo-200/80 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_BANK.length + " 題）" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-blue-700 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h("section", { className: "space-y-5" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🎲 可能性數線與公平遊戲準則"),
+                      h(SpeakButton, { text: "概率介乎零與一之間：零代表不可能，一代表必然發生，二分之一代表一半機會！判斷遊戲是否公平，必須計算雙方獲勝的概率是否完全相等！", lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                    ),
+                    h(ProbabilityScaleSVG)
+                  ),
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-3" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-800" }, "📚 必學中英數學詞彙"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      VOCAB.map(function (v, idx) {
+                        return h("div", { key: idx, className: "rounded-2xl p-4 bg-indigo-50/60 border border-indigo-200/70 space-y-1.5" },
+                          h("div", { className: "flex items-center justify-between gap-2" },
+                            h("span", { className: "font-black text-indigo-950" }, v.zh),
+                            h(SpeakButton, { text: v.zh + "。" + v.note, lang: "zh-HK", slow: slowAudio, label: "粵" })
+                          ),
+                          showEn
+                            ? h("div", { className: "flex items-center justify-between bg-white rounded-xl px-2.5 py-1 border border-indigo-100" },
+                                h("span", { className: "text-xs font-extrabold text-blue-800" }, v.en),
+                                h(SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio, label: "EN", className: "text-[11px] font-extrabold text-blue-700 cursor-pointer" })
+                              )
+                            : null,
+                          h("p", { className: "text-xs text-slate-700 leading-relaxed" }, v.note)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h("section", { className: "space-y-5" },
+                  /* Lab A: Interactive Marble Box */
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🎁 實驗室一：互動抽波箱（理論概率 vs 實抽統計）"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3" },
+                      h("div", { className: "rounded-2xl bg-rose-50 p-3 border border-rose-200" },
+                        h("div", { className: "flex justify-between text-xs font-extrabold text-rose-900" }, h("span", null, "🔴 紅波：" + red + " 個"), h("span", null, "P = " + fmtFrac(red, totalBalls))),
+                        h("input", { type: "range", min: 0, max: 10, step: 1, value: red, onChange: function (e) { var v = Number(e.target.value); if (v + blue + yellow === 0) return; setRed(v); setHist({ r: 0, b: 0, y: 0, last: null }); }, className: "w-full accent-rose-600 mt-1" })
+                      ),
+                      h("div", { className: "rounded-2xl bg-blue-50 p-3 border border-blue-200" },
+                        h("div", { className: "flex justify-between text-xs font-extrabold text-blue-900" }, h("span", null, "🔵 藍波：" + blue + " 個"), h("span", null, "P = " + fmtFrac(blue, totalBalls))),
+                        h("input", { type: "range", min: 0, max: 10, step: 1, value: blue, onChange: function (e) { var v = Number(e.target.value); if (red + v + yellow === 0) return; setBlue(v); setHist({ r: 0, b: 0, y: 0, last: null }); }, className: "w-full accent-blue-600 mt-1" })
+                      ),
+                      h("div", { className: "rounded-2xl bg-amber-50 p-3 border border-amber-200" },
+                        h("div", { className: "flex justify-between text-xs font-extrabold text-amber-900" }, h("span", null, "🟡 黃波：" + yellow + " 個"), h("span", null, "P = " + fmtFrac(yellow, totalBalls))),
+                        h("input", { type: "range", min: 0, max: 10, step: 1, value: yellow, onChange: function (e) { var v = Number(e.target.value); if (red + blue + v === 0) return; setYellow(v); setHist({ r: 0, b: 0, y: 0, last: null }); }, className: "w-full accent-amber-600 mt-1" })
+                      )
+                    ),
+                    /* Visual balls inside box */
+                    h("div", { className: "rounded-2xl bg-slate-50 border border-slate-200 p-3.5 flex flex-wrap gap-2 items-center justify-center min-h-[54px]" },
+                      Array.from({ length: red }).map(function (_x, i) { return h("span", { key: "r" + i, className: "w-7 h-7 rounded-full bg-rose-500 border-2 border-white shadow inline-block" }); }),
+                      Array.from({ length: blue }).map(function (_x, i) { return h("span", { key: "b" + i, className: "w-7 h-7 rounded-full bg-blue-500 border-2 border-white shadow inline-block" }); }),
+                      Array.from({ length: yellow }).map(function (_x, i) { return h("span", { key: "y" + i, className: "w-7 h-7 rounded-full bg-amber-400 border-2 border-white shadow inline-block" }); })
+                    ),
+                    h("div", { className: "flex flex-wrap items-center gap-2" },
+                      h("button", { type: "button", onClick: function () { drawBalls(1); }, className: "px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow cursor-pointer" }, "✋ 放回抽 1 次"),
+                      h("button", { type: "button", onClick: function () { drawBalls(20); }, className: "px-4 py-2 rounded-xl bg-violet-700 text-white text-xs sm:text-sm font-extrabold shadow cursor-pointer" }, "⚡ 連抽 20 次"),
+                      h("button", { type: "button", onClick: function () { setHist({ r: 0, b: 0, y: 0, last: null }); }, className: "px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-extrabold cursor-pointer" }, "↺ 清空紀錄"),
+                      hist.last ? h("span", { className: "text-sm font-black text-indigo-900 ml-2" }, "剛抽出：" + hist.last) : null
+                    ),
+                    h("div", { className: "rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 text-xs sm:text-sm font-bold text-indigo-950 flex flex-wrap justify-between gap-2" },
+                      h("span", null, "共抽 " + totalDraws + " 次：🔴 " + hist.r + " 次 (" + (totalDraws ? Math.round(hist.r / totalDraws * 100) : 0) + "%) ｜ 🔵 " + hist.b + " 次 (" + (totalDraws ? Math.round(hist.b / totalDraws * 100) : 0) + "%) ｜ 🟡 " + hist.y + " 次 (" + (totalDraws ? Math.round(hist.y / totalDraws * 100) : 0) + "%)"),
+                      h("span", { className: "text-indigo-700" }, "理論值：紅 " + Math.round(red / totalBalls * 100) + "% · 藍 " + Math.round(blue / totalBalls * 100) + "% · 黃 " + Math.round(yellow / totalBalls * 100) + "%")
+                    )
+                  ),
+
+                  /* Lab B: Fair Game Spinner */
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-800" }, "🎡 實驗室二：轉盤公平性鑑定所"),
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      SPINNERS.map(function (sp, idx) {
+                        return h("button", {
+                          key: sp.id, type: "button",
+                          onClick: function () { setSpIdx(idx); setSpStats({ A: 0, B: 0, last: null }); },
+                          className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (spIdx === idx ? "bg-violet-700 text-white border-violet-700" : "bg-white text-slate-700 border-slate-200")
+                        }, sp.name);
+                      })
+                    ),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-5 items-center" },
+                      renderSpinnerSVG(),
+                      h("div", { className: "space-y-3" },
+                        h("div", { className: "flex flex-wrap gap-2" },
+                          h("button", { type: "button", onClick: function () { spinWheel(1); }, className: "px-4 py-2 rounded-xl bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow cursor-pointer" }, "🎯 轉動 1 次"),
+                          h("button", { type: "button", onClick: function () { spinWheel(30); }, className: "px-4 py-2 rounded-xl bg-violet-700 text-white text-xs sm:text-sm font-extrabold shadow cursor-pointer" }, "⚡ 連轉 30 次")
+                        ),
+                        h("div", { className: "rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs sm:text-sm font-bold space-y-1" },
+                          h("div", null, "🔵 甲理論勝率：" + curSp.pA + "  ｜  實戰勝出：" + spStats.A + " 次"),
+                          h("div", null, "🟠 乙理論勝率：" + curSp.pB + "  ｜  實戰勝出：" + spStats.B + " 次"),
+                          spStats.last ? h("div", { className: "text-indigo-700" }, "最新結果：" + spStats.last) : null
+                        ),
+                        h("div", { className: "rounded-2xl p-3.5 border text-xs sm:text-sm font-bold " + (curSp.fair ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                          h("strong", null, curSp.fair ? "✅ 公平遊戲：" : "⚠ 不公平遊戲："), curSp.reason
+                        )
+                      )
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm" },
+                  qDone
+                    ? h("div", { className: "text-center py-6 space-y-4" },
+                        h("div", { className: "text-5xl" }, qScore >= 7 ? "🏆" : qScore >= 5 ? "🎲" : "🎡"),
+                        h("h2", { className: "text-2xl font-extrabold text-slate-800" }, "測驗完成！得分：" + qScore + " / " + quizList.length),
+                        h("p", { className: "text-sm sm:text-base text-slate-600" }, qScore >= 7 ? "太出色了！你已精通簡單概率與公平遊戲判斷！" : "重溫概率分數公式與公平準則，再挑戰一次！"),
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-blue-700 text-white font-extrabold shadow cursor-pointer" }, "🔄 重新洗牌再挑戰")
+                      )
+                    : h("div", { className: "space-y-4" },
+                        h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h("span", { className: "text-xs sm:text-sm font-extrabold text-indigo-800 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 目前得分：" + qScore),
+                          h(SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "粵語讀題" })
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all duration-300", style: { width: Math.round(((qIdx + (qPick !== null ? 1 : 0)) / quizList.length) * 100) + "%" } })
+                        ),
+                        h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                        h("div", { className: "grid grid-cols-1 gap-2.5" },
+                          quizList[qIdx].options.map(function (opt, oi) {
+                            var isAns = oi === quizList[qIdx].ans;
+                            var isPicked = oi === qPick;
+                            var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800";
+                            else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (isPicked) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                            return h("button", { key: oi, type: "button", onClick: function () { handleQuizAnswer(oi); }, className: cls }, String.fromCharCode(65 + oi) + ". " + opt);
+                          })
+                        ),
+                        qPick !== null
+                          ? h("div", { className: "rounded-2xl p-4 border text-sm leading-relaxed " + (qPick === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                              h("div", { className: "font-extrabold mb-1" }, qPick === quizList[qIdx].ans ? "✓ 答對了！" : "✗ 再想一想！"),
+                              h("p", null, quizList[qIdx].tip),
+                              h("button", { type: "button", onClick: nextQuiz, className: "mt-3 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold cursor-pointer" }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 11 · 小數加減法</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='24' r='6' fill='%23fde047'/%3E%3Cline x1='32' y1='8' x2='32' y2='40' stroke='%23fff' stroke-width='2' stroke-dasharray='3 2'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var LAB_PRESETS = [
+        { op: "sub", a: "12", b: "3.45", aC: 1200, bC: 345, note: "整數 12 須在右下角加小數點並補 .00 成 12.00，連續退位減！" },
+        { op: "add", a: "12.5", b: "3.45", aC: 1250, bC: 345, note: "小數點上下對齊！12.5 末尾補 0 變成 12.50，再與 3.45 相加！" },
+        { op: "sub", a: "15.4", b: "6.78", aC: 1540, bC: 678, note: "15.4 補 0 變 15.40，百分位 0 不夠減 8 須向十分位 4 退 1！" },
+        { op: "sub", a: "20", b: "12.65", aC: 2000, bC: 1265, note: "20 改寫成 20.00，連借退位得 7.35（驗算：7.35 ＋ 12.65 ＝ 20.00）！" },
+        { op: "add", a: "7.08", b: "5.92", aC: 708, bC: 592, note: "算出 13.00 後，小數末尾的兩個 0 可以化簡省去，寫成整數 13！" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "計算 12 − 3.45（記得把 12 寫成 12.00 再對齊減），正確答案是多少？",
+          options: ["8.55", "9.55", "8.45", "9.45"],
+          ans: 0,
+          tip: "12.00 − 3.45：百分位 10−5＝5，十分位 9−4＝5，個位 11−3＝8，得 8.55（驗算：8.55 ＋ 3.45 ＝ 12.00）。"
+        },
+        {
+          q: "計算 12.5 ＋ 3.45，正確答案是多少？",
+          options: ["15.95", "4.70", "15.50", "16.05"],
+          ans: 0,
+          tip: "小數點上下對齊並補 0：12.50 ＋ 3.45 ＝ 15.95（千萬不可右端對齊！）。"
+        },
+        {
+          q: "計算 10 − 2.65 ＝ ？",
+          options: ["7.35", "8.35", "8.65", "7.45"],
+          ans: 0,
+          tip: "10.00 − 2.65 ＝ 7.35（驗算：7.35 ＋ 2.65 ＝ 10.00）。"
+        },
+        {
+          q: "計算 6.2 − 1.85 ＝ ？",
+          options: ["4.35", "5.35", "4.45", "4.65"],
+          ans: 0,
+          tip: "先補 0 成 6.20 − 1.85：百分位 10−5＝5，十分位 11−8＝3，個位 5−1＝4，得 4.35。"
+        },
+        {
+          q: "計算 3.65 ＋ 2.35，並將結果化簡，答案是多少？",
+          options: ["6", "5.90", "6.10", "5"],
+          ans: 0,
+          tip: "3.65 ＋ 2.35 ＝ 6.00，把小數部分末尾的 0 化簡刪去，寫成整數 6！"
+        },
+        {
+          q: "計算 15.4 − 6.78 ＝ ？",
+          options: ["8.62", "9.62", "8.72", "9.38"],
+          ans: 0,
+          tip: "15.40 − 6.78 ＝ 8.62（驗算：8.62 ＋ 6.78 ＝ 15.40）。"
+        },
+        {
+          q: "計算 7.08 ＋ 5.92，答案化簡後是多少？",
+          options: ["13", "12.90", "12", "13.1"],
+          ans: 0,
+          tip: "0.08 ＋ 0.92 ＝ 1.00，7 ＋ 5 ＋ 1 ＝ 13.00 ＝ 13。"
+        },
+        {
+          q: "小強計算 8.4 ＋ 2.35 時，忘記對齊小數點，錯把末位 4 和 5 對齊算出 3.19。他違反了甚麼鐵律？正確答案是多少？",
+          options: ["違反了「小數點必須上下對齊」，正確答案是 10.75", "應該對齊最右邊數字，3.19 正確", "應該把小數點刪掉再加，答案是 319", "正確答案是 10.39"],
+          ans: 0,
+          tip: "小數加減最核心鐵律就是「小數點上下對齊」：8.40 ＋ 2.35 ＝ 10.75！"
+        },
+        {
+          q: "媽媽帶了 50 元到香港超級市場，買蘋果花了 18.6 元，買鮮奶花了 14.85 元，付錢後應找回多少元？",
+          options: ["16.55 元", "17.55 元", "16.45 元", "33.45 元"],
+          ans: 0,
+          tip: "共花費 18.60 ＋ 14.85 ＝ 33.45 元；找回 50.00 − 33.45 ＝ 16.55 元！"
+        }
+      ];
+
+      function splitToGrid(cents, origStr, padZero) {
+        var tens = Math.floor(cents / 1000);
+        var ones = Math.floor((cents % 1000) / 100);
+        var tenths = Math.floor((cents % 100) / 10);
+        var hunds = cents % 10;
+        var hasDot = origStr.indexOf(".") !== -1;
+        var decLen = hasDot ? origStr.split(".")[1].length : 0;
+        return [
+          { ch: tens > 0 ? String(tens) : "", padded: false },
+          { ch: String(ones), padded: false },
+          { ch: ".", padded: !hasDot && padZero },
+          { ch: decLen >= 1 ? String(tenths) : (padZero ? "0" : ""), padded: decLen < 1 && padZero },
+          { ch: decLen >= 2 ? String(hunds) : (padZero ? "0" : ""), padded: decLen < 2 && padZero }
+        ];
+      }
+
+      function LearnAlignSVG(props) {
+        var mode = props.mode;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 264",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "小數點上下對齊正確示範與末位對齊錯誤警示"
+          },
+          /* 左側：正確對齊 */
+          h("rect", { x: "14", y: "14", width: "330", height: "236", rx: "18", fill: "#ecfdf5", stroke: "#10b981", strokeWidth: "2" }),
+          h("text", { x: "179", y: "38", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#065f46" },
+            mode === "sub" ? "✅ 末尾補 0 對齊：12 − 3.45" : "✅ 小數點對齊：12.5 ＋ 3.45"
+          ),
+          /* 紅光垂直雷射小數點對齊線 */
+          h("line", { x1: "179", y1: "54", x2: "179", y2: "212", stroke: "#f43f5e", strokeWidth: "2.4", strokeDasharray: "5 3" }),
+          h("text", { x: "105", y: "62", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#64748b" }, "十"),
+          h("text", { x: "145", y: "62", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#64748b" }, "個"),
+          h("text", { x: "213", y: "62", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#047857" }, "十分"),
+          h("text", { x: "253", y: "62", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#047857" }, "百分"),
+
+          /* 第一行數字 */
+          h("text", { x: "105", y: "102", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#0f172a" }, "1"),
+          h("text", { x: "145", y: "102", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#0f172a" }, "2"),
+          h("circle", { cx: "179", cy: "98", r: "4.5", fill: "#e11d48" }),
+          h("text", { x: "213", y: "102", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: mode === "sub" ? "#c026d3" : "#0f172a" }, mode === "sub" ? "0" : "5"),
+          h("text", { x: "253", y: "102", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#c026d3" }, "0"),
+
+          /* 第二行數字 */
+          h("text", { x: "68", y: "142", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#059669" }, mode === "sub" ? "−" : "＋"),
+          h("text", { x: "145", y: "142", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#0f172a" }, "3"),
+          h("circle", { cx: "179", cy: "138", r: "4.5", fill: "#e11d48" }),
+          h("text", { x: "213", y: "142", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#0f172a" }, "4"),
+          h("text", { x: "253", y: "142", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#0f172a" }, "5"),
+
+          h("line", { x1: "54", y1: "156", x2: "280", y2: "156", stroke: "#065f46", strokeWidth: "2.6" }),
+
+          /* 答案行 */
+          mode === "add" ? h("text", { x: "105", y: "194", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#059669" }, "1") : null,
+          h("text", { x: "145", y: "194", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#059669" }, mode === "sub" ? "8" : "5"),
+          h("circle", { cx: "179", cy: "190", r: "4.5", fill: "#e11d48" }),
+          h("text", { x: "213", y: "194", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#059669" }, mode === "sub" ? "5" : "9"),
+          h("text", { x: "253", y: "194", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#059669" }, "5"),
+          h("text", { x: "179", y: "234", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#047857" }, "紫色「0」為末尾補 0，所有小數點排成一直線！"),
+
+          /* 右側：常見錯誤對比 */
+          h("rect", { x: "358", y: "14", width: "308", height: "236", rx: "18", fill: "#fff1f2", stroke: "#fb7185", strokeWidth: "2" }),
+          h("text", { x: "512", y: "38", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#9f1239" }, "❌ 致命陷阱：千萬別把末位右對齊！"),
+          h("text", { x: "512", y: "98", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#881337" }, "    1 2 . 5"),
+          h("text", { x: "512", y: "134", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#881337" }, "＋  3 . 4 5"),
+          h("line", { x1: "420", y1: "148", x2: "604", y2: "148", stroke: "#be123c", strokeWidth: "2.4" }),
+          h("text", { x: "512", y: "182", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#e11d48" }, "十分位 5 與百分位 5 錯位！"),
+          h("rect", { x: "378", y: "196", width: "268", height: "40", rx: "10", fill: "#ffffff", stroke: "#fda4af", strokeWidth: "1.4" }),
+          h("text", { x: "512", y: "221", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#9f1239" }, "記住：不是右邊對齊，而是「小數點對齊」！")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _mode = useState("sub"), learnMode = _mode[0], setLearnMode = _mode[1];
+
+        /* 實驗室狀態 */
+        var _pIdx = useState(0), pIdx = _pIdx[0], setPIdx = _pIdx[1];
+        var _pad = useState(true), padZero = _pad[0], setPadZero = _pad[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curP = LAB_PRESETS[pIdx];
+        var resC = curP.op === "add" ? curP.aC + curP.bC : curP.aC - curP.bC;
+        var resFullStr = (resC / 100).toFixed(2);
+        var resSimpStr = String(resC / 100);
+        var rowA = splitToGrid(curP.aC, curP.a, padZero);
+        var rowB = splitToGrid(curP.bC, curP.b, padZero);
+        var rowR = splitToGrid(resC, resFullStr, true);
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "小數加減法",
+            subtitle: "核心鐵律：小數點必須上下對齊！熟練末尾補 0 退位減法（12.00 − 3.45 ＝ 8.55）",
+            strand: "分數與小數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：小數點雷射對齊直式台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🎯 小數點上下對齊鐵律與末尾補 0"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Align the Decimal Points!") : null
+                    ),
+                    h(LearnAlignSVG, { mode: learnMode }),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      [
+                        { id: "sub", label: "➖ 整數末尾補 0 減法（12 − 3.45）" },
+                        { id: "add", label: "➕ 異位小數對齊加法（12.5 ＋ 3.45）" }
+                      ].map(function (m) {
+                        return h("button", {
+                          key: m.id,
+                          type: "button",
+                          onClick: function () { setLearnMode(m.id); },
+                          className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (learnMode === m.id ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, m.label);
+                      })
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("p", { className: "text-sm text-slate-700 leading-relaxed flex-1 min-w-[240px]" },
+                        "計算小數加減法只有三步：① 把所有小數點排成一條垂直線（使個位對個位、十分位對十分位）；② 整數或較短小數在末尾補 0（如 12 寫作 12.00）；③ 按整數加減法進退位，最後把小數點垂直點回原位並化簡末尾的 0！"
+                      ),
+                      h(MC.SpeakButton, { text: "小數加減法的核心鐵律是：小數點必須上下對齊！遇到整數減小數，例如十二減三點四五，要先在十二後面點上小數點並補兩個零變成十二點零零，再進行退位減法！", lang: "zh-HK", slow: slowAudio, label: "朗讀口訣" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 小數點雷射對齊直式工作台"),
+                      h("p", { className: "text-sm text-slate-600" }, "點選經典必考小數加減題，自由開關「末尾補 0 輔助」，觀察紅線對齊與化簡結果！")
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setPadZero(!padZero); },
+                      className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                        (padZero ? "bg-fuchsia-600 text-white border-fuchsia-600 shadow-sm" : "bg-slate-100 text-slate-700 border-slate-300")
+                    }, padZero ? "✨ 末尾補 0 輔助：開" : "✨ 末尾補 0 輔助：關")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    LAB_PRESETS.map(function (p, i) {
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { setPIdx(i); },
+                        className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                          (pIdx === i ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, p.a + (p.op === "add" ? " ＋ " : " − ") + p.b);
+                    })
+                  ),
+                  (function () {
+                    var xs = [180, 240, 290, 340, 400];
+                    var labels = ["十位", "個位", "小數點", "十分位", "百分位"];
+                    return h("svg", { viewBox: "0 0 600 250", className: "w-full max-w-2xl mx-auto h-auto rounded-2xl border border-indigo-200 bg-white", role: "img", "aria-label": "互動小數點對齊直式圖" },
+                      h("rect", { x: "10", y: "10", width: "580", height: "230", rx: "16", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.6" }),
+                      h("line", { x1: "290", y1: "46", x2: "290", y2: "212", stroke: "#f43f5e", strokeWidth: "2.5", strokeDasharray: "5 3" }),
+                      labels.map(function (lb, idx) {
+                        return h("text", { key: idx, x: xs[idx], y: "36", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: idx === 2 ? "#e11d48" : "#4338ca" }, lb);
+                      }),
+                      rowA.map(function (cell, idx) {
+                        return h("text", { key: "a" + idx, x: xs[idx], y: "88", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: cell.padded ? "#c026d3" : (idx === 2 ? "#e11d48" : "#0f172a") }, cell.ch);
+                      }),
+                      h("text", { x: "124", y: "136", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#4f46e5" }, curP.op === "add" ? "＋" : "−"),
+                      rowB.map(function (cell, idx) {
+                        return h("text", { key: "b" + idx, x: xs[idx], y: "136", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: cell.padded ? "#c026d3" : (idx === 2 ? "#e11d48" : "#0f172a") }, cell.ch);
+                      }),
+                      h("line", { x1: "106", y1: "152", x2: "446", y2: "152", stroke: "#312e81", strokeWidth: "2.8" }),
+                      rowR.map(function (cell, idx) {
+                        return h("text", { key: "r" + idx, x: xs[idx], y: "198", textAnchor: "middle", fontSize: "32", fontWeight: "900", fill: idx === 2 ? "#e11d48" : "#059669" }, cell.ch);
+                      }),
+                      h("text", { x: "518", y: "194", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#047857" },
+                        resFullStr !== resSimpStr ? "化簡 ＝ " + resSimpStr : "正解 ＝ " + resSimpStr
+                      ),
+                      h("text", { x: "300", y: "228", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#5b21b6" }, curP.note)
+                    );
+                  })()
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🎯"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

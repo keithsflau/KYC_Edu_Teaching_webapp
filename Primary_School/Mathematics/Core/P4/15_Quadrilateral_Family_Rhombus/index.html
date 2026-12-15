@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 15 · 菱形特性與四邊形家族包含關係</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpolygon points='32,8 50,24 32,40 14,24' fill='%23fde047' stroke='%23fff' stroke-width='2.5'/%3E%3Ctext x='32' y='56' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var SHAPES = [
+        {
+          id: "square",
+          zh: "正方形",
+          en: "Square",
+          belongs: "正方形 ⊂ 長方形 ＆ 菱形 ⊂ 平行四邊形 ⊂ 四邊形",
+          props: "四條邊相等、四個角皆為直角（90°）、兩組對邊平行、對角線相等且互相垂直平分。",
+          note: "皇冠王者！正方形同時擁有長方形（四直角）與菱形（四等邊）的全部條件，所以既是特殊長方形，又是特殊菱形！"
+        },
+        {
+          id: "rhombus",
+          zh: "菱形",
+          en: "Rhombus",
+          belongs: "菱形 ⊂ 平行四邊形 ⊂ 四邊形",
+          props: "四條邊長度相等、兩組對邊分別平行、對角相等、兩條對角線互相垂直且平分。",
+          note: "注意：菱形的四個內角不一定是直角！只有當菱形的角變成 90° 時，它才是正方形。"
+        },
+        {
+          id: "rect",
+          zh: "長方形",
+          en: "Rectangle",
+          belongs: "長方形 ⊂ 平行四邊形 ⊂ 四邊形",
+          props: "兩組對邊分別平行且相等、四個角皆為直角（90°）、對角線相等且互相平分。",
+          note: "長方形屬於平行四邊形家族；只有當長方形四條邊都相等時，才成為正方形。"
+        },
+        {
+          id: "para",
+          zh: "平行四邊形",
+          en: "Parallelogram",
+          belongs: "平行四邊形 ⊂ 四邊形",
+          props: "兩組對邊分別平行且相等、對角相等、對角線互相平分。",
+          note: "長方形、菱形和正方形全都是平行四邊形家族的成員！"
+        },
+        {
+          id: "trap",
+          zh: "梯形",
+          en: "Trapezium",
+          belongs: "梯形 ⊂ 四邊形（不屬於平行四邊形！）",
+          props: "只有一組對邊平行（上底與下底），另一組對邊不平行。",
+          note: "緊記：香港小學定義梯形「只有一組對邊平行」，因此梯形與平行四邊形分屬兩個獨立分支，互不包含！"
+        }
+      ];
+
+      var TF_ITEMS = [
+        { id: "t1", stmt: "所有正方形都是菱形。", ans: true, exp: "正確！因為正方形四條邊相等，完全符合菱形定義。" },
+        { id: "t2", stmt: "所有菱形都是正方形。", ans: false, exp: "錯誤！菱形的角不一定是直角（例如 60° 和 120°）。" },
+        { id: "t3", stmt: "所有正方形都是長方形。", ans: true, exp: "正確！正方形有四個直角且對邊相等，是特殊的長方形。" },
+        { id: "t4", stmt: "所有菱形都是平行四邊形。", ans: true, exp: "正確！菱形的兩組對邊分別平行，屬於平行四邊形家族。" },
+        { id: "t5", stmt: "平行四邊形是梯形的一種。", ans: false, exp: "錯誤！梯形「只有一組」對邊平行，平行四邊形有「兩組」對邊平行。" },
+        { id: "t6", stmt: "菱形的兩條對角線互相垂直。", ans: true, exp: "正確！菱形對角線互相垂直（90°）且互相平分。" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "以下哪一項完全符合「菱形」（Rhombus）的幾何特性？",
+          options: ["四條邊長度相等、兩組對邊平行、對角線互相垂直平分", "只有一組對邊平行、四條邊相等", "四個角一定是直角，鄰邊不相等", "對邊不平行，對角不相等"],
+          ans: 0,
+          tip: "菱形的核心特徵是「四條邊相等」，同時具備平行四邊形特性及對角線互相垂直平分。"
+        },
+        {
+          q: "在四邊形家族的包含關係中，下列哪一句完全正確？",
+          options: ["正方形既是特殊的長方形，也是特殊的菱形", "菱形是特殊的正方形", "長方形不是平行四邊形", "梯形屬於平行四邊形家族"],
+          ans: 0,
+          tip: "正方形同時集齊長方形（四個直角）與菱形（四邊相等）的特徵，是兩者的交集！"
+        },
+        {
+          q: "下列關於四邊形包含關係的敘述，哪一句是「錯誤」的？",
+          options: ["所有菱形都是正方形", "所有正方形都是菱形", "所有長方形都是平行四邊形", "所有平行四邊形都是四邊形"],
+          ans: 0,
+          tip: "一般菱形的內角不是 90° 直角，故並非所有菱形都是正方形！"
+        },
+        {
+          q: "「梯形」與「平行四邊形」最關鍵的分別是甚麼？",
+          options: ["梯形只有一組對邊平行；平行四邊形有兩組對邊分別平行", "梯形有四條邊，平行四邊形只有三條邊", "梯形沒有平行線", "梯形有四個直角"],
+          ans: 0,
+          tip: "按照香港教育局課程定義：梯形「只有一組」對邊平行，平行四邊形則有「兩組」對邊分別平行。"
+        },
+        {
+          q: "把一個活動菱形木框拉正，使它的四個內角全部變成直角（90°），它會變成甚麼圖形？",
+          options: ["正方形", "梯形", "不等邊四邊形", "正三角形"],
+          ans: 0,
+          tip: "四邊原本已相等，加上四個直角，正是正方形！"
+        },
+        {
+          q: "一個菱形的其中一條邊長是 9 厘米，它的周界是多少厘米？",
+          options: ["36 厘米", "18 厘米", "27 厘米", "81 厘米"],
+          ans: 0,
+          tip: "菱形四條邊長度完全相等，因此周界 ＝ 9 × 4 ＝ 36 厘米！"
+        },
+        {
+          q: "一個四邊形的四條邊長度全部是 7 cm，其中一個角是 60°（不是直角），這個圖形是甚麼？",
+          options: ["菱形", "正方形", "長方形", "梯形"],
+          ans: 0,
+          tip: "四邊相等但角不是直角，這正是標準的菱形！"
+        },
+        {
+          q: "以下哪組四邊形「全部」都屬於平行四邊形大家族？",
+          options: ["正方形、長方形、菱形、一般平行四邊形", "正方形、長方形、梯形", "菱形、梯形、平行四邊形", "所有四邊形都是平行四邊形"],
+          ans: 0,
+          tip: "正方形、長方形、菱形與一般平行四邊形都有「兩組對邊平行」，全屬平行四邊形家族（不包括梯形！）。"
+        },
+        {
+          q: "把一個菱形沿著它的兩條對角線剪開，兩條對角線相交形成的四個夾角各是多少度？",
+          options: ["90°（互相垂直）", "60°", "45°", "120°"],
+          ans: 0,
+          tip: "菱形的兩條對角線必定互相垂直（90°）且互相平分，能把它剪成四個全等直角三角形！"
+        }
+      ];
+
+      function FamilyVennSVG(props) {
+        var selId = props.selId;
+        var onSelect = props.onSelect;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 282",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "四邊形家族包含關係溫氏圖：正方形位於長方形與菱形交集"
+          },
+          /* 外框：四邊形 */
+          h("rect", { x: "12", y: "12", width: "656", height: "258", rx: "22", fill: "#f8fafc", stroke: "#94a3b8", strokeWidth: "2" }),
+          h("text", { x: "340", y: "35", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#334155" }, "四邊形大家族（Quadrilaterals）— 點擊任何區域查看特性"),
+
+          /* 左側獨立分支：梯形 */
+          h("g", { onClick: function () { onSelect("trap"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "28", y: "56", width: "134", height: "194", rx: "18", fill: selId === "trap" ? "#fef3c7" : "#fffbeb", stroke: selId === "trap" ? "#d97706" : "#fbbf24", strokeWidth: selId === "trap" ? "3.2" : "1.8" }),
+            h("text", { x: "95", y: "84", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#92400e" }, "梯形"),
+            h("text", { x: "95", y: "102", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#b45309" }, "只有一組對邊平行"),
+            h("polygon", { points: "64,132 126,132 142,188 48,188", fill: "#fde68a", stroke: "#b45309", strokeWidth: "2.2" }),
+            h("text", { x: "95", y: "224", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#92400e" }, "不屬平行四邊形")
+          ),
+
+          /* 右側大家族：平行四邊形 */
+          h("g", { onClick: function () { onSelect("para"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "178", y: "56", width: "474", height: "194", rx: "22", fill: selId === "para" ? "#e0e7ff" : "#eef2ff", stroke: selId === "para" ? "#4338ca" : "#818cf8", strokeWidth: selId === "para" ? "3.2" : "2" }),
+            h("text", { x: "415", y: "80", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" }, "平行四邊形（兩組對邊分別平行且相等）")
+          ),
+
+          /* 長方形（左橢圓） */
+          h("g", { onClick: function () { onSelect("rect"); }, style: { cursor: "pointer" } },
+            h("ellipse", { cx: "338", cy: "164", rx: "140", ry: "70", fill: selId === "rect" ? "rgba(56,189,248,0.34)" : "rgba(56,189,248,0.18)", stroke: selId === "rect" ? "#0284c7" : "#38bdf8", strokeWidth: selId === "rect" ? "3.2" : "2" }),
+            h("text", { x: "268", y: "136", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#0369a1" }, "長方形"),
+            h("text", { x: "268", y: "156", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#0c4a6e" }, "四個直角"),
+            h("rect", { x: "242", y: "168", width: "52", height: "32", fill: "#bae6fd", stroke: "#0284c7", strokeWidth: "2" })
+          ),
+
+          /* 菱形（右橢圓） */
+          h("g", { onClick: function () { onSelect("rhombus"); }, style: { cursor: "pointer" } },
+            h("ellipse", { cx: "492", cy: "164", rx: "140", ry: "70", fill: selId === "rhombus" ? "rgba(217,70,239,0.30)" : "rgba(217,70,239,0.16)", stroke: selId === "rhombus" ? "#a21caf" : "#d946ef", strokeWidth: selId === "rhombus" ? "3.2" : "2" }),
+            h("text", { x: "562", y: "136", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#86198f" }, "菱形"),
+            h("text", { x: "562", y: "156", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#701a75" }, "四條邊相等"),
+            h("polygon", { points: "562,164 590,184 562,204 534,184", fill: "#f5d0fe", stroke: "#a21caf", strokeWidth: "2" })
+          ),
+
+          /* 交集核心：正方形 */
+          h("g", { onClick: function () { onSelect("square"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "375", y: "118", width: "80", height: "92", rx: "14", fill: selId === "square" ? "#fef08a" : "#ffffff", stroke: selId === "square" ? "#d97706" : "#4f46e5", strokeWidth: selId === "square" ? "3.2" : "2.2" }),
+            h("text", { x: "415", y: "140", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "正方形"),
+            h("rect", { x: "397", y: "150", width: "36", height: "36", fill: "#818cf8", stroke: "#312e81", strokeWidth: "2" }),
+            h("text", { x: "415", y: "202", textAnchor: "middle", fontSize: "10", fontWeight: "900", fill: "#b45309" }, "長方形∩菱形")
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _sel = useState("square"), selId = _sel[0], setSelId = _sel[1];
+
+        /* 菱形變身實驗室 */
+        var _ang = useState(60), angle = _ang[0], setAngle = _ang[1];
+        var _tfAns = useState({}), tfAns = _tfAns[0], setTfAns = _tfAns[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curShape = SHAPES.find(function (s) { return s.id === selId; }) || SHAPES[0];
+        var rad = (angle * Math.PI) / 180;
+        var side = 110;
+        var dx = side * Math.cos(rad);
+        var dy = side * Math.sin(rad);
+        var x0 = 135;
+        var y0 = 175;
+        var p1 = [x0, y0];
+        var p2 = [x0 + side, y0];
+        var p3 = [x0 + side + dx, y0 - dy];
+        var p4 = [x0 + dx, y0 - dy];
+        var isSquareNow = angle === 90;
+
+        var tfCorrect = TF_ITEMS.filter(function (it) { return tfAns[it.id] === it.ans; }).length;
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "菱形特性與四邊形家族包含關係",
+            subtitle: "互動四邊形家族包含圖：正方形既是特殊長方形，又是特殊菱形！",
+            strand: "周界、面積與圖形",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：菱形變身正方形 ＋ 是非判官" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "💎 四邊形家族包含關係圖"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Quadrilateral Family Tree") : null
+                    ),
+                    h(FamilyVennSVG, { selId: selId, onSelect: setSelId }),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      SHAPES.map(function (s) {
+                        var sel = s.id === selId;
+                        return h("button", {
+                          key: s.id,
+                          type: "button",
+                          onClick: function () { setSelId(s.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, s.zh);
+                      })
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1.5 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base sm:text-lg" }, curShape.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curShape.en) : null
+                        ),
+                        h("div", { className: "text-xs font-black text-indigo-700" }, "包含關係：" + curShape.belongs),
+                        h("div", { className: "text-sm font-bold text-slate-800" }, "特性：" + curShape.props),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curShape.note)
+                      ),
+                      h(MC.SpeakButton, { text: curShape.zh + "。" + curShape.props + curShape.note, lang: "zh-HK", slow: slowAudio, label: "朗讀特性" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-6" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 活動菱形變身實驗：四邊不變，調校夾角！"),
+                    h("p", { className: "text-sm text-slate-600" }, "拖動夾角滑桿由 40° 拉至 90°，觀察四條邊長保持完全相等，同時兩條對角線始終互相垂直 90°！")
+                  ),
+                  h("div", { className: "grid grid-cols-1 lg:grid-cols-2 gap-5 items-center" },
+                    h("svg", { viewBox: "0 0 380 220", className: "w-full h-auto rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white", role: "img", "aria-label": "菱形變身正方形互動圖" },
+                      h("text", { x: "190", y: "26", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: isSquareNow ? "#059669" : "#86198f" },
+                        isSquareNow ? "★ 夾角 ＝ 90° → 變成正方形（仍是特殊菱形！）" : "菱形（四邊皆等長，夾角 " + angle + "° 與 " + (180 - angle) + "°）"
+                      ),
+                      h("polygon", {
+                        points: p1.join(",") + " " + p2.join(",") + " " + p3.join(",") + " " + p4.join(","),
+                        fill: isSquareNow ? "#d1fae5" : "#fae8ff",
+                        stroke: isSquareNow ? "#059669" : "#a21caf",
+                        strokeWidth: "3"
+                      }),
+                      /* 兩條互相垂直的對角線 */
+                      h("line", { x1: p1[0], y1: p1[1], x2: p3[0], y2: p3[1], stroke: "#4f46e5", strokeWidth: "1.8", strokeDasharray: "5 3" }),
+                      h("line", { x1: p2[0], y1: p2[1], x2: p4[0], y2: p4[1], stroke: "#4f46e5", strokeWidth: "1.8", strokeDasharray: "5 3" }),
+                      h("text", { x: "190", y: "204", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#312e81" }, "兩條虛線對角線交角始終為 90°（互相垂直平分）！")
+                    ),
+                    h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4" },
+                      h("div", { className: "space-y-2" },
+                        h("div", { className: "flex justify-between text-sm font-black" },
+                          h("span", null, "調整內角角度（40° – 90°）"),
+                          h("span", { className: isSquareNow ? "text-emerald-700" : "text-fuchsia-700" }, angle + "°")
+                        ),
+                        h("input", {
+                          type: "range",
+                          min: 40,
+                          max: 90,
+                          step: 5,
+                          value: angle,
+                          onChange: function (e) { setAngle(parseInt(e.target.value, 10)); },
+                          className: "w-full accent-fuchsia-600 cursor-pointer"
+                        })
+                      ),
+                      h("div", { className: "flex gap-2" },
+                        h("button", { type: "button", onClick: function () { setAngle(60); }, className: "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-fuchsia-100 text-fuchsia-900 cursor-pointer" }, "傾斜菱形 60°"),
+                        h("button", { type: "button", onClick: function () { setAngle(90); }, className: "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white cursor-pointer" }, "拉正成 90° 正方形！")
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" },
+                        isSquareNow
+                          ? "🎉 當夾角到達 90°，它擁有四等邊兼四直角，成為「正方形」——這直觀證明了：正方形只是拉直了的菱形！"
+                          : "幾何觀察：無論怎樣拉斜，四條邊的長度永遠相等、對邊互相平行，且兩條藍色對角線永遠保持 90° 互相垂直！"
+                      )
+                    )
+                  ),
+                  h("div", { className: "border-t border-slate-200 pt-5 space-y-3" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h3", { className: "text-base font-black text-slate-900" }, "⚖️ 四邊形家族是非大法官"),
+                      h("span", { className: "px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200" }, "已答對：" + tfCorrect + " / " + TF_ITEMS.length)
+                    ),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                      TF_ITEMS.map(function (it) {
+                        var chosen = tfAns[it.id];
+                        var hasChosen = chosen !== undefined;
+                        var isOk = chosen === it.ans;
+                        return h("div", { key: it.id, className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                          h("div", { className: "font-extrabold text-sm text-slate-900" }, it.stmt),
+                          h("div", { className: "flex gap-2" },
+                            [true, false].map(function (val) {
+                              var pickedThis = chosen === val;
+                              var cls = "bg-white text-slate-700 border-slate-300 hover:bg-indigo-50";
+                              if (pickedThis && val === it.ans) cls = "bg-emerald-600 text-white border-emerald-600";
+                              else if (pickedThis && val !== it.ans) cls = "bg-rose-500 text-white border-rose-500";
+                              return h("button", {
+                                key: String(val),
+                                type: "button",
+                                onClick: function () {
+                                  var next = Object.assign({}, tfAns);
+                                  next[it.id] = val;
+                                  setTfAns(next);
+                                },
+                                className: "px-3.5 py-1.5 rounded-lg text-xs font-black border cursor-pointer " + cls
+                              }, val ? "✅ 正確" : "❌ 錯誤");
+                            })
+                          ),
+                          hasChosen ? h("div", { className: "text-xs font-bold " + (isOk ? "text-emerald-700" : "text-rose-700") }, it.exp) : null
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "💎"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

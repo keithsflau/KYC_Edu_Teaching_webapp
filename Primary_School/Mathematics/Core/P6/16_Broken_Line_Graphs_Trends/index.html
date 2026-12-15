@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>折線圖閱讀與趨勢預測 · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%235b21b6%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2728%27 fill=%27white%27%3E折%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(109, 40, 217, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(37, 99, 235, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(14, 165, 233, 0.10), transparent 44%),
+        #f5f7ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return (a || []).slice(); };
+
+      var MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
+      var DATASETS = {
+        temp: {
+          title: "香港天文台月平均氣溫（°C）",
+          unit: "°C",
+          color: "#4f46e5",
+          minY: 12,
+          maxY: 32,
+          ticks: [12, 16, 20, 24, 28, 32],
+          vals: [16.5, 17.1, 19.5, 23.0, 26.3, 28.3, 28.9, 28.7, 27.9, 25.7, 22.2, 18.2],
+          note: "7 月最炎熱（28.9°C），1 月最清涼（16.5°C）；3 至 4 月升溫最明顯（+3.5°C），11 至 12 月降溫幅度最大（−4.0°C）。"
+        },
+        rain: {
+          title: "香港天文台月平均雨量（mm）",
+          unit: "mm",
+          color: "#0284c7",
+          minY: 0,
+          maxY: 500,
+          ticks: [0, 100, 200, 300, 400, 500],
+          vals: [33, 39, 75, 153, 291, 492, 386, 453, 321, 120, 39, 29],
+          note: "香港雨季集中於 5 至 9 月，6 月平均雨量高達 492 mm；12 月最乾燥，平均僅 29 mm。"
+        }
+      };
+
+      var VOCAB = [
+        { zh: "折線圖", en: "Broken-line Graph", note: "用折線順序連接相鄰數據點，最適合顯示數據隨時間的升跌趨勢。" },
+        { zh: "變化趨勢", en: "Trend", note: "觀察折線整體走向：上升、下降、維持平穩或呈現季節性週期。" },
+        { zh: "變化幅度", en: "Rate of Change / Increase & Decrease", note: "折線越陡峭，表示相鄰兩時間點之間的升跌幅度越大。" },
+        { zh: "插值預測", en: "Interpolation & Prediction", note: "根據相鄰兩點連線的位置，合理推算兩點中間（如月中旬）的數值，或依規律預測下一期數值。" }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "折線圖（Broken-line Graph）最擅長表達哪一類統計資料？",
+          options: ["數據隨時間連續變化的趨勢與升跌幅度", "各部分佔整體的百分比比例", "不同班別男生與女生的總數比較", "單一物體的重量"],
+          ans: 0,
+          tip: "折線圖把相鄰時間的數據點連成線段，因此最能直觀展現隨時間上升、下降及波動的趨勢。"
+        },
+        {
+          q: "香港天文台數據顯示：1 月平均氣溫為 16.5°C，7 月最高達 28.9°C。這兩個月份的平均氣溫相差多少°C？",
+          options: ["12.4°C", "11.4°C", "13.4°C", "12.6°C"],
+          ans: 0,
+          tip: "最高與最低溫差 = 28.9 − 16.5 = 12.4°C。"
+        },
+        {
+          q: "已知香港 3 月平均氣溫是 19.5°C，4 月平均氣溫是 23.0°C。按折線圖線性插值估計，3 月中旬（正中間）的平均氣溫約是多少？",
+          options: ["21.25°C", "20.5°C", "22.0°C", "21.75°C"],
+          ans: 0,
+          tip: "兩點正中間的插值 = (19.5 + 23.0) ÷ 2 = 42.5 ÷ 2 = 21.25°C。"
+        },
+        {
+          q: "在折線圖上，我們如何最快找出哪兩個相鄰月份之間的升幅最大？",
+          options: ["找出向上傾斜得最陡峭的那一段線段", "找出最高點所屬的月份", "找出水平的那一段線段", "找出離橫軸最近的一段線段"],
+          ans: 0,
+          tip: "在相同時間間隔下，上升線段越陡峭，代表縱軸增加的數值越大（升幅最大）。"
+        },
+        {
+          q: "某書店首 4 個月營業額分別為：1 月 12 萬元、2 月 15 萬元、3 月 21 萬元、4 月 24 萬元。哪兩個月之間的營業額升幅最大？",
+          options: ["2 月至 3 月（升 6 萬元）", "1 月至 2 月（升 3 萬元）", "3 月至 4 月（升 3 萬元）", "1 月至 4 月是相鄰月份"],
+          ans: 0,
+          tip: "逐段計算升幅：1→2 月升 3 萬，2→3 月升 6 萬，3→4 月升 3 萬，故 2 月至 3 月升幅最大。"
+        },
+        {
+          q: "香港 10 月平均氣溫為 25.7°C，11 月為 22.2°C，12 月為 18.2°C。哪兩個相鄰月份的降溫幅度較大？",
+          options: ["11 月至 12 月（下降 4.0°C）", "10 月至 11 月（下降 3.5°C）", "兩段降幅完全相同", "10 月至 12 月溫度正在上升"],
+          ans: 0,
+          tip: "10→11 月降 25.7 − 22.2 = 3.5°C；11→12 月降 22.2 − 18.2 = 4.0°C，後者降幅較大。"
+        },
+        {
+          q: "某病人的體溫折線圖在上午 10 時至中午 12 時呈現一條「水平線」（維持於 38.4°C），這代表甚麼？",
+          options: ["這兩小時內體溫保持不變，持續在 38.4°C", "這兩小時內沒有量度體溫", "體溫降回正常 37°C", "體溫急速上升"],
+          ans: 0,
+          tip: "折線圖的水平線代表數據在該段時間內沒有增減，保持穩定不變。"
+        },
+        {
+          q: "小朗連續 5 次數學小測的折線圖分數依次是 70、74、78、82、86 分。按此穩定上升趨勢預測，他第 6 次小測最可能考獲多少分？",
+          options: ["90 分", "88 分", "92 分", "86 分"],
+          ans: 0,
+          tip: "每次小測分數穩定增加 4 分（公差 +4），故預測第 6 次約為 86 + 4 = 90 分。"
+        }
+      ];
+
+      function prepareQuiz(bank) {
+        return shuffle(bank).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          var mixed = shuffle(tagged);
+          var newAns = 0;
+          for (var i = 0; i < mixed.length; i++) { if (mixed[i].ok) { newAns = i; break; } }
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: newAns, tip: item.tip };
+        });
+      }
+
+      function LearnHKOSVG() {
+        var ds = DATASETS.temp;
+        var ox = 68, oy = 236, gw = 610, gh = 178;
+        function px(i) { return ox + (i / 11) * gw; }
+        function py(v) { return oy - ((v - ds.minY) / (ds.maxY - ds.minY)) * gh; }
+        var poly = ds.vals.map(function (v, i) { return px(i) + "," + py(v); }).join(" ");
+        var midX = (px(2) + px(3)) / 2;
+        var midY = py((ds.vals[2] + ds.vals[3]) / 2);
+
+        return h(
+          "svg",
+          { viewBox: "0 0 740 286", className: "w-full h-auto rounded-2xl bg-white border border-indigo-200/80" },
+          h("text", { x: 370, y: 24, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#312e81" }, "香港天文台月平均氣溫折線圖（1 月至 12 月）"),
+          ds.ticks.map(function (tk) {
+            var y = py(tk);
+            return h("g", { key: "tk" + tk },
+              h("line", { x1: ox, y1: y, x2: ox + gw, y2: y, stroke: tk === ds.minY ? "#334155" : "#e2e8f0", strokeWidth: tk === ds.minY ? 2 : 1, strokeDasharray: tk === ds.minY ? "none" : "4 4" }),
+              h("text", { x: ox - 8, y: y + 4, textAnchor: "end", fontSize: 11, fontWeight: 700, fill: "#475569" }, tk + "°C")
+            );
+          }),
+          MONTHS.map(function (m, i) {
+            var x = px(i);
+            return h("g", { key: m },
+              h("line", { x1: x, y1: py(ds.maxY), x2: x, y2: oy, stroke: i === 0 ? "#334155" : "#f1f5f9", strokeWidth: i === 0 ? 2 : 1 }),
+              h("text", { x: x, y: oy + 18, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#475569" }, m)
+            );
+          }),
+          /* Highlight steepest rise (Mar->Apr) and steepest drop (Nov->Dec) */
+          h("line", { x1: px(2), y1: py(ds.vals[2]), x2: px(3), y2: py(ds.vals[3]), stroke: "#10b981", strokeWidth: 7, opacity: 0.35, strokeLinecap: "round" }),
+          h("line", { x1: px(10), y1: py(ds.vals[10]), x2: px(11), y2: py(ds.vals[11]), stroke: "#e11d48", strokeWidth: 7, opacity: 0.35, strokeLinecap: "round" }),
+          h("polyline", { points: poly, fill: "none", stroke: "#4f46e5", strokeWidth: 3.5, strokeLinejoin: "round" }),
+          ds.vals.map(function (v, i) {
+            return h("g", { key: "p" + i },
+              h("circle", { cx: px(i), cy: py(v), r: 4.5, fill: "#ffffff", stroke: "#4f46e5", strokeWidth: 2.5 }),
+              h("text", { x: px(i), y: py(v) - 10, textAnchor: "middle", fontSize: 10, fontWeight: 800, fill: "#1e293b" }, v)
+            );
+          }),
+          /* Interpolation marker between Mar & Apr */
+          h("line", { x1: midX, y1: midY, x2: midX, y2: oy, stroke: "#f59e0b", strokeWidth: 1.5, strokeDasharray: "3 3" }),
+          h("circle", { cx: midX, cy: midY, r: 5, fill: "#f59e0b", stroke: "#ffffff", strokeWidth: 1.5 }),
+          h("rect", { x: 84, y: 42, width: 170, height: 34, rx: 8, fill: "#ecfdf5", stroke: "#10b981" }),
+          h("text", { x: 169, y: 57, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#047857" }, "最大升幅：3→4 月 (+3.5°C)"),
+          h("text", { x: 169, y: 70, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#065f46" }, "3 月中旬插值 ≈ 21.3°C"),
+
+          h("rect", { x: 522, y: 42, width: 176, height: 34, rx: 8, fill: "#fff1f2", stroke: "#fb7185" }),
+          h("text", { x: 610, y: 57, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#be123c" }, "最大跌幅：11→12 月 (−4.0°C)"),
+          h("text", { x: 610, y: 70, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#9f1239" }, "全年溫差 = 28.9−16.5 = 12.4°C"),
+          h("text", { x: 370, y: 274, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#475569" }, "月份（縱軸含截斷省略符號，閱讀時須留意起點 12°C）")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab State */
+        var dsKeyS = useState("temp");
+        var dsKey = dsKeyS[0], setDsKey = dsKeyS[1];
+        var selIdxS = useState(6); // 0..11
+        var selIdx = selIdxS[0], setSelIdx = selIdxS[1];
+        var interpPosS = useState(2.5); // 0.0 .. 11.0 (e.g. 2.5 = mid-March)
+        var interpPos = interpPosS[0], setInterpPos = interpPosS[1];
+
+        /* Quiz */
+        var qListS = useState(function () { return prepareQuiz(QUIZ_BANK); });
+        var quizList = qListS[0], setQuizList = qListS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var qPickS = useState(null);
+        var qPick = qPickS[0], setQPick = qPickS[1];
+        var qScoreS = useState(0);
+        var qScore = qScoreS[0], setQScore = qScoreS[1];
+        var qDoneS = useState(false);
+        var qDone = qDoneS[0], setQDone = qDoneS[1];
+
+        var ds = DATASETS[dsKey];
+        var iLow = Math.floor(interpPos);
+        var iHigh = Math.min(11, iLow + 1);
+        var frac = interpPos - iLow;
+        var interpVal = Math.round((ds.vals[iLow] + (ds.vals[iHigh] - ds.vals[iLow]) * frac) * 100) / 100;
+        var interpLabel = frac === 0
+          ? MONTHS[iLow] + "初"
+          : (frac === 0.5 ? MONTHS[iLow] + "中旬（與" + MONTHS[iHigh] + "正中）" : MONTHS[iLow] + "偏後（" + Math.round(frac * 100) + "%）");
+
+        var prevDiff = selIdx > 0 ? Math.round((ds.vals[selIdx] - ds.vals[selIdx - 1]) * 10) / 10 : null;
+        var nextDiff = selIdx < 11 ? Math.round((ds.vals[selIdx + 1] - ds.vals[selIdx]) * 10) / 10 : null;
+
+        function renderInteractiveGraph() {
+          var ox = 66, oy = 236, gw = 610, gh = 180;
+          function px(i) { return ox + (i / 11) * gw; }
+          function py(v) { return oy - ((v - ds.minY) / (ds.maxY - ds.minY)) * gh; }
+          var poly = ds.vals.map(function (v, i) { return px(i) + "," + py(v); }).join(" ");
+          var ix = px(interpPos);
+          var iy = py(interpVal);
+
+          return h(
+            "svg",
+            { viewBox: "0 0 740 278", className: "w-full h-auto rounded-2xl bg-slate-50 border border-indigo-200 select-none" },
+            h("text", { x: 370, y: 24, textAnchor: "middle", fontSize: 14.5, fontWeight: 900, fill: "#1e293b" }, ds.title + "（點擊任何圓點檢視升跌！）"),
+            ds.ticks.map(function (tk) {
+              var y = py(tk);
+              return h("g", { key: "g" + tk },
+                h("line", { x1: ox, y1: y, x2: ox + gw, y2: y, stroke: tk === ds.minY ? "#334155" : "#cbd5e1", strokeWidth: tk === ds.minY ? 2 : 1, strokeDasharray: tk === ds.minY ? "none" : "4 4" }),
+                h("text", { x: ox - 8, y: y + 4, textAnchor: "end", fontSize: 11, fontWeight: 700, fill: "#475569" }, tk + " " + ds.unit)
+              );
+            }),
+            MONTHS.map(function (m, i) {
+              var x = px(i);
+              return h("g", { key: "m" + i },
+                h("line", { x1: x, y1: py(ds.maxY), x2: x, y2: oy, stroke: i === 0 ? "#334155" : "#e2e8f0", strokeWidth: i === 0 ? 2 : 1 }),
+                h("text", { x: x, y: oy + 18, textAnchor: "middle", fontSize: 11, fontWeight: i === selIdx ? 900 : 700, fill: i === selIdx ? ds.color : "#475569" }, m)
+              );
+            }),
+            h("polyline", { points: poly, fill: "none", stroke: ds.color, strokeWidth: 3.5, strokeLinejoin: "round" }),
+            /* Interpolation crosshairs */
+            h("line", { x1: ix, y1: oy, x2: ix, y2: iy, stroke: "#f59e0b", strokeWidth: 2, strokeDasharray: "4 3" }),
+            h("line", { x1: ox, y1: iy, x2: ix, y2: iy, stroke: "#f59e0b", strokeWidth: 2, strokeDasharray: "4 3" }),
+            h("circle", { cx: ix, cy: iy, r: 6.5, fill: "#f59e0b", stroke: "#ffffff", strokeWidth: 2 }),
+            /* Clickable Data Points */
+            ds.vals.map(function (v, i) {
+              var active = i === selIdx;
+              return h("g", { key: "pt" + i, onClick: function () { setSelIdx(i); }, style: { cursor: "pointer" } },
+                h("circle", { cx: px(i), cy: py(v), r: active ? 9 : 6, fill: active ? ds.color : "#ffffff", stroke: ds.color, strokeWidth: 2.5 }),
+                h("text", { x: px(i), y: py(v) - 12, textAnchor: "middle", fontSize: active ? 11.5 : 9.5, fontWeight: 900, fill: active ? ds.color : "#334155" }, v)
+              );
+            }),
+            h("text", { x: 370, y: 268, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#b45309" },
+              "🟠 橙點插值讀數：" + interpLabel + " ≈ " + interpVal + " " + ds.unit
+            )
+          );
+        }
+
+        function resetQuiz() {
+          setQuizList(prepareQuiz(QUIZ_BANK));
+          setQIdx(0); setQPick(null); setQScore(0); setQDone(false);
+        }
+        function handleQuizAnswer(oi) {
+          if (qPick !== null) return;
+          setQPick(oi);
+          if (oi === quizList[qIdx].ans) setQScore(function (s) { return s + 1; });
+        }
+        function nextQuiz() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setQPick(null); }
+          else setQDone(true);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            strand: "數據處理",
+            title: "折線圖閱讀與趨勢預測",
+            subtitle: "分析香港天文台氣候數據：讀點、比較變化幅度與插值推算",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (s) { return !s; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (s) { return !s; }); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/90 p-1.5 rounded-2xl border border-indigo-200/80 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_BANK.length + " 題）" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-blue-700 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h("section", { className: "space-y-5" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🌤️ 香港天文台折線圖精讀：升跌幅度與插值"),
+                      h(SpeakButton, { text: "折線圖最適合展示數據隨時間的變化趨勢。線段越陡峭，表示變化幅度越大；水平線代表數值沒有變化；我們亦可在相鄰兩點之間進行插值估計！", lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                    ),
+                    h(LearnHKOSVG),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                      [
+                        { t: "1. 讀準數據與全距", d: "先看縱軸每一小格代表多少單位，再找最高點、最低點及全距（最大 − 最小）。", cls: "bg-indigo-50 border-indigo-200 text-indigo-950" },
+                        { t: "2. 判斷最大升／跌幅", d: "比較相鄰兩點之間的垂直高度差：斜線越陡，增減幅度越大。", cls: "bg-emerald-50 border-emerald-200 text-emerald-950" },
+                        { t: "3. 合理插值與趨勢預測", d: "連續數據（如氣溫）可按連線推算兩點中間值，並依周期或等差規律預測未來。", cls: "bg-amber-50 border-amber-200 text-amber-950" }
+                      ].map(function (c, i) {
+                        return h("div", { key: i, className: "rounded-2xl p-4 border " + c.cls },
+                          h("div", { className: "font-black text-sm" }, c.t),
+                          h("p", { className: "text-xs mt-1 leading-relaxed opacity-90" }, c.d)
+                        );
+                      })
+                    )
+                  ),
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-3" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-800" }, "📚 必學中英數學詞彙"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      VOCAB.map(function (v, idx) {
+                        return h("div", { key: idx, className: "rounded-2xl p-4 bg-indigo-50/60 border border-indigo-200/70 space-y-1.5" },
+                          h("div", { className: "flex items-center justify-between gap-2" },
+                            h("span", { className: "font-black text-indigo-950" }, v.zh),
+                            h(SpeakButton, { text: v.zh + "。" + v.note, lang: "zh-HK", slow: slowAudio, label: "粵" })
+                          ),
+                          showEn
+                            ? h("div", { className: "flex items-center justify-between bg-white rounded-xl px-2.5 py-1 border border-indigo-100" },
+                                h("span", { className: "text-xs font-extrabold text-blue-800" }, v.en),
+                                h(SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio, label: "EN", className: "text-[11px] font-extrabold text-blue-700 cursor-pointer" })
+                              )
+                            : null,
+                          h("p", { className: "text-xs text-slate-700 leading-relaxed" }, v.note)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h("section", { className: "space-y-5" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🌡️ 香港天文台數據互動讀點與插值實驗室"),
+                      h("div", { className: "flex gap-2" },
+                        h("button", { type: "button", onClick: function () { setDsKey("temp"); }, className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (dsKey === "temp" ? "bg-indigo-700 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200") }, "🌡️ 月平均氣溫 (°C)"),
+                        h("button", { type: "button", onClick: function () { setDsKey("rain"); }, className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (dsKey === "rain" ? "bg-sky-700 text-white border-sky-700" : "bg-white text-slate-700 border-slate-200") }, "🌧️ 月平均雨量 (mm)")
+                      )
+                    ),
+                    renderInteractiveGraph(),
+                    h("div", { className: "rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-2" },
+                      h("div", { className: "flex flex-wrap justify-between text-xs sm:text-sm font-extrabold text-amber-900" },
+                        h("span", null, "🔎 拖曳「時間插值滑桿」估計月份中間數值："),
+                        h("span", null, interpLabel + " → 約 " + interpVal + " " + ds.unit)
+                      ),
+                      h("input", { type: "range", min: 0, max: 11, step: 0.25, value: interpPos, onChange: function (e) { setInterpPos(Number(e.target.value)); }, className: "w-full accent-amber-600" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                      h("div", { className: "rounded-2xl bg-indigo-50 border border-indigo-200 p-4" },
+                        h("div", { className: "text-xs font-bold text-indigo-700" }, "已選月份數據"),
+                        h("div", { className: "text-xl font-black text-indigo-950 mt-0.5" }, MONTHS[selIdx] + "：" + ds.vals[selIdx] + " " + ds.unit)
+                      ),
+                      h("div", { className: "rounded-2xl bg-emerald-50 border border-emerald-200 p-4" },
+                        h("div", { className: "text-xs font-bold text-emerald-700" }, "較上一個月變化"),
+                        h("div", { className: "text-lg font-black text-emerald-950 mt-0.5" }, prevDiff === null ? "（1 月為首點）" : (prevDiff >= 0 ? "上升 +" + prevDiff : "下降 " + prevDiff) + " " + ds.unit)
+                      ),
+                      h("div", { className: "rounded-2xl bg-sky-50 border border-sky-200 p-4" },
+                        h("div", { className: "text-xs font-bold text-sky-700" }, "往後一個月變化"),
+                        h("div", { className: "text-lg font-black text-sky-950 mt-0.5" }, nextDiff === null ? "（12 月為末點）" : (nextDiff >= 0 ? "上升 +" + nextDiff : "下降 " + nextDiff) + " " + ds.unit)
+                      )
+                    ),
+                    h("div", { className: "rounded-2xl bg-slate-100 p-3.5 text-xs sm:text-sm font-bold text-slate-700" }, "📌 氣候趨勢小結：" + ds.note)
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm" },
+                  qDone
+                    ? h("div", { className: "text-center py-6 space-y-4" },
+                        h("div", { className: "text-5xl" }, qScore >= 7 ? "🏆" : qScore >= 5 ? "📈" : "🌤️"),
+                        h("h2", { className: "text-2xl font-extrabold text-slate-800" }, "測驗完成！得分：" + qScore + " / " + quizList.length),
+                        h("p", { className: "text-sm sm:text-base text-slate-600" }, qScore >= 7 ? "極佳！你已成為折線圖數據分析與趨勢預測小專家！" : "再細心練習斜率比較與插值推算，衝擊滿分！"),
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-blue-700 text-white font-extrabold shadow cursor-pointer" }, "🔄 重新洗牌再挑戰")
+                      )
+                    : h("div", { className: "space-y-4" },
+                        h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h("span", { className: "text-xs sm:text-sm font-extrabold text-indigo-800 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 目前得分：" + qScore),
+                          h(SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "粵語讀題" })
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all duration-300", style: { width: Math.round(((qIdx + (qPick !== null ? 1 : 0)) / quizList.length) * 100) + "%" } })
+                        ),
+                        h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                        h("div", { className: "grid grid-cols-1 gap-2.5" },
+                          quizList[qIdx].options.map(function (opt, oi) {
+                            var isAns = oi === quizList[qIdx].ans;
+                            var isPicked = oi === qPick;
+                            var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800";
+                            else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (isPicked) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                            return h("button", { key: oi, type: "button", onClick: function () { handleQuizAnswer(oi); }, className: cls }, String.fromCharCode(65 + oi) + ". " + opt);
+                          })
+                        ),
+                        qPick !== null
+                          ? h("div", { className: "rounded-2xl p-4 border text-sm leading-relaxed " + (qPick === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                              h("div", { className: "font-extrabold mb-1" }, qPick === quizList[qIdx].ans ? "✓ 答對了！" : "✗ 再想一想！"),
+                              h("p", null, quizList[qIdx].tip),
+                              h("button", { type: "button", onClick: nextQuiz, className: "mt-3 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold cursor-pointer" }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

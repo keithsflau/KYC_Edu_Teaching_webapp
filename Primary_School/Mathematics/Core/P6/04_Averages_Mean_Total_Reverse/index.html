@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>平均數（求總和與逆推缺漏項） · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23d97706%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E均%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(217, 119, 6, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(79, 70, 229, 0.13), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.10), transparent 42%),
+        #fffbeb;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "🔺",
+          zh: "平均數三角公式",
+          en: "Mean, Total & Count Triangle",
+          desc: "平均數 = 總和 ÷ 項數；總和 = 平均數 × 項數；項數 = 總和 ÷ 平均數。見「平均」必先想「總和」，這是解答所有小六呈分試變式題的萬用鑰匙！"
+        },
+        {
+          icon: "🎯",
+          zh: "呈分試必考：逆求缺漏一科分數",
+          en: "Finding a Missing Value from the Mean",
+          desc: "例如 4 科平均 88 分，已知中文 85、英文 92、常識 86：第一步先求 4 科總分 = 88 × 4 = 352 分；第二步減去已知三科和（85+92+86 = 263），立即算出數學 = 89 分！"
+        },
+        {
+          icon: "🚨",
+          zh: "「0」必須計入總項數！",
+          en: "Zero Counts as an Item",
+          desc: "若一星期五天借書量是 12, 0, 18, 10, 10 本，星期二借 0 本仍然算 1 天！項數是 5 而不是 4，平均 = 50 ÷ 5 = 10 本，千萬不可漏數 0！"
+        },
+        {
+          icon: "⚖️",
+          zh: "兩組合併必須「總和 ÷ 總人數」",
+          en: "Combined Weighted Average",
+          desc: "甲組 3 人平均 80 分，乙組 2 人平均 90 分：切勿直接把 (80+90)÷2 當作 85 分！必須算全體總分 (3×80 + 2×90 = 420) ÷ 總人數 5 = 84 分！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "小明 4 科考試平均分是 88 分，已知中文 85 分、英文 92 分、常識 86 分，他的數學是多少分？",
+          options: ["89 分", "88 分", "90 分", "87 分"],
+          ans: 0,
+          tip: "4 科總分 = 88 × 4 = 352 分；數學 = 352 − (85 + 92 + 86) = 352 − 263 = 89 分。"
+        },
+        {
+          q: "呈分試陷阱：圖書閣連續 5 天的借書量為 12、0、18、10、10 本，平均每天借出多少本？",
+          options: ["10 本", "12.5 本", "50 本", "11 本"],
+          ans: 0,
+          tip: "數據中的 0 必須計入項數！總項數是 5 天，平均 = (12 + 0 + 18 + 10 + 10) ÷ 5 = 50 ÷ 5 = 10 本。"
+        },
+        {
+          q: "小晴首三次數學測驗平均 84 分，第四次考獲 96 分，她四次測驗的平均分是多少？",
+          options: ["87 分", "90 分", "88 分", "86 分"],
+          ans: 0,
+          tip: "首三次總分 = 84 × 3 = 252 分；四次總分 = 252 + 96 = 348 分；新平均 = 348 ÷ 4 = 87 分。"
+        },
+        {
+          q: "加權平均：甲組 3 位同學平均 80 分，乙組 2 位同學平均 90 分，兩組全體 5 位同學的平均分是多少？",
+          options: ["84 分", "85 分", "86 分", "82 分"],
+          ans: 0,
+          tip: "先求總分再除總人數：(3 × 80 + 2 × 90) ÷ (3 + 2) = (240 + 180) ÷ 5 = 420 ÷ 5 = 84 分！"
+        },
+        {
+          q: "五位同學平均體重為 42 kg，其中一位重 50 kg 的同學離開後，餘下 4 位同學的平均體重是多少 kg？",
+          options: ["40 kg", "41 kg", "38 kg", "42 kg"],
+          ans: 0,
+          tip: "5 人總重 = 42 × 5 = 210 kg；減去離開者後餘下 4 人總重 = 210 − 50 = 160 kg；新平均 = 160 ÷ 4 = 40 kg。"
+        },
+        {
+          q: "志明中英常三科平均 90 分，他希望加上數學共 4 科的平均分提升至 92 分，數學必須考獲多少分？",
+          options: ["98 分", "94 分", "96 分", "100 分"],
+          ans: 0,
+          tip: "4 科目標總分 = 92 × 4 = 368 分；已有三科總分 = 90 × 3 = 270 分；數學需考 368 − 270 = 98 分！"
+        },
+        {
+          q: "五個連續整數 14、15、16、17、18 的平均數是多少？",
+          options: ["16", "15", "17", "15.5"],
+          ans: 0,
+          tip: "等距數列的平均數正好是正中央的數字 16（驗算：80 ÷ 5 = 16）。"
+        },
+        {
+          q: "一家四口（父母及兩名子女）平均年齡 26 歲，已知父母平均 42 歲，兩名子女平均多少歲？",
+          options: ["10 歲", "16 歲", "12 歲", "8 歲"],
+          ans: 0,
+          tip: "全家總歲數 = 26 × 4 = 104 歲；父母總歲數 = 42 × 2 = 84 歲；兩子女共 104 − 84 = 20 歲，平均 20 ÷ 2 = 10 歲！"
+        },
+        {
+          q: "已知 6 個數的平均數是 12.5，這 6 個數的總和是多少？",
+          options: ["75", "72", "65", "78"],
+          ans: 0,
+          tip: "總和 = 平均數 × 項數 = 12.5 × 6 = 75。"
+        }
+      ];
+
+      function MeanReverseLearnSVG(props) {
+        var showEn = props.showEn;
+        return h("svg", {
+          viewBox: "0 0 760 248",
+          className: "w-full h-auto rounded-2xl border border-amber-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "平均數三角公式與逆推缺漏科目圖解"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 248, rx: 16, fill: "#fffbeb" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#92400e" },
+            "平均數公式三角與「逆推缺漏一科」圖解" + (showEn ? " (Mean Formula & Reverse Lookup)" : "")
+          ),
+
+          /* Left: Formula Triangle */
+          h("rect", { x: 20, y: 42, width: 256, height: 192, rx: 14, fill: "#ffffff", stroke: "#f59e0b", strokeWidth: 2 }),
+          h("polygon", { points: "148,58 54,198 242,198", fill: "#fef3c7", stroke: "#d97706", strokeWidth: 2.5 }),
+          h("line", { x1: 101, y1: 128, x2: 195, y2: 128, stroke: "#d97706", strokeWidth: 2.2 }),
+          h("line", { x1: 148, y1: 128, x2: 148, y2: 198, stroke: "#d97706", strokeWidth: 2.2 }),
+          h("text", { x: 148, y: 112, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#92400e" }, "總和"),
+          h("text", { x: 112, y: 174, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#b45309" }, "平均數"),
+          h("text", { x: 184, y: 174, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#b45309" }, "項數"),
+          h("text", { x: 148, y: 174, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#dc2626" }, "×"),
+          h("text", { x: 148, y: 222, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#78350f" }, "先乘出總和，再減去已知項！"),
+
+          /* Right: 4-Subject Reverse Bar Chart */
+          h("rect", { x: 294, y: 42, width: 446, height: 192, rx: 14, fill: "#ffffff", stroke: "#a5b4fc", strokeWidth: 2 }),
+          h("text", { x: 517, y: 64, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#312e81" }, "呈分試經典：4 科平均 88 分 → 總分 = 88 × 4 = 352 分"),
+          [
+            { x: 326, lbl: "中文", val: 85, col: "#6366f1" },
+            { x: 424, lbl: "英文", val: 92, col: "#6366f1" },
+            { x: 522, lbl: "常識", val: 86, col: "#6366f1" },
+            { x: 620, lbl: "數學(求)", val: 89, col: "#10b981" }
+          ].map(function (s) {
+            var bh = Math.round((s.val - 60) * 2.4);
+            var by = 186 - bh;
+            return h("g", { key: s.lbl },
+              h("rect", { x: s.x, y: by, width: 64, height: bh, rx: 8, fill: s.col }),
+              h("text", { x: s.x + 32, y: by - 6, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: s.col === "#10b981" ? "#047857" : "#312e81" }, s.val + " 分"),
+              h("text", { x: s.x + 32, y: 204, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#475569" }, s.lbl)
+            );
+          }),
+          /* Average line at 88 -> y = 186 - (88-60)*2.4 = 118.8 */
+          h("line", { x1: 312, y1: 119, x2: 716, y2: 119, stroke: "#dc2626", strokeWidth: 2.2, strokeDasharray: "6 4" }),
+          h("text", { x: 726, y: 114, textAnchor: "end", fontSize: 10.5, fontWeight: 900, fill: "#dc2626" }, "平均 88"),
+          h("text", { x: 517, y: 226, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#047857" }, "數學 = 352 − (85 + 92 + 86) = 352 − 263 = 89 分 ✓")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab State: Missing Score Reverse Calculator */
+        var targetMeanS = useState(88);
+        var targetMean = targetMeanS[0], setTargetMean = targetMeanS[1];
+        var chiS = useState(85);
+        var chi = chiS[0], setChi = chiS[1];
+        var engS = useState(92);
+        var eng = engS[0], setEng = engS[1];
+        var gsS = useState(86);
+        var gs = gsS[0], setGs = gsS[1];
+
+        var requiredTotal = targetMean * 4;
+        var knownSum = chi + eng + gs;
+        var mathNeeded = requiredTotal - knownSum;
+        var feasible = mathNeeded >= 0 && mathNeeded <= 100;
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        var barsData = [
+          { lbl: "中文", val: chi, col: "#4f46e5" },
+          { lbl: "英文", val: eng, col: "#0284c7" },
+          { lbl: "常識", val: gs, col: "#7c3aed" },
+          { lbl: "數學（逆推）", val: mathNeeded, col: feasible ? "#10b981" : "#e11d48" }
+        ];
+        var meanLineY = 230 - targetMean * 1.5;
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "平均數（求總和與逆推缺漏項）",
+            subtitle: "活用「平均數 = 總和 ÷ 項數」，秒殺呈分試缺漏一科分數反推及加權平均難題",
+            strand: "數據處理 · 平均數",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-amber-200 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-amber-500 to-indigo-700 text-white shadow" : "text-slate-600 hover:bg-amber-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-amber-900" }, "1. 平均數三大公式與呈分試逆推心法"),
+                  h(SpeakButton, {
+                    text: "計平均數題目最重要係記住：平均數乘以項數等於總和！想知道缺漏嗰一科考幾多分，第一步先用四科平均分乘四算出總分，第二步再減去已知三科分數總和就即刻搞掂！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(MeanReverseLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-amber-50/70 border border-amber-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-amber-900 border border-amber-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-amber-900" }, "🎮 呈分試「已知平均數逆求數學分數」互動計算器"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "調整目標四科平均分及中英常三科分數，即時計算數學必須考獲的分數並檢查是否超過滿分 100 分！")
+                ),
+                h("span", { className: "px-4 py-1.5 rounded-full text-sm font-black border " + (feasible ? "bg-emerald-100 text-emerald-900 border-emerald-300" : "bg-rose-100 text-rose-900 border-rose-300") },
+                  feasible ? ("數學需考：" + mathNeeded + " 分 ✓") : ("需考 " + mathNeeded + " 分（超過 0–100 範圍！）")
+                )
+              ),
+
+              /* Quick Presets */
+              h("div", { className: "flex flex-wrap gap-2" },
+                [
+                  { label: "呈分試標準（目標 88）", m: 88, c: 85, e: 92, g: 86 },
+                  { label: "衝刺 92 分平均", m: 92, c: 90, e: 90, g: 90 },
+                  { label: "滿分警報示範（需 >100！）", m: 95, c: 88, e: 90, g: 92 },
+                  { label: "輕鬆達標 80 分", m: 80, c: 84, e: 78, g: 82 }
+                ].map(function (pr) {
+                  return h("button", {
+                    key: pr.label,
+                    type: "button",
+                    onClick: function () { setTargetMean(pr.m); setChi(pr.c); setEng(pr.e); setGs(pr.g); },
+                    className: "px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 cursor-pointer"
+                  }, pr.label);
+                })
+              ),
+
+              /* Live SVG Bar Chart */
+              h("svg", {
+                viewBox: "0 0 720 264",
+                className: "w-full h-auto rounded-2xl border border-amber-200 bg-slate-50/70",
+                role: "img",
+                "aria-label": "四科成績條形圖與目標平均分水平線"
+              },
+                h("rect", { x: 266, y: 8, width: 188, height: 24, rx: 12, fill: "#dc2626" }),
+                h("text", { x: 360, y: 24, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "紅色虛線：目標平均 " + targetMean + " 分"),
+                [0, 25, 50, 75, 100].map(function (tk) {
+                  var ty = 230 - tk * 1.5;
+                  return h("g", { key: "tk-" + tk },
+                    h("line", { x1: 64, y1: ty, x2: 686, y2: ty, stroke: "#e2e8f0", strokeWidth: 1 }),
+                    h("text", { x: 54, y: ty + 4, textAnchor: "end", fontSize: 11, fontWeight: 700, fill: "#64748b" }, String(tk))
+                  );
+                }),
+                h("line", { x1: 64, y1: 230, x2: 686, y2: 230, stroke: "#475569", strokeWidth: 2.4 }),
+                barsData.map(function (b, idx) {
+                  var bx = 110 + idx * 145;
+                  var clamped = Math.max(0, Math.min(108, b.val));
+                  var bh = clamped * 1.5;
+                  var by = 230 - bh;
+                  var diff = b.val - targetMean;
+                  return h("g", { key: b.lbl },
+                    h("rect", { x: bx, y: by, width: 78, height: bh, rx: 8, fill: b.col }),
+                    h("text", { x: bx + 39, y: Math.max(48, by - 8), textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: b.col },
+                      b.val + " 分 (" + (diff >= 0 ? "+" : "") + diff + ")"
+                    ),
+                    h("text", { x: bx + 39, y: 250, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#334155" }, b.lbl)
+                  );
+                }),
+                h("line", { x1: 64, y1: meanLineY, x2: 686, y2: meanLineY, stroke: "#dc2626", strokeWidth: 2.5, strokeDasharray: "8 5" })
+              ),
+
+              /* Sliders */
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                h("div", { className: "rounded-2xl p-3.5 bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("label", { className: "block text-xs font-extrabold text-rose-900" }, "🎯 目標四科平均：" + targetMean + " 分"),
+                  h("input", { type: "range", min: 60, max: 98, step: 1, value: targetMean, onChange: function (e) { setTargetMean(Number(e.target.value)); }, className: "w-full accent-rose-600" })
+                ),
+                h("div", { className: "rounded-2xl p-3.5 bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("label", { className: "block text-xs font-extrabold text-indigo-900" }, "📘 中文成績：" + chi + " 分"),
+                  h("input", { type: "range", min: 50, max: 100, step: 1, value: chi, onChange: function (e) { setChi(Number(e.target.value)); }, className: "w-full accent-indigo-600" })
+                ),
+                h("div", { className: "rounded-2xl p-3.5 bg-sky-50 border border-sky-200 space-y-1.5" },
+                  h("label", { className: "block text-xs font-extrabold text-sky-900" }, "📗 英文成績：" + eng + " 分"),
+                  h("input", { type: "range", min: 50, max: 100, step: 1, value: eng, onChange: function (e) { setEng(Number(e.target.value)); }, className: "w-full accent-sky-600" })
+                ),
+                h("div", { className: "rounded-2xl p-3.5 bg-violet-50 border border-violet-200 space-y-1.5" },
+                  h("label", { className: "block text-xs font-extrabold text-violet-900" }, "📙 常識成績：" + gs + " 分"),
+                  h("input", { type: "range", min: 50, max: 100, step: 1, value: gs, onChange: function (e) { setGs(Number(e.target.value)); }, className: "w-full accent-violet-600" })
+                )
+              ),
+
+              /* Step-by-step arithmetic box */
+              h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-amber-50 to-emerald-50 border border-amber-200 space-y-1.5 text-xs sm:text-sm" },
+                h("div", { className: "font-black text-amber-900" }, "📐 逆推完整算式："),
+                h("div", { className: "font-bold text-slate-700" }, "① 四科所需總分 = " + targetMean + " × 4 = " + requiredTotal + " 分"),
+                h("div", { className: "font-bold text-slate-700" }, "② 已知三科總和 = " + chi + " + " + eng + " + " + gs + " = " + knownSum + " 分"),
+                h("div", { className: "font-black " + (feasible ? "text-emerald-800" : "text-rose-700") },
+                  "③ 數學所需分數 = " + requiredTotal + " − " + knownSum + " = " + mathNeeded + " 分" +
+                  (mathNeeded > 100 ? "（⚠️ 即使數學滿分 100 分亦無法達到此平均分！）" : (mathNeeded < 0 ? "（🎉 前三科分數已超額達標！）" : "（驗算：(" + knownSum + "+" + mathNeeded + ")÷4 = " + targetMean + " 分 ✓）"))
+                )
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-amber-900" }, "🏆 精通測驗：平均數與逆推缺漏項"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-amber-500 to-indigo-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 平均數精算師！逆推與加權平均全部通關！" : "💪 已完成測驗！溫習總和公式再衝滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-amber-900 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-amber-400 hover:bg-amber-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

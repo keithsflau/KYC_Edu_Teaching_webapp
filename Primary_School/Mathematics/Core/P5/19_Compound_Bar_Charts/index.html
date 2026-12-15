@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 複合棒形圖</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Crect x='14' y='26' width='10' height='24' rx='2' fill='%2338bdf8'/%3E%3Crect x='25' y='16' width='10' height='34' rx='2' fill='%23f472b6'/%3E%3Crect x='39' y='20' width='10' height='30' rx='2' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+    .bar-grp { cursor: pointer; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "複合棒形圖", en: "Compound Bar Chart", desc: "在同一項目下並列兩組或多組不同色棒，方便並排比較數據" },
+      { zh: "圖例", en: "Legend / Key", desc: "標示每種顏色條棒所代表數據組別的重要說明" },
+      { zh: "縱軸與橫軸", en: "Vertical & Horizontal Axes", desc: "一條軸標示數值刻度，另一條軸標示比較項目" },
+      { zh: "刻度比例", en: "Scale", desc: "縱軸每 1 格所代表的數量（如一格代表 5 或 10）" },
+      { zh: "差值與趨勢", en: "Difference & Trend", desc: "比較同一項目兩組相差多少，及整體隨時間的升降趨勢" }
+    ];
+
+    const DATASETS = [
+      {
+        id: "shops",
+        title: "甲、乙分店一至四月運動鞋銷量（雙）",
+        unit: "雙",
+        maxY: 70,
+        stepY: 10,
+        seriesA: "甲店",
+        seriesB: "乙店",
+        colorA: "#38bdf8",
+        colorB: "#f472b6",
+        categories: ["一月", "二月", "三月", "四月"],
+        initA: [40, 55, 35, 50],
+        initB: [30, 45, 60, 45]
+      },
+      {
+        id: "school",
+        title: "啟智小學五甲至五丁班男、女生借書數量（本）",
+        unit: "本",
+        maxY: 60,
+        stepY: 10,
+        seriesA: "男生",
+        seriesB: "女生",
+        colorA: "#6366f1",
+        colorB: "#fb923c",
+        categories: ["五甲班", "五乙班", "五丙班", "五丁班"],
+        initA: [35, 42, 28, 45],
+        initB: [45, 36, 52, 40]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "複合棒形圖與一般單式棒形圖最大的分別是甚麼？",
+        options: [
+          "複合棒形圖在同一項目下並列兩組（或以上）不同顏色的棒，並附設圖例以便直接比較兩組數據",
+          "複合棒形圖不需要縱軸和橫軸",
+          "複合棒形圖不可以標示標題",
+          "複合棒形圖只能畫出一個項目"
+        ],
+        ans: 0,
+        exp: "複合棒形圖透過雙色並列條棒與圖例，令我們一眼就能比較兩組對象（如男／女、甲／乙店）在同一項目上的高低與差值。"
+      },
+      {
+        q: "某複合棒形圖的縱軸每 1 大格代表 10 人。如果男生棒的頂端剛好落在 30 和 40 正中間，這代表多少人？",
+        options: ["35 人", "32 人", "30.5 人", "45 人"],
+        ans: 0,
+        exp: "1 大格 = 10 人，半格就是 10 ÷ 2 = 5 人；30 + 5 = 35 人。"
+      },
+      {
+        q: "根據「甲、乙兩店運動鞋銷量」數據：一月（甲 40、乙 30）、二月（甲 55、乙 45）、三月（甲 35、乙 60）、四月（甲 50、乙 45）。哪個月份兩店銷量相差最大？相差多少雙？",
+        options: ["三月，相差 25 雙", "二月，相差 10 雙", "一月，相差 10 雙", "四月，相差 5 雙"],
+        ans: 0,
+        exp: "各月差值：一月 40−30=10、二月 55−45=10、三月 60−35=25、四月 50−45=5；故三月相差最大，差 25 雙！"
+      },
+      {
+        q: "承上題數據：甲店四個月銷量為 40、55、35、50 雙；乙店為 30、45、60、45 雙。甲、乙兩店四個月的總銷量比較如何？",
+        options: ["兩店總銷量完全相等，皆為 180 雙", "甲店較多，多 10 雙", "乙店較多，多 15 雙", "甲店共 170 雙，乙店共 180 雙"],
+        ans: 0,
+        exp: "甲店總和 = 40 + 55 + 35 + 50 = 180 雙；乙店總和 = 30 + 45 + 60 + 45 = 180 雙，兩店剛好打成平手！"
+      },
+      {
+        q: "五年級最喜愛運動複合棒形圖顯示：游泳（男 24、女 18）、羽毛球（男 16、女 28）、籃球（男 30、女 12）。哪項運動最受五年級全體同學（男女合計）歡迎？",
+        options: ["羽毛球（共 44 人）", "籃球（共 42 人）", "游泳（共 42 人）", "籃球（共 48 人）"],
+        ans: 0,
+        exp: "逐項計算總和：游泳 = 24+18 = 42 人；羽毛球 = 16+28 = 44 人；籃球 = 30+12 = 42 人；故羽毛球最受歡迎！"
+      },
+      {
+        q: "承上題（籃球：男 30 人、女 12 人），喜愛籃球的男生比女生多多少人？",
+        options: ["18 人", "42 人", "12 人", "20 人"],
+        ans: 0,
+        exp: "差值 = 30 − 12 = 18 人。"
+      },
+      {
+        q: "閱讀複合棒形圖時，如果漏看「圖例（Legend）」，最容易出現甚麼錯誤？",
+        options: [
+          "把兩組不同顏色條棒所代表的組別互相混淆",
+          "把加法算成乘法",
+          "無法讀出縱軸上的數字",
+          "棒的闊度會變窄"
+        ],
+        ans: 0,
+        exp: "圖例清楚說明每種顏色對應哪一組（例如藍色 = 甲店、粉紅色 = 乙店），讀圖第一步必看標題、圖例與刻度！"
+      },
+      {
+        q: "某圖書館借書複合棒形圖顯示：五甲班借了故事書 45 本、科學書 25 本；五乙班借了故事書 38 本、科學書 37 本。哪一班借書總數較多？多多少本？",
+        options: ["五乙班較多，多 5 本", "五甲班較多，多 7 本", "兩班一樣多，皆為 70 本", "五乙班較多，多 12 本"],
+        ans: 0,
+        exp: "五甲總數 = 45 + 25 = 70 本；五乙總數 = 38 + 37 = 75 本；75 − 70 = 5，故五乙班多 5 本。"
+      },
+      {
+        q: "某複合棒形圖顯示 1 至 4 月銷量：甲店為 30 → 40 → 50 → 65，乙店為 60 → 55 → 45 → 35。哪項趨勢分析最準確？",
+        options: [
+          "甲店銷量持續上升，乙店銷量持續下降",
+          "甲、乙兩店銷量皆持續上升",
+          "甲店銷量持續下降，乙店持續上升",
+          "兩店銷量毫無變化"
+        ],
+        ans: 0,
+        exp: "甲店數字逐月增加（上升趨勢），乙店數字逐月減少（下降趨勢），一目了然！"
+      }
+    ];
+
+    function CompoundBarSVG(props) {
+      const ds = props.dataset;
+      const valsA = props.valsA;
+      const valsB = props.valsB;
+      const selectedCat = props.selectedCat;
+      const onSelectCat = props.onSelectCat;
+
+      const xLeft = 72;
+      const xRight = 640;
+      const yTop = 64;
+      const yBot = 248;
+      const chartH = yBot - yTop;
+      const chartW = xRight - xLeft;
+      const groupW = chartW / ds.categories.length;
+      const barW = 36;
+      const gap = 8;
+
+      const ticks = [];
+      for (let v = 0; v <= ds.maxY; v += ds.stepY) ticks.push(v);
+
+      return h("svg", {
+        viewBox: "0 0 680 305",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": ds.title
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 305, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#e0e7ff" }, ds.title),
+
+        // Legend top-right cleanly inside header strip
+        h("rect", { x: 455, y: 36, width: 14, height: 14, rx: 3, fill: ds.colorA }),
+        h("text", { x: 475, y: 48, fontSize: 12, fontWeight: 900, fill: "#e2e8f0" }, ds.seriesA),
+        h("rect", { x: 545, y: 36, width: 14, height: 14, rx: 3, fill: ds.colorB }),
+        h("text", { x: 565, y: 48, fontSize: 12, fontWeight: 900, fill: "#e2e8f0" }, ds.seriesB),
+
+        // Y-axis unit label
+        h("text", { x: xLeft - 10, y: yTop - 10, textAnchor: "end", fontSize: 11, fontWeight: 800, fill: "#94a3b8" }, "數量(" + ds.unit + ")"),
+
+        // Horizontal grid lines & Y ticks
+        ticks.map((v) => {
+          const y = yBot - (v / ds.maxY) * chartH;
+          return h("g", { key: v },
+            h("line", { x1: xLeft, y1: y.toFixed(1), x2: xRight, y2: y.toFixed(1), stroke: v === 0 ? "#94a3b8" : "rgba(148,163,184,0.22)", strokeWidth: v === 0 ? 2 : 1 }),
+            h("text", { x: xLeft - 10, y: (y + 4).toFixed(1), textAnchor: "end", fontSize: 11, fontWeight: 800, fill: "#cbd5e1" }, String(v))
+          );
+        }),
+
+        // Y-axis line
+        h("line", { x1: xLeft, y1: yTop, x2: xLeft, y2: yBot, stroke: "#94a3b8", strokeWidth: 2 }),
+
+        // Bars per category
+        ds.categories.map((cat, i) => {
+          const cx = xLeft + groupW * (i + 0.5);
+          const vA = valsA[i];
+          const vB = valsB[i];
+          const hA = (vA / ds.maxY) * chartH;
+          const hB = (vB / ds.maxY) * chartH;
+          const xA = cx - barW - gap / 2;
+          const xB = cx + gap / 2;
+          const isSel = selectedCat === i;
+
+          return h("g", {
+            key: cat,
+            className: "bar-grp",
+            onClick: () => onSelectCat && onSelectCat(i)
+          },
+            isSel && h("rect", {
+              x: cx - groupW * 0.44, y: yTop - 4,
+              width: groupW * 0.88, height: chartH + 34,
+              rx: 10, fill: "rgba(253,224,71,0.1)", stroke: "#fde047", strokeWidth: 1.5, strokeDasharray: "4 3"
+            }),
+            // Bar A
+            h("rect", { x: xA.toFixed(1), y: (yBot - hA).toFixed(1), width: barW, height: hA.toFixed(1), rx: 4, fill: ds.colorA }),
+            h("text", { x: (xA + barW / 2).toFixed(1), y: (yBot - hA - 6).toFixed(1), textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: ds.colorA }, String(vA)),
+            // Bar B
+            h("rect", { x: xB.toFixed(1), y: (yBot - hB).toFixed(1), width: barW, height: hB.toFixed(1), rx: 4, fill: ds.colorB }),
+            h("text", { x: (xB + barW / 2).toFixed(1), y: (yBot - hB - 6).toFixed(1), textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: ds.colorB }, String(vB)),
+            // Category label
+            h("text", { x: cx.toFixed(1), y: yBot + 22, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: isSel ? "#fde047" : "#e2e8f0" }, cat)
+          );
+        }),
+
+        h("text", { x: 340, y: 295, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#94a3b8" },
+          "💡 點擊圖中任意一組項目，即可即時檢視該項的「差值」與「總和」！"
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Learn state
+      const [learnCat, setLearnCat] = useState(2);
+
+      // Lab state
+      const [dsIdx, setDsIdx] = useState(0);
+      const [valsA, setValsA] = useState(DATASETS[0].initA.slice());
+      const [valsB, setValsB] = useState(DATASETS[0].initB.slice());
+      const [labCat, setLabCat] = useState(2);
+
+      const switchDs = (idx) => {
+        setDsIdx(idx);
+        setValsA(DATASETS[idx].initA.slice());
+        setValsB(DATASETS[idx].initB.slice());
+        setLabCat(0);
+      };
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curDs = DATASETS[dsIdx];
+      const sumA = valsA.reduce((acc, x) => acc + x, 0);
+      const sumB = valsB.reduce((acc, x) => acc + x, 0);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "複合棒形圖",
+          subtitle: "雙色並列數據對比 · 圖例與刻度判讀 · 差值、總和與趨勢分析",
+          strand: "數據處理範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "閱讀複合棒形圖有四大步驟：第一看標題了解主題；第二看圖例分清兩種顏色代表哪組；第三看縱軸每格代表多少；第四計算每項的差值、總和及觀察整體趨勢！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀讀圖四步"
+                })
+              ),
+              h(CompoundBarSVG, {
+                dataset: DATASETS[0],
+                valsA: DATASETS[0].initA,
+                valsB: DATASETS[0].initB,
+                selectedCat: learnCat,
+                onSelectCat: setLearnCat
+              }),
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-sm font-black text-indigo-950" },
+                h("span", null, "📌 已選「" + DATASETS[0].categories[learnCat] + "」：甲店 " + DATASETS[0].initA[learnCat] + " 雙、乙店 " + DATASETS[0].initB[learnCat] + " 雙"),
+                h("span", { className: "text-purple-800" },
+                  "差值 = " + Math.abs(DATASETS[0].initA[learnCat] - DATASETS[0].initB[learnCat]) + " 雙 ｜ 總和 = " + (DATASETS[0].initA[learnCat] + DATASETS[0].initB[learnCat]) + " 雙"
+                )
+              ),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-1.5" },
+                  h("div", { className: "font-black text-sky-900" }, "① 先認圖例與刻度"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "留意每種顏色代表哪一組數據，以及縱軸 1 大格代表 5、10 還是 20，半格就是該數的一半！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "② 差值與總和比較"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "比較兩條相鄰棒的高低差距即為「差值（相差）」；把兩棒相加得該項「總和」，整組加總可比較總冠軍！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "③ 整體趨勢判讀"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "按月份或季度順序觀看棒頂連線變化，能迅速判斷銷量或人數呈「上升」、「下降」還是「波動」趨勢。"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "📊 互動複合棒形圖數據實驗室"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "切換數據場景、點擊圖中項目或自行拖動滑桿修改數據，實時觀察差值、總和與冠軍變化！")
+              ),
+              h("div", { className: "flex gap-2" },
+                DATASETS.map((ds, idx) =>
+                  h("button", {
+                    key: ds.id, type: "button", onClick: () => switchDs(idx),
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                      (dsIdx === idx ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, idx === 0 ? "👟 甲／乙分店銷量" : "📚 五年級男／女借書")
+                )
+              )
+            ),
+
+            h(CompoundBarSVG, { dataset: curDs, valsA, valsB, selectedCat: labCat, onSelectCat: setLabCat }),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3 text-center" },
+              h("div", { className: "p-3.5 rounded-2xl bg-sky-50 border border-sky-200" },
+                h("div", { className: "text-xs font-black text-sky-700" }, curDs.categories[labCat] + " 兩組差值"),
+                h("div", { className: "text-xl font-black text-slate-800 mt-1" },
+                  Math.abs(valsA[labCat] - valsB[labCat]) + " " + curDs.unit
+                )
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                h("div", { className: "text-xs font-black text-emerald-700" }, curDs.categories[labCat] + " 兩組總和"),
+                h("div", { className: "text-xl font-black text-slate-800 mt-1" },
+                  (valsA[labCat] + valsB[labCat]) + " " + curDs.unit
+                )
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-purple-50 border border-purple-200" },
+                h("div", { className: "text-xs font-black text-purple-700" }, "全組總計比較"),
+                h("div", { className: "text-sm sm:text-base font-black text-purple-950 mt-1" },
+                  curDs.seriesA + " " + sumA + " vs " + curDs.seriesB + " " + sumB + "（" + (sumA === sumB ? "平手" : sumA > sumB ? curDs.seriesA + "多 " + (sumA - sumB) : curDs.seriesB + "多 " + (sumB - sumA)) + "）"
+                )
+              )
+            ),
+
+            h("div", { className: "p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3" },
+              h("div", { className: "text-xs sm:text-sm font-black text-indigo-900" },
+                "🎛️ 實時修改「" + curDs.categories[labCat] + "」數據（觀察圖表高度與總計連動）："
+              ),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" },
+                    h("span", null, curDs.seriesA + "（" + curDs.categories[labCat] + "）"),
+                    h("span", { className: "text-sky-700" }, valsA[labCat] + " " + curDs.unit)
+                  ),
+                  h("input", {
+                    type: "range", min: 5, max: curDs.maxY, step: 1, value: valsA[labCat],
+                    onChange: (e) => {
+                      const next = valsA.slice();
+                      next[labCat] = Number(e.target.value);
+                      setValsA(next);
+                    },
+                    className: "w-full accent-sky-600 cursor-pointer"
+                  })
+                ),
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" },
+                    h("span", null, curDs.seriesB + "（" + curDs.categories[labCat] + "）"),
+                    h("span", { className: "text-pink-700" }, valsB[labCat] + " " + curDs.unit)
+                  ),
+                  h("input", {
+                    type: "range", min: 5, max: curDs.maxY, step: 1, value: valsB[labCat],
+                    onChange: (e) => {
+                      const next = valsB.slice();
+                      next[labCat] = Number(e.target.value);
+                      setValsB(next);
+                    },
+                    className: "w-full accent-pink-600 cursor-pointer"
+                  })
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "📊"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "數據分析小專家！圖例、刻度、差值與趨勢分析全數滿分！" : "讀圖先認清圖例與每格代表量，細心加減再戰一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對數據計算！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

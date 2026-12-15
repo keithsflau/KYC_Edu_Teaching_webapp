@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學核心課 · 估算與檢驗答案合理性 | Estimation &amp; Checking Reasonableness</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230284c7'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23ffffff' font-family='sans-serif'%3E%E2%89%88%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f0f9ff 0%, #eef2ff 50%, #fefce8 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const CONCEPTS = [
+      {
+        id: "up",
+        tag: "策略一 · 上捨入法（高估）",
+        title: "上捨入（Round Up）：確保「帶的錢一定夠付」！",
+        en: "Rounding Up (Upper Bound) for Budget Safety",
+        summary: "去超市購物只帶了 $100，想知道夠不夠錢結帳時，應把每件貨品的價錢「全部往大估」（上捨入至整十元）！如果連高估後的總額都不超過 $100，那實際結帳就 100% 夠錢！",
+        points: [
+          "例：三件貨品分別售 $28.50、$37.80、$29.40 → 上捨入：$30 + $40 + $30 = $100。",
+          "因為每個數都往大估，實際總額必定小於 $100（實際 $95.70），所以 $100 絕對足夠！",
+          "相反，如果這時用「下捨入」低估得 $70，並不能保證實際不會超過 $100！"
+        ],
+        audio: "想知道帶的錢夠不夠結帳，要用上捨入法把價錢往大估。只要高估後的總額不超過預算，實際金額就一定夠付！"
+      },
+      {
+        id: "down",
+        tag: "策略二 · 下捨入法（低估）",
+        title: "下捨入（Round Down）：確保「滿額換禮／肯定超重」！",
+        en: "Rounding Down (Lower Bound) for Threshold & Safety",
+        summary: "當我們要證明某個總額「一定已經達到門檻」（例如消費滿 $200 免費送貨，或升降機肯定超重危險），就要把每個數「全部往小估」（下捨入）！連低估後的總和都已經超過門檻，實際就必然達標！",
+        points: [
+          "換禮門檻例：購物車有 $73、$74、$62 → 下捨入：$70 + $70 + $60 = $200 → 肯定滿 $200！",
+          "升降機限重 500 kg，9 位成人每人重 61 至 68 kg → 下捨入：60 × 9 = 540 kg > 500 kg → 必然超重，不可同時乘搭！",
+          "緊記：上捨入求「上限」，下捨入求「下限」，按生活情境靈活選用！"
+        ],
+        audio: "想知道購物滿不滿二百元，或者升降機會不會超重，要用下捨入法把每個數往小估。只要連低估都已經超過門檻，實際就必定超過！"
+      },
+      {
+        id: "sanity",
+        tag: "策略三 · 答案合理性抓蟲",
+        title: "三秒檢驗計算有沒有錯位：估算量級 ＋ 尾數檢查！",
+        en: "Checking Reasonableness: Magnitude & Units-Digit Audit",
+        summary: "做完多步算式或直式乘除後，不要急着交卷！用「首位估算看大小」與「個位數字看尾數」，只需三秒便能捉出漏寫零、小數點移錯位或乘法進位失誤！",
+        points: [
+          "量級估算：38 × 42 ≈ 40 × 40 = 1,600。如果算出 15,960 或 159.6，立刻知道位值錯了！",
+          "個位尾數檢查：25 × 34 的積個位必定是 5 × 4 = 20 的「0」，若寫成 855 一眼看出必錯！",
+          "除法逆驗算：604 ÷ 4 ≈ 600 ÷ 4 = 150（絕不可能是 16 或 1,501！）。"
+        ],
+        audio: "每次計完算式後，用估算檢查答案大概多大，再核對個位數字，三秒就能捉出小數點錯位或漏寫零的粗心錯誤！"
+      }
+    ];
+
+    const BUG_CASES = [
+      {
+        id: "b1", expr: "38 × 42 = 15,960", exact: "1,596",
+        est: "40 × 40 = 1,600",
+        choices: ["數量級大了十倍（多寫了一個 0）", "個位數字不對", "答案完全正確"],
+        ans: 0,
+        explain: "38 × 42 約為 40 × 40 = 1,600，絕不可能高達 15,960（精確積是 1,596）。"
+      },
+      {
+        id: "b2", expr: "25 × 34 = 855", exact: "850",
+        est: "個位 5 × 4 = 20（尾數必為 0）",
+        choices: ["尾數檢查有誤：積的個位應是 0 而非 5", "數量級少了十倍", "答案完全正確"],
+        ans: 0,
+        explain: "5 乘任何雙數（如 4）個位必定是 0，855 一看尾數就知道錯了（正解 850）！"
+      },
+      {
+        id: "b3", expr: "604 ÷ 4 = 16", exact: "151",
+        est: "600 ÷ 4 = 150",
+        choices: ["商應約為 150，少了一位數（十位漏商或算錯百位）", "商比被除數更大", "答案完全正確"],
+        ans: 0,
+        explain: "600 ÷ 4 = 150，所以 604 ÷ 4 的商必為三位數（151），16 太小了！"
+      },
+      {
+        id: "b4", expr: "$12.50 × 4 = $500.00", exact: "$50.00",
+        est: "$12 × 4 = $48",
+        choices: ["小數點點錯位，應約為 $50 而非 $500", "四個 $12 應少於 $30", "答案完全正確"],
+        ans: 0,
+        explain: "約 $12.5 乘 4 應該大約 $50，寫成 $500 明顯把小數點多移了一位！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "媽媽帶了 $100 買三件貨品：$28.50、$37.80 和 $29.40。哪一種估算方法最能確保「一定夠錢」？",
+        options: [
+          "上捨入法：$30 + $40 + $30 = $100（連高估都不超支，必定夠錢）",
+          "下捨入法：$20 + $30 + $20 = $70",
+          "只計算最便宜的一件貨品",
+          "把全部價錢除以 2"
+        ],
+        ans: 0,
+        tip: "確認「夠不夠錢」應使用上捨入（高估）：30 + 40 + 30 = $100，高估後仍不超支，故必定夠付（實際 $95.70）。"
+      },
+      {
+        q: "超級市場購物滿 $200 即享免費送貨。小晴買了 $73、$74 和 $62 的物品，用哪種方法一秒確定必定達標？",
+        options: [
+          "下捨入法：$70 + $70 + $60 = $200（連低估都滿 $200，必定達標）",
+          "上捨入法：$80 + $80 + $70 = $230",
+          "只看最貴的一件貨品",
+          "無法透過估算判斷"
+        ],
+        ans: 0,
+        tip: "要保證「不少於門檻」應用下捨入（低估）：70 + 70 + 60 = $200，實際金額 $209 必定超過 $200！"
+      },
+      {
+        q: "估算算式 49 × 61，結果最接近下列哪一個數？",
+        options: ["3,000", "2,400", "300", "30,000"],
+        ans: 0,
+        tip: "把 49 估作 50，61 估作 60：50 × 60 = 3,000（精確積是 2,989，極為接近！）。"
+      },
+      {
+        q: "小明算出 38 × 42 = 15,960。不需要重做直式，我們怎樣一秒發現答案不合理？",
+        options: [
+          "因為 40 × 40 = 1,600，答案應接近 1,600，不可能是過萬的五位數",
+          "因為 38 和 42 都是單數",
+          "因為 38 × 42 一定少於 500",
+          "其實 15,960 是完全正確的"
+        ],
+        ans: 0,
+        tip: "估算 40 × 40 = 1,600，立刻看出 15,960 多了一個零（實際答案是 1,596）。"
+      },
+      {
+        q: "估算 796 ÷ 4 的商最接近多少？",
+        options: ["200", "20", "2,000", "150"],
+        ans: 0,
+        tip: "把 796 估作相容數 800：800 ÷ 4 = 200（精確商是 199）。"
+      },
+      {
+        q: "一部升降機限重 500 kg。現有 9 位成人每人體重介乎 61 kg 至 68 kg，他們可以同時乘搭嗎？",
+        options: [
+          "不可以！用下捨入估計 60 × 9 = 540 kg 已超過 500 kg，必然超重",
+          "可以，因為 61 遠小於 500",
+          "可以，因為 9 × 50 = 450 kg",
+          "用上捨入才知道會不會超重"
+        ],
+        ans: 0,
+        tip: "把每人體重往小估（下捨入至 60 kg）：60 × 9 = 540 kg > 500 kg，連最低估計都超重，所以絕對不可同時乘搭！"
+      },
+      {
+        q: "小俊計算 25 × 34 = 855，單憑「個位數字檢驗」為何立即斷定他算錯了？",
+        options: [
+          "個位 5 × 4 = 20，積的個位數字必定是 0，不可能是 5",
+          "個位應該是 9",
+          "25 × 34 的答案必定大於 5,000",
+          "小俊沒有算錯"
+        ],
+        ans: 0,
+        tip: "檢查乘數個位 5 × 4 = 20，尾數必然是 0，故 855 必錯（正解 850）。"
+      },
+      {
+        q: "每盒曲奇售 $19.80，買 5 盒並用上捨入估作 $20 × 5 = $100。關於實際總額，以下哪句正確？",
+        options: [
+          "實際總額略少於 $100（只需 $99.00）",
+          "實際總額必定大於 $100",
+          "實際總額剛好等於 $100",
+          "實際總額約為 $10"
+        ],
+        ans: 0,
+        tip: "因為每盒 $19.80 比 $20 少 $0.20，所以 5 盒實際比 $100 少 $1.00，即 $99.00。"
+      },
+      {
+        q: "估算加法算式 3,120 + 2,890 + 1,980，最合適的估算算式與結果是哪一項？",
+        options: ["3,000 + 3,000 + 2,000 = 8,000", "3,000 + 2,000 + 1,000 = 6,000", "4,000 + 3,000 + 2,000 = 9,000", "300 + 300 + 200 = 800"],
+        ans: 0,
+        tip: "三個數分別最接近 3,000、3,000 和 2,000，估算和為 8,000（精確值 7,990，非常貼近！）。"
+      }
+    ];
+
+    function BoundLineSVG({ showEn }) {
+      return h("svg", {
+        viewBox: "0 0 640 210",
+        className: "w-full h-auto rounded-2xl bg-white border border-sky-100 shadow-inner",
+        role: "img",
+        "aria-label": "下捨入、精確值與上捨入數線比較圖"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 210, rx: 16, fill: "#f7fbff" }),
+        h("text", { x: 320, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#0c4a6e" },
+          showEn ? "下捨入（下限）vs 精確值 vs 上捨入（上限）· Lower & Upper Bounds" : "以購物 $48.50 + $29.80 + $19.20 為例：三大估計位置對照"
+        ),
+        // Number line
+        h("line", { x1: 60, y1: 118, x2: 580, y2: 118, stroke: "#94a3b8", strokeWidth: 4, strokeLinecap: "round" }),
+        // Lower bound marker ($70)
+        h("circle", { cx: 120, cy: 118, r: 9, fill: "#0284c7" }),
+        h("rect", { x: 52, y: 48, width: 136, height: 52, rx: 12, fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: 2 }),
+        h("text", { x: 120, y: 69, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#0369a1" }, "下捨入（低估）"),
+        h("text", { x: 120, y: 89, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#0c4a6e" }, "40+20+10 = $70"),
+        h("text", { x: 120, y: 146, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#0369a1" }, "保證最少有 $70"),
+        // Exact marker ($97.50)
+        h("circle", { cx: 430, cy: 118, r: 9, fill: "#059669" }),
+        h("rect", { x: 364, y: 142, width: 132, height: 48, rx: 12, fill: "#ecfdf5", stroke: "#059669", strokeWidth: 2 }),
+        h("text", { x: 430, y: 162, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#047857" }, "精確總額"),
+        h("text", { x: 430, y: 181, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#065f46" }, "$97.50"),
+        // Upper bound marker ($100)
+        h("circle", { cx: 520, cy: 118, r: 9, fill: "#d97706" }),
+        h("rect", { x: 446, y: 48, width: 148, height: 52, rx: 12, fill: "#fef3c7", stroke: "#d97706", strokeWidth: 2 }),
+        h("text", { x: 520, y: 69, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#b45309" }, "上捨入（高估）"),
+        h("text", { x: 520, y: 89, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#78350f" }, "50+30+20 = $100"),
+        h("text", { x: 545, y: 146, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#b45309" }, "保證不超 $100 ✓")
+      );
+    }
+
+    function ShoppingEstSVG({ p1, p2, p3, budget }) {
+      const exact = p1 + p2 + p3;
+      const down = Math.floor(p1 / 10) * 10 + Math.floor(p2 / 10) * 10 + Math.floor(p3 / 10) * 10;
+      const up = Math.ceil(p1 / 10) * 10 + Math.ceil(p2 / 10) * 10 + Math.ceil(p3 / 10) * 10;
+      const maxScale = Math.max(up, budget, 160) + 20;
+      const xOf = (v) => 56 + (v / maxScale) * 528;
+
+      return h("svg", {
+        viewBox: "0 0 640 215",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "購物上捨入與下捨入動態數線實驗圖"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 215, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 24, y: 26, fontSize: 13, fontWeight: 900, fill: "#fde047" },
+          "三件貨品：$" + p1 + " + $" + p2 + " + $" + p3 + " = 精確 $" + exact
+        ),
+        h("text", { x: 616, y: 26, textAnchor: "end", fontSize: 13, fontWeight: 900, fill: "#38bdf8" },
+          "目標金額：$" + budget
+        ),
+        // Axis
+        h("line", { x1: 56, y1: 118, x2: 584, y2: 118, stroke: "#475569", strokeWidth: 4 }),
+        // Range highlight [down, up]
+        h("rect", { x: xOf(down), y: 108, width: Math.max(4, xOf(up) - xOf(down)), height: 20, rx: 6, fill: "#4f46e5", fillOpacity: 0.45 }),
+        // Target line
+        h("line", { x1: xOf(budget), y1: 46, x2: xOf(budget), y2: 166, stroke: "#38bdf8", strokeWidth: 2.5, strokeDasharray: "5 4" }),
+        h("text", { x: xOf(budget), y: 184, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#38bdf8" }, "目標 $" + budget),
+        // Lower bound
+        h("circle", { cx: xOf(down), cy: 118, r: 7, fill: "#60a5fa" }),
+        h("text", { x: xOf(down), y: 66, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#93c5fd" }, "下捨入 $" + down),
+        // Exact
+        h("circle", { cx: xOf(exact), cy: 118, r: 8, fill: "#34d399" }),
+        h("text", { x: xOf(exact), y: 94, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#6ee7b7" }, "精確 $" + exact),
+        // Upper bound
+        h("circle", { cx: xOf(up), cy: 118, r: 7, fill: "#fbbf24" }),
+        h("text", { x: xOf(up), y: 148, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#fde047" }, "上捨入 $" + up),
+        h("text", { x: 320, y: 204, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#e2e8f0" },
+          up <= budget
+            ? "✓ 上捨入 $" + up + " ≤ $" + budget + " → 100% 保證夠錢付款！"
+            : (down >= budget
+                ? "✓ 下捨入 $" + down + " ≥ $" + budget + " → 100% 保證已超過 $" + budget + "（滿額／超支）！"
+                : "⚠️ 目標 $" + budget + " 落在下捨入 $" + down + " 與上捨入 $" + up + " 之間，須作精確計算！")
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showEn, setShowEn] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      const [cId, setCId] = useState(CONCEPTS[0].id);
+      const curC = CONCEPTS.find((c) => c.id === cId) || CONCEPTS[0];
+
+      // Lab 1: Shopping Estimator
+      const [p1, setP1] = useState(28);
+      const [p2, setP2] = useState(37);
+      const [p3, setP3] = useState(29);
+      const [budget, setBudget] = useState(100);
+
+      // Lab 2: Bug Hunter
+      const [bugIdx, setBugIdx] = useState(0);
+      const [bugPick, setBugPick] = useState(null);
+      const curBug = BUG_CASES[bugIdx];
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "估算與檢驗答案合理性",
+          subtitle: "上捨入 vs 下捨入購物決策 · 快速捉出計算錯位與尾數錯誤",
+          strand: "數範疇 · 估算與檢驗",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio: slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showEn: showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", en: "Estimation Strategies" },
+              { id: "lab", label: "🎮 互動實驗室", en: "Bounds & Bug Hunter" },
+              { id: "quiz", label: "🏆 精通測驗", en: "Quiz (" + QUIZ_BANK.length + ")" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white border-sky-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-sky-200 hover:bg-sky-50")
+              }, t.label, showEn ? h("span", { className: "ml-1.5 text-xs opacity-85 font-semibold" }, t.en) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-100 space-y-4" },
+              h(BoundLineSVG, { showEn: showEn }),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                CONCEPTS.map((c) =>
+                  h("button", {
+                    key: c.id, type: "button", onClick: () => setCId(c.id),
+                    className: "text-left p-3.5 rounded-2xl border-2 transition cursor-pointer " +
+                      (cId === c.id
+                        ? "bg-sky-600 text-white border-sky-600 shadow-md"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300")
+                  },
+                    h("div", { className: "text-[11px] font-bold opacity-80" }, c.tag),
+                    h("div", { className: "text-sm font-extrabold mt-0.5" }, c.title),
+                    showEn ? h("div", { className: "text-[11px] mt-1 opacity-85" }, c.en) : null
+                  )
+                )
+              ),
+              h("div", { className: "rounded-2xl p-5 bg-sky-50/75 border border-sky-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-extrabold text-slate-800" }, curC.title),
+                    showEn ? h("p", { className: "text-xs font-bold text-sky-800" }, curC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: curC.audio, lang: "zh-HK", slow: slowAudio, label: "粵語講解" }),
+                    showEn ? h(SpeakButton, { text: curC.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base text-slate-700 leading-relaxed font-medium" }, curC.summary),
+                h("div", { className: "space-y-2" },
+                  curC.points.map((pt, i) =>
+                    h("div", { key: i, className: "bg-white/95 rounded-xl px-4 py-2.5 text-sm text-slate-700 border border-sky-100 flex gap-2" },
+                      h("span", { className: "text-sky-600 font-black" }, "≈"),
+                      h("span", null, pt)
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-sky-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🛒 互動一：上捨入 vs 下捨入購物決策儀"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "調整三件貨品價錢與目標金額（如 $100 紙幣或 $200 滿額送貨），觀察上下限如何幫你安心做決定！")
+              ),
+              h(ShoppingEstSVG, { p1: p1, p2: p2, p3: p3, budget: budget }),
+              h("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" },
+                [
+                  { label: "貨品一", v: p1, set: setP1, min: 11, max: 89 },
+                  { label: "貨品二", v: p2, set: setP2, min: 11, max: 89 },
+                  { label: "貨品三", v: p3, set: setP3, min: 11, max: 89 },
+                  { label: "目標門檻", v: budget, set: setBudget, min: 80, max: 220 }
+                ].map((sl) =>
+                  h("div", { key: sl.label, className: "p-3 rounded-2xl bg-slate-50 border border-slate-200" },
+                    h("div", { className: "flex justify-between text-xs font-extrabold text-slate-700 mb-1" }, h("span", null, sl.label), h("span", { className: "text-sky-700" }, "$" + sl.v)),
+                    h("input", { type: "range", min: sl.min, max: sl.max, step: 1, value: sl.v, onChange: (e) => sl.set(Number(e.target.value)), className: "w-full accent-sky-600 cursor-pointer" })
+                  )
+                )
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                h("button", { type: "button", onClick: () => { setP1(28); setP2(37); setP3(29); setBudget(100); }, className: "px-3 py-1 rounded-xl text-xs font-extrabold bg-amber-50 border border-amber-200 text-amber-900 cursor-pointer" }, "情景：帶 $100 夠不夠？"),
+                h("button", { type: "button", onClick: () => { setP1(73); setP2(74); setP3(62); setBudget(200); }, className: "px-3 py-1 rounded-xl text-xs font-extrabold bg-sky-50 border border-sky-200 text-sky-900 cursor-pointer" }, "情景：滿 $200 免運費嗎？")
+              )
+            ),
+
+            // Lab 2: Bug Hunter
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🐞 互動二：三秒計算錯位抓蟲隊"),
+                  h("p", { className: "text-sm text-slate-600 mt-0.5" }, "不用列直式！憑估算與尾數檢驗，即時診斷以下算式錯在哪裏！")
+                ),
+                h("div", { className: "flex gap-1.5" },
+                  BUG_CASES.map((b, i) =>
+                    h("button", {
+                      key: b.id, type: "button", onClick: () => { setBugIdx(i); setBugPick(null); },
+                      className: "px-3 py-1 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (bugIdx === i ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                    }, "病例 " + (i + 1))
+                  )
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-slate-900 text-center space-y-1" },
+                h("div", { className: "text-xs font-bold text-slate-400" }, "同學寫下的答案（請用估算抓蟲！）"),
+                h("div", { className: "text-2xl sm:text-3xl font-black text-amber-300" }, curBug.expr),
+                h("div", { className: "text-xs font-bold text-sky-300" }, "快速估算提示：" + curBug.est)
+              ),
+              h("div", { className: "grid grid-cols-1 gap-2" },
+                curBug.choices.map((ch, idx) =>
+                  h("button", {
+                    key: idx, type: "button", onClick: () => setBugPick(idx),
+                    className: "text-left px-4 py-3 rounded-xl border-2 text-sm font-bold cursor-pointer transition " +
+                      (bugPick === null
+                        ? "bg-slate-50 border-slate-200 hover:border-indigo-400"
+                        : (idx === curBug.ans ? "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold"
+                            : (bugPick === idx ? "bg-rose-50 border-rose-500 text-rose-900" : "bg-slate-50 border-slate-200 text-slate-400")))
+                  }, ch)
+                )
+              ),
+              bugPick !== null && h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900" },
+                "🔍 診斷解析：" + curBug.explain
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-sky-100" },
+            qDone
+              ? h("div", { className: "text-center py-6 space-y-4" },
+                  h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : "≈"),
+                  h("h2", { className: "text-2xl font-black text-slate-800" }, "估算與合理性測驗完成！"),
+                  h("p", { className: "text-lg font-extrabold text-sky-700" }, "成績：" + qScore + " / " + quizItems.length + " 題正確"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 重新挑戰")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-2.5" },
+                    curQ.shuffledOpts.map((opt, idx) => {
+                      let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-sky-400";
+                      if (qPicked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold";
+                        else if (qPicked === idx) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx, type: "button", disabled: qPicked !== null,
+                        onClick: () => { setQPicked(idx); if (opt.ok) setQScore((s) => s + 1); },
+                        className: "text-left px-4 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-bold transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "rounded-2xl p-4 border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-extrabold mb-1" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再想一想！"),
+                    h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 flex justify-end" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => {
+                          if (qIdx + 1 >= quizItems.length) setQDone(true);
+                          else { setQIdx((i) => i + 1); setQPicked(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

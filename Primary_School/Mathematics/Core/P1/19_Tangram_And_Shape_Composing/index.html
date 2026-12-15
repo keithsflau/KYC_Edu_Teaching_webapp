@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>七巧板與平面圖形拼砌 | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='28' font-family='serif' font-weight='bold' fill='white'%3E拼%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var M = window.MathCoreCommon;
+
+      /* 標準 7 塊七巧板（在 200x200 正方形內精準分割，原點位於 (52, 68)） */
+      var TANGRAM_PIECES = [
+        {
+          id: "bt1",
+          name: "大三角形 1",
+          kind: "三角形",
+          en: "Large Triangle",
+          color: "#ef4444",
+          pts: "52,68 252,68 152,168",
+          lx: 152, ly: 106,
+          desc: "七巧板裏面積最大的兩塊三角形之一，兩塊大三角形合起來剛好佔整個大正方形的一半！"
+        },
+        {
+          id: "bt2",
+          name: "大三角形 2",
+          kind: "三角形",
+          en: "Large Triangle",
+          color: "#f97316",
+          pts: "52,68 152,168 52,268",
+          lx: 90, ly: 170,
+          desc: "與大三角形 1 大小完全相同，兩塊拼在一起可以變成更大的三角形或正方形。"
+        },
+        {
+          id: "mt",
+          name: "中三角形",
+          kind: "三角形",
+          en: "Medium Triangle",
+          color: "#eab308",
+          pts: "152,268 252,168 252,268",
+          lx: 222, ly: 242,
+          desc: "面積剛好等於 2 塊小三角形拼起來的大小！"
+        },
+        {
+          id: "st1",
+          name: "小三角形 1",
+          kind: "三角形",
+          en: "Small Triangle",
+          color: "#10b981",
+          pts: "252,68 252,168 202,118",
+          lx: 236, ly: 120,
+          desc: "2 塊小三角形可以拼成 1 個正方形、1 個中三角形，或者 1 個平行四邊形！"
+        },
+        {
+          id: "st2",
+          name: "小三角形 2",
+          kind: "三角形",
+          en: "Small Triangle",
+          color: "#06b6d4",
+          pts: "152,168 102,218 202,218",
+          lx: 152, ly: 204,
+          desc: "七巧板中最靈活的基本積木，共計有 2 塊小三角形。"
+        },
+        {
+          id: "sq",
+          name: "正方形",
+          kind: "正方形",
+          en: "Square",
+          color: "#4f46e5",
+          pts: "152,168 202,118 252,168 202,218",
+          lx: 202, ly: 172,
+          desc: "七巧板中只有 1 塊正方形，斜放時依然是 4 條相等直邊的正方形！"
+        },
+        {
+          id: "para",
+          name: "平行四邊形",
+          kind: "平行四邊形",
+          en: "Parallelogram",
+          color: "#9333ea",
+          pts: "52,268 102,218 202,218 152,268",
+          lx: 126, ly: 248,
+          desc: "七巧板中只有 1 塊平行四邊形，對邊平行且相等，反轉還能變出更多造型！"
+        }
+      ];
+
+      /* 互動拼合與七巧板剪影關卡（全部採用精準幾何座標，絕無重疊） */
+      var PUZZLES = [
+        {
+          id: "p1",
+          title: "拼砌一：2 個三角形拼正方形",
+          goal: "點選下方的 2 塊相同直角三角形，把空白剪影拼成 1 個完整正方形！",
+          summary: "2 個相同的等腰直角三角形沿斜邊拼合，就會組成 1 個正方形！",
+          pieces: [
+            { id: "a", label: "紅色直角三角形", color: "#ef4444", pts: "220,70 400,70 220,250" },
+            { id: "b", label: "藍色直角三角形", color: "#3b82f6", pts: "400,70 400,250 220,250" }
+          ],
+          outline: "220,70 400,70 400,250 220,250"
+        },
+        {
+          id: "p2",
+          title: "拼砌二：2 個正方形拼長方形",
+          goal: "把 2 塊大小相同的正方形左右並排拼合，會變成甚麼新圖形？",
+          summary: "2 個相同的正方形緊貼並排，會拼成 1 個長方形！",
+          pieces: [
+            { id: "a", label: "左邊正方形", color: "#4f46e5", pts: "170,90 310,90 310,230 170,230" },
+            { id: "b", label: "右邊正方形", color: "#10b981", pts: "310,90 450,90 450,230 310,230" }
+          ],
+          outline: "170,90 450,90 450,230 170,230"
+        },
+        {
+          id: "p3",
+          title: "剪影三：七巧板拼出香港小房子",
+          goal: "依次放入屋頂三角形、煙囪平行四邊形與牆身幾何板塊，完成溫馨小房子！",
+          summary: "太精彩了！我們用 2 個三角形、1 個正方形和 1 個平行四邊形拼出了小房子！",
+          pieces: [
+            { id: "roof", label: "大三角形屋頂", color: "#ef4444", pts: "190,140 310,48 430,140" },
+            { id: "chim", label: "平行四邊形煙囪", color: "#9333ea", pts: "365,64 400,64 400,117 365,90" },
+            { id: "wall", label: "正方形屋身", color: "#f59e0b", pts: "235,140 385,140 385,250 235,250" },
+            { id: "door", label: "小三角形屋門裝飾", color: "#10b981", pts: "285,250 310,200 335,250" }
+          ],
+          outline: "190,140 310,48 365,90 365,64 400,64 400,117 430,140 385,140 385,250 235,250 235,140"
+        },
+        {
+          id: "p4",
+          title: "剪影四：維港小帆船",
+          goal: "放入船身梯形組合（1 個正方形 ＋ 2 個小三角形）與 2 個船帆三角形！",
+          summary: "完成維港小帆船！原來船身可由 1 個正方形和 2 個小三角形無縫拼成！",
+          pieces: [
+            { id: "sail1", label: "大三角形左帆", color: "#3b82f6", pts: "305,46 305,175 190,175" },
+            { id: "sail2", label: "中三角形右帆", color: "#f97316", pts: "318,74 415,175 318,175" },
+            { id: "hullL", label: "船頭小三角形", color: "#10b981", pts: "180,190 245,190 245,245" },
+            { id: "hullM", label: "船艙正方形", color: "#4f46e5", pts: "245,190 375,190 375,245 245,245" },
+            { id: "hullR", label: "船尾小三角形", color: "#06b6d4", pts: "375,190 440,190 375,245" }
+          ],
+          outline: "180,190 440,190 375,245 245,245"
+        }
+      ];
+
+      var VOCAB = [
+        { zh: "七巧板", en: "Tangram" },
+        { zh: "平行四邊形", en: "Parallelogram" },
+        { zh: "拼砌 / 拼合", en: "Compose / Combine" },
+        { zh: "分割", en: "Split / Decompose" },
+        { zh: "三角形（5 塊）", en: "5 Triangles" },
+        { zh: "正方形（1 塊）", en: "1 Square" }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "一副標準的七巧板一共有多少塊圖形板？",
+          options: ["7 塊", "5 塊", "6 塊", "8 塊"],
+          ans: 0,
+          exp: "七巧板共有 7 塊：5 塊三角形、1 塊正方形和 1 塊平行四邊形（5 + 1 + 1 = 7）。"
+        },
+        {
+          q: "在一副標準七巧板中，哪一種形狀的板塊數量最多？",
+          options: ["三角形（共有 5 塊）", "正方形（共有 5 塊）", "圓形（共有 3 塊）", "平行四邊形（共有 4 塊）"],
+          ans: 0,
+          exp: "七巧板內有 2 大、1 中、2 小合共 5 塊三角形，數量最多！"
+        },
+        {
+          q: "一副標準七巧板裏「沒有」以下哪一種平面圖形？",
+          options: ["圓形", "三角形", "正方形", "平行四邊形"],
+          ans: 0,
+          exp: "七巧板全由直邊多邊形組成，完全沒有圓形或曲線圖形。"
+        },
+        {
+          q: "把 1 個正方形紙片沿著斜對角線剪開一刀，會分割出甚麼圖形？",
+          options: ["2 個相同的三角形", "2 個圓形", "3 個正方形", "1 個五邊形"],
+          ans: 0,
+          exp: "沿正方形的對角線剪開，會剛好得到 2 個完全相同的等腰直角三角形。"
+        },
+        {
+          q: "把 2 個大小完全相同的正方形緊貼並排拼在一起，可以拼出甚麼新圖形？",
+          options: ["1 個長方形", "1 個圓形", "1 個三角形", "1 個五邊形"],
+          ans: 0,
+          exp: "2 個相同正方形並排，長度加倍、闊度不變，成為 1 個長方形。"
+        },
+        {
+          q: "七巧板中「正方形」和「平行四邊形」各有幾塊？",
+          options: ["各有 1 塊", "各有 2 塊", "正方形 2 塊、平行四邊形 1 塊", "各有 3 塊"],
+          ans: 0,
+          exp: "一副標準七巧板有 5 塊三角形、1 塊正方形、1 塊平行四邊形。"
+        },
+        {
+          q: "用七巧板中兩塊相同的小三角形，不能拼成以下哪一種圖形？",
+          options: ["圓形", "正方形", "較大的三角形", "平行四邊形"],
+          ans: 0,
+          exp: "兩塊小三角形只有直邊，怎樣拼也無法拼出由曲線組成的圓形！"
+        },
+        {
+          q: "把 1 張長方形手工紙對摺一次並沿中線剪開，最少可分割成 2 個甚麼圖形？",
+          options: ["2 個較小的長方形（或正方形）", "2 個圓形", "2 個五邊形", "2 個六邊形"],
+          ans: 0,
+          exp: "把長方形沿對邊中線平分剪開，會得到 2 個較小的四邊形（長方形或正方形）。"
+        }
+      ];
+
+      function buildQuiz() {
+        return M.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, options: M.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+        var pSelS = useState(0); var pSel = pSelS[0]; var setPSel = pSelS[1];
+
+        /* 互動拼圖狀態 */
+        var pzIdxS = useState(0); var pzIdx = pzIdxS[0]; var setPzIdx = pzIdxS[1];
+        var placedS = useState({}); var placed = placedS[0]; var setPlaced = placedS[1];
+        var solvedS = useState({}); var solved = solvedS[0]; var setSolved = solvedS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curPiece = TANGRAM_PIECES[pSel];
+        var curPz = PUZZLES[pzIdx];
+        var curPlaced = placed[curPz.id] || {};
+        var placedCount = Object.keys(curPlaced).length;
+        var isPzComplete = placedCount === curPz.pieces.length;
+
+        function togglePiece(pieceId) {
+          var nextMap = Object.assign({}, curPlaced);
+          if (nextMap[pieceId]) delete nextMap[pieceId];
+          else nextMap[pieceId] = true;
+          var nextAll = Object.assign({}, placed);
+          nextAll[curPz.id] = nextMap;
+          setPlaced(nextAll);
+
+          if (Object.keys(nextMap).length === curPz.pieces.length) {
+            var nextS = Object.assign({}, solved);
+            nextS[curPz.id] = true;
+            setSolved(nextS);
+            M.speak("拼砌成功！" + curPz.summary, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(M.TopBar, {
+            grade: "P1",
+            title: "七巧板與平面圖形拼砌",
+            subtitle: "認識七巧板七塊板塊組成，動手拼合與分割平面圖形創造新造型",
+            strand: "圖形與空間 · 第 19 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* 分頁一：重點學習 */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                  h("h2", { className: "text-xl font-black text-indigo-950" }, "🧩 七巧板 7 塊結構與拼合秘密（點按彩色板塊探索）"),
+                  h(M.SpeakButton, {
+                    text: curPiece.name + "，屬於" + curPiece.kind + "。" + curPiece.desc,
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("svg", { viewBox: "0 0 680 300", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 via-white to-violet-50/40 border border-indigo-100" },
+                  h("text", { x: "152", y: "34", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#312e81" }, "標準七巧板（7 塊大正方形）"),
+                  h("text", { x: "482", y: "34", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#312e81" }, "圖形拼合與分割規律"),
+
+                  /* 左側：精準 7 塊七巧板 */
+                  TANGRAM_PIECES.map(function (pc, idx) {
+                    var isSel = idx === pSel;
+                    return h("g", {
+                      key: pc.id,
+                      onClick: function () { setPSel(idx); },
+                      style: { cursor: "pointer" }
+                    },
+                      h("polygon", {
+                        points: pc.pts,
+                        fill: pc.color,
+                        opacity: isSel ? "1" : "0.78",
+                        stroke: isSel ? "#0f172a" : "#ffffff",
+                        strokeWidth: isSel ? "4" : "2.5",
+                        strokeLinejoin: "round"
+                      }),
+                      h("circle", { cx: pc.lx, cy: pc.ly, r: "11", fill: "rgba(255,255,255,0.9)" }),
+                      h("text", { x: pc.lx, y: pc.ly + 4, textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#0f172a" }, idx + 1)
+                    );
+                  }),
+
+                  /* 右側：成分統計與拼合圖解 */
+                  h("rect", { x: "306", y: "58", width: "348", height: "94", rx: "16", fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "2" }),
+                  h("text", { x: "480", y: "84", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" }, "七巧板成員點名：5 ＋ 1 ＋ 1 ＝ 7 塊"),
+                  h("rect", { x: "322", y: "98", width: "100", height: "40", rx: "10", fill: "#fef2f2", stroke: "#ef4444", strokeWidth: "1.5" }),
+                  h("text", { x: "372", y: "123", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#b91c1c" }, "5 塊三角形"),
+                  h("rect", { x: "430", y: "98", width: "100", height: "40", rx: "10", fill: "#eef2ff", stroke: "#4f46e5", strokeWidth: "1.5" }),
+                  h("text", { x: "480", y: "123", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#312e81" }, "1 塊正方形"),
+                  h("rect", { x: "538", y: "98", width: "104", height: "40", rx: "10", fill: "#faf5ff", stroke: "#9333ea", strokeWidth: "1.5" }),
+                  h("text", { x: "590", y: "123", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#6b21a8" }, "1 塊平行四邊形"),
+
+                  /* 右下：對角線分割示範 */
+                  h("rect", { x: "306", y: "170", width: "348", height: "104", rx: "16", fill: "#f0fdf4", stroke: "#86efac", strokeWidth: "2" }),
+                  h("text", { x: "480", y: "194", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#065f46" }, "正方形沿對角線分割 ⇄ 2 個直角三角形"),
+                  h("rect", { x: "340", y: "208", width: "52", height: "52", fill: "#818cf8", stroke: "#312e81", strokeWidth: "2" }),
+                  h("line", { x1: "340", y1: "260", x2: "392", y2: "208", stroke: "#ffffff", strokeWidth: "2.5", strokeDasharray: "5 3" }),
+                  h("text", { x: "430", y: "240", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#047857" }, "⇄"),
+                  h("polygon", { points: "470,208 522,208 470,260", fill: "#ef4444", stroke: "#991b1b", strokeWidth: "2" }),
+                  h("text", { x: "542", y: "240", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#047857" }, "+"),
+                  h("polygon", { points: "614,208 614,260 562,260", fill: "#3b82f6", stroke: "#1d4ed8", strokeWidth: "2" })
+                ),
+
+                h("div", { className: "mt-5 p-4 sm:p-5 rounded-2xl bg-indigo-50/80 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4" },
+                  h("div", null,
+                    h("div", { className: "flex flex-wrap items-center gap-2 mb-1" },
+                      h("span", { className: "w-4 h-4 rounded-full inline-block", style: { backgroundColor: curPiece.color } }),
+                      h("span", { className: "text-lg font-black text-indigo-950" }, "第 " + (pSel + 1) + " 號：" + curPiece.name),
+                      showEn && h("span", { className: "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-bold" }, curPiece.en)
+                    ),
+                    h("p", { className: "text-sm text-slate-700 font-medium leading-relaxed" }, curPiece.desc)
+                  ),
+                  showEn && h(M.SpeakButton, { text: curPiece.en, lang: "en-GB", slow: slowAudio, label: "English" })
+                )
+              ),
+
+              showEn && h("div", { className: "bg-white rounded-3xl p-5 shadow-md border border-indigo-100" },
+                h("h3", { className: "text-base font-black text-indigo-900 mb-3" }, "📐 本課中英數學詞彙對照"),
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-3" },
+                  VOCAB.map(function (v) {
+                    return h("div", { key: v.en, className: "p-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between gap-2" },
+                      h("div", null,
+                        h("div", { className: "font-black text-sm text-slate-800" }, v.zh),
+                        h("div", { className: "text-xs font-bold text-indigo-700" }, v.en)
+                      ),
+                      h(M.SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio })
+                    );
+                  })
+                )
+              )
+            ),
+
+            /* 分頁二：互動實驗室 — 幾何拼砌與七巧板剪影工作台 */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-950" }, "🎨 幾何拼砌與七巧板剪影工作台"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "點選下方的彩色幾何板塊放進剪影圖中，親眼見證基本圖形如何拼出全新造型！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs sm:text-sm font-extrabold" },
+                  "已完成拼圖：" + Object.keys(solved).length + " / " + PUZZLES.length
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                PUZZLES.map(function (pz, idx) {
+                  var active = idx === pzIdx;
+                  var done = Boolean(solved[pz.id]);
+                  return h("button", {
+                    key: pz.id,
+                    type: "button",
+                    onClick: function () { setPzIdx(idx); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                      (active ? "bg-indigo-600 text-white border-indigo-600" : done ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300")
+                  }, (done ? "✓ " : "") + pz.title);
+                })
+              ),
+
+              h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-sm font-bold text-indigo-950" },
+                "🎯 任務目標：" + curPz.goal
+              ),
+
+              h("svg", { viewBox: "0 0 620 285", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 border-2 border-indigo-200" },
+                h("text", { x: "310", y: "26", textAnchor: "middle", fontSize: "14", fontWeight: "800", fill: "#312e81" },
+                  curPz.title + "（已放入 " + placedCount + " / " + curPz.pieces.length + " 塊）"
+                ),
+                /* 剪影底框 */
+                curPz.pieces.map(function (pc) {
+                  return h("polygon", {
+                    key: "sh-" + pc.id,
+                    points: pc.pts,
+                    fill: "#e2e8f0",
+                    stroke: "#94a3b8",
+                    strokeWidth: "2",
+                    strokeDasharray: "6 4",
+                    strokeLinejoin: "round",
+                    onClick: function () { togglePiece(pc.id); },
+                    style: { cursor: "pointer" }
+                  });
+                }),
+                /* 已放置的彩色幾何板塊 */
+                curPz.pieces.map(function (pc) {
+                  if (!curPlaced[pc.id]) return null;
+                  return h("polygon", {
+                    key: "pl-" + pc.id,
+                    points: pc.pts,
+                    fill: pc.color,
+                    stroke: "#ffffff",
+                    strokeWidth: "3",
+                    strokeLinejoin: "round",
+                    onClick: function () { togglePiece(pc.id); },
+                    style: { cursor: "pointer" }
+                  });
+                })
+              ),
+
+              h("div", { className: "flex flex-wrap gap-2.5" },
+                curPz.pieces.map(function (pc) {
+                  var on = Boolean(curPlaced[pc.id]);
+                  return h("button", {
+                    key: pc.id,
+                    type: "button",
+                    onClick: function () { togglePiece(pc.id); },
+                    className: "px-4 py-2.5 rounded-2xl border-2 text-sm font-extrabold flex items-center gap-2 transition cursor-pointer " +
+                      (on ? "bg-emerald-50 border-emerald-500 text-emerald-900" : "bg-white border-indigo-200 text-slate-800 hover:border-indigo-500")
+                  },
+                    h("span", { className: "w-4 h-4 rounded-sm inline-block", style: { backgroundColor: pc.color } }),
+                    (on ? "✓ 已放：" : "＋ 放入：") + pc.label
+                  );
+                }),
+                h("button", {
+                  type: "button",
+                  onClick: function () {
+                    var nextAll = Object.assign({}, placed);
+                    nextAll[curPz.id] = {};
+                    setPlaced(nextAll);
+                  },
+                  className: "px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer"
+                }, "清空此拼圖")
+              ),
+
+              isPzComplete && h("div", { className: "p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-900 font-bold text-sm sm:text-base" },
+                "🎉 " + curPz.summary
+              )
+            ),
+
+            /* 分頁三：精通測驗 */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "七巧板拼砌測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false); },
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(M.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { setPicked(oi); if (opt.ok) setScore(score + 1); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+                          else setQuizDone(true);
+                        },
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+          h(M.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

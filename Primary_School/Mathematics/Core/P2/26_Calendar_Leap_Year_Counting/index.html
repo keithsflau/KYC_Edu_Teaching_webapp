@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年、月、日與跨月日數推算 | 小二數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c3aed'/%3E%3Crect x='12' y='18' width='40' height='34' rx='6' fill='white'/%3E%3Crect x='12' y='18' width='40' height='11' rx='6' fill='%23ec4899'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='18' font-weight='900' fill='%234c1d95'%3E29%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var MONTHS = [
+        { m: 1, name: "1 月", en: "January", kind: "big", days: 31, bump: true },
+        { m: 2, name: "2 月", en: "February", kind: "feb", days: 28, bump: false },
+        { m: 3, name: "3 月", en: "March", kind: "big", days: 31, bump: true },
+        { m: 4, name: "4 月", en: "April", kind: "small", days: 30, bump: false },
+        { m: 5, name: "5 月", en: "May", kind: "big", days: 31, bump: true },
+        { m: 6, name: "6 月", en: "June", kind: "small", days: 30, bump: false },
+        { m: 7, name: "7 月", en: "July", kind: "big", days: 31, bump: true },
+        { m: 8, name: "8 月", en: "August", kind: "big", days: 31, bump: true },
+        { m: 9, name: "9 月", en: "September", kind: "small", days: 30, bump: false },
+        { m: 10, name: "10 月", en: "October", kind: "big", days: 31, bump: true },
+        { m: 11, name: "11 月", en: "November", kind: "small", days: 30, bump: false },
+        { m: 12, name: "12 月", en: "December", kind: "big", days: 31, bump: true }
+      ];
+
+      /* Cross-month lab scenarios */
+      var SCENARIOS = [
+        {
+          id: "s1",
+          label: "跨 4 月與 5 月（小月 30 日）",
+          year: 2025,
+          isLeap: false,
+          m1: 4, d1: 28, m2: 5, d2: 3,
+          desc: "4 月是小月，只有 30 日！從 4 月 28 日往後數到 5 月 3 日。"
+        },
+        {
+          id: "s2",
+          label: "平年跨 2 月與 3 月（2025 年，2 月 28 日）",
+          year: 2025,
+          isLeap: false,
+          m1: 2, d1: 26, m2: 3, d2: 3,
+          desc: "2025 年是平年，2 月只有 28 日，沒有 2 月 29 日！"
+        },
+        {
+          id: "s3",
+          label: "閏年跨 2 月與 3 月（2024 年，2 月 29 日）",
+          year: 2024,
+          isLeap: true,
+          m1: 2, d1: 26, m2: 3, d2: 3,
+          desc: "2024 年是閏年，2 月多了一天 2 月 29 日，所以跨月日數比平年多 1 天！"
+        },
+        {
+          id: "s4",
+          label: "跨 7 月與 8 月（連續兩個大月 31 日）",
+          year: 2025,
+          isLeap: false,
+          m1: 7, d1: 29, m2: 8, d2: 3,
+          desc: "7 月與 8 月都是大月（31 日），記得要數到 7 月 31 日才跳去 8 月 1 日！"
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "根據「拳頭口訣」，一年之中有多少個「大月」（每月有 31 日）？",
+          options: ["7 個", "6 個", "5 個", "8 個"],
+          ans: 0,
+          exp: "大月共有 7 個：1 月、3 月、5 月、7 月、8 月、10 月和 12 月，全部位於拳骨凸起處。"
+        },
+        {
+          q: "下列哪一個月份是「小月」（每月只有 30 日）？",
+          options: ["4 月", "7 月", "8 月", "10 月"],
+          ans: 0,
+          exp: "小月共有 4 個：4 月、6 月、9 月、11 月，每月 30 日；7 月、8 月、10 月均為 31 日大月。"
+        },
+        {
+          q: "2024 年是閏年，請問 2024 年的 2 月有多少日？全年一共有多少日？",
+          options: ["2 月有 29 日，全年共 366 日", "2 月有 28 日，全年共 365 日", "2 月有 30 日，全年共 366 日", "2 月有 29 日，全年共 365 日"],
+          ans: 0,
+          exp: "閏年的 2 月有 29 日，比平年多 1 天，所以全年共有 366 日。"
+        },
+        {
+          q: "2025 年是平年，請問 2025 年的 2 月有多少日？全年一共有多少日？",
+          options: ["2 月有 28 日，全年共 365 日", "2 月有 29 日，全年共 366 日", "2 月有 30 日，全年共 365 日", "2 月有 28 日，全年共 364 日"],
+          ans: 0,
+          exp: "平年的 2 月有 28 日，全年共有 365 日。"
+        },
+        {
+          q: "同一年內，哪兩個相連的月份都是 31 日的大月？",
+          options: ["7 月和 8 月", "6 月和 7 月", "8 月和 9 月", "3 月和 4 月"],
+          ans: 0,
+          exp: "一隻拳頭數到 7 月（凸起），換另一隻拳頭（或回頭再數）8 月也是凸起，所以 7 月和 8 月相連都是大月！"
+        },
+        {
+          q: "學校由 4 月 29 日起至 5 月 2 日止放假（包括首尾兩天），這段假期一共有多少天？",
+          options: ["4 天", "5 天", "3 天", "6 天"],
+          ans: 0,
+          exp: "4 月是小月只有 30 日，逐天點算：4 月 29 日、4 月 30 日、5 月 1 日、5 月 2 日，合共 4 天。"
+        },
+        {
+          q: "在 2024 年（閏年），今天是 2 月 27 日，再過多少天便是 3 月 2 日？",
+          options: ["4 天", "3 天", "5 天", "2 天"],
+          ans: 0,
+          exp: "閏年 2 月有 29 日！往後數：2 月 28 日（1）、2 月 29 日（2）、3 月 1 日（3）、3 月 2 日（4），共 4 天。"
+        },
+        {
+          q: "在 2025 年（平年），今天是 2 月 27 日，再過多少天便是 3 月 2 日？",
+          options: ["3 天", "4 天", "2 天", "5 天"],
+          ans: 0,
+          exp: "平年 2 月只有 28 日！往後數：2 月 28 日（1）、3 月 1 日（2）、3 月 2 日（3），共 3 天。"
+        }
+      ];
+
+      function buildShuffledQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, i) { return { txt: txt, ok: i === item.ans }; });
+          var shuffledOpts = MC.shuffle(tagged);
+          var newAns = 0;
+          for (var k = 0; k < shuffledOpts.length; k++) {
+            if (shuffledOpts[k].ok) { newAns = k; break; }
+          }
+          return {
+            q: item.q,
+            options: shuffledOpts.map(function (o) { return o.txt; }),
+            ans: newAns,
+            exp: item.exp
+          };
+        });
+      }
+
+      function daysInMonth(m, isLeap) {
+        if (m === 2) return isLeap ? 29 : 28;
+        if (m === 4 || m === 6 || m === 9 || m === 11) return 30;
+        return 31;
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Learn states */
+        var leapViewS = useState(true);
+        var leapView = leapViewS[0], setLeapView = leapViewS[1];
+        var selMS = useState(1); /* index 0..11, default Feb */
+        var selM = selMS[0], setSelM = selMS[1];
+
+        /* Lab states */
+        var scenIdxS = useState(2);
+        var scenIdx = scenIdxS[0], setScenIdx = scenIdxS[1];
+        var startDayS = useState(26);
+        var startDay = startDayS[0], setStartDay = startDayS[1];
+        var endDayS = useState(3);
+        var endDay = endDayS[0], setEndDay = endDayS[1];
+
+        /* Quiz states */
+        var quizS = useState(buildShuffledQuiz);
+        var quizList = quizS[0], setQuizList = quizS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var pickS = useState(null);
+        var picked = pickS[0], setPicked = pickS[1];
+        var scoreS = useState(0);
+        var score = scoreS[0], setScore = scoreS[1];
+        var doneS = useState(false);
+        var quizDone = doneS[0], setQuizDone = doneS[1];
+
+        var curM = MONTHS[selM];
+        var curMDays = curM.m === 2 ? (leapView ? 29 : 28) : curM.days;
+        var curScen = SCENARIOS[scenIdx];
+
+        function selectScenario(idx) {
+          var sc = SCENARIOS[idx];
+          setScenIdx(idx);
+          setStartDay(sc.d1);
+          setEndDay(sc.d2);
+        }
+
+        /* Build timeline days for lab */
+        var m1Max = daysInMonth(curScen.m1, curScen.isLeap);
+        var safeStart = Math.min(startDay, m1Max);
+        var timeline = [];
+        for (var d = safeStart; d <= m1Max; d++) {
+          timeline.push({ m: curScen.m1, d: d, isFirstMonth: true, isLeapDay: curScen.m1 === 2 && d === 29 });
+        }
+        for (var e = 1; e <= endDay; e++) {
+          timeline.push({ m: curScen.m2, d: e, isFirstMonth: false, isLeapDay: false });
+        }
+        var inclusiveDays = timeline.length;
+        var elapsedDays = inclusiveDays - 1;
+
+        function restartQuiz() {
+          setQuizList(buildShuffledQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function handlePick(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          if (idx === quizList[qIdx].ans) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) {
+            setQIdx(qIdx + 1);
+            setPicked(null);
+          } else {
+            setQuizDone(true);
+          }
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P2",
+            title: "年、月、日與跨月日數推算",
+            subtitle: "拳頭口訣記大月 31 日、小月 30 日、平年 365 日與閏年 2 月 29 日（366 日）",
+            strand: "度量範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active ? "bg-violet-600 text-white border-violet-600 shadow-md" : "bg-white text-slate-600 border-violet-100 hover:border-violet-300")
+                }, t.label);
+              })
+            ),
+
+            /* Tab 1: Learn */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-violet-900" }, "✊ 拳頭口訣記大小月（點擊各月份骨節探索）"),
+                    h("p", { className: "text-sm text-slate-600" }, "凸起拳骨是大月（31 日），凹陷骨縫是小月（30 日），只有 2 月最特別（平年 28 日、閏年 29 日）！")
+                  ),
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setLeapView(false); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (!leapView ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                    }, "平年 2025（365日）"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setLeapView(true); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (leapView ? "bg-pink-600 text-white border-pink-600" : "bg-pink-50 text-pink-900 border-pink-200")
+                    }, "閏年 2024（366日）"),
+                    h(MC.SpeakButton, {
+                      text: "拳頭口訣記大小月：一月大、二月平或閏、三月大、四月小、五月大、六月小、七月大、八月大、九月小、十月大、十一月小、十二月大。大月三十一日，小月三十日，平年全年三百六十五日，閏年二月二十九日，全年三百六十六日。",
+                      lang: "zh-HK",
+                      slow: slowAudio,
+                      label: "粵語口訣"
+                    })
+                  )
+                ),
+
+                /* Interactive Two-Fist Knuckle Wave SVG */
+                h("svg", { viewBox: "0 0 680 250", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-amber-50/60 to-violet-50/50 border border-violet-200" },
+                  h("text", { x: "200", y: "28", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#5b21b6" }, "左拳（1 月至 7 月）"),
+                  h("text", { x: "520", y: "28", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#1d4ed8" }, "右拳（8 月至 12 月）"),
+                  /* Hand bases */
+                  h("rect", { x: "30", y: "130", width: "340", height: "86", rx: "28", fill: "#fde68a", stroke: "#d97706", strokeWidth: "2" }),
+                  h("rect", { x: "400", y: "130", width: "250", height: "86", rx: "28", fill: "#fde68a", stroke: "#d97706", strokeWidth: "2" }),
+                  h("text", { x: "200", y: "194", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#92400e" }, "凸起 = 31 日（大月） · 凹陷 = 30 日（小月）／2 月"),
+                  h("text", { x: "525", y: "194", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#92400e" }, "7 月與 8 月相連都是 31 日！"),
+
+                  /* 12 Month Knuckles & Valleys */
+                  MONTHS.map(function (mo, idx) {
+                    var isLeft = idx < 7;
+                    var x = isLeft ? (58 + idx * 47) : (428 + (idx - 7) * 48);
+                    var y = mo.bump ? 94 : 132;
+                    var isSel = selM === idx;
+                    var days = mo.m === 2 ? (leapView ? 29 : 28) : mo.days;
+                    var fill = mo.kind === "big" ? "#7c3aed" : (mo.kind === "feb" ? "#db2777" : "#0ea5e9");
+                    return h("g", {
+                      key: mo.m,
+                      onClick: function () { setSelM(idx); },
+                      style: { cursor: "pointer" }
+                    },
+                      isSel ? h("circle", { cx: x, cy: y, r: "25", fill: fill, opacity: "0.22" }) : null,
+                      h("circle", {
+                        cx: x,
+                        cy: y,
+                        r: isSel ? "21" : "18",
+                        fill: isSel ? fill : "#ffffff",
+                        stroke: fill,
+                        strokeWidth: isSel ? "3.5" : "2.5"
+                      }),
+                      h("text", {
+                        x: x,
+                        y: y + 4,
+                        textAnchor: "middle",
+                        fontSize: "12",
+                        fontWeight: "900",
+                        fill: isSel ? "#ffffff" : fill
+                      }, mo.m + "月"),
+                      h("text", {
+                        x: x,
+                        y: mo.bump ? 64 : 168,
+                        textAnchor: "middle",
+                        fontSize: "11",
+                        fontWeight: "800",
+                        fill: isSel ? fill : "#475569"
+                      }, days + "日")
+                    );
+                  })
+                ),
+
+                h("div", { className: "p-4 rounded-2xl bg-violet-50 border border-violet-200 flex flex-wrap items-center justify-between gap-3" },
+                  h("div", null,
+                    h("div", { className: "flex flex-wrap items-center gap-2" },
+                      h("span", { className: "text-lg font-black text-violet-950" }, curM.name + "（" + curMDays + " 日）"),
+                      showEn && h("span", { className: "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-bold" }, curM.en),
+                      h("span", { className: "px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold" },
+                        curM.kind === "big" ? "拳骨凸起 · 大月" : (curM.kind === "feb" ? (leapView ? "閏年 2 月 · 29 日" : "平年 2 月 · 28 日") : "骨縫凹陷 · 小月")
+                      )
+                    ),
+                    h("p", { className: "text-sm text-slate-700 mt-1" },
+                      curM.m === 2
+                        ? "2 月是最特別的月份：平年有 28 日（全年 365 日）；每四年一次的閏年（如 2020、2024、2028 年）有 29 日（全年 366 日）！"
+                        : curM.kind === "big"
+                          ? curM.name + "位於拳骨凸起的位置，是大月，共有 31 日。"
+                          : curM.name + "位於骨縫凹陷的位置，是小月，共有 30 日。"
+                    )
+                  ),
+                  showEn && h(MC.SpeakButton, { text: curM.en + ", " + curMDays + " days", lang: "en-GB", slow: slowAudio, label: "English" })
+                ),
+
+                h("div", { className: "grid sm:grid-cols-3 gap-3" },
+                  h("div", { className: "p-3.5 rounded-2xl bg-violet-50/60 border border-violet-200" },
+                    h("div", { className: "font-black text-violet-900 text-sm" }, "大月（31 日）× 7 個"),
+                    h("p", { className: "text-xs text-slate-600 mt-1" }, "1、3、5、7、8、10、12 月")
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200" },
+                    h("div", { className: "font-black text-sky-900 text-sm" }, "小月（30 日）× 4 個"),
+                    h("p", { className: "text-xs text-slate-600 mt-1" }, "4、6、9、11 月")
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-pink-50/70 border border-pink-200" },
+                    h("div", { className: "font-black text-pink-900 text-sm" }, "平年 365 日 vs 閏年 366 日"),
+                    h("p", { className: "text-xs text-slate-600 mt-1" }, "平年 2 月 28 日；閏年 2 月 29 日")
+                  )
+                )
+              )
+            ),
+
+            /* Tab 2: Lab */
+            tab === "lab" && h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-5" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-violet-900" }, "📅 跨月日數推算實驗台"),
+                  h("p", { className: "text-sm text-slate-600" }, "揀選不同月份交界（特別比較平年與閏年的 2 月！），觀察日曆條逐日點算跨月天數！")
+                ),
+
+                h("div", { className: "flex flex-wrap gap-2" },
+                  SCENARIOS.map(function (sc, idx) {
+                    return h("button", {
+                      key: sc.id,
+                      type: "button",
+                      onClick: function () { selectScenario(idx); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                        (scenIdx === idx ? "bg-violet-600 text-white border-violet-600 shadow" : "bg-violet-50 text-violet-900 border-violet-200 hover:bg-violet-100")
+                    }, sc.label);
+                  })
+                ),
+
+                h("div", { className: "grid sm:grid-cols-2 gap-4" },
+                  h("div", { className: "p-4 rounded-2xl bg-violet-50/70 border border-violet-200 space-y-2" },
+                    h("div", { className: "flex justify-between font-black text-sm text-violet-900" },
+                      h("span", null, "開始日期（" + curScen.m1 + " 月共 " + m1Max + " 日）"),
+                      h("span", null, curScen.m1 + " 月 " + safeStart + " 日")
+                    ),
+                    h("input", {
+                      type: "range",
+                      min: String(m1Max - 5),
+                      max: String(m1Max),
+                      value: safeStart,
+                      onChange: function (e) { setStartDay(Number(e.target.value)); },
+                      className: "w-full accent-violet-600"
+                    })
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2" },
+                    h("div", { className: "flex justify-between font-black text-sm text-indigo-900" },
+                      h("span", null, "結束日期（" + curScen.m2 + " 月）"),
+                      h("span", null, curScen.m2 + " 月 " + endDay + " 日")
+                    ),
+                    h("input", {
+                      type: "range",
+                      min: "1",
+                      max: "5",
+                      value: endDay,
+                      onChange: function (e) { setEndDay(Number(e.target.value)); },
+                      className: "w-full accent-indigo-600"
+                    })
+                  )
+                ),
+
+                /* Visual Calendar Strip SVG */
+                h("svg", { viewBox: "0 0 680 154", className: "w-full h-auto rounded-2xl bg-slate-50 border border-slate-200" },
+                  h("text", { x: "340", y: "26", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#334155" },
+                    curScen.year + " 年（" + (curScen.isLeap ? "閏年" : "平年") + "）：" + curScen.m1 + " 月 " + safeStart + " 日 → " + curScen.m2 + " 月 " + endDay + " 日"
+                  ),
+                  timeline.map(function (cell, i) {
+                    var totalW = timeline.length * 56;
+                    var startX = Math.max(16, (680 - totalW) / 2);
+                    var x = startX + i * 56;
+                    var fill = cell.isLeapDay ? "#fce7f3" : (cell.isFirstMonth ? "#ede9fe" : "#dbeafe");
+                    var stroke = cell.isLeapDay ? "#db2777" : (cell.isFirstMonth ? "#7c3aed" : "#2563eb");
+                    return h("g", { key: cell.m + "-" + cell.d },
+                      h("rect", { x: x, y: "44", width: "50", height: "68", rx: "10", fill: fill, stroke: stroke, strokeWidth: "2" }),
+                      h("text", { x: x + 25, y: "64", textAnchor: "middle", fontSize: "10", fontWeight: "800", fill: stroke }, cell.m + "月"),
+                      h("text", { x: x + 25, y: "90", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#0f172a" }, String(cell.d)),
+                      cell.isLeapDay ? h("text", { x: x + 25, y: "106", textAnchor: "middle", fontSize: "9", fontWeight: "900", fill: "#be185d" }, "閏日!") : null,
+                      h("text", { x: x + 25, y: "132", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#64748b" }, i === 0 ? "起點" : ("+" + i + "天"))
+                    );
+                  })
+                ),
+
+                h("div", { className: "grid sm:grid-cols-2 gap-4" },
+                  h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1" },
+                    h("div", { className: "text-xs font-extrabold text-emerald-700" }, "情況一：問「再過多少天／距離還有幾天」"),
+                    h("div", { className: "text-xl font-black text-emerald-900" }, "經過 " + elapsedDays + " 天"),
+                    h("p", { className: "text-xs text-slate-600" },
+                      "公式：（" + curScen.m1 + " 月底 " + m1Max + " − " + safeStart + "）+ " + endDay + " = " + (m1Max - safeStart) + " + " + endDay + " = " + elapsedDays + " 天。"
+                    )
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1" },
+                    h("div", { className: "text-xs font-extrabold text-amber-800" }, "情況二：問「由某日起至某日止共有多少天（含首尾）」"),
+                    h("div", { className: "text-xl font-black text-amber-950" }, "合共 " + inclusiveDays + " 天"),
+                    h("p", { className: "text-xs text-slate-600" },
+                      "因為起點當天也算 1 天，所以是 " + elapsedDays + " + 1 = " + inclusiveDays + " 天！"
+                    )
+                  )
+                ),
+
+                h("p", { className: "text-sm font-bold text-indigo-800 bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200" },
+                  "💡 提示：" + curScen.desc
+                )
+              )
+            ),
+
+            /* Tab 3: Quiz */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl font-black text-violet-900" }, "精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-slate-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-black shadow cursor-pointer"
+                    }, "🔄 重新隨機出題")
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-violet-100" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-black" },
+                        "第 " + (qIdx + 1) + " / " + quizList.length + " 題"
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-xs font-extrabold text-slate-500" }, "目前得分：" + score),
+                        h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                    h("div", { className: "grid sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, idx) {
+                        var chosen = picked === idx;
+                        var isAns = idx === quizList[qIdx].ans;
+                        var cls = "p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (picked === null) cls += "bg-violet-50/50 hover:bg-violet-100 border-violet-200 text-slate-800";
+                        else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (chosen) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          onClick: function () { handlePick(idx); },
+                          className: cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt);
+                      })
+                    ),
+                    picked !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (picked === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950")
+                    },
+                      h("div", { className: "font-black mb-1" }, picked === quizList[qIdx].ans ? "✅ 答對了！" : "💡 解析提示："),
+                      h("p", { className: "text-sm leading-relaxed" }, quizList[qIdx].exp),
+                      h("div", { className: "mt-3 flex justify-end" },
+                        h("button", {
+                          type: "button",
+                          onClick: nextQ,
+                          className: "px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-black cursor-pointer"
+                        }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                      )
+                    )
+                  )
+            )
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>購物付款與找續計算 | 小二數學核心課</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Noto Sans TC,sans-serif' font-weight='900' font-size='22' fill='white'%3E%E6%89%BE%E7%BA%8C%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #ecfdf5 52%, #fefce8 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3, .display-font { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      function fmt(cents) {
+        var neg = cents < 0;
+        var abs = Math.abs(cents);
+        var d = Math.floor(abs / 100);
+        var rem = abs % 100;
+        return (neg ? "−" : "") + "$" + d + "." + (rem < 10 ? "0" + rem : String(rem));
+      }
+
+      function breakdownChange(cents) {
+        if (cents <= 0) return [];
+        var denoms = [
+          { val: 10000, label: "$100 紙幣", cls: "bg-red-600 text-white" },
+          { val: 5000,  label: "$50 紙幣",  cls: "bg-emerald-600 text-white" },
+          { val: 2000,  label: "$20 紙幣",  cls: "bg-blue-600 text-white" },
+          { val: 1000,  label: "$10 紙幣",  cls: "bg-purple-600 text-white" },
+          { val: 500,   label: "$5 硬幣",   cls: "bg-amber-200 text-amber-950" },
+          { val: 200,   label: "$2 硬幣",   cls: "bg-amber-200 text-amber-950" },
+          { val: 100,   label: "$1 硬幣",   cls: "bg-slate-200 text-slate-900" },
+          { val: 50,    label: "5 角",      cls: "bg-yellow-200 text-yellow-950" },
+          { val: 20,    label: "2 角",      cls: "bg-yellow-200 text-yellow-950" },
+          { val: 10,    label: "1 角",      cls: "bg-yellow-200 text-yellow-950" }
+        ];
+        var left = cents;
+        var out = [];
+        for (var i = 0; i < denoms.length; i++) {
+          var cnt = Math.floor(left / denoms[i].val);
+          if (cnt > 0) {
+            out.push({ label: denoms[i].label, count: cnt, cls: denoms[i].cls });
+            left -= cnt * denoms[i].val;
+          }
+        }
+        return out;
+      }
+
+      var CONCEPT_CARDS = [
+        {
+          id: "total",
+          icon: "🛒",
+          title: "第一步：元對元、角對角計總價",
+          en: "Calculating Total Cost",
+          color: "bg-indigo-50 border-indigo-200 text-indigo-950",
+          body: "計算兩件貨品總價時，元與元相加、角與角相加；若角位滿 10 角就進 1 元！例如牛奶 $18.50 + 麵包 $11.50：5 角 + 5 角 = 10 角 = 1 元，18 + 11 + 1 = 30 元（$30.00）。",
+          speak: "計算總價時元對元、角對角相加，五角加五角滿十角進一元！十八元五角加十一元五角正好等於三十元！"
+        },
+        {
+          id: "change",
+          icon: "💵",
+          title: "第二步：找續 = 付款金額 − 應付總額",
+          en: "Change = Payment − Total Cost",
+          color: "bg-emerald-50 border-emerald-200 text-emerald-950",
+          body: "當付款金額比貨品總價多時，收銀員會找回多出的差額：「找續 = 付款金額 − 總價」。例如總價 $30.00，付 $50.00 紙幣，找回 $50.00 − $30.00 = $20.00！",
+          speak: "計算找續用減法：付款金額減去應付總額！付五十元買三十元貨品，找回二十元！"
+        },
+        {
+          id: "borrow",
+          icon: "🔄",
+          title: "元角退位巧算：向元位借 1 元當 10 角",
+          en: "Borrowing $1 as 10 Cents (10 角)",
+          color: "bg-violet-50 border-violet-200 text-violet-950",
+          body: "計算 $50.00 − $28.50 時，角位 0 角減 5 角不夠減，把 $50 拆成「49 元 10 角」！角位 10 角 − 5 角 = 5 角，元位 49 元 − 28 元 = 21 元，立刻算出找續 $21.50！",
+          speak: "用五十元買二十八元五角，把五十元拆成四十九元十角，十角減五角剩五角，四十九減二十八得二十一，找回二十一元五角！"
+        },
+        {
+          id: "verify",
+          icon: "✅",
+          title: "收銀員核對法：總價 + 找續 = 付款金額",
+          en: "Cashier Verification Check",
+          color: "bg-amber-50 border-amber-200 text-amber-950",
+          body: "每次找錢後用加法驗算最安心：「貨品總價 + 找回金額 = 付款金額」。例如 $28.50 + $21.50 = $50.00，即時確保沒有找多或找少！",
+          speak: "收銀員驗算秘訣：把貨品總價加上找續金額，若正好等於顧客付的錢，就一定沒有算錯！"
+        }
+      ];
+
+      var SHOP_ITEMS = [
+        { id: "milk", icon: "🥛", name: "鮮牛奶", cents: 1850 },
+        { id: "bun", icon: "🥐", name: "菠蘿包", cents: 950 },
+        { id: "apple", icon: "🍎", name: "紅蘋果一袋", cents: 1950 },
+        { id: "juice", icon: "🧃", name: "鮮橙汁", cents: 1250 },
+        { id: "case", icon: "✏️", name: "卡通筆袋", cents: 2850 },
+        { id: "book", icon: "📘", name: "數學故事書", cents: 4200 }
+      ];
+
+      var CASHIER_CHECKS = [
+        { id: "c1", text: "總價 $16.00，顧客付 $20.00", options: ["$4.00", "$6.00", "$14.00"], ans: 0, tip: "$20.00 − $16.00 = $4.00！" },
+        { id: "c2", text: "總價 $28.50，顧客付 $50.00", options: ["$22.50", "$21.50", "$31.50"], ans: 1, tip: "把 $50 拆成 49 元 10 角：49−28=21 元，10−5=5 角，找 $21.50！" },
+        { id: "c3", text: "總價 $65.00，顧客付 $100.00", options: ["$45.00", "$25.00", "$35.00"], ans: 2, tip: "$100.00 − $65.00 = $35.00！" },
+        { id: "c4", text: "總價 $14.20，顧客付 $20.00", options: ["$5.80", "$6.80", "$5.20"], ans: 0, tip: "拆成 19 元 10 角：19−14=5 元，10−2=8 角，找 $5.80！" }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "小明買了一盒 $16.50 的牛奶和一個 $12.50 的麵包，一共需要付多少元？",
+          options: ["$29.00", "$28.00", "$28.50", "$30.00"],
+          ans: 0,
+          tip: "5 角 + 5 角 = 1 元，16 + 12 + 1 = 29 元（$29.00）。"
+        },
+        {
+          q: "一本故事書售 $34.00，小美付出一張 $50 紙幣，應找回多少元？",
+          options: ["$16.00", "$26.00", "$14.00", "$24.00"],
+          ans: 0,
+          tip: "$50.00 − $34.00 = $16.00（驗算：$34 + $16 = $50）。"
+        },
+        {
+          q: "一個鉛筆盒售 $28.50，爸爸付出一張 $50 紙幣，應找回多少元？",
+          options: ["$21.50", "$22.50", "$31.50", "$21.00"],
+          ans: 0,
+          tip: "把 $50 借 1 元當 10 角（49 元 10 角）：49 − 28 = 21 元，10 − 5 = 5 角，找回 $21.50。"
+        },
+        {
+          q: "一盒豆奶售 $6.50，一個蛋撻售 $9.50。小豪買了這兩樣食物並付 $20.00，應找回多少？",
+          options: ["$4.00", "$5.00", "$3.00", "$16.00"],
+          ans: 0,
+          tip: "先計總價：$6.50 + $9.50 = $16.00；再計找續：$20.00 − $16.00 = $4.00。"
+        },
+        {
+          q: "一個書包售 $65.00，媽媽付出一張 $100 紙幣，應找回多少元？",
+          options: ["$35.00", "$45.00", "$25.00", "$30.00"],
+          ans: 0,
+          tip: "$100.00 − $65.00 = $35.00（驗算：$65 + $35 = $100）。"
+        },
+        {
+          q: "姐姐帶了 $50.00 去書店，她想買一本 $26.00 的漫畫和一本 $28.00 的圖畫書，她帶的錢足夠嗎？",
+          options: ["不夠，還差 $4.00", "足夠，而且找回 $4.00", "剛剛好足夠，沒有找續", "不夠，還差 $14.00"],
+          ans: 0,
+          tip: "兩本書總價 = $26.00 + $28.00 = $54.00，比 $50.00 多出 $4.00，所以不夠！"
+        },
+        {
+          q: "玩具車售 $42.50，拼圖售 $37.50。共付一張 $100 紙幣，應找回多少元？",
+          options: ["$20.00", "$30.00", "$10.00", "$21.00"],
+          ans: 0,
+          tip: "總價 = $42.50 + $37.50 = $80.00；找續 = $100.00 − $80.00 = $20.00。"
+        },
+        {
+          q: "一包餅乾售 $14.20，付 $20.00，應找回多少元？",
+          options: ["$5.80", "$6.80", "$5.20", "$6.20"],
+          ans: 0,
+          tip: "把 $20 視為 19 元 10 角：19 − 14 = 5 元，10 − 2 = 8 角，找回 $5.80（驗算：$14.20 + $5.80 = $20.00）。"
+        },
+        {
+          q: "在超市付款後，收銀員要怎樣用加法檢查「總價 $36.50、付 $50.00、找續 $13.50」是否正確？",
+          options: ["檢查 $36.50 + $13.50 是否等於 $50.00", "檢查 $50.00 + $13.50 是否等於 $63.50", "檢查 $50.00 + $36.50 是否等於 $86.50", "不用檢查"],
+          ans: 0,
+          tip: "貨品總價 + 找續 = 付款金額：$36.50 + $13.50 = $50.00，完全正確！"
+        }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_BANK).map(function (item) {
+          return {
+            q: item.q,
+            tip: item.tip,
+            opts: MC.shuffle(item.options.map(function (t, i) { return { text: t, isAns: i === item.ans }; }))
+          };
+        });
+      }
+
+      function IntroCashierSVG() {
+        return h("svg", {
+          viewBox: "0 0 680 250",
+          className: "w-full h-auto rounded-2xl border border-emerald-200 bg-gradient-to-br from-white via-emerald-50/40 to-amber-50/40 shadow-inner",
+          role: "img",
+          "aria-label": "香港超市購物結帳總價與找續計算流程圖解"
+        },
+          h("rect", { x: "130", y: "12", width: "420", height: "30", rx: "15", fill: "#059669" }),
+          h("text", { x: "340", y: "32", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#ffffff" }, "🛒 購物結帳兩步曲：先算總價，再用付款減去總價找續"),
+
+          /* Step 1: Items -> Total */
+          h("rect", { x: "22", y: "58", width: "194", height: "172", rx: "18", fill: "#ffffff", stroke: "#818cf8", strokeWidth: "2" }),
+          h("text", { x: "119", y: "82", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "① 計算總價（加法）"),
+          h("text", { x: "119", y: "114", textAnchor: "middle", fontSize: "14", fontWeight: "800", fill: "#1e293b" }, "🥛 牛奶：$18.50"),
+          h("text", { x: "119", y: "142", textAnchor: "middle", fontSize: "14", fontWeight: "800", fill: "#1e293b" }, "🥐 麵包：$11.50"),
+          h("line", { x1: "46", y1: "156", x2: "192", y2: "156", stroke: "#cbd5e1", strokeWidth: "2" }),
+          h("rect", { x: "42", y: "168", width: "154", height: "44", rx: "12", fill: "#eef2ff" }),
+          h("text", { x: "119", y: "196", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#4f46e5" }, "總價 = $30.00"),
+
+          h("line", { x1: "222", y1: "144", x2: "248", y2: "144", stroke: "#10b981", strokeWidth: "3.5" }),
+          h("polygon", { points: "246,137 258,144 246,151", fill: "#10b981" }),
+
+          /* Step 2: Payment */
+          h("rect", { x: "262", y: "58", width: "160", height: "172", rx: "18", fill: "#ecfdf5", stroke: "#10b981", strokeWidth: "2" }),
+          h("text", { x: "342", y: "82", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#047857" }, "② 付出紙幣"),
+          h("rect", { x: "284", y: "102", width: "116", height: "64", rx: "10", fill: "#16a34a", stroke: "#166534", strokeWidth: "2" }),
+          h("text", { x: "342", y: "136", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#ffffff" }, "$50"),
+          h("text", { x: "342", y: "154", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#dcfce7" }, "港幣五十元"),
+          h("text", { x: "342", y: "204", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#065f46" }, "付款：$50.00"),
+
+          h("line", { x1: "428", y1: "144", x2: "454", y2: "144", stroke: "#f59e0b", strokeWidth: "3.5" }),
+          h("polygon", { points: "452,137 464,144 452,151", fill: "#f59e0b" }),
+
+          /* Step 3: Change */
+          h("rect", { x: "468", y: "58", width: "190", height: "172", rx: "18", fill: "#fffbeb", stroke: "#f59e0b", strokeWidth: "2" }),
+          h("text", { x: "563", y: "82", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#92400e" }, "③ 計算找續（減法）"),
+          h("text", { x: "563", y: "116", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#1e293b" }, "$50.00 − $30.00"),
+          h("rect", { x: "494", y: "130", width: "138", height: "44", rx: "12", fill: "#2563eb" }),
+          h("text", { x: "563", y: "158", textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: "#ffffff" }, "找回 $20.00"),
+          h("text", { x: "563", y: "204", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#047857" }, "✅ 驗算：$30+$20=$50")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn"), tab = tabState[0], setTab = tabState[1];
+        var slowState = useState(false), slowAudio = slowState[0], setSlowAudio = slowState[1];
+        var enState = useState(true), showEn = enState[0], setShowEn = enState[1];
+
+        var cartState = useState({ milk: 1, bun: 1 }), cart = cartState[0], setCart = cartState[1];
+        var payState = useState(5000), payCents = payState[0], setPayCents = payState[1];
+        var checkPickState = useState({}), checkPick = checkPickState[0], setCheckPick = checkPickState[1];
+
+        var quizState = useState(buildQuiz), quiz = quizState[0], setQuiz = quizState[1];
+        var qIdxState = useState(0), qIdx = qIdxState[0], setQIdx = qIdxState[1];
+        var qAnsState = useState(null), qAns = qAnsState[0], setQAns = qAnsState[1];
+        var qScoreState = useState(0), qScore = qScoreState[0], setQScore = qScoreState[1];
+        var qDoneState = useState(false), qDone = qDoneState[0], setQDone = qDoneState[1];
+
+        function changeCart(id, d) {
+          setCart(function (prev) {
+            var n = Object.assign({}, prev);
+            n[id] = Math.max(0, Math.min(5, (n[id] || 0) + d));
+            return n;
+          });
+        }
+
+        var totalCents = SHOP_ITEMS.reduce(function (s, it) { return s + it.cents * (cart[it.id] || 0); }, 0);
+        var changeCents = payCents - totalCents;
+        var enough = changeCents >= 0;
+        var changeParts = enough ? breakdownChange(changeCents) : [];
+        var checkOk = CASHIER_CHECKS.filter(function (c) { return checkPick[c.id] === c.ans; }).length;
+
+        function resetQuiz() {
+          setQuiz(buildQuiz());
+          setQIdx(0);
+          setQAns(null);
+          setQScore(0);
+          setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P2",
+            title: "購物付款與找續計算",
+            subtitle: "操作香港超市互動收銀台，掌握港幣元角加減與精準找續核對",
+            strand: "度量範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 justify-center" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl text-sm sm:text-base font-extrabold transition cursor-pointer shadow-sm border " +
+                    (tab === t.id
+                      ? "bg-gradient-to-r from-violet-500 to-purple-600 text-white border-purple-600 scale-105 shadow-md"
+                      : "bg-white/90 text-slate-700 border-violet-200 hover:bg-violet-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "space-y-5" },
+              h("section", { className: "bg-white/95 rounded-3xl border border-emerald-200 shadow-md p-4 sm:p-6" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-emerald-900" }, "🛒 購物付款與找續流程圖解"),
+                  h(MC.SpeakButton, {
+                    text: "買一盒十八元五角牛奶加一個十一元五角麵包，總價是三十元；付出一張五十元紙幣，五十減三十，找回二十元！用三十加二十驗算正好等於五十元！",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(IntroCashierSVG)
+              ),
+              h("section", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                CONCEPT_CARDS.map(function (c) {
+                  return h("div", { key: c.id, className: "rounded-3xl border p-5 shadow-sm flex flex-col justify-between " + c.color },
+                    h("div", null,
+                      h("div", { className: "flex items-center gap-2 mb-2" },
+                        h("span", { className: "text-2xl" }, c.icon),
+                        h("h3", { className: "text-base sm:text-lg font-extrabold" }, c.title)
+                      ),
+                      showEn ? h("div", { className: "inline-block mb-2 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white" }, c.en) : null,
+                      h("p", { className: "text-sm leading-relaxed font-medium" }, c.body)
+                    ),
+                    h("div", { className: "mt-3 pt-2 border-t border-current/10 flex flex-wrap gap-2" },
+                      h(MC.SpeakButton, { text: c.speak, slow: slowAudio, label: "粵語朗讀" }),
+                      showEn ? h(MC.SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                    )
+                  );
+                })
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "space-y-5" },
+              h("section", { className: "bg-white/95 rounded-3xl border border-emerald-200 shadow-md p-5 sm:p-6 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-emerald-900" }, "🛒 香港超市互動收銀台"),
+                  h("button", { type: "button", onClick: function () { setCart({}); }, className: "px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 cursor-pointer" }, "🗑️ 清空購物籃")
+                ),
+
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" },
+                  SHOP_ITEMS.map(function (it) {
+                    var q = cart[it.id] || 0;
+                    return h("div", { key: it.id, className: "p-3.5 rounded-2xl border bg-slate-50/80 border-slate-200 flex items-center justify-between gap-2" },
+                      h("div", { className: "flex items-center gap-2.5" },
+                        h("span", { className: "text-2xl" }, it.icon),
+                        h("div", null,
+                          h("div", { className: "font-black text-sm text-slate-900" }, it.name),
+                          h("div", { className: "text-xs font-extrabold text-indigo-700" }, fmt(it.cents))
+                        )
+                      ),
+                      h("div", { className: "flex items-center gap-1.5" },
+                        h("button", { type: "button", onClick: function () { changeCart(it.id, -1); }, className: "w-7 h-7 rounded-lg bg-white border border-slate-300 font-black cursor-pointer hover:bg-slate-100" }, "−"),
+                        h("span", { className: "w-5 text-center font-black text-sm" }, q),
+                        h("button", { type: "button", onClick: function () { changeCart(it.id, 1); }, className: "w-7 h-7 rounded-lg bg-emerald-600 text-white font-black cursor-pointer hover:bg-emerald-700" }, "+")
+                      )
+                    );
+                  })
+                ),
+
+                h("div", { className: "space-y-2" },
+                  h("div", { className: "text-xs font-extrabold text-slate-600" }, "選擇顧客付出的紙幣金額："),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    [
+                      { cents: 2000, label: "$20（藍色）" },
+                      { cents: 5000, label: "$50（綠色）" },
+                      { cents: 10000, label: "$100（紅色）" },
+                      { cents: 20000, label: "$200（兩張$100）" },
+                      { cents: 50000, label: "$500（啡色）" }
+                    ].map(function (p) {
+                      return h("button", {
+                        key: p.cents,
+                        type: "button",
+                        onClick: function () { setPayCents(p.cents); },
+                        className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer transition " +
+                          (payCents === p.cents ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-slate-200 hover:border-indigo-400")
+                      }, p.label);
+                    })
+                  )
+                ),
+
+                h("div", { className: "p-5 rounded-2xl border-2 space-y-3 " + (enough ? "bg-emerald-50 border-emerald-400" : "bg-rose-50 border-rose-400") },
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3 text-center" },
+                    h("div", { className: "p-3 rounded-xl bg-white border border-slate-200" },
+                      h("div", { className: "text-xs font-bold text-slate-500" }, "應付總額"),
+                      h("div", { className: "text-2xl font-black text-indigo-800" }, fmt(totalCents))
+                    ),
+                    h("div", { className: "p-3 rounded-xl bg-white border border-slate-200" },
+                      h("div", { className: "text-xs font-bold text-slate-500" }, "顧客付款"),
+                      h("div", { className: "text-2xl font-black text-slate-900" }, fmt(payCents))
+                    ),
+                    h("div", { className: "p-3 rounded-xl bg-white border border-slate-200" },
+                      h("div", { className: "text-xs font-bold text-slate-500" }, enough ? "應找金額" : "金額不足！尚欠"),
+                      h("div", { className: "text-2xl font-black " + (enough ? "text-emerald-700" : "text-rose-600") }, enough ? fmt(changeCents) : fmt(-changeCents))
+                    )
+                  ),
+                  enough
+                    ? h("div", { className: "space-y-2" },
+                        h("div", { className: "text-xs sm:text-sm font-extrabold text-emerald-900" },
+                          "🧮 算式：" + fmt(payCents) + " − " + fmt(totalCents) + " = " + fmt(changeCents) + "　｜　✅ 驗算：" + fmt(totalCents) + " + " + fmt(changeCents) + " = " + fmt(payCents)
+                        ),
+                        changeParts.length > 0 ? h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "text-xs font-extrabold text-slate-600" }, "找續組合："),
+                          changeParts.map(function (cp) {
+                            return h("span", { key: cp.label, className: "px-3 py-1 rounded-full text-xs font-black shadow-sm " + cp.cls }, cp.label + " × " + cp.count);
+                          })
+                        ) : h("div", { className: "text-xs font-bold text-emerald-800" }, "剛剛好付清，無需找續！")
+                      )
+                    : h("div", { className: "text-sm font-extrabold text-rose-800" },
+                        "⚠️ 付款金額 " + fmt(payCents) + " 少於總價 " + fmt(totalCents) + "，請選擇更大面額紙幣或減少部分貨品！"
+                      )
+                )
+              ),
+
+              h("section", { className: "bg-white/95 rounded-3xl border border-indigo-200 shadow-md p-5 sm:p-6 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-indigo-900" }, "🧾 小收銀員找續核對快檢"),
+                  h("span", { className: "px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-900 text-xs sm:text-sm font-extrabold" },
+                    "核對正確：" + checkOk + " / " + CASHIER_CHECKS.length
+                  )
+                ),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                  CASHIER_CHECKS.map(function (c) {
+                    var pick = checkPick[c.id];
+                    var ok = pick === c.ans;
+                    return h("div", { key: c.id, className: "p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5" },
+                      h("div", { className: "font-black text-sm sm:text-base text-slate-900" }, c.text + "，應找回？"),
+                      h("div", { className: "grid grid-cols-3 gap-2" },
+                        c.options.map(function (opt, oi) {
+                          var active = pick === oi;
+                          return h("button", {
+                            key: oi,
+                            type: "button",
+                            onClick: function () { var n = Object.assign({}, checkPick); n[c.id] = oi; setCheckPick(n); },
+                            className: "py-2 rounded-xl border text-xs sm:text-sm font-black cursor-pointer transition " +
+                              (active
+                                ? (oi === c.ans ? "bg-emerald-600 text-white border-emerald-700" : "bg-rose-500 text-white border-rose-600")
+                                : "bg-white text-slate-700 border-slate-200 hover:border-indigo-400")
+                          }, opt);
+                        })
+                      ),
+                      pick !== undefined ? h("div", {
+                        className: "p-2 rounded-xl text-xs font-bold " + (ok ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900")
+                      }, (ok ? "✓ 正確！" : "💡 提示：") + c.tip) : null
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-emerald-200 shadow-md p-5 sm:p-7" },
+              qDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆🛒" : "🌟✨"),
+                h("h2", { className: "text-2xl font-extrabold text-emerald-900" }, "測驗完成！你答對了 " + qScore + " / " + quiz.length + " 題"),
+                h("p", { className: "text-slate-600 font-medium" },
+                  qScore >= 8 ? "太精明了！結帳總價與港幣找續難不倒你，獲頒「金牌小收銀員」勳章！" : "表現很好！記得向元位借 1 元當 10 角，並用「總價 + 找續 = 付款」驗算喔！"
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-500 to-purple-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰測驗")
+              ) : (function () {
+                var cur = quiz[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                    h("span", null, "第 " + (qIdx + 1) + " 題 ／ 共 " + quiz.length + " 題"),
+                    h("span", { className: "text-emerald-700" }, "目前得分：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-emerald-100 rounded-full overflow-hidden" },
+                    h("div", { className: "h-full bg-emerald-600 transition-all", style: { width: (((qIdx + 1) / quiz.length) * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 pt-1" },
+                    h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, cur.q),
+                    h(MC.SpeakButton, { text: cur.q, slow: slowAudio, label: "讀題" })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.opts.map(function (opt, oi) {
+                      var cls = "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (qAns === null) cls += "bg-white border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-800";
+                      else if (opt.isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qAns === oi) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi,
+                        type: "button",
+                        disabled: qAns !== null,
+                        onClick: function () {
+                          setQAns(oi);
+                          if (opt.isAns) setQScore(function (s) { return s + 1; });
+                        },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.text);
+                    })
+                  ),
+                  qAns !== null ? h("div", {
+                    className: "p-4 rounded-2xl border text-sm sm:text-base font-bold " +
+                      (cur.opts[qAns].isAns ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("p", { className: "mb-2" }, (cur.opts[qAns].isAns ? "✓ 答對了！" : "✗ 記住這一點：") + cur.tip),
+                    h("div", { className: "flex items-center justify-between flex-wrap gap-2" },
+                      h(MC.SpeakButton, { text: cur.tip, slow: slowAudio, label: "聽解說" }),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (qIdx + 1 >= quiz.length) setQDone(true);
+                          else { setQIdx(qIdx + 1); setQAns(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-emerald-600 text-white font-extrabold hover:bg-emerald-700 cursor-pointer"
+                      }, qIdx + 1 >= quiz.length ? "查看成績 →" : "下一題 →")
+                    )
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

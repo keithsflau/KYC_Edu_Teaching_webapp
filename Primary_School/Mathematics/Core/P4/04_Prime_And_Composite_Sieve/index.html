@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 04 · 質數與合成數（愛拉托散尼篩法）</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='24' r='13' fill='%23fde047'/%3E%3Ctext x='32' y='29' font-family='sans-serif' font-size='16' font-weight='900' fill='%23312e81' text-anchor='middle'%3E2%3C/text%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      function getFactors(n) {
+        var arr = [];
+        for (var i = 1; i <= n; i++) {
+          if (n % i === 0) arr.push(i);
+        }
+        return arr;
+      }
+
+      function isPrime(n) {
+        if (n < 2) return false;
+        for (var i = 2; i * i <= n; i++) {
+          if (n % i === 0) return false;
+        }
+        return true;
+      }
+
+      var FOCUS_ITEMS = [
+        {
+          id: "one",
+          zh: "特例 1：既不是質數，也不是合成數！",
+          en: "1 is Neither Prime nor Composite",
+          badge: "只有 1 個因數",
+          desc: "質數必須「剛好有 2 個因數」（1 和它自己），合成數必須「有 3 個或以上因數」。數字 1 只有 1 個因數（就是 1），所以 1 既不是質數，也不是合成數！這是香港小學考試最高頻必考題！"
+        },
+        {
+          id: "two",
+          zh: "明星質數 2：最小質數 ＋ 唯一偶質數！",
+          en: "2 is the Smallest & Only Even Prime",
+          badge: "因數：1、2",
+          desc: "2 只有 1 和 2 兩個因數，所以是質數。所有大於 2 的偶數（4、6、8……）都可被 2 整除，最少有 3 個因數，因此 2 是全世界唯一的「偶質數」（雙數質數）！"
+        },
+        {
+          id: "prime",
+          zh: "質數（Prime Number）：如 7（只能排成 1 × 7）",
+          en: "Prime Number (Exactly 2 Factors)",
+          badge: "因數：1、7",
+          desc: "用 7 粒方塊拼長方形，只能排成「1 行 × 7 粒」這 1 種方法，因數只有 1 和 7。1 至 100 內共有 25 個質數，最大的是 97。"
+        },
+        {
+          id: "composite",
+          zh: "合成數（Composite Number）：如 6（可排成 1×6 或 2×3）",
+          en: "Composite Number (3 or More Factors)",
+          badge: "因數：1、2、3、6",
+          desc: "用 6 粒方塊不但可排成 1×6，還可排成 2×3，共有 4 個因數（超過 2 個），故 6 是合成數。最小的合成數是 4（因數：1、2、4）。"
+        }
+      ];
+
+      var SIEVE_STEPS = [
+        { step: 0, label: "⓪ 初始 1–100 百數表", desc: "按順序執行古希臘數學家「愛拉托散尼篩法」，一步步把非質數篩走！" },
+        { step: 1, label: "① 劃去特例 1", desc: "1 只有 1 個因數，既不是質數也不是合成數，先把它劃去（灰色）！" },
+        { step: 2, label: "② 留 2，篩走 2 的倍數", desc: "保留最小質數兼唯一偶質數「2」，劃去所有大於 2 的偶數（4、6、8……100）！" },
+        { step: 3, label: "③ 留 3，篩走 3 的倍數", desc: "保留質數「3」，劃去 6、9、12……以及考試陷阱 51（3×17）、57（3×19）、87（3×29）！" },
+        { step: 4, label: "④ 留 5，篩走 5 的倍數", desc: "保留質數「5」，劃去個位是 5 或 0 且大於 5 的數（10、15、25、35……）！" },
+        { step: 5, label: "⑤ 留 7，篩走 7 的倍數", desc: "保留質數「7」，劃去 49（7×7）、77（7×11）及超級陷阱 91（7×13）！至此 100 內所有合成數全部清除，剩下全部 25 個金色質數！" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "關於數字「1」的分類，以下哪一句完全符合香港數學課程標準？",
+          options: ["1 既不是質數，也不是合成數", "1 是最小的質數", "1 是最小的合成數", "1 既是質數也是合成數"],
+          ans: 0,
+          tip: "質數必須恰好有 2 個因數，合成數有 3 個或以上因數；1 只有 1 個因數，故 1 既不是質數，也不是合成數。"
+        },
+        {
+          q: "關於數字「2」，下列哪一項描述完全正確？",
+          options: ["2 是最小的質數，也是唯一的偶質數", "2 是合成數，因為它是雙數", "2 不是質數，最小質數是 3", "所有雙數都是質數"],
+          ans: 0,
+          tip: "2 的因數只有 1 和 2，所以是最小的質數；所有其他雙數都能被 2 整除而是合成數，因此 2 是唯一的偶質數。"
+        },
+        {
+          q: "由 1 至 20 之間，一共有多少個質數？",
+          options: ["8 個", "9 個", "7 個", "10 個"],
+          ans: 0,
+          tip: "1 至 20 的質數為：2、3、5、7、11、13、17、19，合共 8 個（緊記 1 和 9、15 都不是質數！）。"
+        },
+        {
+          q: "以下四個看似單數的數字中，哪一個才是真正的「質數」？",
+          options: ["53", "51", "57", "91"],
+          ans: 0,
+          tip: "51 ＝ 3 × 17、57 ＝ 3 × 19、91 ＝ 7 × 13 全是常考的合成數陷阱！只有 53 的因數是 1 和 53，是質數。"
+        },
+        {
+          q: "以下哪一個數是「合成數」？",
+          options: ["87", "29", "37", "97"],
+          ans: 0,
+          tip: "8 ＋ 7 ＝ 15（是 3 的倍數），實際上 87 ＝ 3 × 29，所以 87 是合成數！29、37、97 全是質數。"
+        },
+        {
+          q: "最小的合成數是多少？",
+          options: ["4", "2", "1", "6"],
+          ans: 0,
+          tip: "1 非質非合，2 和 3 是質數，4 的因數有 1、2、4（共 3 個），故 4 是最小的合成數。"
+        },
+        {
+          q: "在 1 至 100 的愛拉托散尼篩法表中，篩去 1 以及大於 2、3、5、7 的倍數後，一共剩下多少個質數？",
+          options: ["25 個", "24 個", "26 個", "20 個"],
+          ans: 0,
+          tip: "1 至 100 共有 25 個質數（1–50 有 15 個，51–100 有 10 個），最小是 2，最大是 97。"
+        },
+        {
+          q: "把 16 寫成「兩個不同質數之和」，下列哪一組完全正確？",
+          options: ["5 ＋ 11", "1 ＋ 15", "7 ＋ 9", "2 ＋ 14"],
+          ans: 0,
+          tip: "5 和 11 都是質數且 5 ＋ 11 ＝ 16（另 3 ＋ 13 亦可）；其他選項中的 1、15、9、14 都不是質數。"
+        },
+        {
+          q: "「最小的質數」乘以「最小的單數合成數」，所得的積是多少？",
+          options: ["18", "9", "12", "8"],
+          ans: 0,
+          tip: "最小的質數是 2；單數 1 非質非合、3、5、7 是質數，故最小的單數合成數是 9（3×3）。2 × 9 ＝ 18！"
+        }
+      ];
+
+      function PrimeConceptSVG(props) {
+        var focusId = props.focusId;
+        var onSelect = props.onSelect;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 250",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "1、質數 2、質數 7 與合成數 6 的長方形排列對照圖"
+          },
+          /* 卡 1：特例 1 */
+          h("g", { onClick: function () { onSelect("one"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "14", y: "16", width: "152", height: "218", rx: "16", fill: focusId === "one" ? "#f1f5f9" : "#f8fafc", stroke: focusId === "one" ? "#475569" : "#cbd5e1", strokeWidth: focusId === "one" ? "3" : "1.5" }),
+            h("text", { x: "90", y: "42", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#334155" }, "特例：1"),
+            h("rect", { x: "72", y: "88", width: "36", height: "36", rx: "8", fill: "#94a3b8", stroke: "#475569", strokeWidth: "2" }),
+            h("text", { x: "90", y: "112", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#ffffff" }, "1"),
+            h("text", { x: "90", y: "168", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#dc2626" }, "只有 1 個因數"),
+            h("text", { x: "90", y: "190", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#475569" }, "既不是質數"),
+            h("text", { x: "90", y: "208", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#475569" }, "也不是合成數")
+          ),
+
+          /* 卡 2：明星質數 2 */
+          h("g", { onClick: function () { onSelect("two"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "180", y: "16", width: "152", height: "218", rx: "16", fill: focusId === "two" ? "#fef9c3" : "#fffbeb", stroke: focusId === "two" ? "#d97706" : "#fde68a", strokeWidth: focusId === "two" ? "3" : "1.5" }),
+            h("text", { x: "256", y: "42", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#92400e" }, "★ 質數：2"),
+            h("rect", { x: "220", y: "88", width: "34", height: "34", rx: "7", fill: "#f59e0b", stroke: "#b45309", strokeWidth: "2" }),
+            h("rect", { x: "258", y: "88", width: "34", height: "34", rx: "7", fill: "#f59e0b", stroke: "#b45309", strokeWidth: "2" }),
+            h("text", { x: "256", y: "144", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#92400e" }, "只可排 1 × 2"),
+            h("text", { x: "256", y: "170", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#b45309" }, "最小質數"),
+            h("text", { x: "256", y: "192", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#dc2626" }, "唯一偶質數！"),
+            h("text", { x: "256", y: "212", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#78350f" }, "因數：1、2")
+          ),
+
+          /* 卡 3：質數 7 */
+          h("g", { onClick: function () { onSelect("prime"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "346", y: "16", width: "152", height: "218", rx: "16", fill: focusId === "prime" ? "#eef2ff" : "#f5f3ff", stroke: focusId === "prime" ? "#4f46e5" : "#c7d2fe", strokeWidth: focusId === "prime" ? "3" : "1.5" }),
+            h("text", { x: "422", y: "42", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" }, "質數：7"),
+            [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+              return h("rect", { key: i, x: 359 + i * 18, y: "94", width: "15", height: "24", rx: "4", fill: "#6366f1", stroke: "#312e81", strokeWidth: "1.4" });
+            }),
+            h("text", { x: "422", y: "144", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#4338ca" }, "只可排 1 × 7（1 種）"),
+            h("text", { x: "422", y: "172", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "恰好有 2 個因數"),
+            h("text", { x: "422", y: "194", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#4338ca" }, "因數：1、7"),
+            h("text", { x: "422", y: "214", textAnchor: "middle", fontSize: "10.5", fontWeight: "700", fill: "#6366f1" }, "Prime Number")
+          ),
+
+          /* 卡 4：合成數 6 */
+          h("g", { onClick: function () { onSelect("composite"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "512", y: "16", width: "154", height: "218", rx: "16", fill: focusId === "composite" ? "#fdf2f8" : "#fdf4ff", stroke: focusId === "composite" ? "#c026d3" : "#f0abfc", strokeWidth: focusId === "composite" ? "3" : "1.5" }),
+            h("text", { x: "589", y: "42", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#86198f" }, "合成數：6"),
+            /* 1x6 */
+            [0, 1, 2, 3, 4, 5].map(function (i) {
+              return h("rect", { key: "a" + i, x: 529 + i * 20, y: "62", width: "16", height: "16", rx: "3", fill: "#d946ef", stroke: "#86198f", strokeWidth: "1.2" });
+            }),
+            /* 2x3 */
+            [0, 1, 2].map(function (c) {
+              return [0, 1].map(function (r) {
+                return h("rect", { key: "b" + c + r, x: 557 + c * 22, y: 92 + r * 20, width: "18", height: "16", rx: "3", fill: "#ec4899", stroke: "#9d174d", strokeWidth: "1.2" });
+              });
+            }),
+            h("text", { x: "589", y: "148", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#a21caf" }, "可排 1×6 與 2×3（多種）"),
+            h("text", { x: "589", y: "172", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#86198f" }, "3 個或以上因數"),
+            h("text", { x: "589", y: "194", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#a21caf" }, "因數：1、2、3、6"),
+            h("text", { x: "589", y: "214", textAnchor: "middle", fontSize: "10.5", fontWeight: "700", fill: "#c026d3" }, "Composite Number")
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _focus = useState("one"), focusId = _focus[0], setFocusId = _focus[1];
+
+        /* 篩法表狀態 */
+        var _step = useState(0), sieveStep = _step[0], setSieveStep = _step[1];
+        var _insp = useState(91), inspected = _insp[0], setInspected = _insp[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curFocus = FOCUS_ITEMS.find(function (f) { return f.id === focusId; }) || FOCUS_ITEMS[0];
+        var curSieve = SIEVE_STEPS[sieveStep] || SIEVE_STEPS[0];
+        var inspFactors = useMemo(function () { return getFactors(inspected); }, [inspected]);
+
+        function cellStatus(n) {
+          if (n === 1) return sieveStep >= 1 ? "one-out" : "raw";
+          if (sieveStep >= 2 && n > 2 && n % 2 === 0) return "out-2";
+          if (sieveStep >= 3 && n > 3 && n % 3 === 0) return "out-3";
+          if (sieveStep >= 4 && n > 5 && n % 5 === 0) return "out-5";
+          if (sieveStep >= 5 && n > 7 && n % 7 === 0) return "out-7";
+          if ((sieveStep >= 2 && n === 2) || (sieveStep >= 3 && n === 3) || (sieveStep >= 4 && n === 5) || (sieveStep >= 5 && isPrime(n))) {
+            return "prime";
+          }
+          return "raw";
+        }
+
+        var remainingCount = useMemo(function () {
+          var c = 0;
+          for (var n = 1; n <= 100; n++) {
+            var st = cellStatus(n);
+            if (st === "raw" || st === "prime") c++;
+          }
+          return c;
+        }, [sieveStep]);
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        var nums100 = [];
+        for (var k = 1; k <= 100; k++) nums100.push(k);
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "質數與合成數（愛拉托散尼篩法）",
+            subtitle: "1 既不是質數也不是合成數，2 是唯一偶質數！互動 1–100 篩法表",
+            strand: "因數、倍數與質數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：1–100 愛氏篩法表" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🔍 質數、合成數與「1」的嚴格界線"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Prime vs Composite Numbers") : null
+                    ),
+                    h(PrimeConceptSVG, { focusId: focusId, onSelect: setFocusId }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      FOCUS_ITEMS.map(function (f) {
+                        var sel = f.id === focusId;
+                        return h("button", {
+                          key: f.id,
+                          type: "button",
+                          onClick: function () { setFocusId(f.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, f.id === "one" ? "特例 1" : f.id === "two" ? "唯一偶質數 2" : f.id === "prime" ? "質數（例：7）" : "合成數（例：6）");
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1.5 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base sm:text-lg" }, curFocus.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curFocus.en) : null
+                        ),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curFocus.desc)
+                      ),
+                      h(MC.SpeakButton, { text: curFocus.zh + "。" + curFocus.desc, lang: "zh-HK", slow: slowAudio, label: "朗讀重點" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2" },
+                    h("div", { className: "font-black text-amber-950 text-sm sm:text-base" }, "⚠️ 四大香港小學考試「偽質數」陷阱（它們全都是合成數！）"),
+                    h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2 text-center" },
+                      [
+                        { n: 51, eq: "3 × 17" },
+                        { n: 57, eq: "3 × 19" },
+                        { n: 87, eq: "3 × 29" },
+                        { n: 91, eq: "7 × 13" }
+                      ].map(function (t) {
+                        return h("div", { key: t.n, className: "bg-white rounded-xl p-2.5 border border-amber-200 shadow-sm" },
+                          h("div", { className: "text-lg font-black text-rose-600" }, t.n),
+                          h("div", { className: "text-xs font-extrabold text-slate-700" }, "＝ " + t.eq)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 互動 1–100 愛拉托散尼篩法表（Sieve of Eratosthenes）"),
+                      h("p", { className: "text-sm text-slate-600" }, "逐步點按 ① 至 ⑤ 篩走所有合成數，點擊任何數字格可即時檢視它的所有因數！")
+                    ),
+                    h("span", { className: "px-3 py-1.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300" },
+                      sieveStep === 5 ? "★ 找到全部 25 個質數！" : "尚未篩走：" + remainingCount + " 個數"
+                    )
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    SIEVE_STEPS.map(function (s) {
+                      var act = sieveStep === s.step;
+                      return h("button", {
+                        key: s.step,
+                        type: "button",
+                        onClick: function () { setSieveStep(s.step); },
+                        className: "px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                          (act ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                      }, s.label);
+                    })
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs sm:text-sm font-bold text-indigo-950" }, curSieve.desc),
+                  h("div", { className: "grid grid-cols-10 gap-1.5" },
+                    nums100.map(function (n) {
+                      var st = cellStatus(n);
+                      var cls = "bg-white text-slate-800 border-slate-200 hover:border-indigo-400";
+                      if (st === "one-out") cls = "bg-slate-200 text-slate-500 border-slate-300 line-through";
+                      else if (st === "out-2") cls = "bg-sky-50 text-sky-300 border-sky-100 line-through";
+                      else if (st === "out-3") cls = "bg-rose-50 text-rose-300 border-rose-100 line-through";
+                      else if (st === "out-5") cls = "bg-emerald-50 text-emerald-300 border-emerald-100 line-through";
+                      else if (st === "out-7") cls = "bg-fuchsia-50 text-fuchsia-300 border-fuchsia-100 line-through";
+                      else if (st === "prime") cls = "bg-gradient-to-br from-amber-300 to-yellow-400 text-indigo-950 border-amber-500 font-black shadow-sm";
+                      var isSel = inspected === n;
+                      return h("button", {
+                        key: n,
+                        type: "button",
+                        onClick: function () { setInspected(n); },
+                        className: "py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-extrabold border transition cursor-pointer " + cls + (isSel ? " ring-2 ring-indigo-600 scale-105" : "")
+                      }, n);
+                    })
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3" },
+                    h("div", { className: "space-y-1" },
+                      h("div", { className: "flex flex-wrap items-center gap-2" },
+                        h("span", { className: "text-lg font-black text-slate-900" }, "檢視數字：" + inspected),
+                        h("span", {
+                          className: "px-2.5 py-0.5 rounded-full text-xs font-black " +
+                            (inspected === 1 ? "bg-slate-200 text-slate-800" : isPrime(inspected) ? "bg-amber-200 text-amber-950" : "bg-fuchsia-100 text-fuchsia-900")
+                        }, inspected === 1 ? "特例：既不是質數，也不是合成數" : isPrime(inspected) ? "★ 質數（只有 2 個因數）" : "合成數（共 " + inspFactors.length + " 個因數）")
+                      ),
+                      h("div", { className: "text-xs sm:text-sm font-bold text-slate-600" }, "所有因數：" + inspFactors.join("、"))
+                    ),
+                    h("div", { className: "flex flex-wrap gap-1.5" },
+                      [1, 2, 51, 57, 87, 91, 97].map(function (v) {
+                        return h("button", {
+                          key: v,
+                          type: "button",
+                          onClick: function () { setInspected(v); },
+                          className: "px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-slate-300 hover:bg-indigo-50 cursor-pointer"
+                        }, "查 " + v);
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🔍"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三數學核心課 · 17 餘數在生活中的取捨（進一法 vs 去尾法）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34'%3E%E2%9A%96%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 52%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+      var TopBar = MC.TopBar;
+      var Footer = MC.Footer;
+      var SpeakButton = MC.SpeakButton;
+      var speak = MC.speak;
+      var shuffle = MC.shuffle;
+
+      var CONCEPTS = [
+        {
+          id: "ceil",
+          icon: "🚐",
+          zh: "進一法（商 + 1）",
+          en: "Rounding Up (Quotient + 1)",
+          keyRule: "餘下的人或物不能丟下 → 只要有餘數，答案 = 商 + 1",
+          detail: "例如 38 位學生去郊遊，每輛小巴最多載 8 人：38 ÷ 8 = 4 …… 6。餘下的 6 位同學不能留在學校，必須多租 1 輛小巴，所以最少需要 4 + 1 = 5 輛！",
+          tip: "常見關鍵詞：租車、租船、全部裝箱、全部裝瓶、「最少需要多少……」。"
+        },
+        {
+          id: "floor",
+          icon: "🎀",
+          zh: "去尾法（捨去餘數，只取商）",
+          en: "Rounding Down (Ignore Remainder)",
+          keyRule: "餘下的材料或金錢不足以再做／再買完整一件 → 答案 = 商",
+          detail: "例如 25 米絲帶，每包 1 份禮物用 4 米：25 ÷ 4 = 6 …… 1。餘下的 1 米不足 4 米，無法再包多 1 份完整禮物，所以最多只可包 6 份！",
+          tip: "常見關鍵詞：買原子筆、剪絲帶包禮物、裁布做衣服、「最多可買／可裝滿多少……」。"
+        },
+        {
+          id: "exact",
+          icon: "✨",
+          zh: "沒有餘數（整除）時不必加 1！",
+          en: "Exact Division (Zero Remainder)",
+          keyRule: "切記！只有在「餘數大於 0」時，進一法才把商加 1",
+          detail: "例如 32 位同學坐每輛載 8 人的小巴：32 ÷ 8 = 4，餘數是 0，4 輛車剛好載完，絕不要盲目加 1 變成 5 輛！",
+          tip: "先準確算出「商」與「餘數」，確定有餘數才決定用進一法還是去尾法。"
+        }
+      ];
+
+      var COURT_CASES = [
+        { text: "42 名學生去海洋公園，每輛校巴載 10 人，最少需租幾輛？", div: "42 ÷ 10 = 4 …… 2", verdict: "ceil", ans: "5 輛（進一法：4 + 1 = 5）" },
+        { text: "帶 $35 買每支 $6 的螢光筆，最多可買幾支？", div: "35 ÷ 6 = 5 …… 5", verdict: "floor", ans: "5 支（去尾法：餘 $5 不夠再買）" },
+        { text: "把 31 個橙全數裝入果籃，每籃最多裝 5 個，最少需幾個果籃？", div: "31 ÷ 5 = 6 …… 1", verdict: "ceil", ans: "7 個（進一法：餘 1 個也要籃）" },
+        { text: "29 米花布，每做 1 條裙要 4 米布，最多可做幾條完整裙？", div: "29 ÷ 4 = 7 …… 1", verdict: "floor", ans: "7 條（去尾法：餘 1 米不夠做）" },
+        { text: "50 隻雞蛋每盒裝 6 隻，最多可「裝滿」多少盒？", div: "50 ÷ 6 = 8 …… 2", verdict: "floor", ans: "8 盒（去尾法：第 9 盒沒裝滿！）" }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "三年級有 38 名學生去馬鞍山郊遊，每輛小巴最多載 8 人，最少需要租用多少輛小巴？",
+          options: ["5 輛", "4 輛", "6 輛", "3 輛"],
+          ans: 0,
+          exp: "38 ÷ 8 = 4 …… 6，餘下的 6 名同學亦須乘車，應用進一法：4 + 1 = 5 輛。"
+        },
+        {
+          q: "一條長 25 米的絲帶，每包 1 份禮物需用 4 米，最多可以包多少份完整禮物？",
+          options: ["6 份", "7 份", "5 份", "8 份"],
+          ans: 0,
+          exp: "25 ÷ 4 = 6 …… 1，餘下 1 米不夠再包 1 份，應用去尾法，答案是 6 份。"
+        },
+        {
+          q: "小強有 $50，每支原子筆售 $8，他最多可以買多少支原子筆？",
+          options: ["6 支", "7 支", "5 支", "8 支"],
+          ans: 0,
+          exp: "50 ÷ 8 = 6 …… 2，餘下 $2 不夠再買 1 支，應用去尾法，最多買 6 支。"
+        },
+        {
+          q: "農場有 45 隻雞蛋，每個蛋盒最多裝 6 隻，要把全部雞蛋裝箱，最少需要多少個蛋盒？",
+          options: ["8 個", "7 個", "9 個", "6 個"],
+          ans: 0,
+          exp: "45 ÷ 6 = 7 …… 3，餘下 3 隻亦需蛋盒盛載，應用進一法：7 + 1 = 8 個。"
+        },
+        {
+          q: "承上題：45 隻雞蛋每盒裝 6 隻，問「最多可以裝滿多少個蛋盒？」，正確答案是甚麼？",
+          options: ["7 個", "8 個", "6 個", "9 個"],
+          ans: 0,
+          exp: "45 ÷ 6 = 7 …… 3，第 8 盒只有 3 隻並未裝滿，因此「裝滿」用去尾法 = 7 個！"
+        },
+        {
+          q: "3B 班有 29 位同學划小艇，每隻小艇最多坐 4 人，最少要租多少隻小艇？",
+          options: ["8 隻", "7 隻", "6 隻", "9 隻"],
+          ans: 0,
+          exp: "29 ÷ 4 = 7 …… 1，餘下 1 位同學亦須上艇，進一法：7 + 1 = 8 隻。"
+        },
+        {
+          q: "裁縫有 30 米布料，做 1 套校服需要 4 米布，這塊布最多可做多少套完整校服？",
+          options: ["7 套", "8 套", "6 套", "9 套"],
+          ans: 0,
+          exp: "30 ÷ 4 = 7 …… 2，餘下 2 米不足做 1 套，去尾法：最多 7 套。"
+        },
+        {
+          q: "32 位學生乘搭每輛限載 8 人的小巴，最少需要租用多少輛小巴？",
+          options: ["4 輛", "5 輛", "3 輛", "6 輛"],
+          ans: 0,
+          exp: "32 ÷ 8 = 4（餘數是 0！），剛好坐滿 4 輛，沒有餘數不必加 1！"
+        },
+        {
+          q: "以下哪一個生活情境應該採用「去尾法」（捨去餘數）？",
+          options: ["帶 $40 買每本 $9 的圖書，最多可買幾本？", "35 人乘每輛載 6 人的車，最少租幾輛？", "26 隻蛋每盒裝 6 隻，全裝入盒最少需幾盒？", "550 mL 茶全倒入 100 mL 杯，最少需幾隻杯？"],
+          ans: 0,
+          exp: "購物剩餘的零錢（40 ÷ 9 = 4 …… 4）不足買多 1 本，故用去尾法；其餘三項皆不能遺漏人或物，屬進一法。"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_RAW).map(function (item) {
+          var mixed = shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: mixed.findIndex(function (x) { return x.ok; }), exp: item.exp };
+        });
+      }
+
+      function CourtCompareSvg(props) {
+        var selId = props.selId;
+        return h("svg", { viewBox: "0 0 600 236", className: "w-full max-w-3xl mx-auto rounded-2xl border border-blue-200 bg-gradient-to-b from-white to-blue-50/70 shadow-sm" },
+          h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" }, "餘數裁判室：進一法（商 + 1）vs 去尾法（只取商）"),
+
+          // Left: Ceil
+          h("g", { className: "cursor-pointer", onClick: function () { props.onSelect("ceil"); } },
+            h("rect", { x: 18, y: 40, width: 272, height: 182, rx: 16, fill: selId === "ceil" ? "#ecfdf5" : "#ffffff", stroke: selId === "ceil" ? "#059669" : "#cbd5e1", strokeWidth: selId === "ceil" ? 3 : 1.5 }),
+            h("text", { x: 154, y: 66, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#065f46" }, "🚐 進一法：租小巴載 38 人"),
+            h("text", { x: 154, y: 86, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#047857" }, "38 ÷ 8 = 4 輛 …… 餘 6 人"),
+            [0, 1, 2, 3].map(function (i) {
+              return h("g", { key: i },
+                h("rect", { x: 34 + i * 48, y: 102, width: 42, height: 34, rx: 7, fill: "#a7f3d0", stroke: "#059669", strokeWidth: 2 }),
+                h("text", { x: 55 + i * 48, y: 123, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#064e3b" }, "8 人")
+              );
+            }),
+            h("rect", { x: 226, y: 102, width: 48, height: 34, rx: 7, fill: "#fef08a", stroke: "#ca8a04", strokeWidth: 2.5 }),
+            h("text", { x: 250, y: 123, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#854d0e" }, "+1 輛"),
+            h("text", { x: 154, y: 162, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#334155" }, "餘下 6 人亦要坐車，不能丟下！"),
+            h("rect", { x: 56, y: 176, width: 196, height: 32, rx: 10, fill: "#059669" }),
+            h("text", { x: 154, y: 197, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "答案：4 + 1 = 5 輛")
+          ),
+
+          // Right: Floor
+          h("g", { className: "cursor-pointer", onClick: function () { props.onSelect("floor"); } },
+            h("rect", { x: 310, y: 40, width: 272, height: 182, rx: 16, fill: selId === "floor" ? "#fffbeb" : "#ffffff", stroke: selId === "floor" ? "#d97706" : "#cbd5e1", strokeWidth: selId === "floor" ? 3 : 1.5 }),
+            h("text", { x: 446, y: 66, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#92400e" }, "🎀 去尾法：25 m 絲帶包禮物"),
+            h("text", { x: 446, y: 86, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#b45309" }, "25 ÷ 4 = 6 份 …… 餘 1 m"),
+            [0, 1, 2, 3, 4, 5].map(function (i) {
+              return h("g", { key: i },
+                h("rect", { x: 324 + i * 36, y: 102, width: 32, height: 34, rx: 6, fill: "#fde68a", stroke: "#d97706", strokeWidth: 2 }),
+                h("text", { x: 340 + i * 36, y: 123, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#78350f" }, "4m")
+              );
+            }),
+            h("rect", { x: 540, y: 102, width: 28, height: 34, rx: 6, fill: "#fee2e2", stroke: "#dc2626", strokeWidth: 2, strokeDasharray: "3 2" }),
+            h("text", { x: 554, y: 123, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#991b1b" }, "1m"),
+            h("text", { x: 446, y: 162, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#334155" }, "餘下 1 m 不夠 4 m，無法再包！"),
+            h("rect", { x: 348, y: 176, width: 196, height: 32, rx: 10, fill: "#d97706" }),
+            h("text", { x: 446, y: 197, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "答案：最多 6 份（捨去餘數）")
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _selId = useState("ceil");
+        var selId = _selId[0], setSelId = _selId[1];
+
+        // Lab: Simulator + Courtroom cases
+        var _simMode = useState("bus"); // "bus" | "ribbon"
+        var simMode = _simMode[0], setSimMode = _simMode[1];
+        var _total = useState(27);
+        var total = _total[0], setTotal = _total[1];
+        var _per = useState(6);
+        var per = _per[0], setPer = _per[1];
+        var _judged = useState({});
+        var judged = _judged[0], setJudged = _judged[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var activeC = CONCEPTS.find(function (c) { return c.id === selId; }) || CONCEPTS[0];
+        var quot = Math.floor(total / per);
+        var rem = total % per;
+        var finalAns = simMode === "bus" ? (rem > 0 ? quot + 1 : quot) : quot;
+
+        function judgeCase(idx, choice) {
+          setJudged(function (p) { var n = Object.assign({}, p); n[idx] = choice; return n; });
+        }
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          if (idx === cur.ans) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "數範疇 · 除法與餘數應用",
+            title: "17. 餘數在生活中的取捨（進一法 vs 去尾法）",
+            subtitle: "進入餘數情境裁判室，準確分辨何時「商 + 1」進一，何時「捨去餘數」去尾",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-blue-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h(CourtCompareSvg, { selId: selId, onSelect: setSelId }),
+              h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                CONCEPTS.map(function (c) {
+                  var on = c.id === selId;
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { setSelId(c.id); },
+                    className: "px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (on ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100")
+                  }, c.icon + " " + c.zh);
+                })
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, activeC.icon + " " + activeC.zh),
+                    showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-blue-800 border border-blue-200 text-xs font-extrabold" }, activeC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: activeC.zh + "。" + activeC.keyRule + "。" + activeC.detail + activeC.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                    showEn ? h(SpeakButton, { text: activeC.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                  )
+                ),
+                h("div", { className: "inline-block px-3 py-1 rounded-full bg-white text-blue-800 border border-blue-200 text-xs sm:text-sm font-black" }, "📌 核心法則：" + activeC.keyRule),
+                h("p", { className: "text-base font-semibold text-slate-700 leading-relaxed" }, activeC.detail),
+                h("div", { className: "p-3 rounded-2xl bg-white border border-amber-200 text-sm font-extrabold text-amber-900" }, "💡 考試貼士：" + activeC.tip)
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-6" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "⚖️ 餘數分裝模擬器 ＋ 情境裁判室"),
+                  h("p", { className: "text-sm font-semibold text-slate-600" }, "先用上方滑桿觀察分裝餘數，再到下方為 5 宗生活案例作裁判！")
+                ),
+                h("div", { className: "flex gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setSimMode("bus"); },
+                    className: "px-3.5 py-2 rounded-xl text-xs font-black border-2 cursor-pointer " + (simMode === "bus" ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-emerald-200")
+                  }, "🚐 租小巴載人（進一法）"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setSimMode("ribbon"); },
+                    className: "px-3.5 py-2 rounded-xl text-xs font-black border-2 cursor-pointer " + (simMode === "ribbon" ? "bg-amber-600 text-white border-amber-600" : "bg-white text-slate-700 border-amber-200")
+                  }, "🎀 絲帶包禮物（去尾法）")
+                )
+              ),
+
+              h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-blue-200 space-y-3" },
+                h("div", { className: "grid sm:grid-cols-2 gap-4" },
+                  h("div", null,
+                    h("div", { className: "flex justify-between text-xs font-extrabold mb-1" },
+                      h("span", null, simMode === "bus" ? "學生總人數（10–40 人）" : "絲帶總長度（10–40 米）"),
+                      h("span", { className: "text-blue-700" }, total + (simMode === "bus" ? " 人" : " 米"))
+                    ),
+                    h("input", { type: "range", min: 10, max: 40, value: total, onChange: function (e) { setTotal(Number(e.target.value)); }, className: "w-full accent-blue-600" })
+                  ),
+                  h("div", null,
+                    h("div", { className: "flex justify-between text-xs font-extrabold mb-1" },
+                      h("span", null, simMode === "bus" ? "每輛小巴最多載（4–8 人）" : "每份禮物用絲帶（4–8 米）"),
+                      h("span", { className: "text-indigo-700" }, per + (simMode === "bus" ? " 人" : " 米"))
+                    ),
+                    h("input", { type: "range", min: 4, max: 8, value: per, onChange: function (e) { setPer(Number(e.target.value)); }, className: "w-full accent-indigo-600" })
+                  )
+                ),
+                h("div", { className: "flex flex-wrap gap-2 justify-center py-2" },
+                  (function () {
+                    var cards = [];
+                    for (var i = 0; i < quot; i++) {
+                      cards.push(h("div", { key: "f" + i, className: "px-3 py-2 rounded-xl text-xs font-black border-2 " + (simMode === "bus" ? "bg-emerald-100 border-emerald-500 text-emerald-900" : "bg-amber-100 border-amber-500 text-amber-900") },
+                        (simMode === "bus" ? "🚐 第 " + (i + 1) + " 輛（滿 " + per + " 人）" : "🎁 第 " + (i + 1) + " 份（" + per + " 米）")
+                      ));
+                    }
+                    if (rem > 0) {
+                      cards.push(h("div", { key: "rem", className: "px-3 py-2 rounded-xl text-xs font-black border-2 border-dashed " + (simMode === "bus" ? "bg-yellow-100 border-yellow-600 text-yellow-900" : "bg-rose-100 border-rose-500 text-rose-900") },
+                        simMode === "bus" ? "🚐 加租 1 輛（載餘下 " + rem + " 人）" : "✂️ 餘下 " + rem + " 米（不足 " + per + " 米，捨去）"
+                      ));
+                    }
+                    return cards;
+                  })()
+                ),
+                h("div", { className: "p-3 rounded-xl bg-white border border-blue-200 text-center text-sm sm:text-base font-black text-slate-800" },
+                  total + " ÷ " + per + " = " + quot + (rem > 0 ? " …… " + rem : "（整除！）") + "  →  最終答案：" + finalAns + (simMode === "bus" ? " 輛小巴" : " 份禮物")
+                )
+              ),
+
+              h("div", { className: "space-y-3" },
+                h("h3", { className: "text-lg font-black text-slate-800" }, "🧑‍⚖️ 情境裁判挑戰（點選正確取捨方法）"),
+                COURT_CASES.map(function (cs, idx) {
+                  var pick = judged[idx];
+                  var ok = pick === cs.verdict;
+                  return h("div", { key: idx, className: "p-4 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-2" },
+                    h("div", { className: "text-sm font-black text-slate-800" }, (idx + 1) + ". " + cs.text + " （" + cs.div + "）"),
+                    h("div", { className: "flex flex-wrap gap-2 items-center" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { judgeCase(idx, "ceil"); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-black border-2 cursor-pointer " + (pick === "ceil" ? (ok ? "bg-emerald-600 text-white border-emerald-600" : "bg-rose-600 text-white border-rose-600") : "bg-white text-slate-700 border-emerald-300 hover:bg-emerald-50")
+                      }, "🚐 進一法（商 + 1）"),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { judgeCase(idx, "floor"); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-black border-2 cursor-pointer " + (pick === "floor" ? (ok ? "bg-emerald-600 text-white border-emerald-600" : "bg-rose-600 text-white border-rose-600") : "bg-white text-slate-700 border-amber-300 hover:bg-amber-50")
+                      }, "✂️ 去尾法（只取商）"),
+                      pick ? h("span", { className: "text-xs font-black " + (ok ? "text-emerald-700" : "text-rose-700") }, (ok ? "✓ 裁判正確！" : "✗ 再想一想！") + cs.ans) : null
+                    )
+                  );
+                })
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "⚖️"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-blue-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (idx === cur.ans) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "p-4 rounded-2xl border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (picked === cur.ans ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

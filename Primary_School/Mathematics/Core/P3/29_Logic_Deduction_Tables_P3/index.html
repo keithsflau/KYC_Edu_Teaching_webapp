@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三數學核心課 · 29 邏輯推理表格消去法</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34'%3E%F0%9F%95%B5%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 52%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+      var TopBar = MC.TopBar;
+      var Footer = MC.Footer;
+      var SpeakButton = MC.SpeakButton;
+      var speak = MC.speak;
+      var shuffle = MC.shuffle;
+
+      var CONCEPTS = [
+        {
+          id: "mark",
+          icon: "✓",
+          zh: "打勾（✓）打叉（✕）表格推理法",
+          en: "Tick & Cross Logic Table",
+          keyRule: "用「✓」代表一定是，用「✕」代表一定不是，讓線索一目了然！",
+          detail: "遇到三四位同學配對名次、學會或寵物的推理題，切勿只用腦硬記！把人物寫在左邊，選項寫在上方，逐句讀線索填上「✓」與「✕」。",
+          tip: "先處理最直接的肯定句（打 ✓）和否定句（打 ✕），再慢慢推論！"
+        },
+        {
+          id: "elim",
+          icon: "✕",
+          zh: "橫直消去法（同行同列補 ✕）",
+          en: "Row & Column Elimination Rule",
+          keyRule: "一旦某格確定打「✓」，該橫行與該直行其餘空格立即全打「✕」！",
+          detail: "因為是一對一配對（每人只得一個名次，每個名次只屬一人），只要確定子軒是亞軍，子軒便不可能是冠軍或季軍，而其他人亦不可能是亞軍！",
+          tip: "記得每次填上一個 ✓，都要立刻掃描它的整橫行與整直行補滿 ✕！"
+        },
+        {
+          id: "last",
+          icon: "💡",
+          zh: "最後一格必為 ✓（唯一剩餘法）",
+          en: "Last Remaining Cell Must Be ✓",
+          keyRule: "若某一行或某一列只剩下最後 1 個空格，那一格必定打「✓」！",
+          detail: "透過不停「打 ✕ → 剩最後一格打 ✓ → 消去同行同列」，就像骨牌一樣，再複雜的 4×4 校園謎題都能迎刃而解！",
+          tip: "完成所有打勾後，再回頭逐條重讀題目線索驗證一遍，確保零矛盾！"
+        }
+      ];
+
+      var LOGIC_PUZZLES = [
+        {
+          id: "p3x3",
+          title: "🌟 關卡一（3×3）：校園跳繩決賽名次",
+          rows: ["子軒", "詠詩", "嘉朗"],
+          cols: ["冠軍", "亞軍", "季軍"],
+          clues: [
+            "線索 1：子軒不是冠軍，也不是季軍。",
+            "線索 2：嘉朗的名次比詠詩高。"
+          ],
+          // row -> col index
+          solution: [1, 2, 0]
+        },
+        {
+          id: "p4x4",
+          title: "👑 關卡二（4×4）：小三課外活動大配對",
+          rows: ["樂怡", "俊熙", "凱晴", "柏豪"],
+          cols: ["合唱團", "羽毛球", "奧數隊", "繪畫班"],
+          clues: [
+            "線索 1：俊熙參加了羽毛球隊。",
+            "線索 2：樂怡沒有參加合唱團，也沒有參加繪畫班。",
+            "線索 3：柏豪沒有參加合唱團。"
+          ],
+          // 俊熙=1, 樂怡=2, 柏豪=3, 凱晴=0
+          solution: [2, 1, 0, 3]
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "在一對一邏輯推理表格中，當某一格確定打上「✓」後，同一橫行和同一直行的其餘空格應標記甚麼？",
+          options: ["全部標記「✕」（排除）", "全部標記「✓」", "全部留空不理", "一半打「✓」一半打「✕」"],
+          ans: 0,
+          exp: "一對一配對中，確定某格為 ✓ 後，同行同列其餘格均不可能再符合，須全打 ✕。"
+        },
+        {
+          q: "甲、乙、丙三人賽跑。甲說：「我不是第一名。」乙說：「我是第三名。」請問誰是第一名？",
+          options: ["丙", "甲", "乙", "無法確定"],
+          ans: 0,
+          exp: "乙是第 3 名；甲不是第 1 名（也不是第 3 名），所以甲是第 2 名；剩下的丙就是第 1 名！"
+        },
+        {
+          q: "紅、藍、黃三盒分別裝着擦膠、鉛筆和間尺。已知紅盒裝擦膠，藍盒沒有裝鉛筆，藍盒裝着甚麼？",
+          options: ["間尺", "鉛筆", "擦膠", "空盒"],
+          ans: 0,
+          exp: "紅盒 = 擦膠；藍盒排除擦膠和鉛筆，只剩下間尺！（黃盒 = 鉛筆）。"
+        },
+        {
+          q: "樂樂、心心、天天三人分別養了狗、貓、龜。天天不養狗也不養貓，樂樂不養貓，請問心心養甚麼？",
+          options: ["貓", "狗", "龜", "狗和貓"],
+          ans: 0,
+          exp: "天天排除狗和貓 → 天天養龜；樂樂排除龜和貓 → 樂樂養狗；最後心心養貓！"
+        },
+        {
+          q: "A、B、C、D 四位同學排隊，A 排第 1，B 排第 2，D 排在 C 後面，請問誰排第 3？",
+          options: ["C", "D", "B", "A"],
+          ans: 0,
+          exp: "第 1 是 A、第 2 是 B，餘下第 3 和第 4 給 C 與 D；因 D 在 C 後，所以 C 排第 3、D 排第 4。"
+        },
+        {
+          q: "數學小測前三名是小朗、小美和小傑。已知小美不是冠軍，且小傑比小美考得差，請問誰是冠軍？",
+          options: ["小朗", "小美", "小傑", "小美和小朗並列"],
+          ans: 0,
+          exp: "小傑比小美差，所以小美不會是最後一名（季軍），又不是冠軍 → 小美 = 亞軍，小傑 = 季軍，小朗 = 冠軍！"
+        },
+        {
+          q: "承上題：小朗是冠軍、小美是亞軍，小傑的名次是甚麼？",
+          options: ["季軍（第三名）", "冠軍（第一名）", "亞軍（第二名）", "第四名"],
+          ans: 0,
+          exp: "三名次只剩下季軍，故小傑是季軍。"
+        },
+        {
+          q: "三張數字卡「3」、「6」、「9」，小文、小芳、小強各抽一張。小文抽到最大的數，小芳抽到的不是最小的數，小強抽到哪張卡？",
+          options: ["3", "6", "9", "無法判斷"],
+          ans: 0,
+          exp: "小文抽到最大的 9；小芳不是最小的 3（也不是 9）→ 小芳抽到 6；餘下小強抽到 3。"
+        },
+        {
+          q: "在 3×3 邏輯表格中，如果某一直行已經有兩格確定打了「✕」，該直行餘下的最後一格必定要打甚麼？",
+          options: ["打「✓」（一定符合）", "再打「✕」", "留空不填", "刪去整行"],
+          ans: 0,
+          exp: "一對一推理表格中每行每列必有且僅有一個 ✓，其餘皆為 ✕ 時最後一格必為 ✓。"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_RAW).map(function (item) {
+          var mixed = shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: mixed.findIndex(function (x) { return x.ok; }), exp: item.exp };
+        });
+      }
+
+      function LearnLogicSvg() {
+        var rows = ["子軒", "詠詩", "嘉朗"];
+        var cols = ["冠軍", "亞軍", "季軍"];
+        var marks = [
+          ["✕", "✓", "✕"],
+          ["✕", "✕", "✓"],
+          ["✓", "✕", "✕"]
+        ];
+        return h("svg", { viewBox: "0 0 600 226", className: "w-full max-w-3xl mx-auto rounded-2xl border border-indigo-200 bg-gradient-to-b from-white to-indigo-50/70 shadow-sm" },
+          h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" }, "3×3 邏輯推理表格示範：打 ✓ 立即消去同行同列打 ✕！"),
+          // Left clues box
+          h("rect", { x: 24, y: 46, width: 248, height: 160, rx: 14, fill: "#ffffff", stroke: "#818cf8", strokeWidth: 2 }),
+          h("text", { x: 148, y: 72, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#312e81" }, "📝 推理線索"),
+          h("text", { x: 40, y: 102, textAnchor: "start", fontSize: 11.5, fontWeight: 800, fill: "#334155" }, "1. 子軒不是冠軍也不是季軍"),
+          h("text", { x: 48, y: 122, textAnchor: "start", fontSize: 11.5, fontWeight: 900, fill: "#059669" }, "→ 子軒必是「亞軍 ✓」"),
+          h("text", { x: 40, y: 152, textAnchor: "start", fontSize: 11.5, fontWeight: 800, fill: "#334155" }, "2. 嘉朗的名次比詠詩高"),
+          h("text", { x: 48, y: 172, textAnchor: "start", fontSize: 11.5, fontWeight: 900, fill: "#1d4ed8" }, "→ 嘉朗「冠軍 ✓」，詠詩「季軍 ✓」"),
+
+          // Right 3x3 grid
+          cols.map(function (c, ci) {
+            return h("text", { key: c, x: 392 + ci * 64, y: 66, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#1e3a8a" }, c);
+          }),
+          rows.map(function (r, ri) {
+            return h("g", { key: r },
+              h("text", { x: 344, y: 104 + ri * 42, textAnchor: "end", fontSize: 12.5, fontWeight: 900, fill: "#0f172a" }, r),
+              cols.map(function (c, ci) {
+                var mk = marks[ri][ci];
+                var ok = mk === "✓";
+                return h("g", { key: ci },
+                  h("rect", {
+                    x: 362 + ci * 64, y: 78 + ri * 42, width: 58, height: 36, rx: 8,
+                    fill: ok ? "#d1fae5" : "#fef2f2",
+                    stroke: ok ? "#059669" : "#fca5a5",
+                    strokeWidth: ok ? 2.5 : 1.5
+                  }),
+                  h("text", { x: 391 + ci * 64, y: 102 + ri * 42, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: ok ? "#065f46" : "#dc2626" }, mk)
+                );
+              })
+            );
+          })
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _selId = useState("mark");
+        var selId = _selId[0], setSelId = _selId[1];
+
+        // Lab grid state: "" | "✓" | "✕"
+        var _pIdx = useState(0);
+        var pIdx = _pIdx[0], setPIdx = _pIdx[1];
+        var _grid = useState({});
+        var grid = _grid[0], setGrid = _grid[1];
+        var _autoX = useState(true);
+        var autoX = _autoX[0], setAutoX = _autoX[1];
+        var _checked = useState(null);
+        var checked = _checked[0], setChecked = _checked[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var activeC = CONCEPTS.find(function (c) { return c.id === selId; }) || CONCEPTS[0];
+        var puz = LOGIC_PUZZLES[pIdx];
+
+        function switchPuzzle(idx) {
+          setPIdx(idx);
+          setGrid({});
+          setChecked(null);
+        }
+
+        function cycleCell(r, c) {
+          var key = r + "-" + c;
+          setChecked(null);
+          setGrid(function (prev) {
+            var next = Object.assign({}, prev);
+            var cur = next[key] || "";
+            var nxt = cur === "" ? "✕" : (cur === "✕" ? "✓" : "");
+            next[key] = nxt;
+            if (nxt === "✓" && autoX) {
+              for (var cc = 0; cc < puz.cols.length; cc++) {
+                if (cc !== c) next[r + "-" + cc] = "✕";
+              }
+              for (var rr = 0; rr < puz.rows.length; rr++) {
+                if (rr !== r) next[rr + "-" + c] = "✕";
+              }
+            }
+            return next;
+          });
+        }
+
+        function checkAnswer() {
+          var allMatch = true;
+          for (var r = 0; r < puz.rows.length; r++) {
+            var ticks = [];
+            for (var c = 0; c < puz.cols.length; c++) {
+              if (grid[r + "-" + c] === "✓") ticks.push(c);
+            }
+            if (ticks.length !== 1 || ticks[0] !== puz.solution[r]) {
+              allMatch = false;
+              break;
+            }
+          }
+          setChecked(allMatch ? "ok" : "bad");
+          if (allMatch) speak("恭喜你！全部邏輯推理完全正確！", { lang: "zh-HK", slow: slowAudio });
+          else speak("再核對一次每一條線索，看看有沒有地方放錯了勾或叉吧！", { lang: "zh-HK", slow: slowAudio });
+        }
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          if (idx === cur.ans) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "綜合思維與奧數範疇 · 邏輯推理",
+            title: "29. 邏輯推理表格消去法",
+            subtitle: "親手操作 3×3 與 4×4 打勾 ✓ 打叉 ✕ 推理表格，逐條消去線索破解校園競賽謎題",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-blue-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h(LearnLogicSvg),
+              h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                CONCEPTS.map(function (c) {
+                  var on = c.id === selId;
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { setSelId(c.id); },
+                    className: "px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (on ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                  }, c.icon + " " + c.zh);
+                })
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-indigo-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, activeC.icon + " " + activeC.zh),
+                    showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200 text-xs font-extrabold" }, activeC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: activeC.zh + "。" + activeC.keyRule + "。" + activeC.detail + activeC.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                    showEn ? h(SpeakButton, { text: activeC.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                  )
+                ),
+                h("div", { className: "inline-block px-3 py-1 rounded-full bg-white text-indigo-800 border border-indigo-200 text-xs sm:text-sm font-black" }, "📌 推理法則：" + activeC.keyRule),
+                h("p", { className: "text-base font-semibold text-slate-700 leading-relaxed" }, activeC.detail),
+                h("div", { className: "p-3 rounded-2xl bg-white border border-amber-200 text-sm font-extrabold text-amber-900" }, "💡 解題秘訣：" + activeC.tip)
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "🕵️ 互動打勾 ✓ 打叉 ✕ 推理實驗台"),
+                  h("p", { className: "text-sm font-semibold text-slate-600" }, "按空格一下打「✕」，按兩下打「✓」，按三下清空！逐條消去解開謎題！")
+                ),
+                h("button", {
+                  type: "button", onClick: function () { setAutoX(!autoX); },
+                  className: "px-3.5 py-2 rounded-xl text-xs font-black border-2 cursor-pointer " + (autoX ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-600 border-slate-300")
+                }, (autoX ? "☑ " : "☐ ") + "打 ✓ 自動消去同行同列")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                LOGIC_PUZZLES.map(function (lp, i) {
+                  return h("button", {
+                    key: lp.id, type: "button", onClick: function () { switchPuzzle(i); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border-2 cursor-pointer " + (pIdx === i ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-white text-slate-700 border-blue-200")
+                  }, lp.title);
+                })
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5" },
+                h("div", { className: "text-xs font-black text-amber-800" }, "📋 推理線索（每人只對應唯一一項）："),
+                puz.clues.map(function (cl, idx) {
+                  return h("div", { key: idx, className: "text-sm font-black text-slate-800" }, cl);
+                })
+              ),
+              h("div", { className: "overflow-x-auto" },
+                h("table", { className: "w-full max-w-xl mx-auto border-collapse text-center" },
+                  h("thead", null,
+                    h("tr", null,
+                      h("th", { className: "p-2.5 text-xs font-black text-slate-500" }, "同學 ＼ 項目"),
+                      puz.cols.map(function (c) {
+                        return h("th", { key: c, className: "p-2.5 text-sm font-black text-indigo-900 bg-indigo-50 border border-indigo-200" }, c);
+                      })
+                    )
+                  ),
+                  h("tbody", null,
+                    puz.rows.map(function (rName, rIdx) {
+                      return h("tr", { key: rName },
+                        h("td", { className: "p-2.5 text-sm font-black text-slate-800 bg-blue-50 border border-indigo-200" }, rName),
+                        puz.cols.map(function (cName, cIdx) {
+                          var val = grid[rIdx + "-" + cIdx] || "";
+                          return h("td", { key: cName, className: "p-1.5 border border-indigo-200 bg-white" },
+                            h("button", {
+                              type: "button",
+                              onClick: function () { cycleCell(rIdx, cIdx); },
+                              className: "w-full h-12 rounded-xl text-xl font-black border-2 transition cursor-pointer " +
+                                (val === "✓" ? "bg-emerald-100 border-emerald-500 text-emerald-800"
+                                : (val === "✕" ? "bg-rose-50 border-rose-300 text-rose-600" : "bg-slate-50 border-dashed border-slate-300 text-slate-400 hover:bg-indigo-50"))
+                            }, val || "·")
+                          );
+                        })
+                      );
+                    })
+                  )
+                )
+              ),
+              h("div", { className: "flex flex-wrap gap-3 justify-center" },
+                h("button", {
+                  type: "button", onClick: checkAnswer,
+                  className: "px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black shadow cursor-pointer"
+                }, "🔍 檢查我的推理表格"),
+                h("button", {
+                  type: "button", onClick: function () { setGrid({}); setChecked(null); },
+                  className: "px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-black cursor-pointer"
+                }, "🔄 清空表格")
+              ),
+              checked ? h("div", { className: "p-4 rounded-2xl border-2 text-center font-black text-sm sm:text-base " + (checked === "ok" ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                checked === "ok"
+                  ? "🏆 完美破案！每一行每一列的「✓」都完全符合全部線索！"
+                  : "⚠ 尚未完全正確！請確保每位同學剛好只有 1 個「✓」，並再核對一次每條線索！"
+              ) : null
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "🕵️"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-blue-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (idx === cur.ans) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "p-4 rounded-2xl border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (picked === cur.ans ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

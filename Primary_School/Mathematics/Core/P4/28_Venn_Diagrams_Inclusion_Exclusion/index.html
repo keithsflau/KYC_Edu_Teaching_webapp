@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學核心課 · 容斥原理（重疊問題韋恩圖）| Venn Diagrams &amp; Inclusion-Exclusion</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c3aed'/%3E%3Ccircle cx='24' cy='32' r='16' fill='%2360a5fa' fill-opacity='0.8'/%3E%3Ccircle cx='40' cy='32' r='16' fill='%23fbbf24' fill-opacity='0.8'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eff6ff 50%, #fef3c7 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const CONCEPTS = [
+      {
+        id: "formula",
+        tag: "核心公式 · 不重不漏",
+        title: "容斥原理：至少參加一項 = A + B − 重疊部分",
+        en: "Inclusion-Exclusion Principle: Total = A + B − Overlap",
+        summary: "把 A 組人數與 B 組人數直接相加時，同時參加兩組的「重疊部分」被重複計算了兩次！所以一定要把重疊部分減回一次，這就是「先包容相加、再排斥多算」的容斥原理！",
+        points: [
+          "正向公式（求總量）：總人數（至少一項）= A + B − 兩項都參加。",
+          "逆向公式（求重疊）：重疊部分 = A + B − 總人數（至少一項）。",
+          "例：數學組 22 人、音樂組 18 人，兩組都參加有 7 人 → 至少參加一組 = 22 + 18 − 7 = 33 人！"
+        ],
+        audio: "容斥原理最核心的口訣是「不重不漏」：把 A 和 B 相加後，中間重疊的人被多數了一次，所以要減去重疊一次，即總人數等於 A 加 B 減重疊！"
+      },
+      {
+        id: "regions",
+        tag: "畫圖法寶 · 韋恩圖三區",
+        title: "韋恩圖（Venn Diagram）拆成互不重疊的三塊！",
+        en: "Splitting a Venn Diagram into 3 Disjoint Regions",
+        summary: "讀題時務必分清「參加數學組」與「只參加數學組」的分別！在韋恩圖上把重疊區先填進中間，再用減法填出左右兩塊「只參加」的人數，任何變化題都能一眼看穿！",
+        points: [
+          "只參加 A（不含 B）= A − 重疊（例：22 − 7 = 15 人）。",
+          "只參加 B（不含 A）= B − 重疊（例：18 − 7 = 11 人）。",
+          "把三塊互不重疊的區域相加驗算：只 A (15) + 重疊 (7) + 只 B (11) = 33 人，與公式結果 100% 一致！"
+        ],
+        audio: "畫韋恩圖時，先填最中間的重疊人數，再用 A 減重疊得出只參加 A 的人數，用 B 減重疊得出只參加 B 的人數，三塊加起來就是總人數。"
+      },
+      {
+        id: "neither",
+        tag: "進階應用 · 外部空白與木條拼接",
+        title: "兩項都沒參加的同學，與兩條重疊拼接的木板！",
+        en: "Neither-Set Members & Overlapping Sticks",
+        summary: "韋恩圖外框代表「全班總人數」。如果有同學兩項興趣班都沒有參加，他們便站在兩個圓圈外！此外，容斥原理同樣適用於兩塊木板釘在一起或找出 2 或 3 的倍數！",
+        points: [
+          "含「兩項皆無」時：先算「至少參加一項 = 全班人數 − 兩項都沒參加」，再套用容斥公式！",
+          "木板重疊拼接：拼接總長 = 甲木板 + 乙木板 − 重疊長。",
+          "倍數容斥：1 至 30 中「2 或 3 的倍數」= 2 的倍數 (15) + 3 的倍數 (10) − 6 的倍數 (5) = 20 個！"
+        ],
+        audio: "如果題目提到有同學兩項活動都沒參加，先用全班人數減去沒參加的人數，得出至少參加一項的人數，再做加減就不會出錯！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "4A 班有 22 人參加數學組，18 人參加音樂組，其中 7 人兩組都參加。至少參加一組的同學共有多少人？",
+        options: ["33 人", "40 人", "26 人", "35 人"],
+        ans: 0,
+        tip: "容斥原理：22 + 18 − 7 = 33 人（若直接 22 + 18 = 40 會把 7 人重複計算兩次）。"
+      },
+      {
+        q: "承上題（數學組 22 人、音樂組 18 人、兩組都參加 7 人），請問「只參加數學組、沒參加音樂組」的同學有多少人？",
+        options: ["15 人", "22 人", "11 人", "18 人"],
+        ans: 0,
+        tip: "只參加數學組 = 數學組總人數 − 兩組都參加 = 22 − 7 = 15 人。"
+      },
+      {
+        q: "4B 班有 40 位同學，每人至少參加游泳或單車其中一項活動。已知 26 人游泳、23 人踏單車，兩項都參加的有多少人？",
+        options: ["9 人", "14 人", "17 人", "7 人"],
+        ans: 0,
+        tip: "逆向求重疊：26 + 23 − 40 = 49 − 40 = 9 人。"
+      },
+      {
+        q: "全班 35 位同學調查水果喜好：20 人愛吃蘋果，18 人愛吃香蕉，6 人兩種都愛吃，其餘兩種都不愛吃。兩種都不愛吃的有多少人？",
+        options: ["3 人", "9 人", "6 人", "4 人"],
+        ans: 0,
+        tip: "至少愛吃一種 = 20 + 18 − 6 = 32 人；兩種都不愛吃 = 35 − 32 = 3 人。"
+      },
+      {
+        q: "把兩把各長 30 cm 的木尺頭尾重疊放在一起，量得總長度為 52 cm。中間重疊的部分長多少 cm？",
+        options: ["8 cm", "12 cm", "4 cm", "10 cm"],
+        ans: 0,
+        tip: "重疊長度 = 30 + 30 − 52 = 60 − 52 = 8 cm。"
+      },
+      {
+        q: "兩條絲帶分別長 45 cm 和 35 cm，把它們重疊 6 cm 黏貼成一條長絲帶，黏貼後的總長度是多少 cm？",
+        options: ["74 cm", "80 cm", "86 cm", "68 cm"],
+        ans: 0,
+        tip: "總長 = 45 + 35 − 6 = 80 − 6 = 74 cm。"
+      },
+      {
+        q: "由 1 至 30 的整數中，有多少個數是「2 的倍數」或者「3 的倍數」？",
+        options: ["20 個", "25 個", "15 個", "21 個"],
+        ans: 0,
+        tip: "2 的倍數有 30 ÷ 2 = 15 個；3 的倍數有 30 ÷ 3 = 10 個；同時是 2 和 3（即 6）的倍數有 30 ÷ 6 = 5 個；合計 15 + 10 − 5 = 20 個！"
+      },
+      {
+        q: "在韋恩圖容斥公式「總人數 = A + B − 重疊」中，為甚麼要把重疊人數減去 1 次？",
+        options: [
+          "因為重疊區的人在計算 A 和 B 時被數了 2 次，減去 1 次才能確保每人剛好數 1 次",
+          "因為重疊區的人不需要算進總人數",
+          "因為要令答案一定比 A 小",
+          "因為要把 B 組整組刪除"
+        ],
+        ans: 0,
+        tip: "容斥原理講求「不重不漏」：重疊區在 A 與 B 中各算了 1 次（共 2 次），減 1 次便剛好算 1 次。"
+      },
+      {
+        q: "4C 班共 38 位同學，有 5 人既沒參加象棋班也沒參加視藝班；已知 21 人參加象棋班、19 人參加視藝班，兩班都參加的有多少人？",
+        options: ["7 人", "2 人", "12 人", "5 人"],
+        ans: 0,
+        tip: "先求至少參加一班的人數 = 38 − 5 = 33 人；兩班都參加 = 21 + 19 − 33 = 40 − 33 = 7 人！"
+      }
+    ];
+
+    function VennHeroSVG({ showEn }) {
+      return h("svg", {
+        viewBox: "0 0 640 226",
+        className: "w-full h-auto rounded-2xl bg-white border border-violet-100 shadow-inner",
+        role: "img",
+        "aria-label": "雙圓韋恩圖與容斥原理圖解"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 226, rx: 16, fill: "#fafaff" }),
+        h("text", { x: 320, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#4c1d95" },
+          showEn ? "韋恩圖容斥原理 · Venn Diagram (22 + 18 − 7 = 33)" : "韋恩圖三區拆解：數學組 22 人、音樂組 18 人、重疊 7 人"
+        ),
+        // Two overlapping circles
+        h("circle", { cx: 235, cy: 118, r: 74, fill: "#6366f1", fillOpacity: 0.25, stroke: "#4f46e5", strokeWidth: 3 }),
+        h("circle", { cx: 345, cy: 118, r: 74, fill: "#f59e0b", fillOpacity: 0.25, stroke: "#d97706", strokeWidth: 3 }),
+        // Labels inside regions
+        h("text", { x: 196, y: 100, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#3730a3" }, "只參加數學"),
+        h("text", { x: 196, y: 136, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#312e81" }, "15 人"),
+        h("text", { x: 290, y: 100, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#92400e" }, "重疊"),
+        h("text", { x: 290, y: 136, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#b45309" }, "7 人"),
+        h("text", { x: 384, y: 100, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#92400e" }, "只參加音樂"),
+        h("text", { x: 384, y: 136, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#78350f" }, "11 人"),
+        // Right formula box
+        h("rect", { x: 446, y: 48, width: 176, height: 142, rx: 14, fill: "#eef2ff", stroke: "#6366f1", strokeWidth: 2 }),
+        h("text", { x: 534, y: 74, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#312e81" }, "兩種驗算法"),
+        h("text", { x: 534, y: 102, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#4338ca" }, "法一（容斥公式）"),
+        h("text", { x: 534, y: 122, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#1e293b" }, "22 + 18 − 7 = 33"),
+        h("text", { x: 534, y: 152, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#047857" }, "法二（三區相加）"),
+        h("text", { x: 534, y: 172, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#065f46" }, "15 + 7 + 11 = 33"),
+        h("text", { x: 290, y: 212, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#475569" }, "數學組全圓 = 15 + 7 = 22 人　｜　音樂組全圓 = 11 + 7 = 18 人")
+      );
+    }
+
+    function InteractiveVennSVG({ a, b, overlap, neither }) {
+      const onlyA = a - overlap;
+      const onlyB = b - overlap;
+      const atLeastOne = a + b - overlap;
+      const totalClass = atLeastOne + neither;
+
+      // Dynamic circle separation based on overlap ratio
+      const maxOv = Math.max(1, Math.min(a, b));
+      const ratio = overlap / maxOv; // 0 to 1
+      const dist = overlap === 0 ? 156 : Math.round(138 - ratio * 56);
+      const cxA = 270 - Math.round(dist / 2);
+      const cxB = 270 + Math.round(dist / 2);
+      const r = 72;
+
+      return h("svg", {
+        viewBox: "0 0 640 245",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "互動韋恩圖雙圓重疊計算器"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 245, rx: 16, fill: "#0f172a" }),
+        // Outer universe rectangle (Whole Class)
+        h("rect", { x: 24, y: 38, width: 470, height: 168, rx: 14, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5, strokeDasharray: "6 4" }),
+        h("text", { x: 36, y: 56, fontSize: 11, fontWeight: 800, fill: "#94a3b8" }, "全班總人數 = " + totalClass + " 人"),
+        h("text", { x: 482, y: 56, textAnchor: "end", fontSize: 11, fontWeight: 800, fill: "#fca5a5" }, "兩組皆無：" + neither + " 人"),
+        h("text", { x: 24, y: 24, fontSize: 13, fontWeight: 900, fill: "#fde047" },
+          "A（數學隊）=" + a + "　B（籃球隊）=" + b + "　重疊=" + overlap
+        ),
+        h("text", { x: 616, y: 24, textAnchor: "end", fontSize: 13, fontWeight: 900, fill: "#34d399" },
+          "至少一項 = " + atLeastOne + " 人"
+        ),
+        // Circles
+        h("circle", { cx: cxA, cy: 126, r, fill: "#6366f1", fillOpacity: 0.42, stroke: "#818cf8", strokeWidth: 3 }),
+        h("circle", { cx: cxB, cy: 126, r, fill: "#f59e0b", fillOpacity: 0.42, stroke: "#fbbf24", strokeWidth: 3 }),
+        // Only A
+        h("text", { x: cxA - (overlap > 0 ? 32 : 0), y: 109, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#c7d2fe" }, "只 A"),
+        h("text", { x: cxA - (overlap > 0 ? 32 : 0), y: 145, textAnchor: "middle", fontSize: 19, fontWeight: 900, fill: "#ffffff" }, onlyA),
+        // Overlap
+        overlap > 0 && h("g", null,
+          h("text", { x: 270, y: 109, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#fef08a" }, "重疊"),
+          h("text", { x: 270, y: 145, textAnchor: "middle", fontSize: 19, fontWeight: 900, fill: "#fde047" }, overlap)
+        ),
+        // Only B
+        h("text", { x: cxB + (overlap > 0 ? 32 : 0), y: 109, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#fde68a" }, "只 B"),
+        h("text", { x: cxB + (overlap > 0 ? 32 : 0), y: 145, textAnchor: "middle", fontSize: 19, fontWeight: 900, fill: "#ffffff" }, onlyB),
+        // Right formula summary panel
+        h("rect", { x: 506, y: 38, width: 116, height: 168, rx: 14, fill: "#1e1b4b", stroke: "#818cf8", strokeWidth: 1.5 }),
+        h("text", { x: 564, y: 66, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#a5b4fc" }, "即時公式"),
+        h("text", { x: 564, y: 92, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, a + " + " + b),
+        h("text", { x: 564, y: 114, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fde047" }, "− " + overlap),
+        h("line", { x1: 522, y1: 124, x2: 606, y2: 124, stroke: "#6366f1", strokeWidth: 2 }),
+        h("text", { x: 564, y: 148, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#34d399" }, atLeastOne),
+        h("text", { x: 564, y: 174, textAnchor: "middle", fontSize: 10.5, fontWeight: 800, fill: "#cbd5e1" }, "加圈外 " + neither + " 人"),
+        h("text", { x: 564, y: 193, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#f8fafc" }, "共 " + totalClass + " 人"),
+        // Bottom check
+        h("text", { x: 320, y: 229, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#6ee7b7" },
+          "雙重驗算：只 A (" + onlyA + ") + 重疊 (" + overlap + ") + 只 B (" + onlyB + ") = " + atLeastOne + " 人 = " + a + " + " + b + " − " + overlap
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showEn, setShowEn] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      const [cId, setCId] = useState(CONCEPTS[0].id);
+      const curC = CONCEPTS.find((c) => c.id === cId) || CONCEPTS[0];
+
+      // Lab 1: Venn Lab
+      const [a, setA] = useState(22);
+      const [b, setB] = useState(18);
+      const [overlap, setOverlap] = useState(7);
+      const [neither, setNeither] = useState(4);
+      const maxOverlap = Math.min(a, b);
+      const safeOverlap = Math.min(maxOverlap, overlap);
+
+      // Lab 2: Wooden Stick Overlap
+      const [stick1, setStick1] = useState(30);
+      const [stick2, setStick2] = useState(30);
+      const [stickOv, setStickOv] = useState(8);
+      const safeStickOv = Math.min(Math.min(stick1, stick2) - 2, stickOv);
+      const stickTotal = stick1 + stick2 - safeStickOv;
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "容斥原理（重疊問題韋恩圖）",
+          subtitle: "互動雙圓拉動重疊區，即時計算 A + B − 重疊 = 總人數",
+          strand: "奧數思維 · 容斥原理",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio: slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showEn: showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", en: "Venn Diagrams" },
+              { id: "lab", label: "🎮 互動實驗室", en: "Overlap Simulator" },
+              { id: "quiz", label: "🏆 精通測驗", en: "Quiz (" + QUIZ_BANK.length + ")" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-violet-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-violet-200 hover:bg-violet-50")
+              }, t.label, showEn ? h("span", { className: "ml-1.5 text-xs opacity-85 font-semibold" }, t.en) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-4" },
+              h(VennHeroSVG, { showEn: showEn }),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                CONCEPTS.map((c) =>
+                  h("button", {
+                    key: c.id, type: "button", onClick: () => setCId(c.id),
+                    className: "text-left p-3.5 rounded-2xl border-2 transition cursor-pointer " +
+                      (cId === c.id
+                        ? "bg-violet-600 text-white border-violet-600 shadow-md"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-violet-300")
+                  },
+                    h("div", { className: "text-[11px] font-bold opacity-80" }, c.tag),
+                    h("div", { className: "text-sm font-extrabold mt-0.5" }, c.title),
+                    showEn ? h("div", { className: "text-[11px] mt-1 opacity-85" }, c.en) : null
+                  )
+                )
+              ),
+              h("div", { className: "rounded-2xl p-5 bg-violet-50/75 border border-violet-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-extrabold text-slate-800" }, curC.title),
+                    showEn ? h("p", { className: "text-xs font-bold text-violet-800" }, curC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: curC.audio, lang: "zh-HK", slow: slowAudio, label: "粵語講解" }),
+                    showEn ? h(SpeakButton, { text: curC.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base text-slate-700 leading-relaxed font-medium" }, curC.summary),
+                h("div", { className: "space-y-2" },
+                  curC.points.map((pt, i) =>
+                    h("div", { key: i, className: "bg-white/95 rounded-xl px-4 py-2.5 text-sm text-slate-700 border border-violet-100 flex gap-2" },
+                      h("span", { className: "text-violet-600 font-black" }, "⭕"),
+                      h("span", null, pt)
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "⭕ 互動一：雙圓韋恩圖重疊模擬器"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "拖動重疊人數滑桿，觀察兩個圓圈如何聚攏與分開，並檢視 A + B − 重疊 的變化！")
+              ),
+              h(InteractiveVennSVG, { a: a, b: b, overlap: safeOverlap, neither: neither }),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-indigo-900 mb-1" }, h("span", null, "數學隊（A）"), h("span", null, a + " 人")),
+                  h("input", { type: "range", min: 8, max: 30, step: 1, value: a, onChange: (e) => setA(Number(e.target.value)), className: "w-full accent-indigo-600 cursor-pointer" })
+                ),
+                h("div", { className: "p-3.5 rounded-2xl bg-amber-50 border border-amber-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-amber-900 mb-1" }, h("span", null, "籃球隊（B）"), h("span", null, b + " 人")),
+                  h("input", { type: "range", min: 8, max: 30, step: 1, value: b, onChange: (e) => setB(Number(e.target.value)), className: "w-full accent-amber-600 cursor-pointer" })
+                ),
+                h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-emerald-900 mb-1" }, h("span", null, "兩隊都參加（重疊）"), h("span", null, safeOverlap + " 人")),
+                  h("input", { type: "range", min: 0, max: maxOverlap, step: 1, value: safeOverlap, onChange: (e) => setOverlap(Number(e.target.value)), className: "w-full accent-emerald-600 cursor-pointer" })
+                ),
+                h("div", { className: "p-3.5 rounded-2xl bg-rose-50 border border-rose-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-rose-900 mb-1" }, h("span", null, "兩隊都沒參加"), h("span", null, neither + " 人")),
+                  h("input", { type: "range", min: 0, max: 12, step: 1, value: neither, onChange: (e) => setNeither(Number(e.target.value)), className: "w-full accent-rose-600 cursor-pointer" })
+                )
+              )
+            ),
+
+            // Lab 2: Overlapping Wooden Sticks
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-amber-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "📏 互動二：兩條木板重疊拼接工坊"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "體驗「長度重疊」的容斥原理：拼接總長 = 甲長 + 乙長 − 重疊長！")
+              ),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                h("div", { className: "p-3 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-indigo-900 mb-1" }, h("span", null, "甲木板長度"), h("span", null, stick1 + " cm")),
+                  h("input", { type: "range", min: 15, max: 50, step: 1, value: stick1, onChange: (e) => setStick1(Number(e.target.value)), className: "w-full accent-indigo-600 cursor-pointer" })
+                ),
+                h("div", { className: "p-3 rounded-2xl bg-amber-50 border border-amber-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-amber-900 mb-1" }, h("span", null, "乙木板長度"), h("span", null, stick2 + " cm")),
+                  h("input", { type: "range", min: 15, max: 50, step: 1, value: stick2, onChange: (e) => setStick2(Number(e.target.value)), className: "w-full accent-amber-600 cursor-pointer" })
+                ),
+                h("div", { className: "p-3 rounded-2xl bg-rose-50 border border-rose-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold text-rose-900 mb-1" }, h("span", null, "中間重疊長度"), h("span", null, safeStickOv + " cm")),
+                  h("input", { type: "range", min: 0, max: Math.min(stick1, stick2) - 2, step: 1, value: safeStickOv, onChange: (e) => setStickOv(Number(e.target.value)), className: "w-full accent-rose-600 cursor-pointer" })
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-slate-900 text-white text-sm font-bold flex flex-col sm:flex-row justify-between items-center gap-2" },
+                h("span", { className: "text-amber-300" }, "拼接後總長度 = " + stick1 + " + " + stick2 + " − " + safeStickOv + " = " + stickTotal + " cm"),
+                h("span", { className: "text-emerald-300" }, "逆推重疊 = " + stick1 + " + " + stick2 + " − " + stickTotal + " = " + safeStickOv + " cm")
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-violet-100" },
+            qDone
+              ? h("div", { className: "text-center py-6 space-y-4" },
+                  h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : "⭕"),
+                  h("h2", { className: "text-2xl font-black text-slate-800" }, "容斥原理韋恩圖測驗完成！"),
+                  h("p", { className: "text-lg font-extrabold text-violet-700" }, "成績：" + qScore + " / " + quizItems.length + " 題正確"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 重新挑戰")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-900 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-2.5" },
+                    curQ.shuffledOpts.map((opt, idx) => {
+                      let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-violet-400";
+                      if (qPicked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold";
+                        else if (qPicked === idx) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx, type: "button", disabled: qPicked !== null,
+                        onClick: () => { setQPicked(idx); if (opt.ok) setQScore((s) => s + 1); },
+                        className: "text-left px-4 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-bold transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "rounded-2xl p-4 border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-extrabold mb-1" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再想一想！"),
+                    h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 flex justify-end" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => {
+                          if (qIdx + 1 >= quizItems.length) setQDone(true);
+                          else { setQIdx((i) => i + 1); setQPicked(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

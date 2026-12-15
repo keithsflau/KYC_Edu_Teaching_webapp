@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 代數符號與代數式</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='30' font-weight='900' fill='%23fde047'%3E3x%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "未知數", en: "Unknown", desc: "以英文字母（如 x, y, a, n）代表暫時未知道的數值" },
+      { zh: "代數式", en: "Algebraic Expression", desc: "由數字、未知數及運算符號組成的式子（如 3x, x + 5, 2y − 3）" },
+      { zh: "省略乘號", en: "Omit Multiplication Sign", desc: "數字乘字母時省去「×」且數字寫在前面，如 3 × x = 3x" },
+      { zh: "代入求值", en: "Substitution", desc: "把字母換成指定數值，依先乘除後加減算出結果" }
+    ];
+
+    const MACHINES = [
+      { id: "x+5", expr: "x + 5", varName: "x", desc: "把輸入的數加上 5", calc: (v) => v + 5, step: (v) => v + " + 5 = " + (v + 5) },
+      { id: "3x", expr: "3x", varName: "x", desc: "把輸入的數乘以 3（即 3 × x）", calc: (v) => 3 * v, step: (v) => "3 × " + v + " = " + (3 * v) },
+      { id: "2y-3", expr: "2y − 3", varName: "y", desc: "先乘以 2，再減去 3", calc: (v) => 2 * v - 3, step: (v) => "2 × " + v + " − 3 = " + (2 * v) + " − 3 = " + (2 * v - 3) },
+      { id: "4a+7", expr: "4a + 7", varName: "a", desc: "先乘以 4，再加上 7", calc: (v) => 4 * v + 7, step: (v) => "4 × " + v + " + 7 = " + (4 * v) + " + 7 = " + (4 * v + 7) },
+      { id: "30-2k", expr: "30 − 2k", varName: "k", desc: "先計 2k，再用 30 減去它", calc: (v) => 30 - 2 * v, step: (v) => "30 − 2 × " + v + " = 30 − " + (2 * v) + " = " + (30 - 2 * v) },
+      { id: "m/2+4", expr: "m/2 + 4", varName: "m", desc: "先把輸入除以 2，再加上 4", calc: (v) => v / 2 + 4, step: (v) => v + " ÷ 2 + 4 = " + (v / 2) + " + 4 = " + (v / 2 + 4) }
+    ];
+
+    const RULES_QUIZ = [
+      { raw: "3 × x", good: "3x", bad: "x3", note: "數字永遠排在字母前面，並省略乘號！" },
+      { raw: "1 × a", good: "a", bad: "1a", note: "1 乘任何未知數等於該未知數本身，省去 1！" },
+      { raw: "y ÷ 4", good: "y/4", bad: "4/y", note: "除法寫成分數形式：被除數 y 在上（分子），除數 4 在下（分母）！" },
+      { raw: "x + 5", good: "x + 5", bad: "5x", note: "加號絕不可省略！5x 是「5 × x」，與「x + 5」截然不同！" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "按照代數式書寫規範，「3 × y」應該簡寫成甚麼？",
+        options: ["3y", "y3", "3 + y", "y/3"],
+        ans: 0,
+        exp: "數字與字母相乘時，省略「×」號並把數字寫在字母前面，所以 3 × y = 3y。"
+      },
+      {
+        q: "按照代數式書寫規範，「1 × m」最標準的寫法是甚麼？",
+        options: ["m", "1m", "m1", "1 + m"],
+        ans: 0,
+        exp: "係數是 1 時，既省略乘號亦省略 1，直接寫作 m。"
+      },
+      {
+        q: "把「p ÷ 5」寫成代數式的標準分數形式，答案是甚麼？",
+        options: ["p/5", "5/p", "5p", "p − 5"],
+        ans: 0,
+        exp: "被除數 p 作分子、除數 5 作分母，故寫成 p/5。"
+      },
+      {
+        q: "「比 x 的 2 倍少 3」用代數式應該怎樣表示？",
+        options: ["2x − 3", "3 − 2x", "2(x − 3)", "x + 2 − 3"],
+        ans: 0,
+        exp: "x 的 2 倍是 2x，再少 3 就是減去 3，因此是 2x − 3。"
+      },
+      {
+        q: "小明今年 a 歲，5 年後小明是多少歲？",
+        options: ["(a + 5) 歲", "5a 歲", "(a − 5) 歲", "(5 − a) 歲"],
+        ans: 0,
+        exp: "5 年後年齡增加 5 歲，用加法表示為 a + 5（帶單位時加括號寫作 (a + 5) 歲）。"
+      },
+      {
+        q: "每枝原子筆售 $6，美琪買了 n 枝，付出一張 $50 紙幣，應找回多少元？",
+        options: ["50 − 6n", "6n − 50", "50 + 6n", "50 − 6 − n"],
+        ans: 0,
+        exp: "買 n 枝需付 6 × n = 6n 元，從 $50 中扣除費用，應找回 (50 − 6n) 元。"
+      },
+      {
+        q: "當 x = 7 時，代數式「3x − 4」的值是多少？",
+        options: ["17", "33", "25", "9"],
+        ans: 0,
+        exp: "把 x = 7 代入（緊記 3x 是 3 × 7，不是 37！）：3 × 7 − 4 = 21 − 4 = 17。"
+      },
+      {
+        q: "當 y = 12 時，代數式「y/3 + 5」的值是多少？",
+        options: ["9", "41", "14", "17"],
+        ans: 0,
+        exp: "代入 y = 12：12 ÷ 3 + 5 = 4 + 5 = 9。"
+      },
+      {
+        q: "關於「2x」與「x + 2」的比較，下列哪一項敘述完全正確？",
+        options: [
+          "2x 表示 2 × x，x + 2 表示 x 加 2；當 x = 5 時，2x = 10 而 x + 2 = 7",
+          "2x 和 x + 2 永遠相等",
+          "當 x = 5 時，2x 等於 25",
+          "加號可以省略，所以 x + 2 可簡寫成 2x"
+        ],
+        ans: 0,
+        exp: "2x 是乘法（x 的 2 倍），x + 2 是加法；代入 x = 5 時，2x = 2×5 = 10，x + 2 = 5+2 = 7，兩者截然不同！"
+      }
+    ];
+
+    function LearnAlgebraSVG() {
+      return h("svg", {
+        viewBox: "0 0 680 270",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "代數未知數神秘盒與四大書寫規範圖解"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 270, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#e0e7ff" },
+          "🎁 未知數就像「神秘糖果盒 x」：四大代數式標準寫法！"
+        ),
+
+        // 4 rule cards inside SVG
+        [
+          { x: 24, y: 48, title: "① 省略乘號（數字在前）", main: "3 × x  →  3x", sub: "3 盒神秘糖果（切勿寫 x3！）", col: "#6366f1", bg: "#1e1b4b" },
+          { x: 350, y: 48, title: "② 係數 1 省略不寫", main: "1 × a  →  a", sub: "1 盒直接寫 a（不寫 1a）", col: "#a855f7", bg: "#2e1065" },
+          { x: 24, y: 158, title: "③ 除法寫成分數", main: "y ÷ 4  →  y/4", sub: "把 y 粒平分 4 份（分子÷分母）", col: "#10b981", bg: "#064e3b" },
+          { x: 350, y: 158, title: "④ 加減號絕不可省", main: "x + 5  /  2y − 3", sub: "切勿把 x + 5 亂寫成 5x！", col: "#f59e0b", bg: "#451a03" }
+        ].map((c) =>
+          h("g", { key: c.title },
+            h("rect", { x: c.x, y: c.y, width: 306, height: 94, rx: 14, fill: c.bg, stroke: c.col, strokeWidth: 2 }),
+            h("text", { x: c.x + 153, y: c.y + 24, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#e2e8f0" }, c.title),
+            h("text", { x: c.x + 153, y: c.y + 56, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#fde047" }, c.main),
+            h("text", { x: c.x + 153, y: c.y + 80, textAnchor: "middle", fontSize: 11.5, fontWeight: 700, fill: "#cbd5e1" }, c.sub)
+          )
+        )
+      );
+    }
+
+    function MachineSVG(props) {
+      const m = props.machine;
+      const val = props.val;
+      const out = m.calc(val);
+
+      return h("svg", {
+        viewBox: "0 0 680 235",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "代數代入求值機器動畫"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 235, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "⚙️ 代數求值機器：輸入 " + m.varName + " = " + val + " → 輸出 " + out
+        ),
+
+        // Input pill
+        h("rect", { x: 26, y: 78, width: 132, height: 84, rx: 16, fill: "#1e3a8a", stroke: "#60a5fa", strokeWidth: 2.5 }),
+        h("text", { x: 92, y: 108, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#bfdbfe" }, "輸入未知數"),
+        h("text", { x: 92, y: 142, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: "#ffffff" }, m.varName + " = " + val),
+
+        // Arrow 1
+        h("line", { x1: 162, y1: 120, x2: 212, y2: 120, stroke: "#fde047", strokeWidth: 4 }),
+        h("polygon", { points: "210,111 226,120 210,129", fill: "#fde047" }),
+
+        // Central Machine Core
+        h("rect", { x: 230, y: 54, width: 220, height: 132, rx: 20, fill: "#312e81", stroke: "#a5b4fc", strokeWidth: 3 }),
+        h("text", { x: 340, y: 84, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#c7d2fe" }, "代數運算規則"),
+        h("rect", { x: 256, y: 96, width: 168, height: 42, rx: 10, fill: "#1e1b4b" }),
+        h("text", { x: 340, y: 124, textAnchor: "middle", fontSize: 22, fontWeight: 900, fill: "#fde047" }, m.expr),
+        h("text", { x: 340, y: 168, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#e0e7ff" }, m.desc),
+
+        // Arrow 2
+        h("line", { x1: 454, y1: 120, x2: 504, y2: 120, stroke: "#34d399", strokeWidth: 4 }),
+        h("polygon", { points: "502,111 518,120 502,129", fill: "#34d399" }),
+
+        // Output pill
+        h("rect", { x: 522, y: 78, width: 132, height: 84, rx: 16, fill: "#065f46", stroke: "#34d399", strokeWidth: 2.5 }),
+        h("text", { x: 588, y: 108, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#a7f3d0" }, "輸出數值"),
+        h("text", { x: 588, y: 142, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#ffffff" }, String(out)),
+
+        // Bottom step bar
+        h("text", { x: 340, y: 215, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#6ee7b7" },
+          "代入展開過程：" + m.step(val)
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Lab state
+      const [mIdx, setMIdx] = useState(2); // 2y - 3
+      const [val, setVal] = useState(6);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curM = MACHINES[mIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "代數符號與代數式",
+          subtitle: "以字母代表未知數 · 3x 省乘號規範 · 互動代入求值機器",
+          strand: "代數範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "用字母代表未知數時，數字乘字母要省略乘號並把數字寫在前面，例如三乘 x 寫成 3x；一乘 a 直接寫成 a；除法寫成分數形式；加減號絕不可省略！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀規範"
+                })
+              ),
+              h(LearnAlgebraSVG),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                RULES_QUIZ.map((r) =>
+                  h("div", { key: r.raw, className: "p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1" },
+                    h("div", { className: "flex items-center justify-between text-sm font-black" },
+                      h("span", { className: "text-slate-700" }, r.raw),
+                      h("span", { className: "text-emerald-700" }, "✓ 正確：" + r.good),
+                      h("span", { className: "text-rose-600 line-through" }, "✗ " + r.bad)
+                    ),
+                    h("p", { className: "text-xs font-semibold text-slate-600" }, r.note)
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", null,
+              h("h2", { className: "text-xl font-black text-slate-800" }, "⚙️ 互動代入求值機器（Substitution Machine）"),
+              h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "選定代數式，再拖動輸入數值滑桿，實時觀看把字母還原成數字並按「先乘除後加減」求值的全過程！")
+            ),
+
+            h("div", { className: "flex flex-wrap gap-2" },
+              MACHINES.map((m, idx) =>
+                h("button", {
+                  key: m.id, type: "button",
+                  onClick: () => { setMIdx(idx); if (m.id === "m/2+4" && val % 2 !== 0) setVal(6); },
+                  className: "px-3.5 py-2 rounded-xl text-sm font-black border cursor-pointer " +
+                    (mIdx === idx ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                }, m.expr)
+              )
+            ),
+
+            h(MachineSVG, { machine: curM, val }),
+
+            h("div", { className: "p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2" },
+              h("div", { className: "flex justify-between text-sm font-black text-slate-700" },
+                h("span", null, "調校輸入數值（" + curM.varName + "）："),
+                h("span", { className: "text-indigo-700" }, curM.varName + " = " + val)
+              ),
+              h("input", {
+                type: "range", min: 2, max: 12, step: curM.id === "m/2+4" ? 2 : 1, value: val,
+                onChange: (e) => setVal(Number(e.target.value)),
+                className: "w-full accent-indigo-600 cursor-pointer"
+              }),
+              h("p", { className: "text-xs font-bold text-slate-600" },
+                "💡 留意：代入數字時，3x 必須還原乘號成「3 × " + val + "」，千萬別拼成兩位數「3" + val + "」！"
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "⚙️"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "代數奇才！省乘號規範、列式與代入求值完美過關！" : "緊記 3x 是 3 × x、1a 寫成 a、加號不可省略，再挑戰滿分！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對代數書寫規範！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

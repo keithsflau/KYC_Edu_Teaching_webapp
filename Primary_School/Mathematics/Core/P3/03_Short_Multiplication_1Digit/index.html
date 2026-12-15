@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一位數乘兩／三位數直式 | 小三數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34' font-weight='900' fill='%23fde047'%3E%C3%97%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 50%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var PRESETS = [
+        { a: 234, b: 3, label: "234 × 3（經典課例）" },
+        { a: 146, b: 4, label: "146 × 4（連續進位）" },
+        { a: 307, b: 5, label: "307 × 5（中間有 0）" },
+        { a: 419, b: 6, label: "419 × 6（大進位挑戰）" },
+        { a: 78, b: 7, label: "78 × 7（兩位數直式）" }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "運用面積分解圖計算 234 × 3，下列哪一個分解算式完全正確？",
+          options: ["(200 × 3) + (30 × 3) + (4 × 3) = 600 + 90 + 12 = 702", "(200 × 3) + (3 × 3) + (4 × 3) = 621", "(2 × 3) + (30 × 3) + (400 × 3) = 1,296", "200 + 30 + 4 + 3 = 237"],
+          ans: 0,
+          exp: "把 234 拆成 200 + 30 + 4，各自乘以 3：600 + 90 + 12 = 702！"
+        },
+        {
+          q: "計算兩位數短乘：46 × 4 = ?",
+          options: ["184", "164", "194", "174"],
+          ans: 0,
+          exp: "個位 6 × 4 = 24（寫 4 進 2）；十位 4 × 4 + 2 = 18，所以答案是 184。"
+        },
+        {
+          q: "計算三位數短乘：128 × 3 = ?",
+          options: ["384", "364", "374", "394"],
+          ans: 0,
+          exp: "300 + 60 + 24 = 384（個位 8×3=24 進 2，十位 2×3+2=8，百位 1×3=3）。"
+        },
+        {
+          q: "計算中間有 0 的乘法：307 × 5 = ?",
+          options: ["1,535", "1,505", "1,850", "1,525"],
+          ans: 0,
+          exp: "個位 7×5=35（寫 5 進 3）；十位 0×5+3=3（切記 0 乘任何數都是 0，但別忘記加進位 3！）；百位 3×5=15，得 1,535。"
+        },
+        {
+          q: "計算 250 × 4，正確答案是多少？",
+          options: ["1,000", "800", "900", "1,200"],
+          ans: 0,
+          exp: "200 × 4 = 800，50 × 4 = 200，800 + 200 = 1,000（牢記 25 × 4 = 100 巧算！）。"
+        },
+        {
+          q: "計算 368 × 2，正確答案是多少？",
+          options: ["736", "726", "636", "746"],
+          ans: 0,
+          exp: "個位 8×2=16（寫 6 進 1）；十位 6×2+1=13（寫 3 進 1）；百位 3×2+1=7，得 736。"
+        },
+        {
+          q: "每箱礦泉水有 24 支，陸運會買了 8 箱，一共有多少支礦泉水？",
+          options: ["192 支", "182 支", "162 支", "202 支"],
+          ans: 0,
+          exp: "24 × 8 = (20 × 8) + (4 × 8) = 160 + 32 = 192 支。"
+        },
+        {
+          q: "計算 419 × 6 時，正確的積是多少？",
+          options: ["2,514", "2,414", "2,454", "2,504"],
+          ans: 0,
+          exp: "個位 9×6=54（寫 4 進 5）；十位 1×6+5=11（寫 1 進 1）；百位 4×6+1=25，得 2,514。"
+        }
+      ];
+
+      function buildShuffledQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, i) { return { txt: txt, ok: i === item.ans }; });
+          var shuffledOpts = MC.shuffle(tagged);
+          var newAns = 0;
+          for (var k = 0; k < shuffledOpts.length; k++) {
+            if (shuffledOpts[k].ok) { newAns = k; break; }
+          }
+          return {
+            q: item.q,
+            options: shuffledOpts.map(function (o) { return o.txt; }),
+            ans: newAns,
+            exp: item.exp
+          };
+        });
+      }
+
+      function analyzeMult(a, b) {
+        var hD = Math.floor(a / 100);
+        var tD = Math.floor((a % 100) / 10);
+        var oD = a % 10;
+        var p1 = oD * b;
+        var c1 = Math.floor(p1 / 10);
+        var r1 = p1 % 10;
+
+        var p2 = tD * b + c1;
+        var c2 = Math.floor(p2 / 10);
+        var r2 = p2 % 10;
+
+        var p3 = hD * b + c2;
+        var prod = a * b;
+        return {
+          hD: hD, tD: tD, oD: oD,
+          areaH: hD * 100 * b,
+          areaT: tD * 10 * b,
+          areaO: oD * b,
+          c1: c1, c2: c2, r1: r1, r2: r2, p3: p3,
+          prod: prod
+        };
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Learn states (fixed 234 x 3 steppable) */
+        var learnStepS = useState(3);
+        var learnStep = learnStepS[0], setLearnStep = learnStepS[1];
+
+        /* Lab states */
+        var numAS = useState(234);
+        var numA = numAS[0], setNumA = numAS[1];
+        var numBS = useState(3);
+        var numB = numBS[0], setNumB = numBS[1];
+        var labStepS = useState(3);
+        var labStep = labStepS[0], setLabStep = labStepS[1];
+
+        /* Quiz states */
+        var quizS = useState(buildShuffledQuiz);
+        var quizList = quizS[0], setQuizList = quizS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var pickS = useState(null);
+        var picked = pickS[0], setPicked = pickS[1];
+        var scoreS = useState(0);
+        var score = scoreS[0], setScore = scoreS[1];
+        var doneS = useState(false);
+        var quizDone = doneS[0], setQuizDone = doneS[1];
+
+        function renderSyncSVG(a, b, stepLevel) {
+          var m = analyzeMult(a, b);
+          var hasH = m.hD > 0;
+          return h("svg", { viewBox: "0 0 680 264", className: "w-full h-auto rounded-2xl bg-gradient-to-br from-blue-50/70 to-indigo-50/50 border border-blue-200" },
+            /* Left: Area Decomposition Model */
+            h("rect", { x: "18", y: "16", width: "392", height: "232", rx: "18", fill: "#ffffff", stroke: "#93c5fd", strokeWidth: "2" }),
+            h("text", { x: "214", y: "40", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#1e40af" },
+              "📐 面積分解圖（Area Model）：" + a + " × " + b
+            ),
+            /* Height label */
+            h("text", { x: "42", y: "132", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#2563eb" }, "×" + b),
+            /* Hundreds box */
+            h("rect", {
+              x: "66",
+              y: "72",
+              width: "132",
+              height: "102",
+              rx: "10",
+              fill: stepLevel >= 3 ? "#dbeafe" : "#f8fafc",
+              stroke: stepLevel === 3 ? "#2563eb" : "#93c5fd",
+              strokeWidth: stepLevel === 3 ? "3" : "1.5"
+            }),
+            h("text", { x: "132", y: "64", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#1d4ed8" }, (m.hD * 100) + "（百位）"),
+            h("text", { x: "132", y: "114", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#475569" }, (m.hD * 100) + " × " + b),
+            h("text", { x: "132", y: "148", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: stepLevel >= 3 ? "#1d4ed8" : "#cbd5e1" }, stepLevel >= 3 ? String(m.areaH) : "?"),
+            /* Tens box */
+            h("rect", {
+              x: "204",
+              y: "72",
+              width: "104",
+              height: "102",
+              rx: "10",
+              fill: stepLevel >= 2 ? "#e0e7ff" : "#f8fafc",
+              stroke: stepLevel === 2 ? "#4f46e5" : "#a5b4fc",
+              strokeWidth: stepLevel === 2 ? "3" : "1.5"
+            }),
+            h("text", { x: "256", y: "64", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#4338ca" }, (m.tD * 10) + "（十位）"),
+            h("text", { x: "256", y: "114", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#475569" }, (m.tD * 10) + " × " + b),
+            h("text", { x: "256", y: "148", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: stepLevel >= 2 ? "#4338ca" : "#cbd5e1" }, stepLevel >= 2 ? String(m.areaT) : "?"),
+            /* Ones box */
+            h("rect", {
+              x: "314",
+              y: "72",
+              width: "82",
+              height: "102",
+              rx: "10",
+              fill: stepLevel >= 1 ? "#fef3c7" : "#f8fafc",
+              stroke: stepLevel === 1 ? "#d97706" : "#fcd34d",
+              strokeWidth: stepLevel === 1 ? "3" : "1.5"
+            }),
+            h("text", { x: "355", y: "64", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#b45309" }, m.oD + "（個位）"),
+            h("text", { x: "355", y: "114", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#475569" }, m.oD + " × " + b),
+            h("text", { x: "355", y: "148", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: stepLevel >= 1 ? "#b45309" : "#cbd5e1" }, stepLevel >= 1 ? String(m.areaO) : "?"),
+            /* Bottom sum equation */
+            h("rect", { x: "34", y: "194", width: "360", height: "38", rx: "12", fill: "#eff6ff", stroke: "#bfdbfe", strokeWidth: "1.5" }),
+            h("text", { x: "214", y: "218", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#1e3a8a" },
+              stepLevel >= 3
+                ? ((hasH ? m.areaH + " + " : "") + m.areaT + " + " + m.areaO + " = " + m.prod)
+                : "完成三個步驟即可把面積相加求總積！"
+            ),
+
+            /* Right: Synchronized Vertical Short Multiplication */
+            h("rect", { x: "426", y: "16", width: "236", height: "232", rx: "18", fill: "#ffffff", stroke: "#818cf8", strokeWidth: "2" }),
+            h("text", { x: "544", y: "40", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "✏️ 逐位進位短乘直式"),
+            h("text", { x: "506", y: "62", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#64748b" }, "百"),
+            h("text", { x: "554", y: "62", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#64748b" }, "十"),
+            h("text", { x: "602", y: "62", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#64748b" }, "個"),
+            /* Carry badges */
+            stepLevel >= 1 && m.c1 > 0 && h("g", null,
+              h("circle", { cx: "554", cy: "80", r: "11", fill: "#fde047" }),
+              h("text", { x: "554", y: "84", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#92400e" }, "+" + m.c1)
+            ),
+            stepLevel >= 2 && m.c2 > 0 && h("g", null,
+              h("circle", { cx: "506", cy: "80", r: "11", fill: "#fbcfe8" }),
+              h("text", { x: "506", y: "84", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#9d174d" }, "+" + m.c2)
+            ),
+            /* Top digits */
+            hasH && h("text", { x: "506", y: "126", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#1e293b" }, String(m.hD)),
+            h("text", { x: "554", y: "126", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#1e293b" }, String(m.tD)),
+            h("text", { x: "602", y: "126", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#1e293b" }, String(m.oD)),
+            /* Multiplier */
+            h("text", { x: "462", y: "168", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#2563eb" }, "×"),
+            h("text", { x: "602", y: "168", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#2563eb" }, String(b)),
+            h("line", { x1: "450", y1: "182", x2: "634", y2: "182", stroke: "#334155", strokeWidth: "3", strokeLinecap: "round" }),
+            /* Product digits */
+            stepLevel >= 3 && m.p3 > 0 && h("text", {
+              x: m.p3 >= 10 ? "484" : "506",
+              y: "222",
+              textAnchor: "middle",
+              fontSize: "30",
+              fontWeight: "900",
+              fill: "#1d4ed8"
+            }, String(m.p3)),
+            h("text", { x: "554", y: "222", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: stepLevel >= 2 ? "#4338ca" : "#cbd5e1" }, stepLevel >= 2 ? String(m.r2) : "?"),
+            h("text", { x: "602", y: "222", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: stepLevel >= 1 ? "#b45309" : "#cbd5e1" }, stepLevel >= 1 ? String(m.r1) : "?")
+          );
+        }
+
+        function restartQuiz() {
+          setQuizList(buildShuffledQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function handlePick(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          if (idx === quizList[qIdx].ans) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) {
+            setQIdx(qIdx + 1);
+            setPicked(null);
+          } else {
+            setQuizDone(true);
+          }
+        }
+
+        var lStepTexts = [
+          "步驟 1（個位）：4 × 3 = 12，個位寫 2，向十位進 1！",
+          "步驟 2（十位）：3 × 3 = 9，加上進位 1 得 10，十位寫 0，向百位進 1！",
+          "步驟 3（百位）：2 × 3 = 6，加上進位 1 得 7！直式算出 702，與面積分解 600 + 90 + 12 = 702 完全一致！"
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P3",
+            title: "一位數乘兩／三位數直式",
+            subtitle: "面積分解圖 234 × 3 = 600 + 90 + 12 與逐位進位短乘直式同步演示",
+            strand: "數範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active ? "bg-blue-600 text-white border-blue-600 shadow-md" : "bg-white text-slate-600 border-blue-100 hover:border-blue-300")
+                }, t.label);
+              })
+            ),
+
+            /* Tab 1: Learn */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-blue-900" }, "✖️ 看懂短乘原理：234 × 3 = 600 + 90 + 12 = 702"),
+                    h("p", { className: "text-sm text-slate-600" }, "點選下方三個步驟，同步觀察左邊「面積分解圖」與右邊「直式進位」！")
+                  ),
+                  h(MC.SpeakButton, {
+                    text: "計算二百三十四乘三，可以拆開二百乘三得六百、三十乘三得九十、四乘三得十二，加起來等於七百零二。直式則由個位開始乘，滿十就向前一位進位！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                renderSyncSVG(234, 3, learnStep),
+
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3 bg-blue-50 p-4 rounded-2xl border border-blue-200" },
+                  h("p", { className: "text-sm font-black text-blue-950 flex-1" }, "💡 " + lStepTexts[learnStep - 1]),
+                  h("div", { className: "flex gap-2 shrink-0" },
+                    [1, 2, 3].map(function (st) {
+                      return h("button", {
+                        key: st,
+                        type: "button",
+                        onClick: function () { setLearnStep(st); },
+                        className: "px-3.5 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                          (learnStep === st ? "bg-blue-600 text-white border-blue-600" : "bg-white text-blue-900 border-blue-200")
+                      }, ["① 個位", "② 十位", "③ 百位完成"][st - 1]);
+                    })
+                  )
+                ),
+
+                showEn && h("div", { className: "p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-indigo-900" },
+                  h("span", null, "📐 中英詞彙：被乘數（Multiplicand） · 乘數（Multiplier） · 積（Product） · 進位（Carry）"),
+                  h(MC.SpeakButton, { text: "Short multiplication and area decomposition model", lang: "en-GB", slow: slowAudio, label: "English" })
+                )
+              )
+            ),
+
+            /* Tab 2: Lab */
+            tab === "lab" && h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100 space-y-5" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-blue-900" }, "🧪 短乘與面積分解同步實驗台"),
+                  h("p", { className: "text-sm text-slate-600" }, "揀選經典題組或自由調校被乘數與一位乘數，逐步觀察每個進位的來龍去脈！")
+                ),
+
+                h("div", { className: "flex flex-wrap gap-2" },
+                  PRESETS.map(function (pr) {
+                    var active = numA === pr.a && numB === pr.b;
+                    return h("button", {
+                      key: pr.label,
+                      type: "button",
+                      onClick: function () { setNumA(pr.a); setNumB(pr.b); setLabStep(1); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (active ? "bg-blue-600 text-white border-blue-600" : "bg-blue-50 text-blue-900 border-blue-200")
+                    }, pr.label);
+                  })
+                ),
+
+                h("div", { className: "grid sm:grid-cols-2 gap-4" },
+                  h("div", { className: "p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-1.5" },
+                    h("div", { className: "flex justify-between font-black text-sm text-blue-950" },
+                      h("span", null, "被乘數（兩位或三位數）"),
+                      h("span", null, String(numA))
+                    ),
+                    h("input", {
+                      type: "range",
+                      min: "12",
+                      max: "499",
+                      value: numA,
+                      onChange: function (e) { setNumA(Number(e.target.value)); setLabStep(3); },
+                      className: "w-full accent-blue-600"
+                    })
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5" },
+                    h("div", { className: "flex justify-between font-black text-sm text-indigo-950" },
+                      h("span", null, "乘數（一位數 2–9）"),
+                      h("span", null, "× " + numB)
+                    ),
+                    h("input", {
+                      type: "range",
+                      min: "2",
+                      max: "9",
+                      value: numB,
+                      onChange: function (e) { setNumB(Number(e.target.value)); setLabStep(3); },
+                      className: "w-full accent-indigo-600"
+                    })
+                  )
+                ),
+
+                renderSyncSVG(numA, numB, labStep),
+
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200" },
+                  h("span", { className: "text-sm font-black text-slate-800" },
+                    "目前算式：" + numA + " × " + numB + (labStep === 3 ? " = " + (numA * numB) : " = ？")
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    [1, 2, 3].map(function (st) {
+                      return h("button", {
+                        key: st,
+                        type: "button",
+                        onClick: function () { setLabStep(st); },
+                        className: "px-3.5 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                          (labStep === st ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-300")
+                      }, ["① 個位", "② 十位", "③ 全部完成"][st - 1]);
+                    })
+                  )
+                )
+              )
+            ),
+
+            /* Tab 3: Quiz */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl font-black text-blue-900" }, "精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-slate-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow cursor-pointer"
+                    }, "🔄 重新隨機出題")
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-blue-100" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" },
+                        "第 " + (qIdx + 1) + " / " + quizList.length + " 題"
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-xs font-extrabold text-slate-500" }, "目前得分：" + score),
+                        h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                    h("div", { className: "grid sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, idx) {
+                        var chosen = picked === idx;
+                        var isAns = idx === quizList[qIdx].ans;
+                        var cls = "p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (picked === null) cls += "bg-blue-50/50 hover:bg-blue-100 border-blue-200 text-slate-800";
+                        else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (chosen) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          onClick: function () { handlePick(idx); },
+                          className: cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt);
+                      })
+                    ),
+                    picked !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (picked === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950")
+                    },
+                      h("div", { className: "font-black mb-1" }, picked === quizList[qIdx].ans ? "✅ 答對了！" : "💡 解析提示："),
+                      h("p", { className: "text-sm leading-relaxed" }, quizList[qIdx].exp),
+                      h("div", { className: "mt-3 flex justify-end" },
+                        h("button", {
+                          type: "button",
+                          onClick: nextQ,
+                          className: "px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                        }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                      )
+                    )
+                  )
+            )
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

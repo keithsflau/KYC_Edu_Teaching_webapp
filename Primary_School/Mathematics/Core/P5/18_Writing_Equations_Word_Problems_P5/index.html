@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 列一步方程解應用題</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='24' font-weight='900' fill='%23fde047'%3E%E8%A8%ADx%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "設未知數", en: "Let x be...", desc: "根據題目所求，清晰寫出「設……為 x」（含單位）" },
+      { zh: "等量關係", en: "Equal Relationship", desc: "從題意找出左右相等的兩部分，轉化為「=」" },
+      { zh: "列方程", en: "Set Up an Equation", desc: "把未知數代入等量關係，切勿寫成算術式 x = 45 − 18" },
+      { zh: "驗算作答", en: "Check and Conclude", desc: "代回故事驗證合情合理，最後寫完整答句及單位" }
+    ];
+
+    const WORKSHOP_CASES = [
+      {
+        id: 1,
+        tag: "加法關係 · 貼紙收藏",
+        story: "小晴原本有貼紙若干張，媽媽再送她 18 張後，她現在一共有 45 張貼紙。小晴原本有多少張貼紙？",
+        letStmt: "設小晴原本有貼紙 x 張。",
+        barLeft: "原有 x 張",
+        barRight: "再送 18 張",
+        barTotal: "現共有 45 張",
+        eqOpts: [
+          { txt: "x + 18 = 45", ok: true },
+          { txt: "x − 18 = 45", ok: false },
+          { txt: "x = 45 − 18（純算術式，非標準列方程）", ok: false }
+        ],
+        steps: ["x + 18 = 45", "x + 18 − 18 = 45 − 18", "x = 27"],
+        verify: "原有 27 張 ＋ 媽媽送 18 張 ＝ 45 張（完全符合題意 ✓）",
+        answer: "答：小晴原本有貼紙 27 張。"
+      },
+      {
+        id: 2,
+        tag: "減法關係 · 八達通餘額",
+        story: "志明八達通內原有若干元，搭港鐵扣除 $12.5 後，卡內剩下 $37.5。他原本有多少元？",
+        letStmt: "設志明八達通內原有 x 元。",
+        barLeft: "扣除 $12.5",
+        barRight: "餘下 $37.5",
+        barTotal: "原有 x 元",
+        eqOpts: [
+          { txt: "x − 12.5 = 37.5", ok: true },
+          { txt: "x + 12.5 = 37.5", ok: false },
+          { txt: "37.5 − x = 12.5", ok: false }
+        ],
+        steps: ["x − 12.5 = 37.5", "x − 12.5 + 12.5 = 37.5 + 12.5", "x = 50"],
+        verify: "原有 $50 − 車費 $12.5 ＝ 餘下 $37.5（完全符合題意 ✓）",
+        answer: "答：志明八達通內原有 50 元。"
+      },
+      {
+        id: 3,
+        tag: "乘法關係 · 買練習簿",
+        story: "每本數學練習簿售價相同，佩怡買了 6 本共付 $72。每本練習簿售多少元？",
+        letStmt: "設每本練習簿售 y 元。",
+        barLeft: "6 個 y（6y）",
+        barRight: "每本 y 元",
+        barTotal: "共付 $72",
+        eqOpts: [
+          { txt: "6y = 72", ok: true },
+          { txt: "y / 6 = 72", ok: false },
+          { txt: "y + 6 = 72", ok: false }
+        ],
+        steps: ["6y = 72", "6y ÷ 6 = 72 ÷ 6", "y = 12"],
+        verify: "每本 $12 × 6 本 ＝ $72（完全符合題意 ✓）",
+        answer: "答：每本練習簿售 12 元。"
+      },
+      {
+        id: 4,
+        tag: "除法關係 · 平分利是",
+        story: "婆婆把一筆利是錢平均分給 4 名孫兒，每人剛好分得 $35。這筆利是錢原本有多少元？",
+        letStmt: "設這筆利是錢原本有 m 元。",
+        barLeft: "平分 4 份",
+        barRight: "每份 $35",
+        barTotal: "總額 m 元",
+        eqOpts: [
+          { txt: "m / 4 = 35", ok: true },
+          { txt: "4m = 35", ok: false },
+          { txt: "m − 4 = 35", ok: false }
+        ],
+        steps: ["m / 4 = 35", "m/4 × 4 = 35 × 4", "m = 140"],
+        verify: "總額 $140 ÷ 4 人 ＝ 每人 $35（完全符合題意 ✓）",
+        answer: "答：這筆利是錢原本有 140 元。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "小晴原本有貼紙 x 張，媽媽再送她 18 張後，現在共有 45 張。下列哪條方程最能直接反映題意？",
+        options: ["x + 18 = 45", "x − 18 = 45", "18x = 45", "x / 18 = 45"],
+        ans: 0,
+        exp: "原有張數 x 加上送來的 18 張等於 45 張，即 x + 18 = 45，解得 x = 27。"
+      },
+      {
+        q: "每盒蛋撻有 6 個，爸爸買了 x 盒，一共有 48 個蛋撻。方程應怎樣列？買了多少盒？",
+        options: ["6x = 48，買了 8 盒", "x + 6 = 48，買了 42 盒", "x / 6 = 48，買了 288 盒", "48x = 6，買了 8 盒"],
+        ans: 0,
+        exp: "每盒 6 個 × x 盒 = 48 個，列作 6x = 48，兩邊同除以 6 得 x = 8 盒。"
+      },
+      {
+        q: "志明八達通內原有 x 元，乘搭港鐵扣除 $12.5 後餘下 $37.5。列方程求他原本有多少元？",
+        options: ["50 元（x − 12.5 = 37.5）", "25 元（x + 12.5 = 37.5）", "49.5 元（x − 12.5 = 37.5）", "30 元（x − 12.5 = 37.5）"],
+        ans: 0,
+        exp: "列方程 x − 12.5 = 37.5，兩邊同加 12.5 得 x = 50，原有 50 元（驗算：50 − 12.5 = 37.5 ✓）。"
+      },
+      {
+        q: "一個長方形花圃的面積是 84 m²，長是 12 m。設闊為 w m，正確的方程及闊度是甚麼？",
+        options: ["12w = 84，闊是 7 m", "w + 12 = 84，闊是 72 m", "w / 12 = 84，闊是 7 m", "2w = 84，闊是 42 m"],
+        ans: 0,
+        exp: "長方形面積 = 長 × 闊，故 12w = 84，兩邊同除以 12 得 w = 7（闊是 7 m）。"
+      },
+      {
+        q: "媽媽把一筆錢 m 元平均分給 4 名子女，每人分得 $35。這筆錢原本有多少元？",
+        options: ["140 元（m / 4 = 35）", "39 元（m − 4 = 35）", "31 元（m + 4 = 35）", "120 元（m / 4 = 35）"],
+        ans: 0,
+        exp: "平均分給 4 人即除以 4：m / 4 = 35，兩邊同乘以 4 得 m = 140（元）。"
+      },
+      {
+        q: "在香港小學「列方程解應用題」的規範書寫步驟中，下列哪一項做法完全正確？",
+        options: [
+          "先寫「設……為 x」，解出 x = 數值時不帶單位，最後在「答：……」中寫上完整單位並驗算",
+          "不用寫「設……為 x」，直接寫出答案數字即可",
+          "把單位「元」寫進方程裏，例如 6x 元 = 72 元",
+          "解出 x 後永遠不用驗算"
+        ],
+        ans: 0,
+        exp: "標準四步：① 設……為 x（含單位）；② 列方程；③ 垂直對齊「=」解出 x（方程內不寫單位）；④ 驗算並寫完整「答：……」。"
+      },
+      {
+        q: "題目：「每本故事書售 x 元，買 5 本共付 $90。」為甚麼老師強調不要直接列成「x = 90 ÷ 5」？",
+        options: [
+          "因為 x = 90 ÷ 5 只是算術直式，應把未知數放進等量關係列作「5x = 90」再解方程",
+          "因為 90 不能除以 5",
+          "因為 5 本書應該用加法",
+          "因為方程不可以出現未知數 x"
+        ],
+        ans: 0,
+        exp: "列方程的核心是直接翻譯題意中的「等量關係」：5 本 × 每本 x 元 = 90 元，即 5x = 90，再運用天平原理兩邊同除以 5。"
+      },
+      {
+        q: "一條絲帶長 y cm，剪去 36 cm 後還剩下 58 cm。這條絲帶原本長多少 cm？",
+        options: ["94 cm", "22 cm", "84 cm", "96 cm"],
+        ans: 0,
+        exp: "列方程 y − 36 = 58，兩邊同加 36 得 y = 94（驗算：94 − 36 = 58 ✓）。"
+      },
+      {
+        q: "小星以均速每分鐘跑 v 米，跑了 8 分鐘共跑了 960 米。他平均每分鐘跑多少米？",
+        options: ["120 米", "110 米", "130 米", "7680 米"],
+        ans: 0,
+        exp: "列方程 8v = 960，兩邊同除以 8 得 v = 120（米）（驗算：8 × 120 = 960 ✓）。"
+      }
+    ];
+
+    function FourStepFlowSVG() {
+      const steps = [
+        { x: 20, num: "1", title: "設未知數", body: "設所求量為 x", ex: "設原有 x 張", col: "#4f46e5" },
+        { x: 186, num: "2", title: "找等量列方程", body: "翻譯題意寫 =", ex: "x + 18 = 45", col: "#7c3aed" },
+        { x: 352, num: "3", title: "天平解方程", body: "逆運算求 x", ex: "x = 27（無單位）", col: "#0284c7" },
+        { x: 518, num: "4", title: "驗算寫答句", body: "代回核對加單位", ex: "答：原有 27 張。", col: "#059669" }
+      ];
+      return h("svg", {
+        viewBox: "0 0 680 185",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "香港小學列方程解應用題規範四步驟流程圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 185, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "📝 列方程解應用題「規範四步曲」（滿分格式秘訣！）"
+        ),
+        steps.map((s, i) =>
+          h("g", { key: s.num },
+            h("rect", { x: s.x, y: 46, width: 142, height: 118, rx: 14, fill: "#1e293b", stroke: s.col, strokeWidth: 2.5 }),
+            h("circle", { cx: s.x + 71, cy: 66, r: 13, fill: s.col }),
+            h("text", { x: s.x + 71, y: 71, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, s.num),
+            h("text", { x: s.x + 71, y: 98, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#ffffff" }, s.title),
+            h("text", { x: s.x + 71, y: 120, textAnchor: "middle", fontSize: 11.5, fontWeight: 700, fill: "#cbd5e1" }, s.body),
+            h("text", { x: s.x + 71, y: 146, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#fde047" }, s.ex),
+            i < 3 && h("polygon", {
+              points: (s.x + 148) + ",99 " + (s.x + 160) + ",105 " + (s.x + 148) + ",111",
+              fill: "#94a3b8"
+            })
+          )
+        )
+      );
+    }
+
+    function BarModelSVG(props) {
+      const c = props.item;
+      return h("svg", {
+        viewBox: "0 0 680 140",
+        className: "w-full h-auto rounded-2xl bg-slate-900",
+        role: "img",
+        "aria-label": "應用題等量關係線段圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 140, rx: 14, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#a5b4fc" },
+          "📊 等量關係模型（" + c.tag + "）"
+        ),
+        h("rect", { x: 60, y: 42, width: 290, height: 42, rx: 10, fill: "#4f46e5", stroke: "#a5b4fc", strokeWidth: 2 }),
+        h("text", { x: 205, y: 68, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#ffffff" }, c.barLeft),
+        h("rect", { x: 356, y: 42, width: 264, height: 42, rx: 10, fill: "#059669", stroke: "#6ee7b7", strokeWidth: 2 }),
+        h("text", { x: 488, y: 68, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#ffffff" }, c.barRight),
+        h("line", { x1: 60, y1: 100, x2: 620, y2: 100, stroke: "#fde047", strokeWidth: 2.5 }),
+        h("line", { x1: 60, y1: 94, x2: 60, y2: 106, stroke: "#fde047", strokeWidth: 2.5 }),
+        h("line", { x1: 620, y1: 94, x2: 620, y2: 106, stroke: "#fde047", strokeWidth: 2.5 }),
+        h("text", { x: 340, y: 124, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" }, c.barTotal)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Lab state
+      const [cIdx, setCIdx] = useState(0);
+      const [pickedEq, setPickedEq] = useState(null);
+      const [showWork, setShowWork] = useState(false);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curCase = WORKSHOP_CASES[cIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "列一步方程解應用題",
+          subtitle: "規範四步曲：設未知數 → 找等量關係列方程 → 解方程 → 驗算作答",
+          strand: "代數範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "列方程解應用題緊記四步曲：第一步設未知數為 x；第二步找等量關係列出方程；第三步利用天平原理垂直解出 x；第四步代入題目驗算並寫上帶單位的完整答句！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀四步曲"
+                })
+              ),
+              h(FourStepFlowSVG),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "✓ 香港考試滿分寫法示範"),
+                  h("div", { className: "font-mono text-xs sm:text-sm font-bold text-slate-800 space-y-1 bg-white p-3 rounded-xl border border-emerald-200" },
+                    h("div", null, "設每本故事書售 x 元。"),
+                    h("div", { className: "pl-4" }, "5x = 90"),
+                    h("div", { className: "pl-1" }, "5x ÷ 5 = 90 ÷ 5"),
+                    h("div", { className: "pl-5 text-indigo-800 font-black" }, "x = 18"),
+                    h("div", { className: "text-emerald-800 font-black" }, "答：每本故事書售 18 元。")
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "⚠️ 三大扣分陷阱"),
+                  h("ul", { className: "text-xs sm:text-sm font-semibold text-slate-700 space-y-1.5 list-disc pl-5" },
+                    h("li", null, "不可寫成「x = 90 ÷ 5」（這是算術式，沒有以方程表達等量關係！）"),
+                    h("li", null, "計算過程的「x = 18」後面切勿加上單位「元」，單位只寫在「設」句和「答」句！"),
+                    h("li", null, "一行只寫一個「=」號，且各行「=」號宜上下垂直對齊。")
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🏗️ 四步列方程解題工坊"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "細讀香港生活情境題，先配對正確方程，再展開完整四步解題與自動驗算！")
+              ),
+              h("div", { className: "flex flex-wrap gap-1.5" },
+                WORKSHOP_CASES.map((it, idx) =>
+                  h("button", {
+                    key: it.id, type: "button",
+                    onClick: () => { setCIdx(idx); setPickedEq(null); setShowWork(false); },
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (cIdx === idx ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, "實戰 #" + it.id)
+                )
+              )
+            ),
+
+            h("div", { className: "p-4 sm:p-5 rounded-2xl bg-indigo-50/70 border-2 border-indigo-200 space-y-3" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-xs font-black" }, curCase.tag),
+                h(SpeakButton, { text: curCase.story, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+              ),
+              h("p", { className: "text-base sm:text-lg font-black text-slate-900 leading-relaxed" }, curCase.story),
+              h(BarModelSVG, { item: curCase }),
+              h("div", { className: "p-3 rounded-xl bg-white border border-indigo-200 text-sm font-black text-indigo-900" },
+                "① 設未知數：" + curCase.letStmt
+              ),
+              h("div", { className: "space-y-2" },
+                h("div", { className: "text-xs sm:text-sm font-black text-slate-700" }, "② 請選出最合乎規範的方程："),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                  curCase.eqOpts.map((op, oi) => {
+                    let cls = "p-3.5 rounded-xl border-2 font-black text-sm text-center transition cursor-pointer ";
+                    if (pickedEq === null) cls += "bg-white border-slate-200 hover:border-indigo-500";
+                    else if (op.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                    else if (pickedEq === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                    else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                    return h("button", {
+                      key: oi, type: "button",
+                      onClick: () => { setPickedEq(oi); if (op.ok) setShowWork(true); },
+                      className: cls
+                    }, op.txt);
+                  })
+                )
+              ),
+              pickedEq !== null && !curCase.eqOpts[pickedEq].ok && h("div", { className: "p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs sm:text-sm font-bold text-rose-900" },
+                "✗ 再對照上方的等量關係模型！找出題目中哪兩個量相等，直接把未知數寫進等式裏。"
+              ),
+              showWork && h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-2" },
+                h("div", { className: "font-black text-emerald-900 text-sm" }, "③ 解方程完整直式步驟："),
+                h("div", { className: "bg-white p-3.5 rounded-xl border border-emerald-200 font-mono text-sm font-black text-slate-800 space-y-1" },
+                  h("div", { className: "text-indigo-800" }, curCase.letStmt),
+                  curCase.steps.map((st, idx) => h("div", { key: idx, className: "pl-4" }, st))
+                ),
+                h("div", { className: "text-xs sm:text-sm font-extrabold text-emerald-900" }, "④ 自動代入驗算：" + curCase.verify),
+                h("div", { className: "text-sm sm:text-base font-black text-indigo-950" }, "✅ " + curCase.answer)
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "📝"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "列方程解應用題滿分專家！四步規範完全掌握！" : "緊記先設 x、按題意找等量關係、方程內不寫單位、最後驗算作答！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對等量關係！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

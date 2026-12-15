@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學核心課 · 多位數（百萬、千萬、億位與四捨五入）| Large Numbers &amp; Rounding</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='24' font-weight='900' fill='%23ffffff' font-family='sans-serif'%3E%E5%84%84%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const DIG_ZH = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    function fourDigitToZh(n) {
+      if (n === 0) return "";
+      const units = ["", "十", "百", "千"];
+      const s = String(n).padStart(4, "0");
+      let out = "";
+      let prevZero = false;
+      for (let i = 0; i < 4; i++) {
+        const d = Number(s[i]);
+        const pos = 3 - i;
+        if (d === 0) {
+          if (out.length > 0) prevZero = true;
+        } else {
+          if (prevZero) { out += "零"; prevZero = false; }
+          out += DIG_ZH[d] + units[pos];
+        }
+      }
+      return out;
+    }
+
+    function numberToZhHK(num) {
+      if (num === 0) return "零";
+      const yi = Math.floor(num / 100000000);
+      const wan = Math.floor((num % 100000000) / 10000);
+      const ge = num % 10000;
+      let res = "";
+      if (yi > 0) res += fourDigitToZh(yi) + "億";
+      if (wan > 0) {
+        if (yi > 0 && wan < 1000) res += "零";
+        res += fourDigitToZh(wan) + "萬";
+      } else if (yi > 0 && ge > 0) {
+        res += "零";
+      }
+      if (ge > 0) {
+        if ((wan > 0) && ge < 1000) res += "零";
+        res += fourDigitToZh(ge);
+      }
+      // 處理「一十」開頭簡讀為「十」（僅兩位數 10-19）
+      if (num >= 10 && num < 20) res = res.replace(/^一十/, "十");
+      return res;
+    }
+
+    function roundToPlace(num, placeVal) {
+      const checkDigit = Math.floor((num % placeVal) / (placeVal / 10));
+      const base = Math.floor(num / placeVal) * placeVal;
+      const up = checkDigit >= 5;
+      const rounded = up ? base + placeVal : base;
+      return { rounded, checkDigit, up };
+    }
+
+    const CONCEPTS = [
+      {
+        id: "grouping",
+        tag: "秘訣一 · 中式四位分級",
+        title: "由右至左每 4 位分一級：「個級、萬級、億級」！",
+        en: "4-Digit Chinese Grouping vs 3-Digit International Commas",
+        summary: "阿拉伯數字用英文習慣每 3 位加逗號（千 Thousand、百萬 Million），但中文讀寫多位數必須「由右至左每 4 位劃一條虛線」分為個級、萬級、億級，才不會把「千萬」和「百萬」讀錯！",
+        points: [
+          "億級（第 9 位起）：億位（100,000,000）。",
+          "萬級（第 5 至 8 位）：萬位、十萬位、百萬位、千萬位。",
+          "個級（第 1 至 4 位）：個位、十位、百位、千位。",
+          "讀「0」口訣：每級末尾的 0 不讀；級中連續多個 0 只讀一個「零」（例如 30,050,400 讀作「三千零五萬零四百」）。"
+        ],
+        audio: "讀寫中文多位數最緊要由右至左每四位分一級，分別是個級、萬級和億級。每級末尾的零不讀，中間連續幾個零只讀一個零！"
+      },
+      {
+        id: "rounding",
+        tag: "秘訣二 · 四捨五入",
+        title: "取近似值至指定數位：只看它「右邊緊鄰那一位」！",
+        en: "Rounding to Nearest Ten Thousand / Million / Hundred Million",
+        summary: "把大數四捨五入至某一位（如萬位或億位）時，圈出目標位，只檢查「它右邊緊鄰的一位」（判斷位）：若是 0、1、2、3、4 則「捨去」；若是 5、6、7、8、9 則向目標位「進 1」，目標位右邊全部改寫為 0！",
+        points: [
+          "例：把 7,531,800 四捨五入至十萬位 → 目標位是 5，右邊萬位是 3（< 5，捨去）→ 7,500,000（750 萬）。",
+          "例：把 298,465,120 四捨五入至億位 → 目標位是 2，右邊千萬位是 9（≥ 5，進 1）→ 300,000,000（3 億）。",
+          "進位連鎖反應：把 9,980,000 四捨五入至十萬位 → 十萬位 9 進 1 變 10，再向百萬位進 1 → 10,000,000（一千萬）！"
+        ],
+        audio: "四捨五入取近似值，先鎖定目標數位，再看它右邊相鄰的一位數字：小於五就捨去，五或以上就進一，其餘右邊數位全部補零！"
+      },
+      {
+        id: "reverse",
+        tag: "秘訣三 · 逆推最大最小原數",
+        title: "已知四捨五入後的近似值，反推原數最大與最小！",
+        en: "Finding Maximum & Minimum Original Number Before Rounding",
+        summary: "這是香港小五呈分試與校內測驗的必殺拔尖題！若某整數四捨五入至萬位是 50,000：原本數「最大」是由「四捨」得來（54,999），原本數「最小」是由「五入」得來（45,000）！",
+        points: [
+          "求「最大原數」（四捨法）：目標位不變，右邊緊鄰位寫 4，其餘更右邊全寫 9 → 54,999！",
+          "求「最小原數」（五入法）：目標位減 1，右邊緊鄰位寫 5，其餘更右邊全寫 0 → 45,000！",
+          "口訣記熟：「四捨得最大（499…），五入得最小（500…）」！"
+        ],
+        audio: "反推四捨五入前的原來整數，記住八字口訣：四捨得最大，五入得最小！例如約至萬位是五萬，最大是五萬四千九百九十九，最小是四萬五千。"
+      }
+    ];
+
+    const PRESETS = [
+      { label: "香港人口（約 753 萬）", val: 7531800 },
+      { label: "年度出入境人次（約 2.98 億）", val: 298465120 },
+      { label: "含中間零陷阱：30,050,400", val: 30050400 },
+      { label: "連鎖進位：9,984,200", val: 9984200 },
+      { label: "億位檢驗：604,080,009", val: 604080009 }
+    ];
+
+    const ROUND_PLACES = [
+      { label: "千位", val: 1000, checkName: "百位", idxFromRight: 3 },
+      { label: "萬位", val: 10000, checkName: "千位", idxFromRight: 4 },
+      { label: "十萬位", val: 100000, checkName: "萬位", idxFromRight: 5 },
+      { label: "百萬位", val: 1000000, checkName: "十萬位", idxFromRight: 6 },
+      { label: "千萬位", val: 10000000, checkName: "百萬位", idxFromRight: 7 },
+      { label: "億位", val: 100000000, checkName: "千萬位", idxFromRight: 8 }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "把「30,050,400」用中國數字正確讀出來，應是下列哪一項？",
+        options: ["三千零五萬零四百", "三千萬零五萬四百", "三千零五十萬零四百", "三億零五萬零四百"],
+        ans: 0,
+        tip: "由右至左四位分級：3005 | 0400 → 萬級是「三千零五萬」，個級百位前有 0 須讀「零四百」，合稱「三千零五萬零四百」。"
+      },
+      {
+        q: "在九位數 648,291,507 中，數字「4」位於哪一個數位？它代表的數值是多少？",
+        options: ["千萬位，代表 40,000,000", "百萬位，代表 4,000,000", "億位，代表 400,000,000", "十萬位，代表 400,000"],
+        ans: 0,
+        tip: "由右至左數：7(個)、0(十)、5(百)、1(千)、9(萬)、2(十萬)、8(百萬)、4(千萬)、6(億)，故 4 代表 40,000,000。"
+      },
+      {
+        q: "把香港人口估算數字 7,531,800 四捨五入至「十萬位」，近似值是多少？",
+        options: ["7,500,000", "7,600,000", "7,530,000", "8,000,000"],
+        ans: 0,
+        tip: "十萬位是 5，看右邊萬位數字「3」（< 5，捨去），其餘右邊改為 0，得 7,500,000。"
+      },
+      {
+        q: "把 298,465,120 四捨五入至「億位」，正確近似值是多少？",
+        options: ["300,000,000（3 億）", "200,000,000（2 億）", "290,000,000", "298,000,000"],
+        ans: 0,
+        tip: "億位是 2，看右邊千萬位數字「9」（≥ 5，向億位進 1），得 300,000,000（3 億）。"
+      },
+      {
+        q: "把「四億零六十萬零八十」寫成阿拉伯數字，哪一項完全正確？",
+        options: ["400,600,080", "40,600,080", "406,000,080", "400,060,080"],
+        ans: 0,
+        tip: "四位分級填位：億級 4 | 萬級 0060 | 個級 0080 → 4 | 0060 | 0080 = 400,600,080！"
+      },
+      {
+        q: "把 9,984,200 四捨五入至「十萬位」，會觸發連鎖進位，結果是多少？",
+        options: ["10,000,000", "9,900,000", "9,980,000", "1,000,000"],
+        ans: 0,
+        tip: "十萬位是 9，萬位是 8（≥ 5 進 1）：99 個十萬加 1 個十萬 = 100 個十萬 = 10,000,000（一千萬）！"
+      },
+      {
+        q: "一個整數四捨五入至「萬位」後是 50,000，這個整數原本「最大」可以是多少？",
+        options: ["54,999", "55,000", "50,999", "54,000"],
+        ans: 0,
+        tip: "四捨得最大：萬位保持 5，千位最大只能是 4（捨去），百十個位全取最大 9 → 54,999。"
+      },
+      {
+        q: "承上題，一個整數四捨五入至「萬位」後是 50,000，這個整數原本「最小」可以是多少？",
+        options: ["45,000", "44,999", "49,999", "40,500"],
+        ans: 0,
+        tip: "五入得最小：萬位退 1 為 4，千位最少要是 5 才能進位，其餘位全為 0 → 45,000。"
+      },
+      {
+        q: "1 億（100,000,000）等於多少個「一萬」（10,000）？",
+        options: ["10,000 個（一萬個）", "1,000 個", "100 個", "100,000 個"],
+        ans: 0,
+        tip: "四位分級進率為 10,000：1 億 = 10,000 × 10,000，即一萬個一萬！"
+      }
+    ];
+
+    function GroupingHeroSVG({ showEn }) {
+      const cols = [
+        { pos: "億", d: "2", grp: "yi" },
+        { pos: "千萬", d: "9", grp: "wan" },
+        { pos: "百萬", d: "8", grp: "wan" },
+        { pos: "十萬", d: "4", grp: "wan" },
+        { pos: "萬", d: "6", grp: "wan" },
+        { pos: "千", d: "5", grp: "ge" },
+        { pos: "百", d: "1", grp: "ge" },
+        { pos: "十", d: "2", grp: "ge" },
+        { pos: "個", d: "0", grp: "ge" }
+      ];
+      const grpColor = { yi: "#dc2626", wan: "#7c3aed", ge: "#2563eb" };
+      const grpBg = { yi: "#fef2f2", wan: "#f5f3ff", ge: "#eff6ff" };
+      return h("svg", {
+        viewBox: "0 0 640 215",
+        className: "w-full h-auto rounded-2xl bg-white border border-purple-100 shadow-inner",
+        role: "img",
+        "aria-label": "九位數中式四位分級位值表圖解"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 215, rx: 16, fill: "#faf8ff" }),
+        h("text", { x: 320, y: 25, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#4c1d95" },
+          showEn ? "中式四位分級位值表 · Chinese 4-Digit Place Value Chart" : "中式四位分級表：由右至左每 4 位一級（2 | 9846 | 5120）"
+        ),
+        // Group headers
+        h("rect", { x: 26, y: 40, width: 62, height: 24, rx: 8, fill: "#dc2626" }),
+        h("text", { x: 57, y: 56, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "億級"),
+        h("rect", { x: 96, y: 40, width: 254, height: 24, rx: 8, fill: "#7c3aed" }),
+        h("text", { x: 223, y: 56, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "萬級（四位）"),
+        h("rect", { x: 358, y: 40, width: 254, height: 24, rx: 8, fill: "#2563eb" }),
+        h("text", { x: 485, y: 56, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, "個級（四位）"),
+        // 9 slots
+        cols.map((c, idx) => {
+          const gap = idx === 0 ? 0 : (idx <= 4 ? 8 : 16);
+          const x = 26 + idx * 64 + gap;
+          return h("g", { key: c.pos },
+            h("rect", { x, y: 72, width: 60, height: 84, rx: 10, fill: grpBg[c.grp], stroke: grpColor[c.grp], strokeWidth: 1.8 }),
+            h("text", { x: x + 30, y: 94, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: grpColor[c.grp] }, c.pos),
+            h("text", { x: x + 30, y: 136, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: "#1e293b" }, c.d)
+          );
+        }),
+        h("rect", { x: 26, y: 170, width: 588, height: 32, rx: 10, fill: "#ede9fe" }),
+        h("text", { x: 320, y: 191, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#4c1d95" },
+          "寫作：298,465,120　｜　讀作：二億九千八百四十六萬五千一百二十"
+        )
+      );
+    }
+
+    function PlaceRoundingSVG({ num, placeObj }) {
+      const str9 = String(num).padStart(9, "0");
+      const names = ["億", "千萬", "百萬", "十萬", "萬", "千", "百", "十", "個"];
+      const targetIdx = 8 - placeObj.idxFromRight;
+      const checkIdx = targetIdx + 1;
+      const roundRes = roundToPlace(num, placeObj.val);
+      const firstNonZero = str9.search(/[1-9]/);
+
+      return h("svg", {
+        viewBox: "0 0 640 232",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "互動九位數位值與四捨五入高亮圖"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 232, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 24, y: 26, fontSize: 13, fontWeight: 900, fill: "#fde047" },
+          "原數：" + num.toLocaleString() + "（四捨五入至「" + placeObj.label + "」）"
+        ),
+        h("text", { x: 616, y: 26, textAnchor: "end", fontSize: 13.5, fontWeight: 900, fill: "#34d399" },
+          "≈ " + roundRes.rounded.toLocaleString()
+        ),
+        str9.split("").map((ch, idx) => {
+          const gap = idx === 0 ? 0 : (idx <= 4 ? 8 : 16);
+          const x = 26 + idx * 64 + gap;
+          const isLead = firstNonZero === -1 || idx < firstNonZero;
+          const isTgt = idx === targetIdx;
+          const isChk = idx === checkIdx;
+          const isZeroed = idx > targetIdx;
+          return h("g", { key: idx },
+            h("rect", {
+              x, y: 48, width: 60, height: 84, rx: 10,
+              fill: isTgt ? "#4f46e5" : (isChk ? (roundRes.up ? "#065f46" : "#78350f") : "#1e293b"),
+              stroke: isTgt ? "#a5b4fc" : (isChk ? (roundRes.up ? "#34d399" : "#fbbf24") : "#334155"),
+              strokeWidth: (isTgt || isChk) ? 2.5 : 1.2
+            }),
+            h("text", { x: x + 30, y: 70, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: isTgt ? "#e0e7ff" : (isChk ? "#fde047" : "#94a3b8") }, names[idx]),
+            h("text", { x: x + 30, y: 112, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: isLead && !isTgt ? "#475569" : "#ffffff" }, isLead && !isTgt ? "·" : ch),
+            isTgt && h("text", { x: x + 30, y: 148, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#a5b4fc" }, "▲ 目標位"),
+            isChk && h("text", { x: x + 30, y: 148, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: roundRes.up ? "#34d399" : "#fbbf24" }, roundRes.up ? "▲ ≥5 進1" : "▲ <5 捨去"),
+            isZeroed && !isChk && h("text", { x: x + 30, y: 148, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#64748b" }, "變 0")
+          );
+        }),
+        h("rect", { x: 24, y: 168, width: 592, height: 48, rx: 12, fill: "#1e1b4b", stroke: "#6366f1", strokeWidth: 1.5 }),
+        h("text", { x: 320, y: 188, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" },
+          "判斷位（" + placeObj.checkName + "）是「" + roundRes.checkDigit + "」→ " + (roundRes.up ? "五入：向" + placeObj.label + "進 1！" : "四捨：直接捨去不進位！")
+        ),
+        h("text", { x: 320, y: 208, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#6ee7b7" },
+          "近似值讀作：" + numberToZhHK(roundRes.rounded)
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showEn, setShowEn] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      const [cId, setCId] = useState(CONCEPTS[0].id);
+      const curC = CONCEPTS.find((c) => c.id === cId) || CONCEPTS[0];
+
+      // Lab 1: Interactive 9-digit rounding
+      const [rawText, setRawText] = useState("298465120");
+      const [placeIdx, setPlaceIdx] = useState(5); // 億位
+      const parsedNum = useMemo(() => {
+        const clean = rawText.replace(/\D/g, "").slice(0, 9);
+        return Math.max(1000, parseInt(clean || "1000", 10));
+      }, [rawText]);
+      const curPlace = ROUND_PLACES[placeIdx];
+
+      // Lab 2: Reverse Min/Max Range Finder
+      const [revBase, setRevBase] = useState(5);
+      const [revPlaceVal, setRevPlaceVal] = useState(10000);
+      const revTarget = revBase * revPlaceVal;
+      const revMax = revTarget + revPlaceVal / 2 - 1;
+      const revMin = revTarget - revPlaceVal / 2;
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "多位數（百萬、千萬、億位與四捨五入）",
+          subtitle: "中式四位分級讀寫大數 · 互動四捨五入至萬位／億位及逆推原數區間",
+          strand: "數範疇 · 多位數",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio: slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showEn: showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", en: "Large Numbers" },
+              { id: "lab", label: "🎮 互動實驗室", en: "9-Digit Rounding Lab" },
+              { id: "quiz", label: "🏆 精通測驗", en: "Quiz (" + QUIZ_BANK.length + ")" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-purple-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-purple-200 hover:bg-purple-50")
+              }, t.label, showEn ? h("span", { className: "ml-1.5 text-xs opacity-85 font-semibold" }, t.en) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-purple-100 space-y-4" },
+              h(GroupingHeroSVG, { showEn: showEn }),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                CONCEPTS.map((c) =>
+                  h("button", {
+                    key: c.id, type: "button", onClick: () => setCId(c.id),
+                    className: "text-left p-3.5 rounded-2xl border-2 transition cursor-pointer " +
+                      (cId === c.id
+                        ? "bg-purple-700 text-white border-purple-700 shadow-md"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-300")
+                  },
+                    h("div", { className: "text-[11px] font-bold opacity-80" }, c.tag),
+                    h("div", { className: "text-sm font-extrabold mt-0.5" }, c.title),
+                    showEn ? h("div", { className: "text-[11px] mt-1 opacity-85" }, c.en) : null
+                  )
+                )
+              ),
+              h("div", { className: "rounded-2xl p-5 bg-purple-50/75 border border-purple-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-extrabold text-slate-800" }, curC.title),
+                    showEn ? h("p", { className: "text-xs font-bold text-purple-800" }, curC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: curC.audio, lang: "zh-HK", slow: slowAudio, label: "粵語講解" }),
+                    showEn ? h(SpeakButton, { text: curC.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base text-slate-700 leading-relaxed font-medium" }, curC.summary),
+                h("div", { className: "space-y-2" },
+                  curC.points.map((pt, i) =>
+                    h("div", { key: i, className: "bg-white/95 rounded-xl px-4 py-2.5 text-sm text-slate-700 border border-purple-100 flex gap-2" },
+                      h("span", { className: "text-purple-700 font-black" }, "🌐"),
+                      h("span", null, pt)
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-purple-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🔢 互動一：九位數四位分級與四捨五入分析器"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "輸入任何最多 9 位數（億位），點選要四捨五入的目標數位，系統自動高亮「目標位」與「右邊判斷位」！")
+              ),
+              h("div", { className: "flex flex-wrap items-center gap-2" },
+                h("input", {
+                  type: "text", inputMode: "numeric", value: rawText,
+                  onChange: (e) => setRawText(e.target.value.replace(/\D/g, "").slice(0, 9)),
+                  "aria-label": "輸入最多九位整數",
+                  className: "w-44 px-3.5 py-2 rounded-xl border-2 border-purple-300 text-lg font-black text-purple-950 bg-white"
+                }),
+                PRESETS.map((pr) =>
+                  h("button", {
+                    key: pr.label, type: "button", onClick: () => setRawText(String(pr.val)),
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-200 cursor-pointer"
+                  }, pr.label)
+                )
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2" },
+                h("span", { className: "text-sm font-black text-indigo-950" }, "中文正確讀法：" + numberToZhHK(parsedNum)),
+                h(SpeakButton, { text: numberToZhHK(parsedNum), lang: "zh-HK", slow: slowAudio, label: "粵語朗讀大數" })
+              ),
+              h("div", { className: "flex flex-wrap items-center gap-2" },
+                h("span", { className: "text-xs font-black text-slate-600" }, "選擇四捨五入至："),
+                ROUND_PLACES.map((rp, idx) =>
+                  h("button", {
+                    key: rp.label, type: "button", onClick: () => setPlaceIdx(idx),
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (placeIdx === idx ? "bg-purple-700 text-white border-purple-700 shadow" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, rp.label)
+                )
+              ),
+              h(PlaceRoundingSVG, { num: parsedNum, placeObj: curPlace })
+            ),
+
+            // Lab 2: Reverse Min/Max Range
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🎯 互動二：呈分試拔尖——由近似值反推最大與最小原數"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "選定近似值與進位單位，親眼驗證「五入得最小、四捨得最大」的精確範圍！")
+              ),
+              h("div", { className: "flex flex-wrap items-center gap-3" },
+                h("div", { className: "flex gap-1.5" },
+                  [{ v: 1000, label: "千位" }, { v: 10000, label: "萬位" }, { v: 1000000, label: "百萬位" }].map((u) =>
+                    h("button", {
+                      key: u.v, type: "button", onClick: () => setRevPlaceVal(u.v),
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (revPlaceVal === u.v ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                    }, "約至" + u.label)
+                  )
+                ),
+                h("div", { className: "flex items-center gap-2 text-xs font-extrabold text-slate-700" },
+                  h("span", null, "首數字：" + revBase),
+                  h("input", { type: "range", min: 2, max: 9, step: 1, value: revBase, onChange: (e) => setRevBase(Number(e.target.value)), className: "w-32 accent-indigo-600 cursor-pointer" })
+                )
+              ),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3 text-center" },
+                h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200" },
+                  h("div", { className: "text-xs font-extrabold text-amber-800" }, "最小可能原數（五入）"),
+                  h("div", { className: "text-2xl font-black text-amber-700 mt-1" }, revMin.toLocaleString())
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                  h("div", { className: "text-xs font-extrabold text-indigo-800" }, "四捨五入後近似值"),
+                  h("div", { className: "text-2xl font-black text-indigo-700 mt-1" }, revTarget.toLocaleString())
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                  h("div", { className: "text-xs font-extrabold text-emerald-800" }, "最大可能原數（四捨）"),
+                  h("div", { className: "text-2xl font-black text-emerald-700 mt-1" }, revMax.toLocaleString())
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-purple-100" },
+            qDone
+              ? h("div", { className: "text-center py-6 space-y-4" },
+                  h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : "🌐"),
+                  h("h2", { className: "text-2xl font-black text-slate-800" }, "多位數與四捨五入測驗完成！"),
+                  h("p", { className: "text-lg font-extrabold text-purple-700" }, "成績：" + qScore + " / " + quizItems.length + " 題正確"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 重新挑戰")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-2.5" },
+                    curQ.shuffledOpts.map((opt, idx) => {
+                      let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-purple-400";
+                      if (qPicked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold";
+                        else if (qPicked === idx) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx, type: "button", disabled: qPicked !== null,
+                        onClick: () => { setQPicked(idx); if (opt.ok) setQScore((s) => s + 1); },
+                        className: "text-left px-4 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-bold transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "rounded-2xl p-4 border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-extrabold mb-1" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再想一想！"),
+                    h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 flex justify-end" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => {
+                          if (qIdx + 1 >= quizItems.length) setQDone(true);
+                          else { setQIdx((i) => i + 1); setQPicked(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

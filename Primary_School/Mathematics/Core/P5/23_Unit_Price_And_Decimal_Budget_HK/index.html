@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 香港超市小數單價與家庭預算</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='28' font-weight='900' fill='%23fde047'%3E%24.1%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #fefce8 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "單價", en: "Unit Price", desc: "每 1 件、每 1 磅或每 100 克的價錢" },
+      { zh: "小計與總額", en: "Subtotal & Total", desc: "單價 × 數量得小計，各項小計相加得總額" },
+      { zh: "四捨五入至十分位（毫）", en: "Rounding to 1 Decimal Place", desc: "香港最小流通硬幣為 1 毫（$0.1），看百分位決定進一或捨去" },
+      { zh: "家庭預算", en: "Family Budget", desc: "事前規劃可花費的上限金額，避免超支並精明格價" }
+    ];
+
+    const GROCERIES = [
+      { id: "milk", emoji: "🥛", name: "高鈣鮮奶（1 盒）", price: 18.6, initQty: 1 },
+      { id: "rice", emoji: "🍚", name: "香甜絲苗米（2 kg）", price: 34.5, initQty: 1 },
+      { id: "apple", emoji: "🍎", name: "富士蘋果（每磅）", price: 14.75, initQty: 2 },
+      { id: "egg", emoji: "🥚", name: "新鮮雞蛋（12 隻裝）", price: 26.4, initQty: 1 },
+      { id: "veg", emoji: "🥬", name: "本地菜心（每斤）", price: 12.85, initQty: 1 },
+      { id: "soy", emoji: "🧃", name: "豆奶飲品（6 盒裝）", price: 23.8, initQty: 0 }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "香港超級市場每盒鮮奶售 $18.6，媽媽買了 3 盒，共需付多少元？",
+        options: ["$55.8", "$54.8", "$56.8", "$55.6"],
+        ans: 0,
+        exp: "小數乘法：18.6 × 3 = (18 × 3) + (0.6 × 3) = 54 + 1.8 = $55.8。"
+      },
+      {
+        q: "香港市面流通的最小硬幣是 1 毫（$0.1）。超市收據原價合計為 $42.65，四捨五入至小數點後一位（「毫」位）應付多少元？",
+        options: ["$42.7", "$42.6", "$43.0", "$42.5"],
+        ans: 0,
+        exp: "取至十分位（毫）須看百分位數字：百分位是 5，滿 5 須進一，故 $42.65 ≈ $42.7。"
+      },
+      {
+        q: "把金額 $19.96 四捨五入至小數點後一位（「毫」位），最標準的寫法是多少？",
+        options: ["$20.0", "$19.9", "$19.0", "$20.1"],
+        ans: 0,
+        exp: "百分位 6 滿 5 進一，十分位 9 + 1 = 10 再向個位進一，得 $20.0（記住保留「.0」以顯示已精準至十分位！）。"
+      },
+      {
+        q: "媽媽帶了 $100 預算去超市，買了 2 盒各售 $24.5 的雞蛋和 1 包售 $36.8 的白米，付款後應找回多少元？",
+        options: ["$14.2", "$15.2", "$85.8", "$24.2"],
+        ans: 0,
+        exp: "總花費 = 24.5 × 2 + 36.8 = 49.0 + 36.8 = $85.8；找回 = 100 − 85.8 = $14.2。"
+      },
+      {
+        q: "格價比較：甲裝 6 盒豆奶售 $22.8，乙裝 4 盒同樣豆奶售 $15.6。哪一款平均每盒較便宜？每盒便宜多少？",
+        options: ["甲裝較便宜，每盒便宜 $0.1（1 毫）", "乙裝較便宜，每盒便宜 $0.1", "兩款單價完全相同", "甲裝較便宜，每盒便宜 $0.2"],
+        ans: 0,
+        exp: "求單價：甲每盒 = 22.8 ÷ 6 = $3.8；乙每盒 = 15.6 ÷ 4 = $3.9；甲裝每盒便宜 3.9 − 3.8 = $0.1（1 毫）！"
+      },
+      {
+        q: "每磅富士蘋果售 $14.75，爸爸買了 3 磅。精準總價及四捨五入至「毫」位的金額分別是多少？",
+        options: ["精準 $44.25，約 $44.3", "精準 $44.25，約 $44.2", "精準 $43.25，約 $43.3", "精準 $44.75，約 $44.8"],
+        ans: 0,
+        exp: "14.75 × 3 = $44.25；百分位是 5，四捨五入至十分位（「毫」）得 $44.3。"
+      },
+      {
+        q: "小朗有 $50 零用錢，每本益智雜誌售 $13.5，他最多可以買多少本？還餘下多少元？",
+        options: ["最多買 3 本，餘下 $9.5", "最多買 4 本，餘下 $4.0", "最多買 3 本，餘下 $10.5", "最多買 2 本，餘下 $23.0"],
+        ans: 0,
+        exp: "買 3 本需 13.5 × 3 = $40.5（若買 4 本需 $54 超出預算！），故最多買 3 本，餘下 50 − 40.5 = $9.5。"
+      },
+      {
+        q: "把金額 $28.34 四捨五入至小數點後一位（十分位），答案是多少？",
+        options: ["$28.3", "$28.4", "$28.0", "$29.0"],
+        ans: 0,
+        exp: "百分位數字是 4，小於 5 須捨去，故四捨五入至十分位得 $28.3。"
+      },
+      {
+        q: "姨姨在街坊超市買了 2 盒各售 $16.4 的藍莓和 3 個各售 $4.2 的牛油果，一共需要付多少元？",
+        options: ["$45.4", "$44.4", "$46.4", "$37.0"],
+        ans: 0,
+        exp: "藍莓 = 16.4 × 2 = $32.8；牛油果 = 4.2 × 3 = $12.6；總額 = 32.8 + 12.6 = $45.4。"
+      }
+    ];
+
+    function ReceiptLearnSVG() {
+      return h("svg", {
+        viewBox: "0 0 680 285",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "香港街坊超級市場收據小數乘加與毫位四捨五入圖解"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 285, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "🧾 香港街坊超市實戰：小數乘加總價 ＋ 四捨五入至十分位（「毫」）"
+        ),
+
+        // Left: Styled Receipt Paper
+        h("rect", { x: 30, y: 46, width: 310, height: 218, rx: 12, fill: "#fffbeb", stroke: "#f59e0b", strokeWidth: 2 }),
+        h("text", { x: 185, y: 70, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#78350f" }, "港島街坊超級市場 · 購物收據"),
+        h("line", { x1: 46, y1: 80, x2: 324, y2: 80, stroke: "#d97706", strokeDasharray: "4 3" }),
+        h("text", { x: 48, y: 104, fontSize: 12, fontWeight: 800, fill: "#1e293b" }, "高鈣鮮奶  $18.6 × 2"),
+        h("text", { x: 322, y: 104, textAnchor: "end", fontSize: 12.5, fontWeight: 900, fill: "#0f172a" }, "$37.20"),
+        h("text", { x: 48, y: 128, fontSize: 12, fontWeight: 800, fill: "#1e293b" }, "全麥麵包  $12.4 × 1"),
+        h("text", { x: 322, y: 128, textAnchor: "end", fontSize: 12.5, fontWeight: 900, fill: "#0f172a" }, "$12.40"),
+        h("text", { x: 48, y: 152, fontSize: 12, fontWeight: 800, fill: "#1e293b" }, "富士蘋果  $14.75 × 3"),
+        h("text", { x: 322, y: 152, textAnchor: "end", fontSize: 12.5, fontWeight: 900, fill: "#0f172a" }, "$44.25"),
+        h("line", { x1: 46, y1: 168, x2: 324, y2: 168, stroke: "#d97706", strokeDasharray: "4 3" }),
+        h("text", { x: 48, y: 192, fontSize: 12.5, fontWeight: 900, fill: "#475569" }, "精準總額（未湊毫）："),
+        h("text", { x: 322, y: 192, textAnchor: "end", fontSize: 13.5, fontWeight: 900, fill: "#4f46e5" }, "$93.85"),
+        h("rect", { x: 46, y: 206, width: 278, height: 42, rx: 8, fill: "#fef3c7", stroke: "#f59e0b" }),
+        h("text", { x: 185, y: 232, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#b45309" }, "四捨五入至「毫」實付：$93.9"),
+
+        // Right: Rounding Rule Panel
+        h("rect", { x: 364, y: 46, width: 288, height: 218, rx: 14, fill: "#1e293b", stroke: "#6366f1", strokeWidth: 2 }),
+        h("text", { x: 508, y: 76, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" }, "🪙 十分位（「毫」）四捨五入法"),
+        h("text", { x: 508, y: 108, textAnchor: "middle", fontSize: 13, fontWeight: 800, fill: "#e2e8f0" }, "香港最小流通硬幣為「1 毫 = $0.1」"),
+        h("text", { x: 508, y: 138, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#6ee7b7" }, "百分位 0–4 → 捨去（如 $93.84 → $93.8）"),
+        h("text", { x: 508, y: 168, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" }, "百分位 5–9 → 進一（如 $93.85 → $93.9）"),
+        h("rect", { x: 384, y: 188, width: 248, height: 58, rx: 10, fill: "#312e81" }),
+        h("text", { x: 508, y: 212, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fda4af" }, "⚠️ 連續進位提醒："),
+        h("text", { x: 508, y: 234, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "$19.96 ≈ $20.0（須保留 .0！）")
+      );
+    }
+
+    function BudgetGaugeSVG(props) {
+      const budget = props.budget;
+      const exactTotal = props.exactTotal;
+      const roundedTotal = props.roundedTotal;
+      const pct = Math.min(100, (roundedTotal / budget) * 100);
+      const over = roundedTotal > budget;
+      const barW = 540;
+      const fillW = (pct / 100) * barW;
+      const diff = Math.abs(budget - roundedTotal).toFixed(1);
+
+      return h("svg", {
+        viewBox: "0 0 680 138",
+        className: "w-full h-auto rounded-2xl bg-slate-900",
+        role: "img",
+        "aria-label": "家庭購物預算進度條"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 138, rx: 14, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: over ? "#fb7185" : "#6ee7b7" },
+          over
+            ? "🚨 超出預算！實付 $" + roundedTotal.toFixed(1) + "（超支 $" + diff + "，請減少部分貨品！）"
+            : "✅ 符合預算！精準 $" + exactTotal.toFixed(2) + " → 湊毫實付 $" + roundedTotal.toFixed(1) + "（找回 $" + diff + "）"
+        ),
+        h("rect", { x: 70, y: 48, width: barW, height: 34, rx: 17, fill: "#1e293b", stroke: "#475569", strokeWidth: 2 }),
+        h("rect", { x: 70, y: 48, width: Math.max(8, fillW).toFixed(1), height: 34, rx: 17, fill: over ? "#e11d48" : pct > 85 ? "#f59e0b" : "#10b981" }),
+        h("text", { x: 340, y: 70, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" },
+          "已用 $" + roundedTotal.toFixed(1) + " / 預算 $" + budget + "（" + Math.round((roundedTotal / budget) * 100) + "%）"
+        ),
+        h("text", { x: 70, y: 108, fontSize: 11.5, fontWeight: 800, fill: "#94a3b8" }, "$0"),
+        h("text", { x: 340, y: 108, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fde047" },
+          "湊毫結果：$" + exactTotal.toFixed(2) + " → $" + roundedTotal.toFixed(1)
+        ),
+        h("text", { x: 610, y: 108, textAnchor: "end", fontSize: 11.5, fontWeight: 800, fill: "#94a3b8" }, "$" + budget)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Lab state
+      const [budget, setBudget] = useState(120);
+      const [qtys, setQtys] = useState(() => {
+        const init = {};
+        GROCERIES.forEach((g) => { init[g.id] = g.initQty; });
+        return init;
+      });
+
+      const exactCents = GROCERIES.reduce((acc, g) => acc + Math.round(g.price * 100) * (qtys[g.id] || 0), 0);
+      const exactTotal = exactCents / 100;
+      const roundedTotal = Math.round(exactTotal * 10) / 10;
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "香港超市小數單價與家庭預算",
+          subtitle: "小數乘加總價 · 四捨五入至小數點後一位（「毫」）計價實戰",
+          strand: "數範疇 · 應用實戰",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "香港超市購物計價有三大秘訣：先用小數乘法計每項小計，再對齊小數點相加求總額；最後看百分位四捨五入至小數點後一位，即係一毫位！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀計價秘訣"
+                })
+              ),
+              h(ReceiptLearnSVG),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 先乘後加對齊小數點"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "購買多件貨品時，先算每種貨品的「單價 × 數量」，再把各項小計「小數點對齊」相加求總額！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5" },
+                  h("div", { className: "font-black text-amber-900" }, "② 精明格價：比較單價"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "比較不同件數包裝誰較划算，要用「總價 ÷ 件數」求出每 1 件單價，單價越低越抵買！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "③ 預算最多買幾件用「去尾」"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "用固定金額最多買多少件貨品時，即使餘數接近夠多買一件，不夠錢仍不可進一，必須捨去小數取整數！"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🛒 香港超市家庭預算購物車"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "挑選貨品數量，實時核對小數乘法小計、總額四捨五入至「毫」位及預算餘額！")
+              ),
+              h("div", { className: "flex items-center gap-1.5" },
+                h("span", { className: "text-xs font-black text-slate-600" }, "家庭預算："),
+                [100, 120, 150, 200].map((b) =>
+                  h("button", {
+                    key: b, type: "button", onClick: () => setBudget(b),
+                    className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                      (budget === b ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, "$" + b)
+                )
+              )
+            ),
+
+            h(BudgetGaugeSVG, { budget, exactTotal, roundedTotal }),
+
+            h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" },
+              GROCERIES.map((g) => {
+                const q = qtys[g.id] || 0;
+                const sub = ((Math.round(g.price * 100) * q) / 100).toFixed(2);
+                return h("div", { key: g.id, className: "p-4 rounded-2xl border-2 transition " + (q > 0 ? "bg-indigo-50/70 border-indigo-300" : "bg-white border-slate-200") },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("div", { className: "font-black text-sm text-slate-800" }, g.emoji + " " + g.name),
+                    h("span", { className: "px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-black" }, "$" + g.price.toFixed(2))
+                  ),
+                  h("div", { className: "flex items-center justify-between mt-3" },
+                    h("div", { className: "flex items-center gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => setQtys((m) => Object.assign({}, m, { [g.id]: Math.max(0, (m[g.id] || 0) - 1) })),
+                        className: "w-8 h-8 rounded-full bg-white border border-slate-300 font-black text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      }, "−"),
+                      h("span", { className: "w-6 text-center font-black text-base text-indigo-900" }, q),
+                      h("button", {
+                        type: "button",
+                        onClick: () => setQtys((m) => Object.assign({}, m, { [g.id]: Math.min(6, (m[g.id] || 0) + 1) })),
+                        className: "w-8 h-8 rounded-full bg-indigo-600 text-white font-black hover:bg-indigo-700 cursor-pointer"
+                      }, "+")
+                    ),
+                    h("div", { className: "text-xs sm:text-sm font-black text-indigo-900" }, "小計 $" + sub)
+                  )
+                );
+              })
+            ),
+
+            h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-sm font-black text-amber-950" },
+              h("span", null, "精準總額：$" + exactTotal.toFixed(2) + " → 四捨五入至「毫」位實付：$" + roundedTotal.toFixed(1)),
+              h("button", {
+                type: "button",
+                onClick: () => {
+                  const empty = {};
+                  GROCERIES.forEach((g) => { empty[g.id] = 0; });
+                  setQtys(empty);
+                },
+                className: "px-3.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-extrabold cursor-pointer"
+              }, "🗑️ 清空購物車")
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🛒"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "精明家庭理財小達人！小數計價與湊毫滿分過關！" : "小心小數點對齊與四捨五入至「毫」位規則，再挑戰一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對小數算式！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

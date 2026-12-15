@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>逆推法（還原問題）流程圖 · 小五數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230284c7%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E逆%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(2, 132, 199, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(124, 58, 237, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.09), transparent 42%),
+        #f0f9ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "🔁",
+          zh: "逆推法（Working Backwards）",
+          en: "Working Backwards Strategy",
+          desc: "題目告訴我們「一連串運算後的最終結果」，要我們反推「原來的起點數」。只要由結果出發、沿流程圖由右至左倒退，問題便迎刃而解！"
+        },
+        {
+          icon: "🔄",
+          zh: "四大逆運算配對",
+          en: "Inverse Operations",
+          desc: "正向是「＋」，逆向變「−」；正向是「−」，逆向變「＋」；正向是「×」，逆向變「÷」；正向是「÷」，逆向變「×」。切記先後次序也要完全顛倒！"
+        },
+        {
+          icon: "🍫",
+          zh: "「一半多／一半少」還原秘訣",
+          en: "Half-Plus / Half-Minus Problems",
+          desc: "先吃掉一半（÷2），再多吃 2 粒（−2），剩 6 粒：先補回 2 粒（6+2=8），再乘 2（8×2=16）。畫出流程圖框框，保證絕不會加減錯次序！"
+        },
+        {
+          icon: "✅",
+          zh: "正向代入百分百驗算",
+          en: "Forward Verification",
+          desc: "倒推出起點數後（例如 11），立即放回「正向運算機」從左到右走一遍：11 × 2 = 22 → 22 + 5 = 27 → 27 ÷ 3 = 9，脗合即滿分！"
+        }
+      ];
+
+      var SCENARIOS = [
+        {
+          id: "s1",
+          title: "旗艦範例：×2 → +5 → ÷3 = 9",
+          story: "一個神秘數先乘 2，再加 5，最後除以 3，結果是 9。神秘數原來是多少？",
+          steps: [
+            { fwd: "× 2", rev: "÷ 2", fn: function (x) { return x * 2; }, inv: function (y) { return y / 2; } },
+            { fwd: "+ 5", rev: "− 5", fn: function (x) { return x + 5; }, inv: function (y) { return y - 5; } },
+            { fwd: "÷ 3", rev: "× 3", fn: function (x) { return x / 3; }, inv: function (y) { return y * 3; } }
+          ],
+          finalVal: 9
+        },
+        {
+          id: "s2",
+          title: "三步還原：−4 → ×3 → +6 = 30",
+          story: "某數先減 4，再乘 3，最後加 6，得 30。原來這個數是多少？",
+          steps: [
+            { fwd: "− 4", rev: "+ 4", fn: function (x) { return x - 4; }, inv: function (y) { return y + 4; } },
+            { fwd: "× 3", rev: "÷ 3", fn: function (x) { return x * 3; }, inv: function (y) { return y / 3; } },
+            { fwd: "+ 6", rev: "− 6", fn: function (x) { return x + 6; }, inv: function (y) { return y - 6; } }
+          ],
+          finalVal: 30
+        },
+        {
+          id: "s3",
+          title: "書局購物：÷2 → −15 → +10 = 35",
+          story: "小晴帶了一筆錢，先用去一半買書，再花 $15 買文具，媽媽又給她 $10，現在共有 $35。原帶多少元？",
+          steps: [
+            { fwd: "÷ 2", rev: "× 2", fn: function (x) { return x / 2; }, inv: function (y) { return y * 2; } },
+            { fwd: "− 15", rev: "+ 15", fn: function (x) { return x - 15; }, inv: function (y) { return y + 15; } },
+            { fwd: "+ 10", rev: "− 10", fn: function (x) { return x + 10; }, inv: function (y) { return y - 10; } }
+          ],
+          finalVal: 35
+        },
+        {
+          id: "s4",
+          title: "分數倍數：+8 → ÷5 → −3 = 4",
+          story: "把一個數先加 8，再除以 5，最後減 3，得出 4。原數是多少？",
+          steps: [
+            { fwd: "+ 8", rev: "− 8", fn: function (x) { return x + 8; }, inv: function (y) { return y - 8; } },
+            { fwd: "÷ 5", rev: "× 5", fn: function (x) { return x / 5; }, inv: function (y) { return y * 5; } },
+            { fwd: "− 3", rev: "+ 3", fn: function (x) { return x - 3; }, inv: function (y) { return y + 3; } }
+          ],
+          finalVal: 4
+        },
+        {
+          id: "s5",
+          title: "糖果還原：÷2 → −2 → ÷2 = 4",
+          story: "一包糖果第一天吃了一半，第二天多吃 2 粒，第三天吃掉剩下的一半，最後還餘 4 粒。原來有多少粒？",
+          steps: [
+            { fwd: "÷ 2", rev: "× 2", fn: function (x) { return x / 2; }, inv: function (y) { return y * 2; } },
+            { fwd: "− 2", rev: "+ 2", fn: function (x) { return x - 2; }, inv: function (y) { return y + 2; } },
+            { fwd: "÷ 2", rev: "× 2", fn: function (x) { return x / 2; }, inv: function (y) { return y * 2; } }
+          ],
+          finalVal: 4
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "一個數經過運算機「× 2 → + 5 → ÷ 3」後得出 9。這個數原本是多少？",
+          options: ["11", "13", "9", "16"],
+          ans: 0,
+          tip: "逐步逆推：9 × 3 = 27；27 − 5 = 22；22 ÷ 2 = 11（正向驗算：(11×2+5)÷3 = 27÷3 = 9）。"
+        },
+        {
+          q: "某數先減 4，再乘 3，最後加 6，結果是 30。某數是多少？",
+          options: ["12", "8", "14", "10"],
+          ans: 0,
+          tip: "由右至左逆推：30 − 6 = 24；24 ÷ 3 = 8；8 + 4 = 12（驗算：(12−4)×3+6 = 24+6 = 30）。"
+        },
+        {
+          q: "一個數先除以 4，再加 7，最後乘 2，得出 24。原數是多少？",
+          options: ["20", "16", "24", "12"],
+          ans: 0,
+          tip: "逆推：24 ÷ 2 = 12；12 − 7 = 5；5 × 4 = 20（驗算：(20÷4+7)×2 = 12×2 = 24）。"
+        },
+        {
+          q: "一盒朱古力，小明吃了原本的一半，再多吃 2 粒，最後盒裏剩下 6 粒。這盒朱古力原本有多少粒？",
+          options: ["16 粒", "14 粒", "10 粒", "12 粒"],
+          ans: 0,
+          tip: "流程是「÷ 2 → − 2 = 6」。逆推：先補回多吃的 2 粒得 6 + 2 = 8 粒，再乘 2 得 8 × 2 = 16 粒（驗算：16÷2−2 = 6）。"
+        },
+        {
+          q: "小麗帶了一筆錢去書店：先用去一半買圖書，再用去 $15 買文具，最後餘下 $25。她原本帶了多少元？",
+          options: ["$80", "$55", "$65", "$70"],
+          ans: 0,
+          tip: "逆推：($25 + $15) × 2 = $40 × 2 = $80（驗算：一半是 $40，$40 − $15 = $25）。"
+        },
+        {
+          q: "一輛巴士到達旺角站時，有 8 名乘客下車，同時有 12 名乘客上車，開出時車上共有 35 人。到站前車上有多少人？",
+          options: ["31 人", "39 人", "27 人", "35 人"],
+          ans: 0,
+          tip: "流程「− 8 → + 12 = 35」。逆推：35 − 12 + 8 = 31 人（驗算：31 − 8 + 12 = 35）。"
+        },
+        {
+          q: "進階還原題：一箱蘋果，第一天賣出總數的一半「少 3 個」，最後餘下 15 個。原本這箱有多少個蘋果？",
+          options: ["24 個", "36 個", "30 個", "27 個"],
+          ans: 0,
+          tip: "賣出比一半少 3 個，代表留下的比一半「多 3 個」！所以一半 = 15 − 3 = 12 個，原本 = 12 × 2 = 24 個（驗算：賣出 12−3=9 個，餘 24−9=15 個）。"
+        },
+        {
+          q: "某數先加 8，再除以 5，最後減 3 得 4。這個數是多少？",
+          options: ["27", "35", "23", "19"],
+          ans: 0,
+          tip: "逆推：4 + 3 = 7；7 × 5 = 35；35 − 8 = 27（驗算：(27+8)÷5−3 = 7−3 = 4）。"
+        },
+        {
+          q: "運用逆推法解還原問題時，必須同時遵守哪兩項黃金原則？",
+          options: ["從結果往回倒推，並把每步換成逆運算且次序顛倒", "從結果往回倒推，但保持原本加減乘除符號不變", "從起點開始猜測，不需要驗算", "把所有數字全部相乘"],
+          ans: 0,
+          tip: "「方向倒轉、次序顛倒、符號取逆（+↔−、×↔÷）」是逆推法百發百中的黃金法則！"
+        }
+      ];
+
+      function ReverseLearnSVG(props) {
+        var showEn = props.showEn;
+        return h("svg", {
+          viewBox: "0 0 760 236",
+          className: "w-full h-auto rounded-2xl border border-sky-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "正向運算機與逆向還原機雙向流程圖解"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 236, rx: 16, fill: "#f0f9ff" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#0c4a6e" },
+            "正向運算機 ↔ 逆向還原機流程圖" + (showEn ? " (Forward vs. Working Backwards)" : "")
+          ),
+
+          /* Forward Row (y=72) */
+          h("text", { x: 24, y: 78, fontSize: 12.5, fontWeight: 900, fill: "#0369a1" }, "正向 ➔"),
+          [
+            { x: 100, val: "?", fill: "#fef3c7", stroke: "#f59e0b", tc: "#92400e" },
+            { x: 280, val: "?", fill: "#ffffff", stroke: "#94a3b8", tc: "#64748b" },
+            { x: 460, val: "?", fill: "#ffffff", stroke: "#94a3b8", tc: "#64748b" },
+            { x: 640, val: "9", fill: "#dbeafe", stroke: "#2563eb", tc: "#1e3a8a" }
+          ].map(function (b, i) {
+            return h("g", { key: "fb-" + i },
+              h("rect", { x: b.x, y: 50, width: 82, height: 46, rx: 12, fill: b.fill, stroke: b.stroke, strokeWidth: 2.2 }),
+              h("text", { x: b.x + 41, y: 80, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: b.tc }, b.val)
+            );
+          }),
+          [
+            { x1: 186, x2: 274, lbl: "× 2" },
+            { x1: 366, x2: 454, lbl: "+ 5" },
+            { x1: 546, x2: 634, lbl: "÷ 3" }
+          ].map(function (ar, i) {
+            return h("g", { key: "fa-" + i },
+              h("line", { x1: ar.x1, y1: 73, x2: ar.x2 - 8, y2: 73, stroke: "#0284c7", strokeWidth: 3.5 }),
+              h("polygon", { points: ar.x2 + ",73 " + (ar.x2 - 11) + ",66 " + (ar.x2 - 11) + ",80", fill: "#0284c7" }),
+              h("rect", { x: (ar.x1 + ar.x2) / 2 - 22, y: 45, width: 44, height: 20, rx: 10, fill: "#0284c7" }),
+              h("text", { x: (ar.x1 + ar.x2) / 2, y: 59, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#fff" }, ar.lbl)
+            );
+          }),
+
+          /* Turn-around connector on right */
+          h("path", { d: "M 681 100 L 681 128", stroke: "#059669", strokeWidth: 3, strokeDasharray: "4 3" }),
+          h("text", { x: 681, y: 121, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#047857" }, "倒推出發"),
+
+          /* Reverse Row (y=162) */
+          h("text", { x: 24, y: 168, fontSize: 12.5, fontWeight: 900, fill: "#047857" }, "⬅ 逆推"),
+          [
+            { x: 100, val: "11", fill: "#dcfce7", stroke: "#10b981", tc: "#065f46" },
+            { x: 280, val: "22", fill: "#ecfdf5", stroke: "#34d399", tc: "#047857" },
+            { x: 460, val: "27", fill: "#ecfdf5", stroke: "#34d399", tc: "#047857" },
+            { x: 640, val: "9", fill: "#dbeafe", stroke: "#2563eb", tc: "#1e3a8a" }
+          ].map(function (b, i) {
+            return h("g", { key: "rb-" + i },
+              h("rect", { x: b.x, y: 140, width: 82, height: 46, rx: 12, fill: b.fill, stroke: b.stroke, strokeWidth: 2.2 }),
+              h("text", { x: b.x + 41, y: 170, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: b.tc }, b.val)
+            );
+          }),
+          [
+            { x1: 274, x2: 186, lbl: "÷ 2" },
+            { x1: 454, x2: 366, lbl: "− 5" },
+            { x1: 634, x2: 546, lbl: "× 3" }
+          ].map(function (ar, i) {
+            return h("g", { key: "ra-" + i },
+              h("line", { x1: ar.x1, y1: 163, x2: ar.x2 + 8, y2: 163, stroke: "#059669", strokeWidth: 3.5 }),
+              h("polygon", { points: ar.x2 + ",163 " + (ar.x2 + 11) + ",156 " + (ar.x2 + 11) + ",170", fill: "#059669" }),
+              h("rect", { x: (ar.x1 + ar.x2) / 2 - 22, y: 173, width: 44, height: 20, rx: 10, fill: "#059669" }),
+              h("text", { x: (ar.x1 + ar.x2) / 2, y: 187, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#fff" }, ar.lbl)
+            );
+          }),
+
+          h("text", { x: 380, y: 218, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#047857" },
+            "正向驗算：11 × 2 = 22 ➔ 22 + 5 = 27 ➔ 27 ÷ 3 = 9 ✓"
+          )
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab State */
+        var scenIdxS = useState(0);
+        var scenIdx = scenIdxS[0], setScenIdx = scenIdxS[1];
+        var revStepS = useState(0); /* 0, 1, 2, 3 */
+        var revStep = revStepS[0], setRevStep = revStepS[1];
+
+        var scen = SCENARIOS[scenIdx];
+        var vals = useMemo(function () {
+          var v3 = scen.finalVal;
+          var v2 = scen.steps[2].inv(v3);
+          var v1 = scen.steps[1].inv(v2);
+          var v0 = scen.steps[0].inv(v1);
+          return [v0, v1, v2, v3];
+        }, [scen]);
+
+        function pickScenario(i) {
+          setScenIdx(i);
+          setRevStep(0);
+        }
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        var boxX = [76, 256, 436, 616];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P5",
+            title: "逆推法（還原問題）流程圖",
+            subtitle: "操作「正向運算機 ↔ 逆向還原機」，把三步算式由結果逐步倒推找出原數",
+            strand: "數與代數 · 解題策略",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-sky-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-sky-600 to-indigo-700 text-white shadow" : "text-slate-600 hover:bg-sky-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-sky-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-sky-900" }, "1. 「逆向還原機」解題心法"),
+                  h(SpeakButton, {
+                    text: "遇到知道最後結果、反求原來數目的還原問題，畫出流程圖就最清晰！由右邊的結果開始，把加變減、減變加、乘變除、除變乘，一步步倒退，再正向驗算一次就萬無一失！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(ReverseLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-sky-50/70 border border-sky-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-sky-800 border border-sky-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-sky-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-sky-900" }, "🎮 正向運算機 ↔ 逆向還原機實驗室"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "選擇題目後，逐步按「下一步倒推」把每個符號翻轉成逆運算，解開最左邊的神秘原數！")
+                ),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  h("button", {
+                    type: "button",
+                    disabled: revStep <= 0,
+                    onClick: function () { setRevStep(Math.max(0, revStep - 1)); },
+                    className: "px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 border border-slate-300 cursor-pointer"
+                  }, "◀ 上一步"),
+                  h("button", {
+                    type: "button",
+                    disabled: revStep >= 3,
+                    onClick: function () { setRevStep(Math.min(3, revStep + 1)); },
+                    className: "px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white shadow cursor-pointer"
+                  }, "⬅ 下一步倒推 (" + revStep + "/3)"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setRevStep(revStep === 3 ? 0 : 3); },
+                    className: "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-700 text-white shadow cursor-pointer"
+                  }, revStep === 3 ? "🔄 重新開始" : "✨ 一鍵全部還原")
+                )
+              ),
+
+              /* Scenario Selector */
+              h("div", { className: "flex flex-wrap gap-2" },
+                SCENARIOS.map(function (s, idx) {
+                  return h("button", {
+                    key: s.id,
+                    type: "button",
+                    onClick: function () { pickScenario(idx); },
+                    className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " +
+                      (scenIdx === idx ? "bg-sky-600 text-white border-sky-600" : "bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200")
+                  }, s.title);
+                })
+              ),
+
+              h("div", { className: "rounded-2xl p-3.5 bg-sky-50 border border-sky-200 text-xs sm:text-sm font-bold text-sky-950" },
+                "📖 題目情境：" + scen.story
+              ),
+
+              /* Interactive Flow Machine SVG */
+              h("svg", {
+                viewBox: "0 0 740 230",
+                className: "w-full h-auto rounded-2xl border border-sky-200 bg-slate-50/70",
+                role: "img",
+                "aria-label": "正向運算機與逆向還原機互動流程圖"
+              },
+                /* Forward labels & arrows */
+                h("text", { x: 370, y: 24, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#0369a1" },
+                  "上方藍色：正向運算方向 ➔   |   下方綠色：逆向還原倒推 ⬅"
+                ),
+                scen.steps.map(function (st, i) {
+                  var x1 = boxX[i] + 88;
+                  var x2 = boxX[i + 1] - 4;
+                  var mid = (x1 + x2) / 2;
+                  /* Step index in reverse order: i=2 is step 1, i=1 is step 2, i=0 is step 3 */
+                  var revOrdinal = 3 - i;
+                  var unlocked = revStep >= revOrdinal;
+                  return h("g", { key: "st-" + i },
+                    /* Forward arrow top */
+                    h("line", { x1: x1, y1: 74, x2: x2 - 8, y2: 74, stroke: "#0284c7", strokeWidth: 3.2 }),
+                    h("polygon", { points: x2 + ",74 " + (x2 - 10) + ",67 " + (x2 - 10) + ",81", fill: "#0284c7" }),
+                    h("rect", { x: mid - 25, y: 44, width: 50, height: 22, rx: 11, fill: "#0284c7" }),
+                    h("text", { x: mid, y: 59, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#fff" }, st.fwd),
+
+                    /* Reverse arrow bottom */
+                    h("line", { x1: x2, y1: 158, x2: x1 + 8, y2: 158, stroke: unlocked ? "#059669" : "#cbd5e1", strokeWidth: unlocked ? 3.8 : 2.2, strokeDasharray: unlocked ? "none" : "5 4" }),
+                    h("polygon", { points: x1 + ",158 " + (x1 + 10) + ",151 " + (x1 + 10) + ",165", fill: unlocked ? "#059669" : "#cbd5e1" }),
+                    h("rect", { x: mid - 25, y: 168, width: 50, height: 22, rx: 11, fill: unlocked ? "#059669" : "#e2e8f0" }),
+                    h("text", { x: mid, y: 183, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: unlocked ? "#fff" : "#64748b" }, unlocked ? st.rev : "？")
+                  );
+                }),
+
+                /* 4 Value Nodes */
+                vals.map(function (v, i) {
+                  /* i=3 always shown, i=2 shown at revStep>=1, i=1 at revStep>=2, i=0 at revStep>=3 */
+                  var shown = i === 3 || revStep >= (3 - i);
+                  var isAnswer = i === 0 && shown;
+                  return h("g", { key: "nd-" + i },
+                    h("rect", {
+                      x: boxX[i], y: 88, width: 84, height: 56, rx: 14,
+                      fill: isAnswer ? "#dcfce7" : (i === 3 ? "#dbeafe" : (shown ? "#ecfdf5" : "#ffffff")),
+                      stroke: isAnswer ? "#059669" : (i === 3 ? "#2563eb" : (shown ? "#10b981" : "#94a3b8")),
+                      strokeWidth: isAnswer ? 3 : 2.2
+                    }),
+                    h("text", {
+                      x: boxX[i] + 42, y: 123,
+                      textAnchor: "middle", fontSize: 22, fontWeight: 900,
+                      fill: isAnswer ? "#065f46" : (i === 3 ? "#1e3a8a" : (shown ? "#047857" : "#94a3b8"))
+                    }, shown ? String(v) : "?"),
+                    h("text", { x: boxX[i] + 42, y: 214, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#475569" },
+                      i === 0 ? "原來起點數" : (i === 3 ? "已知結果" : "中間狀態 " + i)
+                    )
+                  );
+                })
+              ),
+
+              /* Live Step Explanation + Verification */
+              h("div", { className: "rounded-2xl p-4 bg-emerald-50/80 border border-emerald-200 space-y-1.5 text-xs sm:text-sm" },
+                h("div", { className: "font-black text-emerald-900" }, "🔍 逐步逆推記錄："),
+                revStep >= 1 ? h("div", { className: "font-bold text-slate-700" }, "第 1 步倒推：" + vals[3] + " " + scen.steps[2].rev + " = " + vals[2]) : h("div", { className: "text-slate-500" }, "按「下一步倒推」由已知結果 " + vals[3] + " 開始翻轉最後一步運算！"),
+                revStep >= 2 ? h("div", { className: "font-bold text-slate-700" }, "第 2 步倒推：" + vals[2] + " " + scen.steps[1].rev + " = " + vals[1]) : null,
+                revStep >= 3 ? h("div", { className: "font-black text-emerald-800" }, "第 3 步倒推：" + vals[1] + " " + scen.steps[0].rev + " = " + vals[0] + " 🎉（算出原數 = " + vals[0] + "！）") : null,
+                revStep >= 3 ? h("div", { className: "pt-1 font-extrabold text-indigo-800" },
+                  "✅ 正向代入驗算：" + vals[0] + " " + scen.steps[0].fwd + " = " + vals[1] + " ➔ " + vals[1] + " " + scen.steps[1].fwd + " = " + vals[2] + " ➔ " + vals[2] + " " + scen.steps[2].fwd + " = " + vals[3] + "（百分百正確！）"
+                ) : null
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-sky-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-sky-900" }, "🏆 精通測驗：逆推法（還原問題）"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-sky-600 to-indigo-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 逆向神探！還原問題全部一擊即破！" : "💪 已完成測驗！畫好流程圖再挑戰滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-sky-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

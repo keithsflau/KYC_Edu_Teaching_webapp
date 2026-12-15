@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>18 以內的加減法（湊十法與破十法） | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='26' font-family='sans-serif' font-weight='bold' fill='white'%3E±18%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var TERMS = [
+        { zh: "湊十法", en: "Make-Ten Strategy", tip: "做進位加法時，先把大數湊成 10，再加上餘數，例如 8 + 5 = (8 + 2) + 3 = 13。" },
+        { zh: "破十法", en: "Break-Ten Strategy", tip: "做退位減法時，先把十幾拆成 10 和幾，用 10 減去減數後再加回個位。" },
+        { zh: "和", en: "Sum", tip: "兩個數相加所得的結果，例如 8 + 5 = 13，13 是和。" },
+        { zh: "差", en: "Difference", tip: "兩數相減所得的結果，例如 14 − 6 = 8，8 是差。" }
+      ];
+
+      var LAB_CHALLENGES = [
+        { id: 1, mode: "add", a: 8, b: 5, ans: 13, need: 2, left: 3, story: "用湊十法計算 8 + 5：先從 5 搬 2 粒給 8 湊成 10！" },
+        { id: 2, mode: "add", a: 9, b: 6, ans: 15, need: 1, left: 5, story: "用湊十法計算 9 + 6：先從 6 搬 1 粒給 9 湊成 10！" },
+        { id: 3, mode: "add", a: 7, b: 6, ans: 13, need: 3, left: 3, story: "用湊十法計算 7 + 6：先從 6 搬 3 粒給 7 湊成 10！" },
+        { id: 4, mode: "sub", a: 14, b: 6, ans: 8, tenLeft: 4, ones: 4, story: "用破十法計算 14 − 6：先由第一格陣的 10 減去 6，再加回右邊的 4！" },
+        { id: 5, mode: "sub", a: 15, b: 8, ans: 7, tenLeft: 2, ones: 5, story: "用破十法計算 15 − 8：先由 10 減去 8 餘 2，再加回右邊的 5！" },
+        { id: 6, mode: "sub", a: 13, b: 5, ans: 8, tenLeft: 5, ones: 3, story: "用破十法計算 13 − 5：先由 10 減去 5 餘 5，再加回右邊的 3！" }
+      ];
+
+      var QUIZ_RAW = [
+        { q: "用湊十法計算 8 + 5：先把 5 分成 2 和 3，8 + 2 = 10，再算 10 + 3 等於多少？", options: ["13", "12", "14", "15"], ans: 0, exp: "8 + 2 = 10，10 + 3 = 13，所以 8 + 5 = 13。" },
+        { q: "計算 9 + 6 的正確答案是多少？", options: ["15", "14", "16", "13"], ans: 0, exp: "9 + 1 = 10，6 分成 1 和 5，10 + 5 = 15。" },
+        { q: "計算 7 + 7 的正確答案是多少？", options: ["14", "13", "15", "16"], ans: 0, exp: "7 + 3 = 10，另一邊餘 4，10 + 4 = 14。" },
+        { q: "計算 6 + 8，答案是多少？", options: ["14", "13", "15", "12"], ans: 0, exp: "把 6 分成 4 和 2，2 + 8 = 10，10 + 4 = 14。" },
+        { q: "用破十法計算 14 − 6：把 14 分成 10 和 4，先算 10 − 6 = 4，再算 4 + 4 等於多少？", options: ["8", "7", "9", "6"], ans: 0, exp: "10 − 6 = 4，加上原來的 4 個一，4 + 4 = 8。" },
+        { q: "計算 13 − 5 的正確答案是多少？", options: ["8", "7", "9", "6"], ans: 0, exp: "10 − 5 = 5，5 + 3 = 8（驗算：8 + 5 = 13）。" },
+        { q: "計算 15 − 8 的正確答案是多少？", options: ["7", "8", "6", "9"], ans: 0, exp: "10 − 8 = 2，2 + 5 = 7（驗算：7 + 8 = 15）。" },
+        { q: "計算 17 − 9 的正確答案是多少？", options: ["8", "7", "9", "6"], ans: 0, exp: "10 − 9 = 1，1 + 7 = 8（驗算：8 + 9 = 17）。" },
+        { q: "已知 8 + 7 = 15，利用加減互逆關係，立刻可以知道 15 − 7 等於多少？", options: ["8", "7", "9", "6"], ans: 0, exp: "因為 8 + 7 = 15，所以 15 − 7 = 8，不需要再重新數手指。" },
+        { q: "碟上有 12 塊曲奇，哥哥吃了 4 塊後，還餘多少塊曲奇？", options: ["8 塊", "7 塊", "9 塊", "16 塊"], ans: 0, exp: "12 − 4：先算 10 − 4 = 6，再算 6 + 2 = 8 塊。" }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, options: MC.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function renderDualFrameAdd(a, b, moved) {
+        var leftTotal = a + moved;
+        var rightRemain = b - moved;
+        var nodes = [];
+        /* 左框 */
+        nodes.push(h("rect", { key: "f1", x: "30", y: "48", width: "292", height: "124", rx: "14", fill: "#ffffff", stroke: "#4f46e5", strokeWidth: "2.5" }));
+        nodes.push(h("text", { key: "t1", x: "176", y: "38", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#4338ca" }, "左十格陣（現有 " + leftTotal + " 粒）"));
+        for (var i = 0; i < 10; i++) {
+          var cx = 36 + (i % 5) * 56;
+          var cy = 54 + Math.floor(i / 5) * 56;
+          var isOrig = i < a;
+          var isMoved = i >= a && i < leftTotal;
+          nodes.push(h("rect", { key: "lbg-" + i, x: cx + 2, y: cy + 2, width: "52", height: "52", rx: "10", fill: "#f8fafc", stroke: "#cbd5e1" }));
+          if (isOrig) nodes.push(h("circle", { key: "lo-" + i, cx: cx + 28, cy: cy + 28, r: "18", fill: "#4f46e5" }));
+          if (isMoved) nodes.push(h("circle", { key: "lm-" + i, cx: cx + 28, cy: cy + 28, r: "18", fill: "#f59e0b", stroke: "#b45309", strokeWidth: "2" }));
+        }
+        /* 右框 */
+        nodes.push(h("rect", { key: "f2", x: "358", y: "48", width: "292", height: "124", rx: "14", fill: "#ffffff", stroke: "#d97706", strokeWidth: "2.5" }));
+        nodes.push(h("text", { key: "t2", x: "504", y: "38", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#b45309" }, "右十格陣（尚餘 " + rightRemain + " 粒）"));
+        for (var j = 0; j < 10; j++) {
+          var rx = 364 + (j % 5) * 56;
+          var ry = 54 + Math.floor(j / 5) * 56;
+          nodes.push(h("rect", { key: "rbg-" + j, x: rx + 2, y: ry + 2, width: "52", height: "52", rx: "10", fill: "#f8fafc", stroke: "#cbd5e1" }));
+          if (j < rightRemain) {
+            nodes.push(h("circle", { key: "ro-" + j, cx: rx + 28, cy: ry + 28, r: "18", fill: "#f59e0b" }));
+          } else if (j < b) {
+            nodes.push(h("circle", { key: "rg-" + j, cx: rx + 28, cy: ry + 28, r: "16", fill: "none", stroke: "#f59e0b", strokeWidth: "2", strokeDasharray: "4 3" }));
+          }
+        }
+        if (moved > 0) {
+          nodes.push(h("path", { key: "arc", d: "M 420 50 Q 340 10 260 50", fill: "none", stroke: "#ea580c", strokeWidth: "3", strokeDasharray: "6 4" }));
+          nodes.push(h("text", { key: "arclbl", x: "340", y: "22", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#c2410c" }, "⬅ 搬走 " + moved + " 粒湊滿 10"));
+        }
+        return nodes;
+      }
+
+      function renderDualFrameSub(a, b, crossed) {
+        var ones = a - 10;
+        var nodes = [];
+        nodes.push(h("rect", { key: "sf1", x: "30", y: "48", width: "292", height: "124", rx: "14", fill: "#ffffff", stroke: "#4f46e5", strokeWidth: "2.5" }));
+        nodes.push(h("text", { key: "st1", x: "176", y: "38", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#4338ca" }, "左十格陣（10 減去 " + crossed + " 餘 " + (10 - crossed) + "）"));
+        for (var i = 0; i < 10; i++) {
+          var cx = 36 + (i % 5) * 56;
+          var cy = 54 + Math.floor(i / 5) * 56;
+          var isCrossed = i >= (10 - crossed);
+          nodes.push(h("rect", { key: "sl-" + i, x: cx + 2, y: cy + 2, width: "52", height: "52", rx: "10", fill: "#f8fafc", stroke: "#cbd5e1" }));
+          nodes.push(h("circle", { key: "sc-" + i, cx: cx + 28, cy: cy + 28, r: "18", fill: isCrossed ? "#cbd5e1" : "#4f46e5" }));
+          if (isCrossed) {
+            nodes.push(h("line", { key: "sx1-" + i, x1: cx + 14, y1: cy + 14, x2: cx + 42, y2: cy + 42, stroke: "#e11d48", strokeWidth: "3.5", strokeLinecap: "round" }));
+            nodes.push(h("line", { key: "sx2-" + i, x1: cx + 42, y1: cy + 14, x2: cx + 14, y2: cy + 42, stroke: "#e11d48", strokeWidth: "3.5", strokeLinecap: "round" }));
+          }
+        }
+        nodes.push(h("rect", { key: "sf2", x: "358", y: "48", width: "292", height: "124", rx: "14", fill: "#ffffff", stroke: "#10b981", strokeWidth: "2.5" }));
+        nodes.push(h("text", { key: "st2", x: "504", y: "38", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#047857" }, "右十格陣（保留原本 " + ones + " 粒）"));
+        for (var j = 0; j < 10; j++) {
+          var rx = 364 + (j % 5) * 56;
+          var ry = 54 + Math.floor(j / 5) * 56;
+          nodes.push(h("rect", { key: "sr-" + j, x: rx + 2, y: ry + 2, width: "52", height: "52", rx: "10", fill: "#f8fafc", stroke: "#cbd5e1" }));
+          if (j < ones) nodes.push(h("circle", { key: "sro-" + j, cx: rx + 28, cy: ry + 28, r: "18", fill: "#10b981" }));
+        }
+        return nodes;
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+
+        /* 重點學習狀態 */
+        var modeS = useState("add"); var learnMode = modeS[0]; var setLearnMode = modeS[1];
+        var stepS = useState(0); var learnStep = stepS[0]; var setLearnStep = stepS[1];
+
+        /* 互動實驗室狀態 */
+        var cIdxS = useState(0); var cIdx = cIdxS[0]; var setCIdx = cIdxS[1];
+        var actDoneS = useState(false); var actDone = actDoneS[0]; var setActDone = actDoneS[1];
+        var ansPickS = useState(null); var ansPick = ansPickS[0]; var setAnsPick = ansPickS[1];
+        var solvedS = useState({}); var solved = solvedS[0]; var setSolved = solvedS[1];
+        var fbS = useState(null); var labFb = fbS[0]; var setLabFb = fbS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curC = LAB_CHALLENGES[cIdx];
+        var solvedCount = Object.keys(solved).length;
+
+        function selectChallenge(i) {
+          setCIdx(i);
+          setActDone(false);
+          setAnsPick(null);
+          setLabFb(null);
+        }
+
+        function triggerManipulative() {
+          setActDone(true);
+          if (curC.mode === "add") {
+            MC.speak("已將" + curC.need + "粒搬到左邊湊成十，右邊餘下" + curC.left + "粒。請選出最後答案！", { lang: "zh-HK", slow: slowAudio });
+          } else {
+            MC.speak("已從十減走" + curC.b + "，左邊餘" + curC.tenLeft + "粒，加回右邊" + curC.ones + "粒，請選出最後答案！", { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function checkLabChoice(val) {
+          setAnsPick(val);
+          if (val === curC.ans) {
+            var next = Object.assign({}, solved);
+            next[curC.id] = true;
+            setSolved(next);
+            var msg = curC.mode === "add"
+              ? "完全正確！" + curC.a + " + " + curC.b + " = (" + curC.a + " + " + curC.need + ") + " + curC.left + " = 10 + " + curC.left + " = " + curC.ans + "！"
+              : "完全正確！" + curC.a + " − " + curC.b + " = (10 − " + curC.b + ") + " + curC.ones + " = " + curC.tenLeft + " + " + curC.ones + " = " + curC.ans + "！";
+            setLabFb({ ok: true, msg: msg });
+            MC.speak("答對了！答案是" + curC.ans, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            setLabFb({ ok: false, msg: "再數一數兩個十格陣剩下的數粒總和，試多一次！" });
+            MC.speak("再數一數試一次吧！", { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function handlePick(oi) {
+          if (picked !== null) return;
+          setPicked(oi);
+          if (quizList[qIdx].options[oi].ok) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+          else setQuizDone(true);
+        }
+
+        function restartQuiz() {
+          setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false);
+        }
+
+        var labChoices = [curC.ans - 1, curC.ans, curC.ans + 1, curC.ans + 2];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P1",
+            title: "18 以內的加減法（湊十法與破十法）",
+            subtitle: "湊十法與破十法雙十格陣動態動畫實驗室",
+            strand: "數 · 第 03 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* ==================== 分頁一：重點學習 ==================== */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3 mb-4" },
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setLearnMode("add"); setLearnStep(0); },
+                      className: "px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition " +
+                        (learnMode === "add" ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200")
+                    }, "➕ 湊十法示範（8 + 5）"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setLearnMode("sub"); setLearnStep(0); },
+                      className: "px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition " +
+                        (learnMode === "sub" ? "bg-rose-600 text-white border-rose-600 shadow" : "bg-white text-slate-700 border-rose-200")
+                    }, "➖ 破十法示範（14 − 6）")
+                  ),
+                  h(MC.SpeakButton, {
+                    text: learnMode === "add"
+                      ? "湊十法計算八加五：八需要二才能湊成十，所以把五分成二和三。八加二等於十，十加三等於十三。"
+                      : "破十法計算十四減六：把十四分成十和四。先算十減六等於四，再把四加回原來的四，得出八。",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("svg", { viewBox: "0 0 680 268", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 to-slate-50 border border-indigo-100" },
+                  learnMode === "add"
+                    ? renderDualFrameAdd(8, 5, learnStep === 0 ? 0 : 2)
+                    : renderDualFrameSub(14, 6, learnStep === 0 ? 0 : 6),
+
+                  /* 下方分解步驟框 */
+                  h("rect", { x: "30", y: "186", width: "620", height: "68", rx: "16", fill: "#eef2ff", stroke: "#a5b4fc", strokeWidth: "1.5" }),
+                  learnMode === "add"
+                    ? h("g", null,
+                        h("text", { x: "340", y: "212", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#312e81" },
+                          learnStep === 0
+                            ? "步驟 1：8 + 5 — 看 8，想好朋友 2，把 5 拆成 2 和 3"
+                            : learnStep === 1
+                              ? "步驟 2：把 2 粒搬到左十格陣 → 8 + 2 = 10（湊成 1 個十！）"
+                              : "步驟 3：10 + 餘下 3 = 13 → 所以 8 + 5 = 13 ✨"
+                        ),
+                        h("text", { x: "340", y: "238", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#4338ca" },
+                          "口訣：看大數，分小數，湊成十，加餘數！"
+                        )
+                      )
+                    : h("g", null,
+                        h("text", { x: "340", y: "212", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#9f1239" },
+                          learnStep === 0
+                            ? "步驟 1：14 − 6 — 個位 4 不夠減 6，先把 14 拆成 10 和 4"
+                            : learnStep === 1
+                              ? "步驟 2：先從左邊的 10 劃去 6 粒 → 10 − 6 = 4"
+                              : "步驟 3：左邊餘 4 + 右邊原本的 4 = 8 → 所以 14 − 6 = 8 ✨"
+                        ),
+                        h("text", { x: "340", y: "238", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#be123c" },
+                          "口訣：拆十幾，先用 10 減，再把剩餘和個位合起來！"
+                        )
+                      )
+                ),
+
+                h("div", { className: "mt-4 flex flex-wrap justify-center gap-2" },
+                  [
+                    { s: 0, lbl: "① 觀察拆數" },
+                    { s: 1, lbl: learnMode === "add" ? "② 動畫：搬數粒湊十" : "② 動畫：從 10 劃走 6" },
+                    { s: 2, lbl: "③ 合併得答案" }
+                  ].map(function (b) {
+                    var active = learnStep === b.s;
+                    return h("button", {
+                      key: b.s,
+                      type: "button",
+                      onClick: function () { setLearnStep(b.s); },
+                      className: "px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm border-2 cursor-pointer transition " +
+                        (active ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200 hover:border-indigo-400")
+                    }, b.lbl);
+                  })
+                )
+              ),
+
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                TERMS.map(function (tm) {
+                  return h("div", { key: tm.zh, className: "bg-white rounded-2xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-slate-800 text-base" }, tm.zh),
+                      showEn && h("div", { className: "text-xs font-bold text-indigo-600 mt-0.5" }, tm.en),
+                      h("p", { className: "text-xs text-slate-600 mt-1.5 leading-relaxed" }, tm.tip)
+                    ),
+                    showEn && h("div", { className: "pt-1" },
+                      h(MC.SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio, label: "讀英文" })
+                    )
+                  );
+                })
+              )
+            ),
+
+            /* ==================== 分頁二：互動實驗室 ==================== */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "🎮 雙十格陣湊十破十實戰台"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "先按動作鍵執行湊十或破十動畫，再選出正確計算結果！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs sm:text-sm font-extrabold" },
+                  "完成關卡：" + solvedCount + " / " + LAB_CHALLENGES.length + " ⭐"
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                LAB_CHALLENGES.map(function (c, i) {
+                  var done = Boolean(solved[c.id]);
+                  var active = i === cIdx;
+                  var eq = c.mode === "add" ? (c.a + " + " + c.b) : (c.a + " − " + c.b);
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { selectChallenge(i); },
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                      (active
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : done
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                          : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300")
+                  }, (done ? "✓ " : "") + eq);
+                })
+              ),
+
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                h("div", null,
+                  h("span", { className: "inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold text-white mb-1 " + (curC.mode === "add" ? "bg-indigo-600" : "bg-rose-600") },
+                    curC.mode === "add" ? "湊十法挑戰" : "破十法挑戰"
+                  ),
+                  h("p", { className: "text-base sm:text-lg font-black text-slate-800" }, curC.story)
+                ),
+                h(MC.SpeakButton, { text: curC.story, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+              ),
+
+              h("svg", { viewBox: "0 0 680 185", className: "w-full h-auto rounded-2xl bg-slate-50 border border-indigo-100" },
+                curC.mode === "add"
+                  ? renderDualFrameAdd(curC.a, curC.b, actDone ? curC.need : 0)
+                  : renderDualFrameSub(curC.a, curC.b, actDone ? curC.b : 0)
+              ),
+
+              h("div", { className: "flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200" },
+                h("button", {
+                  type: "button",
+                  onClick: triggerManipulative,
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base shadow cursor-pointer transition " +
+                    (actDone
+                      ? "bg-emerald-600 text-white"
+                      : "bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white")
+                }, actDone
+                  ? (curC.mode === "add" ? "✓ 已湊滿 10（左 10 ＋ 右 " + curC.left + "）" : "✓ 已破十劃走 " + curC.b + "（左 " + curC.tenLeft + " ＋ 右 " + curC.ones + "）")
+                  : (curC.mode === "add" ? "⚡ 第一步：搬 " + curC.need + " 粒湊滿 10！" : "✂️ 第一步：從 10 劃走 " + curC.b + " 粒！")),
+                h("div", { className: "flex flex-wrap items-center gap-2" },
+                  h("span", { className: "text-sm font-black text-slate-700" }, "第二步選答案："),
+                  labChoices.map(function (val) {
+                    var pickedThis = ansPick === val;
+                    var cls = "bg-white border-indigo-200 hover:border-indigo-500 text-slate-800";
+                    if (pickedThis) cls = val === curC.ans ? "bg-emerald-600 text-white border-emerald-600" : "bg-rose-500 text-white border-rose-500";
+                    return h("button", {
+                      key: val,
+                      type: "button",
+                      onClick: function () { checkLabChoice(val); },
+                      className: "w-12 h-12 rounded-xl font-black text-lg border-2 cursor-pointer transition " + cls
+                    }, String(val));
+                  })
+                )
+              ),
+
+              labFb && h("div", {
+                className: "p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-wrap items-center justify-between gap-3 " +
+                  (labFb.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+              },
+                h("span", null, (labFb.ok ? "🎉 " : "💡 ") + labFb.msg),
+                labFb.ok && cIdx + 1 < LAB_CHALLENGES.length && h("button", {
+                  type: "button",
+                  onClick: function () { selectChallenge(cIdx + 1); },
+                  className: "px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+                }, "下一關 →")
+              )
+            ),
+
+            /* ==================== 分頁三：精通測驗 ==================== */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("p", { className: "text-sm text-slate-600 max-w-md mx-auto" },
+                      score >= 8
+                        ? "超厲害！你已經熟練運用湊十法與破十法，18 以內加減又快又準！"
+                        : "表現不錯！可以回到動態十格陣再重溫湊十與破十步驟，然後再戰滿分！"
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰（題目隨機重排）")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { handlePick(oi); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: nextQ,
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+
+          h(MC.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

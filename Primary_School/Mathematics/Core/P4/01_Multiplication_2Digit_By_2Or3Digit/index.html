@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 01 · 兩位數乘兩／三位數直式</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='34' font-family='sans-serif' font-size='26' font-weight='900' fill='%23fde047' text-anchor='middle'%3E×%3C/text%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var STEPS = [
+        {
+          id: "ones",
+          zh: "第一步：先用乘數的「個位」乘",
+          en: "Step 1: Multiply by the Ones Digit",
+          formula: "24 × 6 ＝ (20 × 6) ＋ (4 × 6) ＝ 120 ＋ 24 ＝ 144",
+          detail: "先用 36 的個位「6」去乘 24：四六二十四（寫 4 進 2），二六十二加進位 2 得 14，第一層部分積是 144，末位「4」對齊個位。"
+        },
+        {
+          id: "tens",
+          zh: "第二步：再用乘數的「十位」乘（必須左移對齊十位！）",
+          en: "Step 2: Multiply by the Tens Digit (Align with Tens)",
+          formula: "24 × 30 ＝ (20 × 30) ＋ (4 × 30) ＝ 600 ＋ 120 ＝ 720",
+          detail: "36 的十位「3」實際代表「30」！所以 24 × 3 ＝ 72 其實是 72 個十，即 720。在直式第二層寫「720」（或省略個位 0，將 2 緊貼對齊十位），絕不可與個位對齊！"
+        },
+        {
+          id: "sum",
+          zh: "第三步：把兩層部分積相加",
+          en: "Step 3: Add Both Partial Products",
+          formula: "144 ＋ 720 ＝ 864",
+          detail: "將第一層（個位乘積 144）與第二層（十位乘積 720）按位值上下相加：個位 4＋0＝4、十位 4＋2＝6、百位 1＋7＝8，最終得出正確積 864！"
+        }
+      ];
+
+      var PRESETS = [
+        { a: 24, b: 36, label: "24 × 36（兩位 × 兩位）" },
+        { a: 47, b: 28, label: "47 × 28（雙進位練習）" },
+        { a: 125, b: 24, label: "125 × 24（三位 × 兩位）" },
+        { a: 208, b: 35, label: "208 × 35（中間有 0 必考）" },
+        { a: 316, b: 42, label: "316 × 42（進階大數）" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "計算 34 × 26，正確答案是多少？",
+          options: ["884", "864", "272", "784"],
+          ans: 0,
+          tip: "先算 34 × 6 ＝ 204，再算 34 × 20 ＝ 680，兩層相加 204 ＋ 680 ＝ 884。"
+        },
+        {
+          q: "計算三位數乘兩位數：125 × 24 ＝ ？",
+          options: ["3,000", "2,500", "3,200", "750"],
+          ans: 0,
+          tip: "125 × 4 ＝ 500，125 × 20 ＝ 2,500，相加 500 ＋ 2,500 ＝ 3,000（亦可用 125 × 8 × 3 ＝ 3,000 驗算）。"
+        },
+        {
+          q: "計算中間有 0 的乘法：208 × 35 ＝ ？",
+          options: ["7,280", "7,080", "1,664", "7,380"],
+          ans: 0,
+          tip: "208 × 5 ＝ 1,040（記得 8 × 5 ＝ 40 進 4 到十位，0 × 5 ＋ 4 ＝ 4）；208 × 30 ＝ 6,240；1,040 ＋ 6,240 ＝ 7,280。"
+        },
+        {
+          q: "用直式計算 47 × 35 時，第二層出現「141」（且末位 1 對齊十位），它實際代表甚麼算式與數值？",
+          options: ["47 × 30 ＝ 1,410", "47 × 3 ＝ 141", "47 × 5 ＝ 235", "40 × 30 ＝ 1,200"],
+          ans: 0,
+          tip: "乘數 35 中十位的「3」代表 30，故第二層 141 個十實際是 47 × 30 ＝ 1,410。"
+        },
+        {
+          q: "以四格面積模型拆解 38 × 42 ＝ (30 ＋ 8) × (40 ＋ 2)，四個小長方形的面積總和是多少？",
+          options: ["1,200 ＋ 60 ＋ 320 ＋ 16 ＝ 1,596", "1,200 ＋ 320 ＋ 16 ＝ 1,536", "120 ＋ 60 ＋ 320 ＋ 16 ＝ 516", "1,200 ＋ 60 ＋ 32 ＋ 16 ＝ 1,308"],
+          ans: 0,
+          tip: "四格分別為 30×40＝1,200、30×2＝60、8×40＝320、8×2＝16，全部相加得 1,596。"
+        },
+        {
+          q: "計算 316 × 28，正確的積是多少？",
+          options: ["8,848", "8,748", "3,160", "8,948"],
+          ans: 0,
+          tip: "316 × 8 ＝ 2,528，316 × 20 ＝ 6,320，相加 2,528 ＋ 6,320 ＝ 8,848。"
+        },
+        {
+          q: "香港某小學訂購了 24 箱練習簿，每箱有 135 本，學校一共訂購了多少本練習簿？",
+          options: ["3,240 本", "2,740 本", "810 本", "3,140 本"],
+          ans: 0,
+          tip: "135 × 24：先算 135 × 4 ＝ 540，再算 135 × 20 ＝ 2,700，合共 540 ＋ 2,700 ＝ 3,240 本。"
+        },
+        {
+          q: "任意一個「兩位數」乘以另一個「兩位數」，所得的積必然是幾位數？",
+          options: ["三位數或四位數", "一定是三位數", "一定是四位數", "兩位數或三位數"],
+          ans: 0,
+          tip: "最小為 10 × 10 ＝ 100（三位數），最大為 99 × 99 ＝ 9,801（四位數），故必然是三位數或四位數。"
+        },
+        {
+          q: "小明計算 56 × 23 時，忘記把第二層「112」向左移一位，直接寫成 168 ＋ 112 ＝ 280。正確答案應是多少？",
+          options: ["1,288", "1,188", "1,278", "280"],
+          ans: 0,
+          tip: "第一層 56 × 3 ＝ 168，第二層 56 × 20 ＝ 1,120（須對齊十位），正確積為 168 ＋ 1,120 ＝ 1,288。"
+        }
+      ];
+
+      function AreaAndVerticalSVG(props) {
+        var stepId = props.stepId;
+        var hlOnes = stepId === "ones" || stepId === "sum";
+        var hlTens = stepId === "tens" || stepId === "sum";
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 315",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "24 乘以 36 的四格面積模型對照兩層直式乘法圖解"
+          },
+          /* 左側：四格面積模型 */
+          h("rect", { x: "14", y: "14", width: "366", height: "287", rx: "18", fill: "#f8fafc", stroke: "#c7d2fe", strokeWidth: "1.6" }),
+          h("text", { x: "197", y: "38", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "📐 四格面積模型：24 × 36 ＝ (20 ＋ 4) × (30 ＋ 6)"),
+
+          /* 頂部標示 20 與 4 */
+          h("text", { x: "160", y: "66", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "20（十位）"),
+          h("text", { x: "300", y: "66", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "4（個位）"),
+
+          /* 左側標示 30 與 6 */
+          h("text", { x: "54", y: "126", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#7c3aed" }, "30"),
+          h("text", { x: "54", y: "144", textAnchor: "middle", fontSize: "10.5", fontWeight: "700", fill: "#6d28d9" }, "(十位)"),
+          h("text", { x: "54", y: "212", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#0284c7" }, "6"),
+          h("text", { x: "54", y: "230", textAnchor: "middle", fontSize: "10.5", fontWeight: "700", fill: "#0369a1" }, "(個位)"),
+
+          /* 四個面積格子 */
+          /* 20 × 30 = 600 */
+          h("rect", { x: "86", y: "78", width: "152", height: "96", rx: "10", fill: hlTens ? "#ede9fe" : "#f1f5f9", stroke: hlTens ? "#7c3aed" : "#cbd5e1", strokeWidth: hlTens ? "2.6" : "1.5" }),
+          h("text", { x: "162", y: "118", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#5b21b6" }, "20 × 30"),
+          h("text", { x: "162", y: "145", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#4c1d95" }, "600"),
+
+          /* 4 × 30 = 120 */
+          h("rect", { x: "244", y: "78", width: "112", height: "96", rx: "10", fill: hlTens ? "#f5d0fe" : "#f1f5f9", stroke: hlTens ? "#a21caf" : "#cbd5e1", strokeWidth: hlTens ? "2.6" : "1.5" }),
+          h("text", { x: "300", y: "118", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#86198f" }, "4 × 30"),
+          h("text", { x: "300", y: "145", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#701a75" }, "120"),
+
+          /* 20 × 6 = 120 */
+          h("rect", { x: "86", y: "180", width: "152", height: "72", rx: "10", fill: hlOnes ? "#e0f2fe" : "#f1f5f9", stroke: hlOnes ? "#0284c7" : "#cbd5e1", strokeWidth: hlOnes ? "2.6" : "1.5" }),
+          h("text", { x: "162", y: "210", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#0369a1" }, "20 × 6"),
+          h("text", { x: "162", y: "236", textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: "#0c4a6e" }, "120"),
+
+          /* 4 × 6 = 24 */
+          h("rect", { x: "244", y: "180", width: "112", height: "72", rx: "10", fill: hlOnes ? "#bae6fd" : "#f1f5f9", stroke: hlOnes ? "#0284c7" : "#cbd5e1", strokeWidth: hlOnes ? "2.6" : "1.5" }),
+          h("text", { x: "300", y: "210", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#0369a1" }, "4 × 6"),
+          h("text", { x: "300", y: "236", textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: "#0c4a6e" }, "24"),
+
+          /* 底部小計提示 */
+          h("text", { x: "197", y: "276", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#475569" }, "上層合計：600 ＋ 120 ＝ 720　｜　下層合計：120 ＋ 24 ＝ 144"),
+
+          /* 右側：直式乘法對應 */
+          h("rect", { x: "396", y: "14", width: "270", height: "287", rx: "18", fill: "#eef2ff", stroke: "#818cf8", strokeWidth: "1.8" }),
+          h("text", { x: "531", y: "38", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "✍️ 直式兩層部分積對位"),
+
+          /* 位值欄標頭 */
+          h("text", { x: "468", y: "66", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#6366f1" }, "百"),
+          h("text", { x: "506", y: "66", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#7c3aed" }, "十"),
+          h("text", { x: "544", y: "66", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#0284c7" }, "個"),
+
+          /* 24 × 36 */
+          h("text", { x: "506", y: "98", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#0f172a" }, "2"),
+          h("text", { x: "544", y: "98", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#0f172a" }, "4"),
+          h("text", { x: "440", y: "130", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#4f46e5" }, "×"),
+          h("text", { x: "506", y: "130", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#7c3aed" }, "3"),
+          h("text", { x: "544", y: "130", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#0284c7" }, "6"),
+          h("line", { x1: "424", y1: "142", x2: "570", y2: "142", stroke: "#312e81", strokeWidth: "2.5" }),
+
+          /* 第一層 144 */
+          h("rect", { x: "446", y: "149", width: "120", height: "34", rx: "8", fill: hlOnes ? "#e0f2fe" : "transparent", stroke: hlOnes ? "#0284c7" : "none", strokeWidth: "1.6" }),
+          h("text", { x: "468", y: "174", textAnchor: "middle", fontSize: "23", fontWeight: "900", fill: "#0369a1" }, "1"),
+          h("text", { x: "506", y: "174", textAnchor: "middle", fontSize: "23", fontWeight: "900", fill: "#0369a1" }, "4"),
+          h("text", { x: "544", y: "174", textAnchor: "middle", fontSize: "23", fontWeight: "900", fill: "#0369a1" }, "4"),
+          h("text", { x: "616", y: "171", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#0369a1" }, "← 24×6"),
+
+          /* 第二層 720 */
+          h("rect", { x: "446", y: "189", width: "120", height: "34", rx: "8", fill: hlTens ? "#ede9fe" : "transparent", stroke: hlTens ? "#7c3aed" : "none", strokeWidth: "1.6" }),
+          h("text", { x: "468", y: "214", textAnchor: "middle", fontSize: "23", fontWeight: "900", fill: "#6d28d9" }, "7"),
+          h("text", { x: "506", y: "214", textAnchor: "middle", fontSize: "23", fontWeight: "900", fill: "#6d28d9" }, "2"),
+          h("text", { x: "544", y: "214", textAnchor: "middle", fontSize: "21", fontWeight: "900", fill: "#a78bfa" }, "0"),
+          h("text", { x: "616", y: "211", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#6d28d9" }, "← 24×30"),
+
+          h("line", { x1: "424", y1: "232", x2: "570", y2: "232", stroke: "#312e81", strokeWidth: "2.5" }),
+
+          /* 總積 864 */
+          h("rect", { x: "446", y: "238", width: "120", height: "36", rx: "8", fill: stepId === "sum" ? "#fef08a" : "transparent", stroke: stepId === "sum" ? "#d97706" : "none", strokeWidth: "2" }),
+          h("text", { x: "468", y: "265", textAnchor: "middle", fontSize: "25", fontWeight: "900", fill: "#312e81" }, "8"),
+          h("text", { x: "506", y: "265", textAnchor: "middle", fontSize: "25", fontWeight: "900", fill: "#312e81" }, "6"),
+          h("text", { x: "544", y: "265", textAnchor: "middle", fontSize: "25", fontWeight: "900", fill: "#312e81" }, "4"),
+          h("text", { x: "616", y: "261", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#b45309" }, "← 總積"),
+
+          h("text", { x: "531", y: "291", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#5b21b6" }, "★ 十位 3 代表 30，所以 72 對齊十位！")
+        );
+      }
+
+      function DynamicLabSVG(props) {
+        var a = props.a;
+        var b = props.b;
+        var showZero = props.showZero;
+        var aH = Math.floor(a / 100) * 100;
+        var aT = Math.floor((a % 100) / 10) * 10;
+        var aO = a % 10;
+        var bT = Math.floor(b / 10) * 10;
+        var bO = b % 10;
+        var p1 = a * bO;
+        var p2 = a * bT;
+        var total = a * b;
+
+        var cols = a >= 100
+          ? [{ v: aH, lbl: String(aH) }, { v: aT, lbl: String(aT) }, { v: aO, lbl: String(aO) }]
+          : [{ v: aT, lbl: String(aT) }, { v: aO, lbl: String(aO) }];
+        var colW = cols.length === 3 ? 98 : 148;
+
+        function padDigits(num, len) {
+          var s = String(num);
+          while (s.length < len) s = " " + s;
+          return s.split("");
+        }
+
+        var dA = padDigits(a, 5);
+        var dB = padDigits(b, 5);
+        var dP1 = padDigits(p1, 5);
+        var dP2 = showZero ? padDigits(p2, 5) : padDigits(a * (bT / 10), 4).concat([" "]);
+        var dTot = padDigits(total, 5);
+        var xs = [446, 480, 514, 548, 582];
+        var placeNames = ["萬", "千", "百", "十", "個"];
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 296",
+            className: "w-full h-auto rounded-2xl border border-indigo-200 bg-white",
+            role: "img",
+            "aria-label": a + " 乘以 " + b + " 的互動面積模型與直式對照圖"
+          },
+          /* 左側動態面積模型 */
+          h("rect", { x: "12", y: "12", width: "378", height: "272", rx: "16", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.6" }),
+          h("text", { x: "201", y: "36", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#581c87" }, "面積拆解：" + a + " × " + b + " ＝ " + total.toLocaleString()),
+          cols.map(function (c, ci) {
+            var cx = 74 + ci * (colW + 6);
+            return h("g", { key: ci },
+              h("text", { x: cx + colW / 2, y: "60", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#4338ca" }, c.lbl),
+              /* 上行：× bT */
+              h("rect", { x: cx, y: "70", width: colW, height: "86", rx: "9", fill: "#ede9fe", stroke: "#7c3aed", strokeWidth: "1.8" }),
+              h("text", { x: cx + colW / 2, y: "104", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#6d28d9" }, c.v + " × " + bT),
+              h("text", { x: cx + colW / 2, y: "132", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#4c1d95" }, (c.v * bT).toLocaleString()),
+              /* 下行：× bO */
+              h("rect", { x: cx, y: "164", width: colW, height: "72", rx: "9", fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: "1.8" }),
+              h("text", { x: cx + colW / 2, y: "194", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#0369a1" }, c.v + " × " + bO),
+              h("text", { x: cx + colW / 2, y: "220", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#0c4a6e" }, (c.v * bO).toLocaleString())
+            );
+          }),
+          h("text", { x: "44", y: "118", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#6d28d9" }, String(bT)),
+          h("text", { x: "44", y: "206", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#0369a1" }, String(bO)),
+          h("text", { x: "201", y: "264", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#334155" }, "上行合計 " + p2.toLocaleString() + " ＋ 下行合計 " + p1.toLocaleString() + " ＝ " + total.toLocaleString()),
+
+          /* 右側動態直式 */
+          h("rect", { x: "402", y: "12", width: "266", height: "272", rx: "16", fill: "#eef2ff", stroke: "#818cf8", strokeWidth: "1.6" }),
+          h("text", { x: "535", y: "36", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "同步直式運算"),
+          placeNames.map(function (pn, idx) {
+            return h("text", { key: idx, x: xs[idx], y: "60", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: idx === 3 ? "#7c3aed" : (idx === 4 ? "#0284c7" : "#64748b") }, pn);
+          }),
+          dA.map(function (ch, idx) {
+            return h("text", { key: "a" + idx, x: xs[idx], y: "92", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#0f172a" }, ch);
+          }),
+          h("text", { x: "418", y: "124", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#4f46e5" }, "×"),
+          dB.map(function (ch, idx) {
+            return h("text", { key: "b" + idx, x: xs[idx], y: "124", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: idx === 3 ? "#7c3aed" : "#0284c7" }, ch);
+          }),
+          h("line", { x1: "416", y1: "136", x2: "604", y2: "136", stroke: "#312e81", strokeWidth: "2.2" }),
+          dP1.map(function (ch, idx) {
+            return h("text", { key: "p1" + idx, x: xs[idx], y: "168", textAnchor: "middle", fontSize: "21", fontWeight: "900", fill: "#0369a1" }, ch);
+          }),
+          h("text", { x: "634", y: "165", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#0369a1" }, "×" + bO),
+          dP2.map(function (ch, idx) {
+            return h("text", { key: "p2" + idx, x: xs[idx], y: "202", textAnchor: "middle", fontSize: "21", fontWeight: "900", fill: (idx === 4 && showZero) ? "#a78bfa" : "#6d28d9" }, ch);
+          }),
+          h("text", { x: "634", y: "199", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#6d28d9" }, "×" + bT),
+          h("line", { x1: "416", y1: "216", x2: "604", y2: "216", stroke: "#312e81", strokeWidth: "2.2" }),
+          dTot.map(function (ch, idx) {
+            return h("text", { key: "t" + idx, x: xs[idx], y: "250", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#312e81" }, ch);
+          }),
+          h("text", { x: "535", y: "274", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#4338ca" }, showZero ? "已顯示十位層個位補 0（方便對位）" : "標準省 0 寫法（末位緊對十位）")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _step = useState("ones"), stepId = _step[0], setStepId = _step[1];
+
+        /* 實驗室狀態 */
+        var _a = useState(24), numA = _a[0], setNumA = _a[1];
+        var _b = useState(36), numB = _b[0], setNumB = _b[1];
+        var _showZero = useState(true), showZero = _showZero[0], setShowZero = _showZero[1];
+        var _spotAns = useState(null), spotAns = _spotAns[0], setSpotAns = _spotAns[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curStep = STEPS.find(function (s) { return s.id === stepId; }) || STEPS[0];
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "兩位數乘兩／三位數直式",
+            subtitle: "四格面積模型對照直式兩層部分積：徹底掌握十位乘積對齊十位原理",
+            strand: "數與四則運算",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：面積模型與直式對位台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "✖️ 面積模型 × 直式乘法同步解密"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Area Model & Column Multiplication") : null
+                    ),
+                    h(AreaAndVerticalSVG, { stepId: stepId }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      STEPS.map(function (s, idx) {
+                        var sel = s.id === stepId;
+                        return h("button", {
+                          key: s.id,
+                          type: "button",
+                          onClick: function () { setStepId(s.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, (idx + 1) + ". " + (s.id === "ones" ? "個位層 (×6)" : s.id === "tens" ? "十位層 (×30)" : "兩層相加"));
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1.5 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base sm:text-lg" }, curStep.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curStep.en) : null
+                        ),
+                        h("div", { className: "text-sm font-black text-indigo-700" }, curStep.formula),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curStep.detail)
+                      ),
+                      h(MC.SpeakButton, { text: curStep.zh + "。" + curStep.detail, lang: "zh-HK", slow: slowAudio, label: "朗讀步驟" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                    [
+                      { icon: "📍", zh: "十位對齊鐵律", en: "Tens Place Alignment", text: "乘數十位上的數字代表「幾個十」，因此第二層部分積的末位必須對齊十位，等同於先乘以 10 補 0。" },
+                      { icon: "0️⃣", zh: "中間有 0 別跳漏", en: "Zero in the Middle", text: "計算如 208 × 35 時，0 乘任何數得 0，但別忘了加上前一位進上來的進位數字！" },
+                      { icon: "🔎", zh: "快速估算驗算", en: "Estimation Check", text: "把 24 × 36 估算成 20 × 40 ＝ 800，得知答案約在 800 附近；若誤算成 216 便能立刻發現對位出錯！" }
+                    ].map(function (c, i) {
+                      return h("div", { key: i, className: "bg-white/95 rounded-2xl border border-indigo-100 p-4 shadow-sm space-y-1.5" },
+                        h("div", { className: "flex items-center justify-between" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h(MC.SpeakButton, { text: c.zh + "。" + c.text, lang: "zh-HK", slow: slowAudio, className: "px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer" })
+                        ),
+                        h("h3", { className: "font-black text-slate-900" }, c.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-fuchsia-700" }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed" }, c.text)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 面積模型與直式乘法互動實驗室"),
+                    h("p", { className: "text-sm text-slate-600" }, "自由拖動被乘數（12–399）及兩位乘數（11–99），或點選經典題型，即時觀察面積分塊與直式兩層部分積的對應關係！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    PRESETS.map(function (p, i) {
+                      var act = numA === p.a && numB === p.b;
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { setNumA(p.a); setNumB(p.b); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer " +
+                          (act ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, p.label);
+                    })
+                  ),
+                  h(DynamicLabSVG, { a: numA, b: numB, showZero: showZero }),
+                  h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200" },
+                    h("div", { className: "space-y-1.5" },
+                      h("div", { className: "flex justify-between text-sm font-black" },
+                        h("span", null, "被乘數（兩位或三位數）"),
+                        h("span", { className: "text-indigo-700" }, numA)
+                      ),
+                      h("input", {
+                        type: "range",
+                        min: 12,
+                        max: 399,
+                        value: numA,
+                        onChange: function (e) { setNumA(parseInt(e.target.value, 10)); },
+                        className: "w-full accent-indigo-600 cursor-pointer"
+                      })
+                    ),
+                    h("div", { className: "space-y-1.5" },
+                      h("div", { className: "flex justify-between text-sm font-black" },
+                        h("span", null, "乘數（兩位數）"),
+                        h("span", { className: "text-fuchsia-700" }, numB)
+                      ),
+                      h("input", {
+                        type: "range",
+                        min: 11,
+                        max: 99,
+                        value: numB,
+                        onChange: function (e) { setNumB(parseInt(e.target.value, 10)); },
+                        className: "w-full accent-fuchsia-600 cursor-pointer"
+                      })
+                    ),
+                    h("div", { className: "md:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setShowZero(!showZero); },
+                        className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition cursor-pointer " +
+                          (showZero ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-700 border-slate-300")
+                      }, showZero ? "👁️ 顯示第二層補 0：開" : "👁️ 顯示第二層補 0：關"),
+                      h("div", { className: "text-xs sm:text-sm font-black text-indigo-900" },
+                        numA + " × " + (numB % 10) + " ＝ " + (numA * (numB % 10)).toLocaleString() +
+                        "　＋　" + numA + " × " + (Math.floor(numB / 10) * 10) + " ＝ " + (numA * Math.floor(numB / 10) * 10).toLocaleString() +
+                        "　⇒　總積 " + (numA * numB).toLocaleString()
+                      )
+                    )
+                  ),
+                  /* 抓蟲小任務 */
+                  h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3" },
+                    h("div", { className: "font-black text-amber-950 text-sm sm:text-base" }, "🕵️ 數學小偵探：找出直式錯在哪裏？"),
+                    h("p", { className: "text-xs sm:text-sm text-slate-700" }, "小傑計算 43 × 25 時，第一層寫 215，第二層寫 86 且把 6 對齊在個位 5 之下，算出 215 ＋ 86 ＝ 301。請問第二層真正代表多少？正確答案是甚麼？"),
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      [
+                        { id: "a", text: "第二層代表 860，正確答案是 1,075", ok: true },
+                        { id: "b", text: "第二層代表 86，答案 301 完全正確", ok: false },
+                        { id: "c", text: "第二層代表 8,600，正確答案是 8,815", ok: false }
+                      ].map(function (opt) {
+                        var chosen = spotAns === opt.id;
+                        var cls = "bg-white text-slate-700 border-slate-300 hover:bg-amber-100";
+                        if (chosen && opt.ok) cls = "bg-emerald-600 text-white border-emerald-600";
+                        else if (chosen && !opt.ok) cls = "bg-rose-500 text-white border-rose-500";
+                        return h("button", {
+                          key: opt.id,
+                          type: "button",
+                          onClick: function () { setSpotAns(opt.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " + cls
+                        }, opt.text);
+                      })
+                    ),
+                    spotAns
+                      ? h("div", { className: "text-xs sm:text-sm font-bold " + (spotAns === "a" ? "text-emerald-800" : "text-rose-700") },
+                          spotAns === "a"
+                            ? "✅ 偵破成功！25 的十位 2 代表 20，43 × 20 ＝ 860，故 215 ＋ 860 ＝ 1,075！"
+                            : "❌ 再檢查十位！25 中的 2 在十位，代表 20，因此 43 × 20 ＝ 860，加上 215 等於 1,075。"
+                        )
+                      : null
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "✖️"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

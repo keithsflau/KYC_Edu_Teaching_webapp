@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>質因數分解樹（Factor Tree）增潤 · 小五數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23059669%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E質%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(79, 70, 229, 0.13), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(14, 165, 233, 0.10), transparent 42%),
+        #ecfdf5;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      function isPrime(n) {
+        if (n < 2) return false;
+        for (var i = 2; i * i <= n; i++) {
+          if (n % i === 0) return false;
+        }
+        return true;
+      }
+
+      function primeFactors(n) {
+        var res = [];
+        var x = Math.floor(n);
+        var d = 2;
+        while (d * d <= x) {
+          while (x % d === 0) {
+            res.push(d);
+            x = x / d;
+          }
+          d++;
+        }
+        if (x > 1) res.push(x);
+        return res;
+      }
+
+      function formatPowerForm(factors) {
+        var counts = {};
+        var order = [];
+        factors.forEach(function (p) {
+          if (!counts[p]) { counts[p] = 0; order.push(p); }
+          counts[p]++;
+        });
+        var sup = { "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷" };
+        return order.map(function (p) {
+          return counts[p] > 1 ? (p + (sup[String(counts[p])] || ("^" + counts[p]))) : String(p);
+        }).join(" × ");
+      }
+
+      function buildTree(n, mode) {
+        if (n < 2 || isPrime(n)) {
+          return { val: n, prime: isPrime(n), left: null, right: null };
+        }
+        var f1 = 2;
+        if (mode === "balanced") {
+          var root = Math.floor(Math.sqrt(n));
+          for (var i = root; i >= 2; i--) {
+            if (n % i === 0) { f1 = i; break; }
+          }
+        } else {
+          for (var j = 2; j * j <= n; j++) {
+            if (n % j === 0) { f1 = j; break; }
+          }
+        }
+        var f2 = n / f1;
+        return {
+          val: n,
+          prime: false,
+          left: buildTree(f1, mode),
+          right: buildTree(f2, mode)
+        };
+      }
+
+      function layoutTree(root) {
+        var nodes = [];
+        var edges = [];
+        function countLeaves(node) {
+          if (!node.left && !node.right) return 1;
+          return countLeaves(node.left) + countLeaves(node.right);
+        }
+        function maxDepth(node) {
+          if (!node.left && !node.right) return 0;
+          return 1 + Math.max(maxDepth(node.left), maxDepth(node.right));
+        }
+        var totalLeaves = countLeaves(root);
+        var depth = Math.max(1, maxDepth(root));
+        var leafCursor = 0;
+        var marginX = 56;
+        var spanX = 608;
+        var stepY = Math.min(54, Math.floor(185 / depth));
+
+        function place(node, d) {
+          var x, y = 34 + d * stepY;
+          if (!node.left && !node.right) {
+            x = totalLeaves === 1 ? 360 : marginX + (leafCursor / (totalLeaves - 1)) * spanX;
+            leafCursor++;
+          } else {
+            var lx = place(node.left, d + 1);
+            var rx = place(node.right, d + 1);
+            x = (lx + rx) / 2;
+            edges.push({ x1: x, y1: y, x2: lx, y2: y + stepY });
+            edges.push({ x1: x, y1: y, x2: rx, y2: y + stepY });
+          }
+          nodes.push({ x: x, y: y, val: node.val, prime: node.prime });
+          return x;
+        }
+        place(root, 0);
+        return { nodes: nodes, edges: edges };
+      }
+
+      function computeHcfLcm(a, b) {
+        var fa = primeFactors(a);
+        var fb = primeFactors(b);
+        var ca = {}, cb = {};
+        fa.forEach(function (p) { ca[p] = (ca[p] || 0) + 1; });
+        fb.forEach(function (p) { cb[p] = (cb[p] || 0) + 1; });
+        var allPrimes = Object.keys(Object.assign({}, ca, cb)).map(Number).sort(function (x, y) { return x - y; });
+        var shared = [], onlyA = [], onlyB = [];
+        var hcf = 1, lcm = 1;
+        allPrimes.forEach(function (p) {
+          var na = ca[p] || 0;
+          var nb = cb[p] || 0;
+          var mn = Math.min(na, nb);
+          var mx = Math.max(na, nb);
+          for (var i = 0; i < mn; i++) { shared.push(p); hcf *= p; }
+          for (var j = 0; j < na - mn; j++) onlyA.push(p);
+          for (var k = 0; k < nb - mn; k++) onlyB.push(p);
+          for (var m = 0; m < mx; m++) lcm *= p;
+        });
+        return { fa: fa, fb: fb, shared: shared, onlyA: onlyA, onlyB: onlyB, hcf: hcf, lcm: lcm };
+      }
+
+      var CONCEPTS = [
+        {
+          icon: "🌱",
+          zh: "質因數分解（Prime Factorization）",
+          en: "Prime Factorization",
+          desc: "把任何一個合成數不斷拆分成兩個因數相乘，直到所有末端「葉子」全都是質數（2, 3, 5, 7, 11...）為止。緊記：1 既不是質數也不是合成數，絕對不能寫進質因數連乘式！"
+        },
+        {
+          icon: "🌳",
+          zh: "算術基本定理（分解唯一性）",
+          en: "Unique Factorization",
+          desc: "不論你先拆 36 = 4 × 9 還是 36 = 6 × 6，最後長出的質數葉子永遠都是「2 × 2 × 3 × 3」（即 2² × 3²），次序不同但結果唯一！"
+        },
+        {
+          icon: "🎯",
+          zh: "用質因數秒求 H.C.F.（最大公因數）",
+          en: "Highest Common Factor (H.C.F.)",
+          desc: "找出兩個數「共同擁有的質因數」相乘！例如 24 = 2×2×2×3、36 = 2×2×3×3，共同部分為 2×2×3 = 12，即 H.C.F. = 12。"
+        },
+        {
+          icon: "🚀",
+          zh: "用質因數秒求 L.C.M.（最小公倍數）",
+          en: "Lowest Common Multiple (L.C.M.)",
+          desc: "把「共同質因數 × 甲獨有質因數 × 乙獨有質因數」全部相乘！24 與 36 的 L.C.M. = (2×2×3) × 2 × 3 = 72，並必定滿足 A × B = H.C.F. × L.C.M.！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "把合成數 36 分解為質因數連乘式，以下哪一項完全正確？",
+          options: ["2 × 2 × 3 × 3", "4 × 9", "1 × 2 × 2 × 3 × 3", "2 × 3 × 6"],
+          ans: 0,
+          tip: "4、9、6 都是合成數，而 1 不是質數！36 = 2 × 2 × 3 × 3（指數寫法 2² × 3²），全部因數皆為質數。"
+        },
+        {
+          q: "把 60 進行質因數分解，正確結果是甚麼？",
+          options: ["2 × 2 × 3 × 5", "2 × 3 × 10", "4 × 3 × 5", "2 × 5 × 6"],
+          ans: 0,
+          tip: "60 = 6 × 10 = (2 × 3) × (2 × 5) = 2 × 2 × 3 × 5（驗算：4 × 15 = 60）。"
+        },
+        {
+          q: "在質因數分解樹的末端「質數葉子」裏，為甚麼不可以出現數字 1？",
+          options: ["因為 1 既不是質數，也不是合成數", "因為 1 是最大的質數", "因為 1 是合成數", "因為 1 不能被 1 整除"],
+          ans: 0,
+          tip: "香港小學數學核心概念：最小的質數是 2（亦是唯一的偶質數），1 既非質數亦非合成數！"
+        },
+        {
+          q: "已知 24 = 2 × 2 × 2 × 3，36 = 2 × 2 × 3 × 3。它們的最大公因數（H.C.F.）是多少？",
+          options: ["12", "6", "24", "72"],
+          ans: 0,
+          tip: "共同擁有的質因數有兩個 2 和一個 3：H.C.F. = 2 × 2 × 3 = 12。"
+        },
+        {
+          q: "承上題，24 和 36 的最小公倍數（L.C.M.）是多少？",
+          options: ["72", "36", "48", "144"],
+          ans: 0,
+          tip: "L.C.M. = 共同質因數 (2×2×3) × 24 獨有的 2 × 36 獨有的 3 = 12 × 2 × 3 = 72（驗算：24×36 = 864 = 12×72）。"
+        },
+        {
+          q: "把 42 寫成質因數連乘積（42 = ?），一共有多少個質因數相乘？",
+          options: ["3 個（2 × 3 × 7）", "2 個（6 × 7）", "4 個（1 × 2 × 3 × 7）", "3 個（2 × 2 × 7）"],
+          ans: 0,
+          tip: "42 = 6 × 7 = 2 × 3 × 7，共有 2、3、7 三個質因數相乘。"
+        },
+        {
+          q: "某個合成數的質因數連乘式是 2 × 3 × 3 × 5，這個合成數是多少？",
+          options: ["90", "45", "60", "180"],
+          ans: 0,
+          tip: "逐一相乘：2 × 3 = 6，6 × 3 = 18，18 × 5 = 90（亦可先算 2 × 5 = 10，再乘 3 × 3 = 9，得 90）。"
+        },
+        {
+          q: "已知 18 = 2 × 3 × 3，30 = 2 × 3 × 5。求 18 和 30 的 H.C.F. 與 L.C.M.：",
+          options: ["H.C.F. = 6，L.C.M. = 90", "H.C.F. = 3，L.C.M. = 90", "H.C.F. = 6，L.C.M. = 60", "H.C.F. = 15，L.C.M. = 180"],
+          ans: 0,
+          tip: "共同質因數 2 × 3 = 6 即 H.C.F.；L.C.M. = 6 × 3 × 5 = 90（驗算：18 × 30 = 540 = 6 × 90）。"
+        },
+        {
+          q: "用「48 = 6 × 8」與「48 = 4 × 12」兩種不同方法畫 48 的分解樹，最後得到的質因數連乘積會怎樣？",
+          options: ["完全相同，都是 2 × 2 × 2 × 2 × 3", "前者質因數較多", "後者質因數較多", "會出現不同的質數"],
+          ans: 0,
+          tip: "算術基本定理保證每個大於 1 的自然數只有唯一一種質因數連乘積：48 = 2⁴ × 3。"
+        }
+      ];
+
+      function FactorTreeLearnSVG(props) {
+        var showEn = props.showEn;
+        return h("svg", {
+          viewBox: "0 0 760 264",
+          className: "w-full h-auto rounded-2xl border border-emerald-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "質因數分解樹 36 與 H.C.F. L.C.M. 溫氏圖示"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 264, rx: 16, fill: "#f0fdf4" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#065f46" },
+            "質因數分解樹與公因倍數秘密" + (showEn ? " (Factor Tree → H.C.F. & L.C.M.)" : "")
+          ),
+
+          /* Left Box: Factor Tree of 36 */
+          h("rect", { x: 20, y: 40, width: 320, height: 210, rx: 14, fill: "#ffffff", stroke: "#6ee7b7", strokeWidth: 1.8 }),
+          h("text", { x: 180, y: 62, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#047857" }, "36 的質因數分解樹（綠圈 = 質數）"),
+          /* Edges */
+          h("line", { x1: 180, y1: 90, x2: 112, y2: 138, stroke: "#94a3b8", strokeWidth: 2.2 }),
+          h("line", { x1: 180, y1: 90, x2: 248, y2: 138, stroke: "#94a3b8", strokeWidth: 2.2 }),
+          h("line", { x1: 112, y1: 138, x2: 76, y2: 192, stroke: "#94a3b8", strokeWidth: 2.2 }),
+          h("line", { x1: 112, y1: 138, x2: 148, y2: 192, stroke: "#94a3b8", strokeWidth: 2.2 }),
+          h("line", { x1: 248, y1: 138, x2: 212, y2: 192, stroke: "#94a3b8", strokeWidth: 2.2 }),
+          h("line", { x1: 248, y1: 138, x2: 284, y2: 192, stroke: "#94a3b8", strokeWidth: 2.2 }),
+          /* Composite nodes */
+          h("rect", { x: 158, y: 74, width: 44, height: 30, rx: 8, fill: "#e0e7ff", stroke: "#4f46e5", strokeWidth: 2 }),
+          h("text", { x: 180, y: 94, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#312e81" }, "36"),
+          h("rect", { x: 92, y: 123, width: 40, height: 28, rx: 8, fill: "#e0e7ff", stroke: "#4f46e5", strokeWidth: 2 }),
+          h("text", { x: 112, y: 142, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#312e81" }, "4"),
+          h("rect", { x: 228, y: 123, width: 40, height: 28, rx: 8, fill: "#e0e7ff", stroke: "#4f46e5", strokeWidth: 2 }),
+          h("text", { x: 248, y: 142, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#312e81" }, "9"),
+          /* Prime leaves */
+          [{ x: 76, v: "2" }, { x: 148, v: "2" }, { x: 212, v: "3" }, { x: 284, v: "3" }].map(function (lf, i) {
+            return h("g", { key: "lf-" + i },
+              h("circle", { cx: lf.x, cy: 192, r: 17, fill: "#10b981", stroke: "#047857", strokeWidth: 2 }),
+              h("text", { x: lf.x, y: 197, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#ffffff" }, lf.v)
+            );
+          }),
+          h("text", { x: 180, y: 235, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#065f46" }, "36 = 2 × 2 × 3 × 3 = 2² × 3²"),
+
+          /* Right Box: Venn Diagram for 24 & 36 */
+          h("rect", { x: 356, y: 40, width: 384, height: 210, rx: 14, fill: "#ffffff", stroke: "#a5b4fc", strokeWidth: 1.8 }),
+          h("text", { x: 548, y: 62, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#4338ca" }, "雙數質因數交集圖：24 與 36"),
+          h("circle", { cx: 492, cy: 132, r: 58, fill: "rgba(99,102,241,0.16)", stroke: "#4f46e5", strokeWidth: 2 }),
+          h("circle", { cx: 604, cy: 132, r: 58, fill: "rgba(16,185,129,0.16)", stroke: "#059669", strokeWidth: 2 }),
+          h("text", { x: 454, y: 84, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#4338ca" }, "24 獨有"),
+          h("text", { x: 642, y: 84, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#047857" }, "36 獨有"),
+          h("text", { x: 548, y: 86, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#7c3aed" }, "共同(HCF)"),
+          h("circle", { cx: 462, cy: 132, r: 15, fill: "#4f46e5" }),
+          h("text", { x: 462, y: 137, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fff" }, "2"),
+          h("circle", { cx: 634, cy: 132, r: 15, fill: "#059669" }),
+          h("text", { x: 634, y: 137, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fff" }, "3"),
+          [{ y: 108, v: "2" }, { y: 134, v: "2" }, { y: 160, v: "3" }].map(function (sh, i) {
+            return h("g", { key: "sh-" + i },
+              h("circle", { cx: 548, cy: sh.y, r: 11.5, fill: "#7c3aed" }),
+              h("text", { x: 548, y: sh.y + 4, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fff" }, sh.v)
+            );
+          }),
+          h("text", { x: 548, y: 214, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#6d28d9" }, "H.C.F. = 2×2×3 = 12"),
+          h("text", { x: 548, y: 236, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#047857" }, "L.C.M. = 2 × (2×2×3) × 3 = 72")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab State */
+        var labModeS = useState("tree"); /* "tree" | "hcflcm" */
+        var labMode = labModeS[0], setLabMode = labModeS[1];
+        var numS = useState(36);
+        var num = numS[0], setNum = numS[1];
+        var splitModeS = useState("balanced"); /* "balanced" | "smallest" */
+        var splitMode = splitModeS[0], setSplitMode = splitModeS[1];
+
+        var numAS = useState(24);
+        var numA = numAS[0], setNumA = numAS[1];
+        var numBS = useState(36);
+        var numB = numBS[0], setNumB = numBS[1];
+
+        var treeObj = useMemo(function () { return buildTree(num, splitMode); }, [num, splitMode]);
+        var laidOut = useMemo(function () { return layoutTree(treeObj); }, [treeObj]);
+        var factors = useMemo(function () { return primeFactors(num); }, [num]);
+        var hcfInfo = useMemo(function () { return computeHcfLcm(numA, numB); }, [numA, numB]);
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P5",
+            title: "質因數分解樹（Factor Tree）增潤",
+            subtitle: "把任何合成數拆解為質數連乘積，瞬間找出最大公因數（H.C.F.）與最小公倍數（L.C.M.）",
+            strand: "數 · 數論增潤",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-emerald-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow" : "text-slate-600 hover:bg-emerald-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-emerald-900" }, "1. 質因數分解樹與公因倍數核心法門"),
+                  h(SpeakButton, {
+                    text: "質因數分解樹能把任何合成數拆解成質數的連乘積！謹記一不是質數，不能寫進去。找到兩個數的質因數後，共同部分相乘就是最大公因數，全部聯集相乘就是最小公倍數！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(FactorTreeLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-emerald-50/70 border border-emerald-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-emerald-900" }, "🎮 互動質因數分解樹 & H.C.F. / L.C.M. 引擎"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "切換單數分解樹或雙數公因倍數溫氏圖，驗證算術基本定理與質因數威力！")
+                ),
+                h("div", { className: "flex gap-2" },
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setLabMode("tree"); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " + (labMode === "tree" ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-slate-300")
+                  }, "🌳 單數分解樹"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setLabMode("hcflcm"); },
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " + (labMode === "hcflcm" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-300")
+                  }, "🎯 雙數 H.C.F. & L.C.M.")
+                )
+              ),
+
+              labMode === "tree" ? h("div", { className: "space-y-4" },
+                h("div", { className: "flex flex-wrap items-center gap-2" },
+                  [12, 24, 36, 42, 48, 60, 72, 84, 90, 96, 108, 120].map(function (v) {
+                    return h("button", {
+                      key: v,
+                      type: "button",
+                      onClick: function () { setNum(v); },
+                      className: "px-3 py-1 rounded-full text-xs font-extrabold border cursor-pointer " + (num === v ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100")
+                    }, String(v));
+                  })
+                ),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3 items-center" },
+                  h("div", { className: "rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                    h("label", { className: "block text-xs sm:text-sm font-extrabold text-emerald-900" }, "🔢 選擇整數（2 – 120）：" + num + (isPrime(num) ? "（本身已是質數！）" : "（合成數）")),
+                    h("input", { type: "range", min: 2, max: 120, step: 1, value: num, onChange: function (e) { setNum(Number(e.target.value)); }, className: "w-full accent-emerald-600" })
+                  ),
+                  h("div", { className: "rounded-2xl p-3.5 bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                    h("div", { className: "text-xs font-extrabold text-indigo-900" }, "🌿 切換樹狀拆分路徑（驗證最終質因數相同！）："),
+                    h("div", { className: "flex gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setSplitMode("balanced"); },
+                        className: "flex-1 py-1.5 px-3 rounded-lg text-xs font-extrabold border cursor-pointer " + (splitMode === "balanced" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-800 border-indigo-200")
+                      }, "均衡分解（如 36=6×6）"),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setSplitMode("smallest"); },
+                        className: "flex-1 py-1.5 px-3 rounded-lg text-xs font-extrabold border cursor-pointer " + (splitMode === "smallest" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-800 border-indigo-200")
+                      }, "最小質因數分解（如 36=2×18）")
+                    )
+                  )
+                ),
+
+                /* Dynamic SVG Factor Tree */
+                h("svg", {
+                  viewBox: "0 0 720 260",
+                  className: "w-full h-auto rounded-2xl border border-emerald-200 bg-slate-50/70",
+                  role: "img",
+                  "aria-label": num + " 的質因數分解樹"
+                },
+                  laidOut.edges.map(function (ed, idx) {
+                    return h("line", { key: "e-" + idx, x1: ed.x1, y1: ed.y1, x2: ed.x2, y2: ed.y2, stroke: "#94a3b8", strokeWidth: 2.4 });
+                  }),
+                  laidOut.nodes.map(function (nd, idx) {
+                    if (nd.prime) {
+                      return h("g", { key: "n-" + idx },
+                        h("circle", { cx: nd.x, cy: nd.y, r: 17, fill: "#10b981", stroke: "#047857", strokeWidth: 2.2 }),
+                        h("text", { x: nd.x, y: nd.y + 5, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#ffffff" }, String(nd.val))
+                      );
+                    }
+                    return h("g", { key: "n-" + idx },
+                      h("rect", { x: nd.x - 21, y: nd.y - 15, width: 42, height: 30, rx: 9, fill: "#e0e7ff", stroke: "#4f46e5", strokeWidth: 2 }),
+                      h("text", { x: nd.x, y: nd.y + 5, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#312e81" }, String(nd.val))
+                    );
+                  })
+                ),
+
+                h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3" },
+                  h("div", { className: "space-y-1" },
+                    h("div", { className: "text-xs font-bold text-emerald-700" }, "質因數連乘式（所有綠色葉子相乘）："),
+                    h("div", { className: "text-lg sm:text-xl font-black text-emerald-900" },
+                      num + " = " + factors.join(" × ") + (factors.length > 1 ? "  =  " + formatPowerForm(factors) : "（質數本身）")
+                    )
+                  ),
+                  h("span", { className: "px-3 py-1.5 rounded-full bg-white border border-emerald-300 text-xs font-extrabold text-emerald-800" },
+                    "共有 " + factors.length + " 個質因數"
+                  )
+                )
+              ) : h("div", { className: "space-y-4" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  [
+                    { label: "24 與 36", a: 24, b: 36 },
+                    { label: "18 與 30", a: 18, b: 30 },
+                    { label: "42 與 56", a: 42, b: 56 },
+                    { label: "48 與 60", a: 48, b: 60 },
+                    { label: "15 與 28（互質！）", a: 15, b: 28 }
+                  ].map(function (pr) {
+                    return h("button", {
+                      key: pr.label,
+                      type: "button",
+                      onClick: function () { setNumA(pr.a); setNumB(pr.b); },
+                      className: "px-3 py-1.5 rounded-full text-xs font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 cursor-pointer"
+                    }, pr.label);
+                  })
+                ),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                  h("div", { className: "rounded-2xl p-3.5 bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                    h("label", { className: "block text-xs sm:text-sm font-extrabold text-indigo-900" }, "🔵 數 A = " + numA + "（" + hcfInfo.fa.join(" × ") + "）"),
+                    h("input", { type: "range", min: 4, max: 96, step: 1, value: numA, onChange: function (e) { setNumA(Number(e.target.value)); }, className: "w-full accent-indigo-600" })
+                  ),
+                  h("div", { className: "rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                    h("label", { className: "block text-xs sm:text-sm font-extrabold text-emerald-900" }, "🟢 數 B = " + numB + "（" + hcfInfo.fb.join(" × ") + "）"),
+                    h("input", { type: "range", min: 4, max: 96, step: 1, value: numB, onChange: function (e) { setNumB(Number(e.target.value)); }, className: "w-full accent-emerald-600" })
+                  )
+                ),
+                h("svg", {
+                  viewBox: "0 0 720 220",
+                  className: "w-full h-auto rounded-2xl border border-indigo-200 bg-slate-50/70",
+                  role: "img",
+                  "aria-label": "雙數質因數交集與 H.C.F. L.C.M. 計算圖"
+                },
+                  h("circle", { cx: 290, cy: 112, r: 84, fill: "rgba(99,102,241,0.16)", stroke: "#4f46e5", strokeWidth: 2.4 }),
+                  h("circle", { cx: 430, cy: 112, r: 84, fill: "rgba(16,185,129,0.16)", stroke: "#059669", strokeWidth: 2.4 }),
+                  h("text", { x: 230, y: 22, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#4338ca" }, "數 A = " + numA + " 獨有"),
+                  h("text", { x: 360, y: 22, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#7c3aed" }, "共同質因數"),
+                  h("text", { x: 490, y: 22, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#047857" }, "數 B = " + numB + " 獨有"),
+                  h("text", { x: 248, y: 117, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#312e81" }, hcfInfo.onlyA.length ? hcfInfo.onlyA.join(" × ") : "（無）"),
+                  h("text", { x: 360, y: 117, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#6d28d9" }, hcfInfo.shared.length ? hcfInfo.shared.join(" × ") : "1（互質）"),
+                  h("text", { x: 472, y: 117, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#065f46" }, hcfInfo.onlyB.length ? hcfInfo.onlyB.join(" × ") : "（無）"),
+                  h("text", { x: 360, y: 210, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#334155" },
+                    "黃金驗算：" + numA + " × " + numB + " = " + (numA * numB) + "  =  H.C.F.(" + hcfInfo.hcf + ") × L.C.M.(" + hcfInfo.lcm + ") ✓"
+                  )
+                ),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                  h("div", { className: "rounded-2xl p-4 bg-violet-50 border border-violet-200" },
+                    h("div", { className: "text-xs font-bold text-violet-700" }, "最大公因數 H.C.F.（交集相乘）"),
+                    h("div", { className: "text-2xl font-black text-violet-900" }, hcfInfo.hcf)
+                  ),
+                  h("div", { className: "rounded-2xl p-4 bg-emerald-50 border border-emerald-200" },
+                    h("div", { className: "text-xs font-bold text-emerald-700" }, "最小公倍數 L.C.M.（全部聯集相乘）"),
+                    h("div", { className: "text-2xl font-black text-emerald-900" }, hcfInfo.lcm)
+                  )
+                )
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-emerald-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-emerald-900" }, "🏆 精通測驗：質因數分解樹"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 數論小博士！完全精通質因數分解樹！" : "💪 已完成測驗！溫習質數分解步驟再衝滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-emerald-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

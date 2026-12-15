@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 09 · 同分母帶分數加減法</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='24' cy='24' r='10' fill='%23fde047'/%3E%3Cpath d='M42 24 L42 14 A10 10 0 1 1 32 24 Z' fill='%23fff'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      function gcd(a, b) {
+        a = Math.abs(a);
+        b = Math.abs(b);
+        while (b !== 0) {
+          var t = a % b;
+          a = b;
+          b = t;
+        }
+        return a || 1;
+      }
+
+      function pieSlicePath(cx, cy, r, idx, total) {
+        var a1 = (idx / total) * Math.PI * 2 - Math.PI / 2;
+        var a2 = ((idx + 1) / total) * Math.PI * 2 - Math.PI / 2;
+        var x1 = cx + r * Math.cos(a1);
+        var y1 = cy + r * Math.sin(a1);
+        var x2 = cx + r * Math.cos(a2);
+        var y2 = cy + r * Math.sin(a2);
+        var large = (a2 - a1) > Math.PI ? 1 : 0;
+        return "M" + cx + " " + cy + " L" + x1.toFixed(2) + " " + y1.toFixed(2) + " A" + r + " " + r + " 0 " + large + " 1 " + x2.toFixed(2) + " " + y2.toFixed(2) + " Z";
+      }
+
+      function drawPie(cx, cy, r, denom, filled, color, crossedCount, kp) {
+        var items = [];
+        for (var i = 0; i < denom; i++) {
+          var isFilled = i < filled;
+          var isCrossed = isFilled && i >= (filled - crossedCount);
+          items.push(h("path", {
+            key: kp + i,
+            d: pieSlicePath(cx, cy, r, i, denom),
+            fill: !isFilled ? "#f8fafc" : (isCrossed ? "#fecdd3" : color),
+            stroke: isCrossed ? "#e11d48" : "#312e81",
+            strokeWidth: "1.6"
+          }));
+        }
+        return h("g", { key: kp }, items);
+      }
+
+      var BORROW_STEPS = [
+        {
+          step: 0,
+          zh: "步驟 ①：觀察 3 又 1/5 − 1 又 4/5",
+          en: "Step 1: Check if Fraction Part Is Enough",
+          detail: "先看分數部分：1/5 比 4/5 小，不夠減！千萬不可倒轉寫成 4/5 − 1/5！"
+        },
+        {
+          step: 1,
+          zh: "步驟 ②：向整數「退 1 借位」切開成 5/5！",
+          en: "Step 2: Borrow 1 Whole → 5/5",
+          detail: "從 3 個整圓中拿出 1 個（剩 2 個），把它切成 5 等份變成 5/5，連同原來的 1/5，總共變成 2 又 (5＋1)/5 ＝ 2 又 6/5！"
+        },
+        {
+          step: 2,
+          zh: "步驟 ③：整數減整數、分數減分數",
+          en: "Step 3: Subtract Wholes & Fractions",
+          detail: "2 又 6/5 − 1 又 4/5：整數 2 − 1 ＝ 1，分數 6/5 − 4/5 ＝ 2/5，最後得出最簡答案 1 又 2/5！"
+        }
+      ];
+
+      var LAB_PRESETS = [
+        { op: "sub", w1: 3, n1: 1, w2: 1, n2: 4, d: 5, label: "3 又 1/5 − 1 又 4/5（退 1 借位）" },
+        { op: "sub", w1: 5, n1: 0, w2: 2, n2: 3, d: 8, label: "5 − 2 又 3/8（整數減帶分數）" },
+        { op: "sub", w1: 4, n1: 1, w2: 1, n2: 3, d: 4, label: "4 又 1/4 − 1 又 3/4（借位兼約分）" },
+        { op: "add", w1: 1, n1: 3, w2: 2, n2: 4, d: 5, label: "1 又 3/5 ＋ 2 又 4/5（滿 1 進位）" },
+        { op: "add", w1: 2, n1: 5, w2: 1, n2: 5, d: 6, label: "2 又 5/6 ＋ 1 又 5/6（進位兼約分）" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "計算 3 又 1/5 − 1 又 4/5，正確答案是多少？",
+          options: ["1 又 2/5", "2 又 3/5", "2 又 2/5", "1 又 3/5"],
+          ans: 0,
+          tip: "1/5 不夠減 4/5，退 1 借位：3 又 1/5 ＝ 2 又 6/5；2 又 6/5 − 1 又 4/5 ＝ 1 又 2/5。"
+        },
+        {
+          q: "計算 1 又 3/5 ＋ 2 又 4/5，答案化為帶分數是多少？",
+          options: ["4 又 2/5", "3 又 7/5", "3 又 7/10", "4 又 1/5"],
+          ans: 0,
+          tip: "整數 1＋2＝3，分數 3/5＋4/5＝7/5＝1 又 2/5，合併進位得 4 又 2/5！"
+        },
+        {
+          q: "計算整數減帶分數：5 − 2 又 3/8 ＝ ？",
+          options: ["2 又 5/8", "3 又 3/8", "3 又 5/8", "2 又 3/8"],
+          ans: 0,
+          tip: "把 5 借出 1 改寫成 4 又 8/8；4 又 8/8 − 2 又 3/8 ＝ 2 又 5/8。"
+        },
+        {
+          q: "計算 4 又 1/4 − 1 又 3/4，並以「最簡分數」表示答案：",
+          options: ["2 又 1/2", "3 又 1/2", "2 又 2/4", "1 又 1/2"],
+          ans: 0,
+          tip: "借位得 3 又 5/4 − 1 又 3/4 ＝ 2 又 2/4，再約至最簡得 2 又 1/2！"
+        },
+        {
+          q: "計算 2 又 5/6 ＋ 1 又 5/6，並化成「最簡帶分數」：",
+          options: ["4 又 2/3", "3 又 10/6", "4 又 4/6", "4 又 1/3"],
+          ans: 0,
+          tip: "3 又 10/6 ＝ 4 又 4/6，再把 4/6 約簡為 2/3，得 4 又 2/3。"
+        },
+        {
+          q: "計算 6 又 2/9 − 2 又 7/9 ＝ ？",
+          options: ["3 又 4/9", "4 又 5/9", "4 又 4/9", "3 又 5/9"],
+          ans: 0,
+          tip: "6 又 2/9 退 1 變成 5 又 11/9；5 又 11/9 − 2 又 7/9 ＝ 3 又 4/9。"
+        },
+        {
+          q: "計算 4 − 1 又 5/7，正確答案是多少？",
+          options: ["2 又 2/7", "3 又 5/7", "3 又 2/7", "2 又 5/7"],
+          ans: 0,
+          tip: "4 ＝ 3 又 7/7；3 又 7/7 − 1 又 5/7 ＝ 2 又 2/7。"
+        },
+        {
+          q: "計算三項混合加減：2 又 3/8 ＋ 1 又 7/8 − 1 又 5/8 ＝ ？",
+          options: ["2 又 5/8", "3 又 5/8", "2 又 1/8", "1 又 5/8"],
+          ans: 0,
+          tip: "先加得 3 又 10/8，再減 1 又 5/8：整數 3−1＝2，分數 10/8−5/8＝5/8，結果為 2 又 5/8。"
+        },
+        {
+          q: "一條絲帶長 4 又 1/6 米，剪去 1 又 5/6 米包裝禮物後，餘下絲帶長多少米（最簡分數）？",
+          options: ["2 又 1/3 米", "3 又 2/3 米", "2 又 2/6 米", "2 又 2/3 米"],
+          ans: 0,
+          tip: "4 又 1/6 − 1 又 5/6 ＝ 3 又 7/6 − 1 又 5/6 ＝ 2 又 2/6 ＝ 2 又 1/3 米！"
+        }
+      ];
+
+      function BorrowVisualSVG(props) {
+        var step = props.step;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 236",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "3 又 1/5 減 1 又 4/5 退 1 借位減法圓餅圖解"
+          },
+          h("rect", { x: "12", y: "12", width: "656", height: "212", rx: "18", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.6" }),
+          h("text", { x: "340", y: "36", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" },
+            step === 0 ? "① 原數 3 又 1/5（準備減去 1 又 4/5，但 1/5 ＜ 4/5！）"
+              : step === 1 ? "② 把第 3 個整圓「切開成 5/5」→ 變成 2 又 6/5！"
+                : "③ 減去 1 個整圓和 4 份（紅色劃去）→ 餘下 1 又 2/5！"
+          ),
+
+          /* 4 個圓餅位置 */
+          drawPie(112, 114, 42, 5, 5, "#6366f1", step === 2 ? 5 : 0, "b1"),
+          drawPie(224, 114, 42, 5, 5, "#6366f1", 0, "b2"),
+          drawPie(336, 114, 42, 5, 5, step >= 1 ? "#f59e0b" : "#6366f1", step === 2 ? 4 : 0, "b3"),
+          drawPie(448, 114, 42, 5, 1, "#f59e0b", 0, "b4"),
+
+          /* 每個圓餅的標註 */
+          h("text", { x: "112", y: "174", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: step === 2 ? "#e11d48" : "#312e81" }, step === 2 ? "減去 1 整圓" : "整圓 1"),
+          h("text", { x: "224", y: "174", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#312e81" }, "保留 1 整圓"),
+          h("text", { x: "336", y: "174", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: step >= 1 ? "#b45309" : "#312e81" }, step === 0 ? "整圓 1" : step === 1 ? "借出拆成 5/5" : "減去 4/5 餘 1/5"),
+          h("text", { x: "448", y: "174", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#b45309" }, "原有 1/5"),
+
+          /* 右側算式總結卡 */
+          h("rect", { x: "508", y: "62", width: "144", height: "116", rx: "14", fill: "#ffffff", stroke: "#818cf8", strokeWidth: "1.8" }),
+          h("text", { x: "580", y: "88", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "目前算式"),
+          h("text", { x: "580", y: "116", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#312e81" },
+            step === 0 ? "3 1/5 − 1 4/5" : step === 1 ? "2 6/5 − 1 4/5" : "＝ 1 又 2/5"
+          ),
+          h("text", { x: "580", y: "144", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: step === 2 ? "#059669" : "#c026d3" },
+            step === 0 ? "1/5 ＜ 4/5 不夠減" : step === 1 ? "5/5 ＋ 1/5 ＝ 6/5" : "1 ＋ 1/5 ＋ 1/5"
+          ),
+          h("text", { x: "580", y: "164", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#475569" },
+            step === 2 ? "✅ 最簡分數！" : "點擊下一步繼續"
+          ),
+          h("text", { x: "340", y: "208", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#5b21b6" }, "黃金口訣：分子不夠減，向整數借 1 化作「分母分之分母」，加上原分子再減！")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _step = useState(1), bStep = _step[0], setBStep = _step[1];
+
+        /* 實驗室狀態 */
+        var _pIdx = useState(0), pIdx = _pIdx[0], setPIdx = _pIdx[1];
+        var _applied = useState(true), applied = _applied[0], setApplied = _applied[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curB = BORROW_STEPS[bStep] || BORROW_STEPS[0];
+        var curP = LAB_PRESETS[pIdx];
+
+        function formatMixed(w, n, d) {
+          if (n === 0) return String(w);
+          if (w === 0) return n + "/" + d;
+          return w + " 又 " + n + "/" + d;
+        }
+
+        var labCalc = useMemo(function () {
+          var p = curP;
+          var imp1 = p.w1 * p.d + p.n1;
+          var imp2 = p.w2 * p.d + p.n2;
+          var impRes = p.op === "add" ? imp1 + imp2 : imp1 - imp2;
+          var resW = Math.floor(impRes / p.d);
+          var resN = impRes % p.d;
+          var g = gcd(resN, p.d);
+          var simpN = resN / g;
+          var simpD = p.d / g;
+          var needsBorrow = p.op === "sub" && p.n1 < p.n2;
+          var needsCarry = p.op === "add" && (p.n1 + p.n2) >= p.d;
+          return {
+            resW: resW,
+            resN: resN,
+            simpN: simpN,
+            simpD: simpD,
+            reduced: g > 1 && resN > 0,
+            needsBorrow: needsBorrow,
+            needsCarry: needsCarry,
+            midText: needsBorrow
+              ? (p.w1 - 1) + " 又 " + (p.n1 + p.d) + "/" + p.d + " − " + formatMixed(p.w2, p.n2, p.d)
+              : needsCarry
+                ? (p.w1 + p.w2) + " 又 " + (p.n1 + p.n2) + "/" + p.d
+                : formatMixed(resW, resN, p.d)
+          };
+        }, [curP]);
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "同分母帶分數加減法",
+            subtitle: "退 1 借位減法（3 又 1/5 − 1 又 4/5 ＝ 2 又 6/5 − 1 又 4/5 ＝ 1 又 2/5）視覺拆解",
+            strand: "分數與小數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：借位與進位拆解台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🥧 退 1 借位減法三步圓餅動畫"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Mixed Fraction Borrowing") : null
+                    ),
+                    h(BorrowVisualSVG, { step: bStep }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      BORROW_STEPS.map(function (s) {
+                        var sel = s.step === bStep;
+                        return h("button", {
+                          key: s.step,
+                          type: "button",
+                          onClick: function () { setBStep(s.step); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, s.zh);
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base" }, curB.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curB.en) : null
+                        ),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curB.detail)
+                      ),
+                      h(MC.SpeakButton, { text: curB.zh + "。" + curB.detail, lang: "zh-HK", slow: slowAudio, label: "朗讀步驟" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                    [
+                      { icon: "➕", zh: "同分母進位加法", en: "Addition with Carrying", text: "整數加整數，分子加分子（分母不變！）。若分子大於或等於分母，把假分數化成帶分數再進位！" },
+                      { icon: "➖", zh: "整數減帶分數", en: "Whole Minus Mixed", text: "如 5 − 2 又 3/8：先從整數 5 借 1 改寫成 4 又 8/8，然後才相減得 2 又 5/8，絕不可寫成 3 又 3/8！" },
+                      { icon: "✨", zh: "最終必須約至最簡", en: "Always Simplify Final Answer", text: "完成加減後，最後一步要檢查分子與分母能否約分（例如 2 又 2/4 必須約簡為 2 又 1/2）。" }
+                    ].map(function (c, i) {
+                      return h("div", { key: i, className: "bg-white/95 rounded-2xl border border-indigo-100 p-4 shadow-sm space-y-1.5" },
+                        h("div", { className: "flex items-center justify-between" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h(MC.SpeakButton, { text: c.zh + "。" + c.text, lang: "zh-HK", slow: slowAudio, className: "px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer" })
+                        ),
+                        h("h3", { className: "font-black text-slate-900" }, c.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-fuchsia-700" }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed" }, c.text)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 帶分數退 1 借位與進位視覺拆解台"),
+                    h("p", { className: "text-sm text-slate-600" }, "點選五大必考題型，切換「變身前／執行借位或進位後」，直觀對照每一步計算與最後約分過程！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    LAB_PRESETS.map(function (p, i) {
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { setPIdx(i); setApplied(true); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                          (pIdx === i ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, p.label);
+                    })
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-gradient-to-br from-indigo-50 to-fuchsia-50 border border-indigo-200 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("div", { className: "text-xl sm:text-2xl font-black text-indigo-950" },
+                        formatMixed(curP.w1, curP.n1, curP.d) + (curP.op === "add" ? " ＋ " : " − ") + formatMixed(curP.w2, curP.n2, curP.d)
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setApplied(!applied); },
+                        className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow cursor-pointer"
+                      }, applied ? "👁️ 隱藏解題步驟" : "✨ 展開完整解題步驟")
+                    ),
+                    applied
+                      ? h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                          h("div", { className: "bg-white rounded-2xl p-4 border border-indigo-200 space-y-1" },
+                            h("div", { className: "text-xs font-black text-indigo-700" }, curP.op === "sub" ? "① 退 1 借位改寫" : "① 整數與分子分別相加"),
+                            h("div", { className: "text-lg font-black text-slate-900" }, "＝ " + labCalc.midText),
+                            h("div", { className: "text-xs font-bold text-slate-500" },
+                              curP.op === "sub"
+                                ? "借出 1 個整數化成 " + curP.d + "/" + curP.d + "，加原分子 " + curP.n1 + " 得 " + (curP.n1 + curP.d) + "/" + curP.d
+                                : "整數 " + curP.w1 + "＋" + curP.w2 + "＝" + (curP.w1 + curP.w2) + "；分子 " + curP.n1 + "＋" + curP.n2 + "＝" + (curP.n1 + curP.n2)
+                            )
+                          ),
+                          h("div", { className: "bg-white rounded-2xl p-4 border border-fuchsia-200 space-y-1" },
+                            h("div", { className: "text-xs font-black text-fuchsia-700" }, curP.op === "sub" ? "② 計算差值" : "② 滿 " + curP.d + "/" + curP.d + " 進位"),
+                            h("div", { className: "text-lg font-black text-slate-900" }, "＝ " + formatMixed(labCalc.resW, labCalc.resN, curP.d)),
+                            h("div", { className: "text-xs font-bold text-slate-500" },
+                              curP.op === "sub"
+                                ? "整數相減得 " + labCalc.resW + "，分子相減得 " + labCalc.resN + "/" + curP.d
+                                : "把假分數化帶分數後再加進整數部分！"
+                            )
+                          ),
+                          h("div", { className: "bg-emerald-50 rounded-2xl p-4 border-2 border-emerald-400 space-y-1" },
+                            h("div", { className: "text-xs font-black text-emerald-700" }, "③ 最簡帶分數正解"),
+                            h("div", { className: "text-2xl font-black text-emerald-900" }, "＝ " + formatMixed(labCalc.resW, labCalc.simpN, labCalc.simpD)),
+                            h("div", { className: "text-xs font-bold text-emerald-800" }, labCalc.reduced ? "★ 已把 " + labCalc.resN + "/" + curP.d + " 約簡為 " + labCalc.simpN + "/" + labCalc.simpD + "！" : "✓ 已經是最簡分數！")
+                          )
+                        )
+                      : h("div", { className: "p-4 rounded-xl bg-white border border-indigo-100 text-sm font-bold text-slate-600" }, "請先在草稿紙上嘗試計算，再按右上角按鈕核對三步詳解！")
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🥧"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

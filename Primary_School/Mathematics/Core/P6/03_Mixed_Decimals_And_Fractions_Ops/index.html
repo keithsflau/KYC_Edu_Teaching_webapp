@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小數與分數四則混合運算 · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%237c3aed%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E混%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.13), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(59, 130, 246, 0.10), transparent 42%),
+        #f5f3ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "🧠",
+          zh: "智慧決策：幾時化小數？幾時化分數？",
+          en: "Smart Conversion Strategy",
+          desc: "如果題目中所有分數都能化成有限小數（最簡分母只含質因數 2 或 5，例如 1/2、1/4、3/5、3/8），全化小數加減通常最快！但只要出現 1/3、1/6、1/7、1/9 等循環小數，必須優先「全化分數」才能算出 100% 精準答案！"
+        },
+        {
+          icon: "⚡",
+          zh: "呈分試必背黃金互換表",
+          en: "Must-Know Benchmark Equivalents",
+          desc: "1/2 = 0.5；1/4 = 0.25，3/4 = 0.75；1/5 = 0.2；1/8 = 0.125，3/8 = 0.375，5/8 = 0.625，7/8 = 0.875。記熟八分家族，計數快人三倍！"
+        },
+        {
+          icon: "✂️",
+          zh: "小數乘分數可直接約簡",
+          en: "Direct Cross-Cancellation",
+          desc: "計算 2.4 × 1/3 或 2.1 × 2/7 時，不必強行把 1/3 化成 0.333...！直接把 2.4 和分母 3 約簡得 0.8，或把 2.1 與 7 約簡得 0.3，再乘分子即刻出答案！"
+        },
+        {
+          icon: "🚦",
+          zh: "四則運算鐵律不變",
+          en: "Order of Operations (BODMAS)",
+          desc: "先算括號內，再先乘除、後加減，同級由左至右！遇到減法後面跟乘法（例如 3.5 − 1/4 × 2.8），切記要先算乘法，不可貪快先減！"
+        }
+      ];
+
+      var FRAC_CHECKS = [
+        { label: "1/2", dec: "0.5", finite: true, reason: "分母為 2 → 有限小數，化小數或分數皆宜！" },
+        { label: "1/3", dec: "0.3333...", finite: false, reason: "分母含質因數 3 → 循環小數！優先全化分數計算更精準！" },
+        { label: "3/4", dec: "0.75", finite: true, reason: "分母 4 = 2×2 → 有限小數 0.75，極易心算！" },
+        { label: "5/6", dec: "0.8333...", finite: false, reason: "分母 6 = 2×3 含質因數 3 → 循環小數！優先全化分數！" },
+        { label: "2/7", dec: "0.285714...", finite: false, reason: "分母含質因數 7 → 循環小數！全化分數或直接約簡！" },
+        { label: "3/8", dec: "0.375", finite: true, reason: "分母 8 = 2×2×2 → 八分家族有限小數 0.375！" },
+        { label: "5/8", dec: "0.625", finite: true, reason: "分母 8 → 八分家族有限小數 0.625！" },
+        { label: "2/9", dec: "0.2222...", finite: false, reason: "分母 9 = 3×3 → 循環小數！必須全化分數！" },
+        { label: "7/20", dec: "0.35", finite: true, reason: "分母 20 = 2×2×5 → 有限小數 0.35！" }
+      ];
+
+      var MIXED_EXAMPLES = [
+        {
+          expr: "2.4 × ⅓ + 1.2",
+          strategy: "🚨 含循環小數 1/3 → 直接約簡／全化分數！",
+          badge: "bg-rose-100 text-rose-900 border-rose-300",
+          steps: [
+            "① 觀察算式：⅓ 化成小數會變成無限循環 0.333...，絕不可四捨五入中途截斷！",
+            "② 先乘後加：把 2.4 與分母 3 直接約簡：2.4 ÷ 3 = 0.8（或化分數 12/5 × 1/3 = 4/5 = 0.8）。",
+            "③ 最後相加：0.8 + 1.2 = 2（100% 精準整數，零誤差！）。"
+          ],
+          ans: "2",
+          trap: "若誤把 1/3 估成 0.33，會算出 2.4 × 0.33 + 1.2 = 1.992（失分！）"
+        },
+        {
+          expr: "(1.5 + ⅔) × 6",
+          strategy: "🚨 含循環小數 2/3 → 全化分數或用乘法分配律！",
+          badge: "bg-rose-100 text-rose-900 border-rose-300",
+          steps: [
+            "① 先化分數：1.5 = 3/2，括號內通分得 3/2 + 2/3 = 9/6 + 4/6 = 13/6。",
+            "② 再乘以 6：(13/6) × 6 = 13！（亦可用分配律：1.5 × 6 + ⅔ × 6 = 9 + 4 = 13！）",
+            "③ 結果是完美整數 13！"
+          ],
+          ans: "13",
+          trap: "若把 2/3 估成 0.67，會算出 (1.5 + 0.67) × 6 = 13.02（誤差！）"
+        },
+        {
+          expr: "3.5 − ¼ × 2.8",
+          strategy: "✅ ¼ = 0.25 為有限小數 → 全化小數並先乘後減！",
+          badge: "bg-emerald-100 text-emerald-900 border-emerald-300",
+          steps: [
+            "① ¼ 可精準化為 0.25（亦直接把 2.8 ÷ 4 = 0.7）。",
+            "② 嚴守先乘除後加減：先算 ¼ × 2.8 = 0.7。",
+            "③ 再減法：3.5 − 0.7 = 2.8。"
+          ],
+          ans: "2.8",
+          trap: "切勿先算 3.5 − 0.25 = 3.25 再乘 2.8！"
+        },
+        {
+          expr: "4.2 ÷ ⅗ − 2.5",
+          strategy: "✅ ⅗ = 0.6 為有限小數 → 全化小數極速計算！",
+          badge: "bg-emerald-100 text-emerald-900 border-emerald-300",
+          steps: [
+            "① 把 ⅗ 精準化為 0.6。",
+            "② 先算除法：4.2 ÷ 0.6 = 42 ÷ 6 = 7。",
+            "③ 再算減法：7 − 2.5 = 4.5。"
+          ],
+          ans: "4.5",
+          trap: "亦可用分數：21/5 × 5/3 − 5/2 = 7 − 2.5 = 4.5，兩法答案一致！"
+        },
+        {
+          expr: "2.1 × 2/7 + 0.4",
+          strategy: "🚨 含循環小數 2/7 → 絕不可化小數，直接與 2.1 約簡！",
+          badge: "bg-rose-100 text-rose-900 border-rose-300",
+          steps: [
+            "① 2/7 = 0.285714... 循環極長，優先保留分數！",
+            "② 發現 2.1 剛好是 7 的倍數（2.1 ÷ 7 = 0.3），直接約簡得 0.3 × 2 = 0.6。",
+            "③ 最後相加：0.6 + 0.4 = 1！"
+          ],
+          ans: "1",
+          trap: "若把 2/7 近似為 0.29，會錯算成 1.009！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "計算 2.4 × ⅓ + 1.2，精準答案是多少？",
+          options: ["2", "1.992", "1.2", "3.6"],
+          ans: 0,
+          tip: "遇 ⅓ 不可硬轉循環小數！直接把 2.4 與 3 約簡得 0.8，再加 1.2 得精準整數 2。"
+        },
+        {
+          q: "計算 3.5 − ¼ × 2.8，正確答案是多少？",
+          options: ["2.8", "9.1", "0.7", "3.25"],
+          ans: 0,
+          tip: "先乘後減！¼ × 2.8 = 0.7；再算 3.5 − 0.7 = 2.8。"
+        },
+        {
+          q: "計算 (1.5 + ⅔) × 6，精準答案是多少？",
+          options: ["13", "13.02", "11", "15"],
+          ans: 0,
+          tip: "全化分數或乘法分配律：1.5 × 6 + ⅔ × 6 = 9 + 4 = 13！"
+        },
+        {
+          q: "計算 4.2 ÷ ⅗ − 2.5，答案是多少？",
+          options: ["4.5", "5.5", "3.5", "7"],
+          ans: 0,
+          tip: "⅗ = 0.6；先算 4.2 ÷ 0.6 = 7，再減 2.5 得 4.5。"
+        },
+        {
+          q: "計算 0.375 + ⅝ × 4，答案是多少？",
+          options: ["2.875", "4", "2.625", "3.125"],
+          ans: 0,
+          tip: "先乘後加：⅝ × 4 = 20/8 = 2.5；再加上 0.375（即 ⅜），0.375 + 2.5 = 2.875（即 2⅞）。"
+        },
+        {
+          q: "計算 2.1 × 2/7 + 0.4，精準答案是多少？",
+          options: ["1", "1.009", "0.7", "1.4"],
+          ans: 0,
+          tip: "2.1 與分母 7 約簡得 0.3，0.3 × 2 = 0.6，再加 0.4 = 1。"
+        },
+        {
+          q: "下列哪一個分數不能化成有限小數（會變成循環小數），進行四則混合運算時應優先「全化分數」？",
+          options: ["5/6", "3/8", "7/20", "9/25"],
+          ans: 0,
+          tip: "5/6 的最簡分母 6 = 2 × 3 含有質因數 3，化成小數為 0.8333... 循環不盡，故必須全化分數！"
+        },
+        {
+          q: "計算 1.6 ÷ (⅘ − 0.4)，答案是多少？",
+          options: ["4", "1.6", "2", "0.4"],
+          ans: 0,
+          tip: "先算括號內：⅘ − 0.4 = 0.8 − 0.4 = 0.4；再算 1.6 ÷ 0.4 = 4。"
+        },
+        {
+          q: "呈分試速算必背：小數 0.125、0.625、0.875 分別等於哪三個最簡分數？",
+          options: ["1/8、5/8、7/8", "1/4、3/4、7/8", "1/8、3/8、5/8", "1/5、3/5、4/5"],
+          ans: 0,
+          tip: "八分家族黃金對照：1/8 = 0.125、3/8 = 0.375、5/8 = 0.625、7/8 = 0.875！"
+        }
+      ];
+
+      function DecisionLearnSVG(props) {
+        var showEn = props.showEn;
+        return h("svg", {
+          viewBox: "0 0 760 248",
+          className: "w-full h-auto rounded-2xl border border-violet-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "分數小數混合運算智慧決策台圖解"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 248, rx: 16, fill: "#f5f3ff" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#4c1d95" },
+            "分數與小數混合運算「智慧決策台」" + (showEn ? " (Decimal vs. Fraction Strategy)" : "")
+          ),
+
+          /* Left Column: Finite Decimals */
+          h("rect", { x: 22, y: 44, width: 348, height: 186, rx: 14, fill: "#ffffff", stroke: "#10b981", strokeWidth: 2 }),
+          h("rect", { x: 22, y: 44, width: 348, height: 34, rx: 14, fill: "#059669" }),
+          h("text", { x: 196, y: 66, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "✅ 綠燈區：有限小數（可放心化小數）"),
+          h("text", { x: 196, y: 98, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#065f46" }, "最簡分母只含質因數 2 或 5（2, 4, 5, 8, 10, 20, 25）"),
+          [
+            { x: 42, y: 112, t: "1/2 = 0.5" },
+            { x: 148, y: 112, t: "1/4 = 0.25" },
+            { x: 254, y: 112, t: "3/4 = 0.75" },
+            { x: 42, y: 148, t: "1/5 = 0.2" },
+            { x: 148, y: 148, t: "1/8 = 0.125" },
+            { x: 254, y: 148, t: "3/8 = 0.375" },
+            { x: 96, y: 184, t: "5/8 = 0.625" },
+            { x: 212, y: 184, t: "7/8 = 0.875" }
+          ].map(function (b) {
+            return h("g", { key: b.t },
+              h("rect", { x: b.x, y: b.y, width: 98, height: 26, rx: 8, fill: "#ecfdf5", stroke: "#6ee7b7" }),
+              h("text", { x: b.x + 49, y: b.y + 17, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#047857" }, b.t)
+            );
+          }),
+
+          /* Right Column: Repeating Decimals */
+          h("rect", { x: 390, y: 44, width: 348, height: 186, rx: 14, fill: "#ffffff", stroke: "#f43f5e", strokeWidth: 2 }),
+          h("rect", { x: 390, y: 44, width: 348, height: 34, rx: 14, fill: "#e11d48" }),
+          h("text", { x: 564, y: 66, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "🚨 紅燈警報：循環小數 → 優先全化分數！"),
+          h("text", { x: 564, y: 98, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#9f1239" }, "最簡分母含 3、7、9、11 等質因數，除不盡！"),
+          [
+            { x: 410, y: 112, t: "1/3 = 0.333..." },
+            { x: 576, y: 112, t: "2/3 = 0.666..." },
+            { x: 410, y: 148, t: "1/6 = 0.166..." },
+            { x: 576, y: 148, t: "1/7 = 0.1428..." }
+          ].map(function (b) {
+            return h("g", { key: b.t },
+              h("rect", { x: b.x, y: b.y, width: 146, height: 26, rx: 8, fill: "#fff1f2", stroke: "#fda4af" }),
+              h("text", { x: b.x + 73, y: b.y + 17, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#be123c" }, b.t)
+            );
+          }),
+          h("rect", { x: 410, y: 184, width: 312, height: 32, rx: 10, fill: "#fef3c7", stroke: "#f59e0b" }),
+          h("text", { x: 566, y: 204, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#92400e" }, "例：2.4 × 1/3 + 1.2 → 直接約簡得 0.8 + 1.2 = 2 ✓")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab State */
+        var fracIdxS = useState(1); /* default 1/3 */
+        var fracIdx = fracIdxS[0], setFracIdx = fracIdxS[1];
+        var exIdxS = useState(0);
+        var exIdx = exIdxS[0], setExIdx = exIdxS[1];
+
+        var curFrac = FRAC_CHECKS[fracIdx];
+        var curEx = MIXED_EXAMPLES[exIdx];
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "小數與分數四則混合運算",
+            subtitle: "啟動智慧決策台：精明選擇全化小數或全化分數，避開 1/3、1/7 循環小數誤差陷阱",
+            strand: "數 · 混合運算",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-violet-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-indigo-700 text-white shadow" : "text-slate-600 hover:bg-violet-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "1. 智慧決策：有限小數 vs 循環小數警報"),
+                  h(SpeakButton, {
+                    text: "做小數同分數四則混合運算，一定要先睇分母！如果見到三分一、六分一或者七分一，化成小數會循環除唔盡，千祈唔好四捨五入，優先全部化分數或者直接約簡先係最精準！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(DecisionLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-violet-50/70 border border-violet-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-violet-800 border border-violet-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("div", { className: "space-y-5" },
+              /* Part 1: Fraction-to-Decimal Smart Detector */
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-4" },
+                h("h2", { className: "text-xl font-extrabold text-violet-900" }, "🎮 實驗室一：分數化小數智慧偵測台"),
+                h("p", { className: "text-xs sm:text-sm text-slate-600" }, "點選下方任意分數，即時測試它屬於「有限小數（綠燈）」還是「循環小數（紅燈優先全化分數）」！"),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  FRAC_CHECKS.map(function (f, idx) {
+                    return h("button", {
+                      key: f.label,
+                      type: "button",
+                      onClick: function () { setFracIdx(idx); },
+                      className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-black border cursor-pointer " +
+                        (fracIdx === idx ? "bg-violet-700 text-white border-violet-700 shadow" : "bg-violet-50 text-violet-900 border-violet-200 hover:bg-violet-100")
+                    }, f.label);
+                  })
+                ),
+                h("div", { className: "rounded-2xl p-4 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 " + (curFrac.finite ? "bg-emerald-50 border-emerald-400 text-emerald-950" : "bg-rose-50 border-rose-400 text-rose-950") },
+                  h("div", { className: "space-y-1" },
+                    h("div", { className: "text-lg sm:text-xl font-black" }, curFrac.label + " = " + curFrac.dec),
+                    h("div", { className: "text-xs sm:text-sm font-bold" }, curFrac.reason)
+                  ),
+                  h("span", { className: "shrink-0 px-3.5 py-1.5 rounded-full text-xs font-black text-white " + (curFrac.finite ? "bg-emerald-600" : "bg-rose-600") },
+                    curFrac.finite ? "✅ 可化有限小數" : "🚨 循環！優先全化分數"
+                  )
+                )
+              ),
+
+              /* Part 2: Step-by-Step Mixed Op Workbench */
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                h("h2", { className: "text-xl font-extrabold text-indigo-900" }, "🧪 實驗室二：混合運算精準拆解工坊"),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  MIXED_EXAMPLES.map(function (ex, idx) {
+                    return h("button", {
+                      key: ex.expr,
+                      type: "button",
+                      onClick: function () { setExIdx(idx); },
+                      className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " +
+                        (exIdx === idx ? "bg-indigo-700 text-white border-indigo-700 shadow" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                    }, ex.expr);
+                  })
+                ),
+                h("div", { className: "rounded-2xl p-5 bg-slate-50 border border-indigo-200 space-y-3" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", { className: "text-2xl font-black text-indigo-950" }, curEx.expr + " = " + curEx.ans),
+                    h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold border " + curEx.badge }, curEx.strategy)
+                  ),
+                  h("div", { className: "space-y-2" },
+                    curEx.steps.map(function (st, si) {
+                      return h("div", { key: si, className: "rounded-xl p-3 bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700" }, st);
+                    })
+                  ),
+                  h("div", { className: "rounded-xl p-3 bg-amber-50 border border-amber-300 text-xs sm:text-sm font-bold text-amber-900" },
+                    "⚠️ 常見失分警示：" + curEx.trap
+                  )
+                )
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "🏆 精通測驗：小數與分數四則混合運算"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-violet-700 to-indigo-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 混合運算策略王！分數小數切換出神入化！" : "💪 已完成測驗！細看解析再挑戰滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-violet-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-violet-400 hover:bg-violet-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

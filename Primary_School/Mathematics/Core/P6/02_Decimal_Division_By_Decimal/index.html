@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小數除法（除數為小數） · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%232563eb%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E除%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(124, 58, 237, 0.13), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(14, 165, 233, 0.10), transparent 42%),
+        #eff6ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "⚖️",
+          zh: "商不變性質：同步右移化整數",
+          en: "Invariant Quotient Property",
+          desc: "除數是小數時，先看「除數」有幾位小數，便把除數和被除數的小數點「同時向右移動相同位數」（即同乘 10、100 或 1000），商保持不變！若被除數位數不夠，就在末尾補 0！"
+        },
+        {
+          icon: "🔍",
+          zh: "四捨五入取小數點後兩位",
+          en: "Rounding to 2 Decimal Places",
+          desc: "當除不盡時，長除法只需計算到「小數點後第三位（千分位）」，再看千分位數字：0 至 4 捨去，5 至 9 向百分位進一！例如 14.285... ≈ 14.29。"
+        },
+        {
+          icon: "📈",
+          zh: "商大於被除數的奇妙現象",
+          en: "Dividing by Less Than 1",
+          desc: "打破「越除越細」的迷思！當除數大於 0 且小於 1（例如 4.8 ÷ 0.16 = 30），表示問「4.8 裏有多少個 0.16」，所得的商反而比原本被除數大得多！"
+        },
+        {
+          icon: "🚨",
+          zh: "餘數的小數點要看「原位置」！",
+          en: "True Remainder Trap",
+          desc: "計算剪絲帶剩餘長度（如 4.5 m 每 0.6 m 一段）：45 ÷ 6 = 7 餘 3，但真正的餘數必須對齊原本被除數的小數點，是 0.3 m（驗算：7×0.6 + 0.3 = 4.5 m），切勿誤答 3 m！"
+        }
+      ];
+
+      var CASES = [
+        { id: "c1", label: "4.8 ÷ 0.16 = 30（補零！）", aStr: "4.8", bStr: "0.16", shift: 2, newA: "480", newB: "16", exact: true, q3: "30", q2: "30", roundNote: "整除！480 ÷ 16 = 30（注意 4.8 右移 2 位必須末尾補 0 變 480！）" },
+        { id: "c2", label: "7.56 ÷ 1.2 = 6.3", aStr: "7.56", bStr: "1.2", shift: 1, newA: "75.6", newB: "12", exact: true, q3: "6.3", q2: "6.3", roundNote: "只需看除數 1.2 右移 1 位即可！75.6 ÷ 12 = 6.3，不必把被除數也強行化整數！" },
+        { id: "c3", label: "5.2 ÷ 0.3 ≈ 17.33（捨去）", aStr: "5.2", bStr: "0.3", shift: 1, newA: "52", newB: "3", exact: false, q3: "17.333...", q2: "17.33", thirdDigit: 3, roundNote: "52 ÷ 3 = 17.333...，千分位是 3（< 5 捨去），取至小數點後兩位得 17.33。" },
+        { id: "c4", label: "10 ÷ 0.7 ≈ 14.29（進一！）", aStr: "10", bStr: "0.7", shift: 1, newA: "100", newB: "7", exact: false, q3: "14.285...", q2: "14.29", thirdDigit: 5, roundNote: "100 ÷ 7 = 14.285...，千分位是 5（≥ 5 進一！），百分位 8 加 1 變 9，得 14.29。" },
+        { id: "c5", label: "3.64 ÷ 0.28 = 13", aStr: "3.64", bStr: "0.28", shift: 2, newA: "364", newB: "28", exact: true, q3: "13", q2: "13", roundNote: "同乘 100 化為 364 ÷ 28 = 13（驗算：13 × 0.28 = 3.64）。" },
+        { id: "c6", label: "0.45 ÷ 0.09 = 5", aStr: "0.45", bStr: "0.09", shift: 2, newA: "45", newB: "9", exact: true, q3: "5", q2: "5", roundNote: "除數 0.09 右移 2 位變 9，0.45 同步右移 2 位變 45，45 ÷ 9 = 5。" }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "運用商不變性質計算 4.8 ÷ 0.16，把除數化為整數後應變成哪一條算式？答案是多少？",
+          options: ["480 ÷ 16 = 30", "48 ÷ 16 = 3", "480 ÷ 160 = 3", "4.8 ÷ 16 = 0.3"],
+          ans: 0,
+          tip: "除數 0.16 有兩位小數，除數與被除數須同乘 100：4.8 右移兩位須補 0 變 480，480 ÷ 16 = 30！"
+        },
+        {
+          q: "計算 7.56 ÷ 1.2，正確答案是多少？",
+          options: ["6.3", "0.63", "63", "6.03"],
+          ans: 0,
+          tip: "同乘 10 把除數化為整數：75.6 ÷ 12 = 6.3（驗算：6.3 × 1.2 = 7.56）。"
+        },
+        {
+          q: "計算 0.45 ÷ 0.09，正確答案是多少？",
+          options: ["5", "0.5", "50", "0.05"],
+          ans: 0,
+          tip: "除數與被除數小數點同步右移 2 位：45 ÷ 9 = 5。"
+        },
+        {
+          q: "計算 3.64 ÷ 0.28，正確答案是多少？",
+          options: ["13", "1.3", "130", "12"],
+          ans: 0,
+          tip: "同乘 100 得 364 ÷ 28 = 13（驗算：28 × 10 = 280，28 × 3 = 84，280 + 84 = 364）。"
+        },
+        {
+          q: "計算 5.2 ÷ 0.3，把答案取近似值至小數點後兩位：",
+          options: ["17.33", "17.34", "1.73", "17.30"],
+          ans: 0,
+          tip: "化為 52 ÷ 3 = 17.333...，千分位是 3（小於 5 捨去），故約等於 17.33。"
+        },
+        {
+          q: "計算 10 ÷ 0.7，把答案取近似值至小數點後兩位：",
+          options: ["14.29", "14.28", "14.20", "1.43"],
+          ans: 0,
+          tip: "化為 100 ÷ 7 = 14.2857...，千分位是 5（須向百分位進一），8 + 1 = 9，故約等於 14.29！"
+        },
+        {
+          q: "在算式「6.4 ÷ 0.8」中，不用筆算即可判斷所得的商與 6.4 相比會怎樣？",
+          options: ["商比 6.4 大（因為除數 0.8 小於 1）", "商比 6.4 小", "商剛好等於 6.4", "商一定小於 1"],
+          ans: 0,
+          tip: "當被除數大於 0 且除數小於 1 時，商必定大於被除數（實際 6.4 ÷ 0.8 = 8 > 6.4）。"
+        },
+        {
+          q: "呈分試餘數陷阱：一條長 4.5 m 的絲帶，每 0.6 m 剪成一段，最多可剪成多少整段？餘下多少米？",
+          options: ["最多 7 段，餘下 0.3 m", "最多 7 段，餘下 3 m", "最多 8 段，餘下 0.3 m", "最多 7 段，餘下 0.03 m"],
+          ans: 0,
+          tip: "7 段共用了 7 × 0.6 = 4.2 m，餘下 4.5 − 4.2 = 0.3 m！（千萬別把放大後的 3 誤當作 3 米！）"
+        },
+        {
+          q: "計算 12.6 ÷ 0.06，正確答案是多少？",
+          options: ["210", "21", "2.1", "2,100"],
+          ans: 0,
+          tip: "除數 0.06 右移 2 位變 6，12.6 右移 2 位補零變 1260，1260 ÷ 6 = 210。"
+        }
+      ];
+
+      function DivDecimalLearnSVG(props) {
+        var showEn = props.showEn;
+        return h("svg", {
+          viewBox: "0 0 760 240",
+          className: "w-full h-auto rounded-2xl border border-blue-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "商不變性質同步右移小數點化整數圖解"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 240, rx: 16, fill: "#eff6ff" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#1e3a8a" },
+            "商不變性質：除數與被除數同步右移化整數" + (showEn ? " (Make Divisor a Whole Number)" : "")
+          ),
+
+          /* Step 1 Box */
+          h("rect", { x: 22, y: 46, width: 218, height: 174, rx: 14, fill: "#ffffff", stroke: "#3b82f6", strokeWidth: 2 }),
+          h("rect", { x: 22, y: 46, width: 218, height: 32, rx: 14, fill: "#2563eb" }),
+          h("text", { x: 131, y: 67, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "① 睇除數決定右移位數"),
+          h("text", { x: 131, y: 114, textAnchor: "middle", fontSize: 22, fontWeight: 900, fill: "#1e293b" }, "4.8 ÷ 0.16"),
+          h("rect", { x: 44, y: 132, width: 174, height: 34, rx: 10, fill: "#dbeafe" }),
+          h("text", { x: 131, y: 154, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#1d4ed8" }, "除數 0.16 有 2 位小數"),
+          h("text", { x: 131, y: 194, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#475569" }, "➔ 兩邊同乘 100（右移 2 位）"),
+
+          /* Arrow 1 */
+          h("line", { x1: 246, y1: 132, x2: 266, y2: 132, stroke: "#2563eb", strokeWidth: 3.5 }),
+          h("polygon", { points: "272,132 262,126 262,138", fill: "#2563eb" }),
+
+          /* Step 2 Box */
+          h("rect", { x: 274, y: 46, width: 218, height: 174, rx: 14, fill: "#ffffff", stroke: "#7c3aed", strokeWidth: 2 }),
+          h("rect", { x: 274, y: 46, width: 218, height: 32, rx: 14, fill: "#7c3aed" }),
+          h("text", { x: 383, y: 67, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "② 位數不夠即末尾補 0"),
+          h("text", { x: 383, y: 108, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#6d28d9" }, "4.8  ×100 ➔  480"),
+          h("text", { x: 383, y: 138, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#059669" }, "0.16 ×100 ➔  16"),
+          h("rect", { x: 296, y: 156, width: 174, height: 42, rx: 10, fill: "#f5f3ff", stroke: "#c4b5fd" }),
+          h("text", { x: 383, y: 182, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#4c1d95" }, "化為 480 ÷ 16"),
+
+          /* Arrow 2 */
+          h("line", { x1: 498, y1: 132, x2: 518, y2: 132, stroke: "#059669", strokeWidth: 3.5 }),
+          h("polygon", { points: "524,132 514,126 514,138", fill: "#059669" }),
+
+          /* Step 3 Box */
+          h("rect", { x: 526, y: 46, width: 212, height: 174, rx: 14, fill: "#ffffff", stroke: "#059669", strokeWidth: 2 }),
+          h("rect", { x: 526, y: 46, width: 212, height: 32, rx: 14, fill: "#059669" }),
+          h("text", { x: 632, y: 67, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, "③ 算出精準商與驗算"),
+          h("text", { x: 632, y: 118, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: "#047857" }, "= 30"),
+          h("text", { x: 632, y: 154, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#334155" }, "驗算：30 × 0.16 = 4.8 ✓"),
+          h("text", { x: 632, y: 184, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#b45309" }, "除不盡時：計至千分位"),
+          h("text", { x: 632, y: 202, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#b45309" }, "四捨五入取小數後兩位")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab State */
+        var caseIdxS = useState(0);
+        var caseIdx = caseIdxS[0], setCaseIdx = caseIdxS[1];
+        var stepStageS = useState(3); /* 1: original, 2: shifted, 3: solved & rounded */
+        var stepStage = stepStageS[0], setStepStage = stepStageS[1];
+
+        var cur = CASES[caseIdx];
+        var mult = Math.pow(10, cur.shift);
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "小數除法（除數為小數）",
+            subtitle: "運用商不變性質把小數點同步右移化整數，熟練補零及四捨五入取小數點後兩位",
+            strand: "數 · 小數除法",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-blue-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-blue-600 to-violet-700 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-blue-900" }, "1. 除數化整數三步法與四捨五入"),
+                  h(SpeakButton, {
+                    text: "計算除數係小數嘅除法，秘訣係商不變性質！睇清楚除數有幾多位小數，將除數同被除數一齊向右移相同位數，唔夠位就補零，再做長除法。除唔盡時記住計到第三位小數，再四捨五入取兩位小數！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(DivDecimalLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-blue-50/70 border border-blue-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-blue-800 border border-blue-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-blue-900" }, "🎮 商不變性質同步右移與取兩位小數工坊"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "挑選經典題型並切換三階段步驟，清楚掌握化整數、補零及千分位四捨五入！")
+                ),
+                h("div", { className: "flex gap-1.5" },
+                  [
+                    { s: 1, lbl: "① 原式" },
+                    { s: 2, lbl: "② 同步右移" },
+                    { s: 3, lbl: "③ 計算與約數" }
+                  ].map(function (st) {
+                    return h("button", {
+                      key: st.s,
+                      type: "button",
+                      onClick: function () { setStepStage(st.s); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (stepStage === st.s ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-white text-blue-900 border-blue-200 hover:bg-blue-50")
+                    }, st.lbl);
+                  })
+                )
+              ),
+
+              /* Case Selector */
+              h("div", { className: "flex flex-wrap gap-2" },
+                CASES.map(function (cs, idx) {
+                  return h("button", {
+                    key: cs.id,
+                    type: "button",
+                    onClick: function () { setCaseIdx(idx); setStepStage(3); },
+                    className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " +
+                      (caseIdx === idx ? "bg-violet-700 text-white border-violet-700" : "bg-blue-50 hover:bg-blue-100 text-blue-900 border-blue-200")
+                  }, cs.label);
+                })
+              ),
+
+              /* Interactive Transformation SVG */
+              h("svg", {
+                viewBox: "0 0 740 230",
+                className: "w-full h-auto rounded-2xl border border-blue-200 bg-slate-50/70",
+                role: "img",
+                "aria-label": cur.aStr + " 除以 " + cur.bStr + " 商不變轉化步驟圖"
+              },
+                /* Stage 1: Original expression */
+                h("rect", { x: 24, y: 24, width: 204, height: 150, rx: 14, fill: "#ffffff", stroke: "#3b82f6", strokeWidth: 2.2 }),
+                h("text", { x: 126, y: 50, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#1d4ed8" }, "步驟一：原小數除法"),
+                h("text", { x: 126, y: 102, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: "#0f172a" }, cur.aStr + " ÷ " + cur.bStr),
+                h("rect", { x: 40, y: 126, width: 172, height: 30, rx: 10, fill: "#dbeafe" }),
+                h("text", { x: 126, y: 146, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#1e40af" }, "除數右移 " + cur.shift + " 位（×" + mult + "）"),
+
+                /* Arrow 1→2 */
+                h("line", { x1: 234, y1: 100, x2: 262, y2: 100, stroke: stepStage >= 2 ? "#7c3aed" : "#cbd5e1", strokeWidth: 4 }),
+                h("polygon", { points: "268,100 256,93 256,107", fill: stepStage >= 2 ? "#7c3aed" : "#cbd5e1" }),
+
+                /* Stage 2: Shifted expression */
+                h("rect", { x: 270, y: 24, width: 204, height: 150, rx: 14, fill: stepStage >= 2 ? "#ffffff" : "#f1f5f9", stroke: stepStage >= 2 ? "#7c3aed" : "#cbd5e1", strokeWidth: 2.2 }),
+                h("text", { x: 372, y: 50, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: stepStage >= 2 ? "#6d28d9" : "#94a3b8" }, "步驟二：等值轉化算式"),
+                h("text", { x: 372, y: 102, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: stepStage >= 2 ? "#4c1d95" : "#94a3b8" }, stepStage >= 2 ? (cur.newA + " ÷ " + cur.newB) : "？ ÷ ？"),
+                h("rect", { x: 286, y: 126, width: 172, height: 30, rx: 10, fill: stepStage >= 2 ? "#ede9fe" : "#e2e8f0" }),
+                h("text", { x: 372, y: 146, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: stepStage >= 2 ? "#5b21b6" : "#64748b" }, stepStage >= 2 ? "除數已化整數 " + cur.newB + " ✓" : "點擊步驟二展開"),
+
+                /* Arrow 2→3 */
+                h("line", { x1: 480, y1: 100, x2: 508, y2: 100, stroke: stepStage >= 3 ? "#059669" : "#cbd5e1", strokeWidth: 4 }),
+                h("polygon", { points: "514,100 502,93 502,107", fill: stepStage >= 3 ? "#059669" : "#cbd5e1" }),
+
+                /* Stage 3: Quotient & Rounding */
+                h("rect", { x: 516, y: 24, width: 200, height: 150, rx: 14, fill: stepStage >= 3 ? "#ecfdf5" : "#f1f5f9", stroke: stepStage >= 3 ? "#10b981" : "#cbd5e1", strokeWidth: 2.2 }),
+                h("text", { x: 616, y: 50, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: stepStage >= 3 ? "#047857" : "#94a3b8" }, cur.exact ? "步驟三：精準商" : "步驟三：取小數後兩位"),
+                h("text", { x: 616, y: 94, textAnchor: "middle", fontSize: 13.5, fontWeight: 800, fill: stepStage >= 3 ? "#475569" : "#94a3b8" }, stepStage >= 3 ? ("長除得：" + cur.q3) : "？"),
+                h("text", { x: 616, y: 136, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: stepStage >= 3 ? "#065f46" : "#94a3b8" }, stepStage >= 3 ? ((cur.exact ? "= " : "≈ ") + cur.q2) : "？"),
+                !cur.exact && stepStage >= 3 ? h("text", { x: 616, y: 162, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: cur.thirdDigit >= 5 ? "#dc2626" : "#0284c7" }, "千分位為 " + cur.thirdDigit + (cur.thirdDigit >= 5 ? "（≥5 進一！）" : "（<5 捨去！）")) : null,
+
+                /* Footer summary */
+                h("rect", { x: 24, y: 188, width: 692, height: 30, rx: 10, fill: "#eef2ff", stroke: "#a5b4fc" }),
+                h("text", { x: 370, y: 208, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#312e81" }, cur.roundNote)
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-blue-900" }, "🏆 精通測驗：小數除法（除數為小數）"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-blue-600 to-violet-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 小數除法高手！同步右移與取約數毫無難度！" : "💪 已完成測驗！溫習補零與餘數對位再挑戰滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-blue-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 立體圖形的頂、稜、面與歐拉公式</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Cpolygon points='32,10 54,48 10,48' fill='none' stroke='%23fde047' stroke-width='4'/%3E%3Cline x1='32' y1='10' x2='32' y2='48' stroke='%2334d399' stroke-width='3'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const ZH_NUM = { 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八" };
+
+    const TERMS = [
+      { zh: "角柱體", en: "Prism", desc: "有 2 個全等平行底面及 n 個長方形側面（V=2n, E=3n, F=n+2）" },
+      { zh: "角錐體", en: "Pyramid", desc: "有 1 個底面及 n 個三角形側面匯聚於頂點（V=n+1, E=2n, F=n+1）" },
+      { zh: "頂（頂點）", en: "Vertex / Vertices (V)", desc: "三條或以上稜相交的尖角點" },
+      { zh: "稜", en: "Edge (E)", desc: "兩個相鄰面相交而成的直邊線段" },
+      { zh: "面", en: "Face (F)", desc: "圍成立體圖形的每一個平面（包括底面與側面）" },
+      { zh: "歐拉公式", en: "Euler's Formula", desc: "對所有凸多面體恆成立：頂 − 稜 + 面 = 2（V − E + F = 2）" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "一個五角柱體有多少個頂（V）、多少條稜（E）和多少個面（F）？",
+        options: ["10 個頂、15 條稜、7 個面", "5 個頂、10 條稜、6 個面", "10 個頂、12 條稜、7 個面", "6 個頂、10 條稜、6 個面"],
+        ans: 0,
+        exp: "代入 n 角柱公式（n = 5）：頂 V = 2×5 = 10、稜 E = 3×5 = 15、面 F = 5 + 2 = 7。檢驗歐拉公式：10 − 15 + 7 = 2 ✓"
+      },
+      {
+        q: "一個六角錐體有多少個頂（V）、多少條稜（E）和多少個面（F）？",
+        options: ["7 個頂、12 條稜、7 個面", "12 個頂、18 條稜、8 個面", "6 個頂、12 條稜、7 個面", "7 個頂、18 條稜、7 個面"],
+        ans: 0,
+        exp: "代入 n 角錐公式（n = 6）：頂 V = 6 + 1 = 7、稜 E = 2×6 = 12、面 F = 6 + 1 = 7。檢驗：7 − 12 + 7 = 2 ✓"
+      },
+      {
+        q: "一個角柱體一共有 18 條稜，它是甚麼立體圖形？",
+        options: ["六角柱體", "九角柱體", "五角柱體", "八角柱體"],
+        ans: 0,
+        exp: "n 角柱的稜數 = 3n；3n = 18，所以 n = 18 ÷ 3 = 6，這是六角柱體。"
+      },
+      {
+        q: "一個角錐體一共有 8 個面，它的底面是甚麼平面圖形？",
+        options: ["七邊形", "八邊形", "六邊形", "九邊形"],
+        ans: 0,
+        exp: "n 角錐的面數 = n + 1（1 個底面 + n 個側面）；n + 1 = 8，所以 n = 7，底面是七邊形（七角錐）。"
+      },
+      {
+        q: "數學家歐拉發現了所有角柱和角錐都必定符合的「歐拉公式」，這條公式是甚麼？",
+        options: ["V − E + F = 2", "V + E − F = 2", "V + E + F = 2", "E − V + F = 2"],
+        ans: 0,
+        exp: "歐拉公式為「頂數 − 稜數 + 面數 = 2」，即 V − E + F = 2（或 V + F = E + 2）。"
+      },
+      {
+        q: "一個八角柱體比一個八角錐體多多少條稜？",
+        options: ["8 條", "16 條", "24 條", "1 條"],
+        ans: 0,
+        exp: "八角柱稜數 = 3 × 8 = 24 條；八角錐稜數 = 2 × 8 = 16 條；相差 24 − 16 = 8 條（剛好等於 3n − 2n = n！）。"
+      },
+      {
+        q: "關於直立角柱體與角錐體的「側面」形狀，下列哪一項描述完全正確？",
+        options: [
+          "角柱體的側面是長方形（或正方形）；角錐體的側面是三角形",
+          "兩者的側面都是三角形",
+          "角柱體的側面是三角形；角錐體的側面是長方形",
+          "角錐體有 2 個平行的底面"
+        ],
+        ans: 0,
+        exp: "角柱體有 2 個全等平行底面及長方形側面；角錐體只有 1 個底面，所有側面皆為匯聚於單一頂點的三角形。"
+      },
+      {
+        q: "用竹籤當「稜」、泥膠粒當「頂」，製作一個四角錐體支架，一共需要多少支竹籤和多少粒泥膠？",
+        options: ["8 支竹籤、5 粒泥膠", "12 支竹籤、8 粒泥膠", "8 支竹籤、4 粒泥膠", "6 支竹籤、4 粒泥膠"],
+        ans: 0,
+        exp: "四角錐（n = 4）：稜數 E = 2 × 4 = 8（8 支竹籤）；頂數 V = 4 + 1 = 5（底面 4 個 + 頂尖 1 個 = 5 粒泥膠）。"
+      },
+      {
+        q: "一個凸多面體有 12 個頂和 18 條稜，根據歐拉公式 V − E + F = 2，它有多少個面？",
+        options: ["8 個面", "6 個面", "10 個面", "4 個面"],
+        ans: 0,
+        exp: "代入 V − E + F = 2：12 − 18 + F = 2 → F = 2 + 18 − 12 = 8 個面（正是六角柱體！）。"
+      }
+    ];
+
+    function buildPolygonRing(n, cx, cy, rx, ry) {
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        // Offset angle slightly for crisp 3D perspective
+        const ang = (i * 2 * Math.PI) / n + Math.PI / n + 0.18;
+        pts.push([cx + rx * Math.cos(ang), cy + ry * Math.sin(ang), Math.sin(ang)]);
+      }
+      return pts;
+    }
+
+    function Solid3DSVG(props) {
+      const kind = props.kind; // prism | pyramid
+      const n = props.n; // 3..8
+      const focus = props.focus; // all | V | E | F
+
+      const cx = 215;
+      const rx = 112;
+      const ry = 36;
+      const yBot = 235;
+      const yTop = 95;
+
+      const botPts = buildPolygonRing(n, cx, yBot, rx, ry);
+      const topPts = buildPolygonRing(n, cx, yTop, rx, ry);
+      const apex = [cx, 62];
+
+      const V = kind === "prism" ? 2 * n : n + 1;
+      const E = kind === "prism" ? 3 * n : 2 * n;
+      const F = kind === "prism" ? n + 2 : n + 1;
+      const solidName = ZH_NUM[n] + (kind === "prism" ? "角柱體" : "角錐體");
+
+      const polyStr = (arr) => arr.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+
+      const edges = [];
+      // Bottom ring edges
+      for (let i = 0; i < n; i++) {
+        const a = botPts[i];
+        const b = botPts[(i + 1) % n];
+        const isBack = (a[2] + b[2]) / 2 < 0;
+        edges.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], back: isBack, key: "b" + i });
+      }
+      if (kind === "prism") {
+        // Top ring edges (always visible)
+        for (let i = 0; i < n; i++) {
+          const a = topPts[i];
+          const b = topPts[(i + 1) % n];
+          edges.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], back: false, key: "t" + i });
+        }
+        // Vertical lateral edges
+        for (let i = 0; i < n; i++) {
+          const isBack = botPts[i][2] < -0.15;
+          edges.push({ x1: botPts[i][0], y1: botPts[i][1], x2: topPts[i][0], y2: topPts[i][1], back: isBack, key: "v" + i });
+        }
+      } else {
+        // Slant edges to apex
+        for (let i = 0; i < n; i++) {
+          const isBack = botPts[i][2] < -0.25;
+          edges.push({ x1: botPts[i][0], y1: botPts[i][1], x2: apex[0], y2: apex[1], back: isBack, key: "s" + i });
+        }
+      }
+
+      const vertices = kind === "prism"
+        ? botPts.concat(topPts)
+        : botPts.concat([[apex[0], apex[1], 1]]);
+
+      return h("svg", {
+        viewBox: "0 0 680 310",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": solidName + " 3D 結構與歐拉公式驗證圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 310, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "🔷 " + solidName + "（底面為 " + ZH_NUM[n] + " 邊形，n = " + n + "）· 實時驗證歐拉公式"
+        ),
+
+        // Base fill
+        h("polygon", {
+          points: polyStr(botPts),
+          fill: focus === "F" ? "rgba(52,211,153,0.48)" : "rgba(99,102,241,0.22)",
+          stroke: "none"
+        }),
+        // Top base fill for prism
+        kind === "prism" && h("polygon", {
+          points: polyStr(topPts),
+          fill: focus === "F" ? "rgba(52,211,153,0.52)" : "rgba(129,140,248,0.34)",
+          stroke: "none"
+        }),
+        // Front lateral face tint
+        kind === "pyramid" && h("polygon", {
+          points: botPts[0][0].toFixed(1) + "," + botPts[0][1].toFixed(1) + " " + botPts[1][0].toFixed(1) + "," + botPts[1][1].toFixed(1) + " " + apex[0] + "," + apex[1],
+          fill: focus === "F" ? "rgba(245,158,11,0.38)" : "rgba(139,92,246,0.22)",
+          stroke: "none"
+        }),
+        kind === "prism" && h("polygon", {
+          points: botPts[0][0].toFixed(1) + "," + botPts[0][1].toFixed(1) + " " + botPts[1][0].toFixed(1) + "," + botPts[1][1].toFixed(1) + " " + topPts[1][0].toFixed(1) + "," + topPts[1][1].toFixed(1) + " " + topPts[0][0].toFixed(1) + "," + topPts[0][1].toFixed(1),
+          fill: focus === "F" ? "rgba(245,158,11,0.38)" : "rgba(139,92,246,0.18)",
+          stroke: "none"
+        }),
+
+        // Edges
+        edges.map((ed) =>
+          h("line", {
+            key: ed.key,
+            x1: ed.x1.toFixed(1), y1: ed.y1.toFixed(1), x2: ed.x2.toFixed(1), y2: ed.y2.toFixed(1),
+            stroke: focus === "E" ? (ed.back ? "#fde047" : "#facc15") : (ed.back ? "#64748b" : "#a5b4fc"),
+            strokeWidth: focus === "E" ? (ed.back ? 2.2 : 3.2) : (ed.back ? 1.6 : 2.5),
+            strokeDasharray: ed.back ? "5 4" : "none"
+          })
+        ),
+
+        // Vertices
+        vertices.map((pt, idx) =>
+          h("circle", {
+            key: "pt" + idx,
+            cx: pt[0].toFixed(1), cy: pt[1].toFixed(1),
+            r: focus === "V" ? 6.5 : 4,
+            fill: focus === "V" ? "#fde047" : "#38bdf8",
+            stroke: "#0f172a",
+            strokeWidth: 1.5
+          })
+        ),
+
+        h("text", { x: cx, y: 294, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#94a3b8" },
+          kind === "prism" ? "2 個全等底面 ＋ " + n + " 個長方形側面" : "1 個底面 ＋ " + n + " 個三角形側面"
+        ),
+
+        // Right Euler verification panel
+        h("rect", { x: 378, y: 48, width: 280, height: 242, rx: 14, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5 }),
+        h("text", { x: 518, y: 76, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" }, solidName + " 數據檢驗"),
+        h("text", { x: 400, y: 110, fontSize: 13.5, fontWeight: 900, fill: "#38bdf8" },
+          "● 頂數 V ＝ " + (kind === "prism" ? "2n = 2×" + n : "n+1 = " + n + "+1") + " ＝ " + V
+        ),
+        h("text", { x: 400, y: 142, fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          "━ 稜數 E ＝ " + (kind === "prism" ? "3n = 3×" + n : "2n = 2×" + n) + " ＝ " + E
+        ),
+        h("text", { x: 400, y: 174, fontSize: 13.5, fontWeight: 900, fill: "#34d399" },
+          "▭ 面數 F ＝ " + (kind === "prism" ? "n+2 = " + n + "+2" : "n+1 = " + n + "+1") + " ＝ " + F
+        ),
+        h("rect", { x: 396, y: 194, width: 244, height: 76, rx: 12, fill: "#312e81", stroke: "#6366f1", strokeWidth: 1.5 }),
+        h("text", { x: 518, y: 219, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#c7d2fe" }, "歐拉公式（V − E + F）"),
+        h("text", { x: 518, y: 252, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#6ee7b7" },
+          V + " − " + E + " + " + F + " = 2 ✓"
+        )
+      );
+    }
+
+    function LearnCompareSVG() {
+      return h("svg", {
+        viewBox: "0 0 680 265",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "角柱體與角錐體頂稜面公式對比圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 265, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#e0e7ff" },
+          "📊 n 角柱體 vs n 角錐體：頂（V）、稜（E）、面（F）黃金規律"
+        ),
+        // Left card: Prism
+        h("rect", { x: 24, y: 46, width: 304, height: 196, rx: 14, fill: "#1e293b", stroke: "#6366f1", strokeWidth: 2 }),
+        h("text", { x: 176, y: 76, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#a5b4fc" }, "n 角柱體（Prism）"),
+        h("text", { x: 176, y: 102, textAnchor: "middle", fontSize: 12, fontWeight: 700, fill: "#cbd5e1" }, "上下 2 個全等平行底面 ＋ 長方形側面"),
+        h("text", { x: 176, y: 136, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#38bdf8" }, "頂 V = 2n（上底 n + 下底 n）"),
+        h("text", { x: 176, y: 166, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#fde047" }, "稜 E = 3n（上 n + 下 n + 側 n）"),
+        h("text", { x: 176, y: 196, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#34d399" }, "面 F = n + 2（2 底 + n 側）"),
+        h("text", { x: 176, y: 226, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#6ee7b7" }, "2n − 3n + (n + 2) = 2 ✓"),
+
+        // Right card: Pyramid
+        h("rect", { x: 352, y: 46, width: 304, height: 196, rx: 14, fill: "#1e293b", stroke: "#a855f7", strokeWidth: 2 }),
+        h("text", { x: 504, y: 76, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#e9d5ff" }, "n 角錐體（Pyramid）"),
+        h("text", { x: 504, y: 102, textAnchor: "middle", fontSize: 12, fontWeight: 700, fill: "#cbd5e1" }, "只有 1 個底面 ＋ 三角形側面尖頂"),
+        h("text", { x: 504, y: 136, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#38bdf8" }, "頂 V = n + 1（底面 n + 頂尖 1）"),
+        h("text", { x: 504, y: 166, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#fde047" }, "稜 E = 2n（底稜 n + 側稜 n）"),
+        h("text", { x: 504, y: 196, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#34d399" }, "面 F = n + 1（1 底 + n 側）"),
+        h("text", { x: 504, y: 226, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#6ee7b7" }, "(n + 1) − 2n + (n + 1) = 2 ✓")
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Lab state
+      const [kind, setKind] = useState("prism");
+      const [n, setN] = useState(5);
+      const [focus, setFocus] = useState("all");
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "立體圖形的頂、稜、面與歐拉公式",
+          subtitle: "3–8 角柱與角錐規律（柱 2n, 3n, n+2 · 錐 n+1, 2n, n+1）· V − E + F = 2",
+          strand: "圖形與空間範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "n 角柱體有 2n 個頂、3n 條稜、n 加 2 個面；n 角錐體有 n 加 1 個頂、2n 條稜、n 加 1 個面。兩者都符合歐拉公式：頂減稜加面等於 2！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀黃金規律"
+                })
+              ),
+              h(LearnCompareSVG),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 記憶小秘訣：底邊數 n"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "先認出底面是幾邊形（n），再判斷是「柱」還是「錐」！柱有兩層故頂=2n、稜=3n；錐收尖故頂=n+1、稜=2n。"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "② 角錐獨有特徵：V = F"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "任何角錐體的「頂數」和「面數」必定相等（都是 n + 1）！見到頂和面相同，即可一眼認出是角錐體！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "⚠️ 易錯陷阱：12 條稜是哪個？"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "四角柱（3×4=12）和六角錐（2×6=12）都有 12 條稜！審題時必須看清楚題目問的是「柱」還是「錐」，以及底面邊數！"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🔷 3–8 角柱與角錐互動檢驗器"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "切換立體類型、調整底面邊數 n（3 至 8），高亮透視頂、稜、面並驗證 V − E + F = 2！")
+              ),
+              h("div", { className: "flex gap-2" },
+                h("button", {
+                  type: "button", onClick: () => setKind("prism"),
+                  className: "px-4 py-2 rounded-xl text-sm font-black border cursor-pointer " +
+                    (kind === "prism" ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "角柱體 (Prism)"),
+                h("button", {
+                  type: "button", onClick: () => setKind("pyramid"),
+                  className: "px-4 py-2 rounded-xl text-sm font-black border cursor-pointer " +
+                    (kind === "pyramid" ? "bg-purple-600 text-white border-purple-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "角錐體 (Pyramid)")
+              )
+            ),
+
+            h(Solid3DSVG, { kind, n, focus }),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                  h("span", null, "底面邊數 n（三角至八角）"),
+                  h("span", { className: "text-indigo-700" }, "n = " + n + "（" + ZH_NUM[n] + "邊形）")
+                ),
+                h("input", {
+                  type: "range", min: 3, max: 8, step: 1, value: n,
+                  onChange: (e) => setN(Number(e.target.value)),
+                  className: "w-full accent-indigo-600 cursor-pointer"
+                })
+              ),
+              h("div", { className: "flex flex-wrap items-center gap-2" },
+                [
+                  { id: "all", label: "全部顯示" },
+                  { id: "V", label: "✨ 高亮頂 (V)" },
+                  { id: "E", label: "✨ 高亮稜 (E)" },
+                  { id: "F", label: "✨ 高亮面 (F)" }
+                ].map((f) =>
+                  h("button", {
+                    key: f.id, type: "button", onClick: () => setFocus(f.id),
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (focus === f.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-indigo-200")
+                  }, f.label)
+                )
+              )
+            ),
+
+            h("div", { className: "overflow-x-auto" },
+              h("table", { className: "w-full text-xs sm:text-sm text-center border-collapse rounded-2xl overflow-hidden" },
+                h("thead", { className: "bg-indigo-600 text-white font-black" },
+                  h("tr", null,
+                    h("th", { className: "p-2.5" }, "底邊 n"),
+                    h("th", { className: "p-2.5" }, "立體名稱"),
+                    h("th", { className: "p-2.5" }, "頂 V"),
+                    h("th", { className: "p-2.5" }, "稜 E"),
+                    h("th", { className: "p-2.5" }, "面 F"),
+                    h("th", { className: "p-2.5" }, "V − E + F")
+                  )
+                ),
+                h("tbody", { className: "divide-y divide-indigo-100 font-bold" },
+                  [3, 4, 5, 6, 7, 8].map((k) => {
+                    const v = kind === "prism" ? 2 * k : k + 1;
+                    const e = kind === "prism" ? 3 * k : 2 * k;
+                    const f = kind === "prism" ? k + 2 : k + 1;
+                    const active = k === n;
+                    return h("tr", {
+                      key: k,
+                      onClick: () => setN(k),
+                      className: "cursor-pointer transition " + (active ? "bg-indigo-100 text-indigo-950 font-black" : "bg-white hover:bg-indigo-50/50 text-slate-700")
+                    },
+                      h("td", { className: "p-2" }, k),
+                      h("td", { className: "p-2" }, ZH_NUM[k] + (kind === "prism" ? "角柱" : "角錐")),
+                      h("td", { className: "p-2 text-sky-700" }, v),
+                      h("td", { className: "p-2 text-amber-700" }, e),
+                      h("td", { className: "p-2 text-emerald-700" }, f),
+                      h("td", { className: "p-2 text-emerald-700" }, v + " − " + e + " + " + f + " = 2 ✓")
+                    );
+                  })
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🔷"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "立體幾何宗師！歐拉公式與柱錐規律全部瞭如指掌！" : "重溫「柱 2n, 3n, n+2」與「錐 n+1, 2n, n+1」，再挑戰一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對柱錐公式！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

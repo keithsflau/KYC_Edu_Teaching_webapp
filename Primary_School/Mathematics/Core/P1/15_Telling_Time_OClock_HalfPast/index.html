@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>報時：整點與半點 | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='white' stroke-width='4'/%3E%3Cline x1='32' y1='32' x2='32' y2='18' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Cline x1='32' y1='32' x2='42' y2='32' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var TERMS = [
+        { zh: "時針（短而粗）", en: "Hour Hand", tip: "較短而粗的紅色指針，用來指示「幾時」；走完 1 大格代表 1 小時。" },
+        { zh: "分針（長而幼）", en: "Minute Hand", tip: "較長而幼的藍色指針，整點指著 12，半點指著 6。" },
+        { zh: "整點（時正）", en: "O'Clock", tip: "分針準確指向 12，時針準確指向某個數字，例如 8:00 讀作 8 時正。" },
+        { zh: "半點（時半）", en: "Half Past", tip: "分針準確指向 6，時針必定準確位於「兩個相鄰數字的正中間」！" }
+      ];
+
+      var DAILY_PRESETS = [
+        { h: 7,  m: 30, act: "🥣 吃早餐", zh: "7 時半", en: "Half past seven" },
+        { h: 8,  m: 0,  act: "🏫 返學早會", zh: "8 時正", en: "Eight o'clock" },
+        { h: 10, m: 30, act: "🍎 愉快小息", zh: "10 時半", en: "Half past ten" },
+        { h: 12, m: 0,  act: "🍱 學校午膳", zh: "12 時正", en: "Twelve o'clock" },
+        { h: 3,  m: 30, act: "🎒 放學回家", zh: "3 時半", en: "Half past three" },
+        { h: 9,  m: 0,  act: "🌙 準時睡覺", zh: "9 時正", en: "Nine o'clock" }
+      ];
+
+      var LAB_MISSIONS = [
+        { id: 1, targetH: 8,  targetM: 0,  startH: 6,  startM: 0,  prompt: "早會開始！請調校校鐘到「8 時正（8:00）」。" },
+        { id: 2, targetH: 10, targetM: 30, startH: 9,  startM: 0,  prompt: "小息時間到了！請把時鐘撥到「10 時半（10:30）」，留意時針位置！" },
+        { id: 3, targetH: 12, targetM: 30, startH: 11, startM: 30, prompt: "午休閱讀時間是「12 時半（12:30）」，時針應在 12 和 1 正中間！" },
+        { id: 4, targetH: 3,  targetM: 30, startH: 2,  startM: 0,  prompt: "放學鐘響啦！請撥出「3 時半（3:30）」。" },
+        { id: 5, targetH: 1,  targetM: 30, startH: 1,  startM: 0,  prompt: "經過時間 1：現在是 1 時正，過了「半小時」後是幾時？請撥出來！" },
+        { id: 6, targetH: 7,  targetM: 30, startH: 6,  startM: 30, prompt: "經過時間 2：晚餐在 6 時半開始，過了「1 小時」後是幾時？請撥出來！" }
+      ];
+
+      var QUIZ_RAW = [
+        { q: "鐘面上，較短而粗的指針和較長而幼的指針分別叫甚麼名字？", options: ["短針是時針，長針是分針", "長針是時針，短針是分針", "兩枝都是分針", "兩枝都是時針"], ans: 0, exp: "口訣：「短短胖胖是時針，長長瘦瘦是分針」！" },
+        { q: "觀察下方鐘面，現在是幾時？", clock: { h: 9, m: 0 }, options: ["9 時正", "12 時正", "9 時半", "3 時正"], ans: 0, exp: "分針指向 12、時針正指 9，現在是 9 時正（9:00）。" },
+        { q: "觀察下方鐘面，分針指著 6，時針指在 4 和 5 正中間，現在是幾時？", clock: { h: 4, m: 30 }, options: ["4 時半", "5 時半", "6 時正", "4 時正"], ans: 0, exp: "時針剛過了 4、還沒到 5，分針指 6，所以是 4 時半（4:30）！" },
+        { q: "【必考辨析】鐘面分針指向「6」，時針剛好位於「7」和「8」的正中間，現在是幾時？", clock: { h: 7, m: 30 }, options: ["7 時半", "8 時半", "6 時半", "7 時正"], ans: 0, exp: "時針走過了 7 但尚未到達 8，永遠讀「剛走過的那個數字」，故是 7 時半！" },
+        { q: "【必考辨析】鐘面分針指向「6」，時針剛好位於「12」和「1」的正中間，現在是幾時？", clock: { h: 12, m: 30 }, options: ["12 時半", "1 時半", "12 時正", "6 時正"], ans: 0, exp: "時針由 12 走向 1 走了一半，剛走過 12，所以是 12 時半（12:30）！" },
+        { q: "在任何「整點（例如 5 時正）」時，分針一定指向哪一個數字？", options: ["12", "6", "5", "3"], ans: 0, exp: "整點代表 00 分，分針永遠直指最頂端的 12！" },
+        { q: "在「6 時半（6:30）」時，鐘面上的時針應該指在甚麼位置？", options: ["準確指在 6 和 7 的正中間", "正正指向 6", "正正指向 7", "指向 12"], ans: 0, exp: "半點時分針走了半圈到 6，時針同步走了 6 至 7 之間的一半，位於正中間！" },
+        { q: "電子鐘顯示「02:30」，代表甚麼時間？", options: ["2 時半", "2 時正", "3 時半", "6 時 2 分"], ans: 0, exp: "冒號左邊 02 是 2 時，右邊 30 代表 30 分鐘（半小時），讀作 2 時半。" },
+        { q: "小息於「10 時正」開始，過了「半小時」後結束，結束時間是幾時？", options: ["10 時半", "11 時正", "9 時半", "11 時半"], ans: 0, exp: "10:00 再加 30 分鐘就是 10:30（10 時半）。" },
+        { q: "數學課由「11 時半」開始，經過「1 小時」後下課，下課時間是幾時？", options: ["12 時半", "12 時正", "1 時半", "11 時正"], ans: 0, exp: "11 時半過 1 小時，分針轉完整一圈回到 6，時針前進一大格至 12 與 1 中間，即 12 時半！" }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, clock: item.clock, options: MC.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function formatTimeZh(hr, mn) {
+        return hr + (mn === 0 ? " 時正" : " 時半");
+      }
+
+      function formatDigital(hr, mn) {
+        var hh = hr < 10 ? ("0" + hr) : String(hr);
+        var mm = mn === 0 ? "00" : "30";
+        return hh + ":" + mm;
+      }
+
+      function nextHourNum(hr) {
+        return hr === 12 ? 1 : hr + 1;
+      }
+
+      /* 精準時鐘 SVG（嚴格遵守：半點時針精準指向兩數字正中間 = ((hr%12)+mn/60)*30°） */
+      function renderClockFace(cx, cy, R, hr, mn, showHalfSector) {
+        var minDeg = mn * 6;
+        var hourDeg = ((hr % 12) + mn / 60) * 30;
+        var minRad = (minDeg - 90) * Math.PI / 180;
+        var hourRad = (hourDeg - 90) * Math.PI / 180;
+        var mx = cx + R * 0.74 * Math.cos(minRad);
+        var my = cy + R * 0.74 * Math.sin(minRad);
+        var hx = cx + R * 0.50 * Math.cos(hourRad);
+        var hy = cy + R * 0.50 * Math.sin(hourRad);
+        var nodes = [];
+
+        /* 外框與錶盤 */
+        nodes.push(h("circle", { key: "rim", cx: cx, cy: cy, r: R + 8, fill: "#4f46e5" }));
+        nodes.push(h("circle", { key: "face", cx: cx, cy: cy, r: R, fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "3" }));
+
+        /* 半點時針中點輔助扇形 */
+        if (showHalfSector && mn === 30) {
+          var a1 = ((hr % 12) * 30 - 90) * Math.PI / 180;
+          var a2 = (((hr % 12) + 1) * 30 - 90) * Math.PI / 180;
+          var sx1 = cx + R * 0.92 * Math.cos(a1);
+          var sy1 = cy + R * 0.92 * Math.sin(a1);
+          var sx2 = cx + R * 0.92 * Math.cos(a2);
+          var sy2 = cy + R * 0.92 * Math.sin(a2);
+          nodes.push(h("path", {
+            key: "sec",
+            d: "M " + cx + " " + cy + " L " + sx1.toFixed(1) + " " + sy1.toFixed(1) + " A " + (R * 0.92).toFixed(1) + " " + (R * 0.92).toFixed(1) + " 0 0 1 " + sx2.toFixed(1) + " " + sy2.toFixed(1) + " Z",
+            fill: "#fef3c7", opacity: "0.75"
+          }));
+          /* 精準中點虛線延伸 */
+          var mxMid = cx + R * 0.88 * Math.cos(hourRad);
+          var myMid = cy + R * 0.88 * Math.sin(hourRad);
+          nodes.push(h("line", { key: "midline", x1: cx, y1: cy, x2: mxMid, y2: myMid, stroke: "#f59e0b", strokeWidth: "2", strokeDasharray: "4 3" }));
+        }
+
+        /* 60 格刻度與 12 個數字 */
+        for (var i = 0; i < 60; i++) {
+          var isHr = i % 5 === 0;
+          var ang = (i * 6 - 90) * Math.PI / 180;
+          var r1 = R * (isHr ? 0.86 : 0.92);
+          var r2 = R * 0.97;
+          nodes.push(h("line", {
+            key: "tk-" + i,
+            x1: cx + r1 * Math.cos(ang), y1: cy + r1 * Math.sin(ang),
+            x2: cx + r2 * Math.cos(ang), y2: cy + r2 * Math.sin(ang),
+            stroke: isHr ? "#1e293b" : "#cbd5e1",
+            strokeWidth: isHr ? "2.4" : "1.1"
+          }));
+        }
+        for (var n = 1; n <= 12; n++) {
+          var nAng = (n * 30 - 90) * Math.PI / 180;
+          var nr = R * 0.72;
+          nodes.push(h("text", {
+            key: "num-" + n,
+            x: cx + nr * Math.cos(nAng),
+            y: cy + nr * Math.sin(nAng) + 1,
+            textAnchor: "middle",
+            dominantBaseline: "middle",
+            fontSize: String(Math.round(R * 0.165)),
+            fontWeight: "900",
+            fill: (n === 12 || n === 6) ? "#4338ca" : "#1e293b"
+          }, String(n)));
+        }
+
+        /* 長分針（藍色） */
+        nodes.push(h("line", {
+          key: "mhand", x1: cx, y1: cy, x2: mx, y2: my,
+          stroke: "#4f46e5", strokeWidth: String(Math.max(3.5, R * 0.045)), strokeLinecap: "round"
+        }));
+        /* 短時針（紅色） */
+        nodes.push(h("line", {
+          key: "hhand", x1: cx, y1: cy, x2: hx, y2: hy,
+          stroke: "#e11d48", strokeWidth: String(Math.max(5.5, R * 0.07)), strokeLinecap: "round"
+        }));
+        /* 中心圓釘 */
+        nodes.push(h("circle", { key: "pin", cx: cx, cy: cy, r: String(Math.max(4.5, R * 0.06)), fill: "#0f172a", stroke: "#ffffff", strokeWidth: "2" }));
+
+        return nodes;
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+
+        /* 重點學習時鐘狀態 */
+        var lhS = useState(3); var lHr = lhS[0]; var setLHr = lhS[1];
+        var lmS = useState(30); var lMn = lmS[0]; var setLMn = lmS[1];
+
+        /* 互動實驗室狀態 */
+        var mIdxS = useState(0); var mIdx = mIdxS[0]; var setMIdx = mIdxS[1];
+        var chS = useState(LAB_MISSIONS[0].startH); var cHr = chS[0]; var setCHr = chS[1];
+        var cmS = useState(LAB_MISSIONS[0].startM); var cMn = cmS[0]; var setCMn = cmS[1];
+        var solvedS = useState({}); var solved = solvedS[0]; var setSolved = solvedS[1];
+        var fbS = useState(null); var labFb = fbS[0]; var setLabFb = fbS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curM = LAB_MISSIONS[mIdx];
+        var solvedCount = Object.keys(solved).length;
+
+        function stepTime(hr, mn, deltaMin, setterH, setterM) {
+          var total = ((hr % 12) * 60 + mn + deltaMin + 720) % 720;
+          var nh = Math.floor(total / 60);
+          if (nh === 0) nh = 12;
+          var nm = total % 60;
+          setterH(nh);
+          setterM(nm);
+        }
+
+        function selectMission(i) {
+          setMIdx(i);
+          setCHr(LAB_MISSIONS[i].startH);
+          setCMn(LAB_MISSIONS[i].startM);
+          setLabFb(null);
+        }
+
+        function checkClock() {
+          if (cHr === curM.targetH && cMn === curM.targetM) {
+            var next = Object.assign({}, solved);
+            next[curM.id] = true;
+            setSolved(next);
+            var desc = curM.targetM === 0
+              ? ("完全正確！分針指著 12，時針正指 " + curM.targetH + "，正是 " + formatTimeZh(curM.targetH, curM.targetM) + "！")
+              : ("完全正確！分針指著 6，時針準確位於 " + curM.targetH + " 和 " + nextHourNum(curM.targetH) + " 正中間，正是 " + formatTimeZh(curM.targetH, curM.targetM) + "！");
+            setLabFb({ ok: true, msg: desc });
+            MC.speak("答對了！現在正是" + formatTimeZh(curM.targetH, curM.targetM), { lang: "zh-HK", slow: slowAudio });
+          } else {
+            setLabFb({ ok: false, msg: "現在時鐘指著「" + formatTimeZh(cHr, cMn) + "（" + formatDigital(cHr, cMn) + "）」，請再撥動時針和分針！" });
+            MC.speak("現在是" + formatTimeZh(cHr, cMn) + "，再調一調！", { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function handlePick(oi) {
+          if (picked !== null) return;
+          setPicked(oi);
+          if (quizList[qIdx].options[oi].ok) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+          else setQuizDone(true);
+        }
+
+        function restartQuiz() {
+          setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P1",
+            title: "報時：整點與半點",
+            subtitle: "精準鐘面時分針位置與日常時間表對應",
+            strand: "度量 · 第 15 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* ==================== 分頁一：重點學習 ==================== */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "🕒 精準互動鐘面教學儀（觀察半點時針的正中間位置！）"),
+                  h(MC.SpeakButton, {
+                    text: "現在時間是" + formatTimeZh(lHr, lMn) + "。" + (lMn === 0 ? ("分針指著十二，時針正指" + lHr + "。") : ("分針指著六，時針準確位於" + lHr + "和" + nextHourNum(lHr) + "的正中間。")),
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("svg", { viewBox: "0 0 680 280", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 to-slate-50 border border-indigo-100" },
+                  /* 左側大指針鐘 */
+                  renderClockFace(172, 140, 114, lHr, lMn, true),
+
+                  /* 右側讀數與指針拆解卡 */
+                  h("rect", { x: "322", y: "24", width: "334", height: "232", rx: "20", fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "2" }),
+                  /* 電子鐘顯示屏 */
+                  h("rect", { x: "352", y: "42", width: "274", height: "64", rx: "14", fill: "#0f172a" }),
+                  h("text", { x: "489", y: "85", textAnchor: "middle", fontSize: "38", fontWeight: "900", fill: "#38bdf8", fontFamily: "monospace" }, formatDigital(lHr, lMn)),
+                  /* 中文時間 */
+                  h("text", { x: "489", y: "136", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#312e81" }, formatTimeZh(lHr, lMn)),
+                  /* 指針說明兩行 */
+                  h("rect", { x: "344", y: "154", width: "290", height: "36", rx: "10", fill: "#eef2ff" }),
+                  h("text", { x: "489", y: "177", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" },
+                    lMn === 0 ? "🔵 長分針：指著 12（整點 00 分）" : "🔵 長分針：指著 6（半點 30 分）"
+                  ),
+                  h("rect", { x: "344", y: "200", width: "290", height: "42", rx: "10", fill: "#fff1f2" }),
+                  h("text", { x: "489", y: "226", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#be123c" },
+                    lMn === 0
+                      ? ("🔴 短時針：正正指向「" + lHr + "」")
+                      : ("🔴 短時針：準確在「" + lHr + "」與「" + nextHourNum(lHr) + "」正中間！")
+                  )
+                ),
+
+                /* 調校按鈕與生活時間表預設 */
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    h("button", { type: "button", onClick: function () { stepTime(lHr, lMn, -30, setLHr, setLMn); }, className: "px-3.5 py-2 rounded-xl bg-white border border-indigo-300 text-indigo-800 font-extrabold text-xs cursor-pointer" }, "−30 分鐘"),
+                    h("button", { type: "button", onClick: function () { stepTime(lHr, lMn, 30, setLHr, setLMn); }, className: "px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow cursor-pointer" }, "+30 分鐘（看時針移半格！）"),
+                    h("button", { type: "button", onClick: function () { stepTime(lHr, lMn, 60, setLHr, setLMn); }, className: "px-3.5 py-2 rounded-xl bg-violet-600 text-white font-extrabold text-xs shadow cursor-pointer" }, "+1 小時")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    DAILY_PRESETS.map(function (p) {
+                      var active = lHr === p.h && lMn === p.m;
+                      return h("button", {
+                        key: p.act,
+                        type: "button",
+                        onClick: function () { setLHr(p.h); setLMn(p.m); },
+                        className: "px-2.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer transition " +
+                          (active ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-indigo-200 hover:border-indigo-400")
+                      }, p.act + " " + p.zh);
+                    })
+                  )
+                )
+              ),
+
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                TERMS.map(function (tm) {
+                  return h("div", { key: tm.zh, className: "bg-white rounded-2xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-slate-800 text-base" }, tm.zh),
+                      showEn && h("div", { className: "text-xs font-bold text-indigo-600 mt-0.5" }, tm.en),
+                      h("p", { className: "text-xs text-slate-600 mt-1.5 leading-relaxed" }, tm.tip)
+                    ),
+                    showEn && h("div", { className: "pt-1" },
+                      h(MC.SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio, label: "讀英文" })
+                    )
+                  );
+                })
+              )
+            ),
+
+            /* ==================== 分頁二：互動實驗室 ==================== */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "🔔 香港校園校鐘調校實驗室"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "按按鈕撥動時針與分針，精準校準 6 個校園作息時間！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs sm:text-sm font-extrabold" },
+                  "完成校鐘：" + solvedCount + " / " + LAB_MISSIONS.length + " ⭐"
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                LAB_MISSIONS.map(function (m, i) {
+                  var done = Boolean(solved[m.id]);
+                  var active = i === mIdx;
+                  return h("button", {
+                    key: m.id,
+                    type: "button",
+                    onClick: function () { selectMission(i); },
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                      (active ? "bg-indigo-600 text-white border-indigo-600" : done ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300")
+                  }, (done ? "✓ " : "") + "校鐘 " + m.id);
+                })
+              ),
+
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                h("p", { className: "text-base sm:text-lg font-black text-slate-800" }, "任務 " + curM.id + "：" + curM.prompt),
+                h(MC.SpeakButton, { text: curM.prompt, lang: "zh-HK", slow: slowAudio, label: "讀出任務" })
+              ),
+
+              h("div", { className: "flex flex-col md:flex-row items-center justify-center gap-6 p-4 rounded-2xl bg-slate-50 border border-indigo-100" },
+                h("svg", { viewBox: "0 0 260 260", className: "w-56 sm:w-64 h-auto shrink-0" },
+                  renderClockFace(130, 130, 110, cHr, cMn, false)
+                ),
+                h("div", { className: "space-y-4 w-full max-w-xs" },
+                  h("div", { className: "p-4 rounded-2xl bg-white border border-indigo-200 text-center" },
+                    h("div", { className: "text-xs font-bold text-slate-500" }, "目前校鐘顯示"),
+                    h("div", { className: "text-3xl font-black text-indigo-900 mt-1" }, formatTimeZh(cHr, cMn)),
+                    h("div", { className: "text-sm font-mono font-bold text-indigo-600 mt-0.5" }, formatDigital(cHr, cMn))
+                  ),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    h("button", { type: "button", onClick: function () { stepTime(cHr, cMn, -60, setCHr, setCMn); setLabFb(null); }, className: "py-2.5 rounded-xl bg-white border-2 border-indigo-200 hover:border-indigo-500 font-extrabold text-xs sm:text-sm cursor-pointer" }, "⏪ −1 小時"),
+                    h("button", { type: "button", onClick: function () { stepTime(cHr, cMn, 60, setCHr, setCMn); setLabFb(null); }, className: "py-2.5 rounded-xl bg-white border-2 border-indigo-200 hover:border-indigo-500 font-extrabold text-xs sm:text-sm cursor-pointer" }, "+1 小時 ⏩"),
+                    h("button", { type: "button", onClick: function () { stepTime(cHr, cMn, -30, setCHr, setCMn); setLabFb(null); }, className: "py-2.5 rounded-xl bg-rose-50 border-2 border-rose-200 hover:border-rose-500 text-rose-800 font-extrabold text-xs sm:text-sm cursor-pointer" }, "◀ −30 分鐘"),
+                    h("button", { type: "button", onClick: function () { stepTime(cHr, cMn, 30, setCHr, setCMn); setLabFb(null); }, className: "py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow cursor-pointer" }, "+30 分鐘 ▶")
+                  ),
+                  h("button", {
+                    type: "button",
+                    onClick: checkClock,
+                    className: "w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-extrabold text-base shadow cursor-pointer"
+                  }, "🔔 敲鐘檢查時間")
+                )
+              ),
+
+              labFb && h("div", {
+                className: "p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-wrap items-center justify-between gap-3 " +
+                  (labFb.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+              },
+                h("span", null, (labFb.ok ? "🎉 " : "💡 ") + labFb.msg),
+                labFb.ok && mIdx + 1 < LAB_MISSIONS.length && h("button", {
+                  type: "button",
+                  onClick: function () { selectMission(mIdx + 1); },
+                  className: "px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+                }, "下一校鐘 →")
+              )
+            ),
+
+            /* ==================== 分頁三：精通測驗 ==================== */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("p", { className: "text-sm text-slate-600 max-w-md mx-auto" },
+                      score >= 8
+                        ? "超厲害！你完全掌握了整點與半點報時，半點時針在兩數正中間再也難不倒你！"
+                        : "表現不錯！記得半點讀「剛走過的那個較小數字」（12 和 1 之間讀 12 時半），再挑戰滿分！"
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰（題目隨機重排）")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    quizList[qIdx].clock && h("div", { className: "flex justify-center" },
+                      h("svg", { viewBox: "0 0 220 220", className: "w-44 sm:w-48 h-auto" },
+                        renderClockFace(110, 110, 92, quizList[qIdx].clock.h, quizList[qIdx].clock.m, false)
+                      )
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { handlePick(oi); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: nextQ,
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+
+          h(MC.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

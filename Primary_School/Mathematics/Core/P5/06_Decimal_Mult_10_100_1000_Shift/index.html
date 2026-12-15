@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學旗艦精準課 · 小數乘以 10、100、1000 與小數乘法 | Decimal Multiplication &amp; Shift</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='24' y='41' text-anchor='middle' font-size='22' font-weight='900' fill='%23ffffff' font-family='sans-serif'%3E3%3C/text%3E%3Ccircle cx='37' cy='38' r='4.5' fill='%23fde047'/%3E%3Ctext x='49' y='41' text-anchor='middle' font-size='22' font-weight='900' fill='%2334d399' font-family='sans-serif'%3E4%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #f5f3ff 48%, #ecfdf5 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    /* ---------------- 100% 精準字串／整數小數運算引擎（零浮點誤差！） ---------------- */
+    function shiftDecimalRight(decStr, shift) {
+      const parts = String(decStr).split(".");
+      const origInt = parts[0] || "0";
+      const origFrac = parts[1] || "";
+      let paddedZeros = 0;
+      let rawInt = "";
+      let rawFrac = "";
+      if (shift <= origFrac.length) {
+        rawInt = origInt + origFrac.slice(0, shift);
+        rawFrac = origFrac.slice(shift);
+      } else {
+        paddedZeros = shift - origFrac.length;
+        rawInt = origInt + origFrac + "0".repeat(paddedZeros);
+        rawFrac = "";
+      }
+      const cleanInt = rawInt.replace(/^0+/, "") || "0";
+      const cleanFrac = rawFrac.replace(/0+$/, "");
+      const display = cleanFrac.length > 0 ? (cleanInt + "." + cleanFrac) : cleanInt;
+
+      // 產生跳躍軌用之精準固定格陣列（含必要補位零）
+      const trackDigits = (origInt + origFrac + "0".repeat(paddedZeros)).split("");
+      const origDotSlot = origInt.length;
+      const newDotSlot = origDotSlot + shift;
+
+      // 產生七欄固定位值槽（千、百、十、個 · 十分、百分、千分）
+      const slots = Array(7).fill(null);
+      const paddedFlags = Array(7).fill(false);
+      for (let i = 0; i < cleanInt.length; i++) {
+        const col = 3 - (cleanInt.length - 1 - i);
+        if (col >= 0 && col <= 3) {
+          slots[col] = cleanInt[i];
+          if (i >= cleanInt.length - paddedZeros && paddedZeros > 0) paddedFlags[col] = true;
+        }
+      }
+      for (let j = 0; j < cleanFrac.length; j++) {
+        const col = 4 + j;
+        if (col >= 4 && col <= 6) slots[col] = cleanFrac[j];
+      }
+
+      return { display, cleanInt, cleanFrac, paddedZeros, trackDigits, origDotSlot, newDotSlot, slots, paddedFlags };
+    }
+
+    function multiplyDecimalsExact(strA, strB) {
+      const pA = String(strA).split(".");
+      const pB = String(strB).split(".");
+      const decA = (pA[1] || "").length;
+      const decB = (pB[1] || "").length;
+      const intA = parseInt(pA[0] + (pA[1] || ""), 10);
+      const intB = parseInt(pB[0] + (pB[1] || ""), 10);
+      const rawInt = intA * intB;
+      const totalDec = decA + decB;
+      const rawStr = String(rawInt);
+
+      let rawPlaced = "";
+      let frontZerosAdded = 0;
+      if (totalDec === 0) {
+        rawPlaced = rawStr;
+      } else if (rawStr.length <= totalDec) {
+        frontZerosAdded = totalDec - rawStr.length;
+        rawPlaced = "0." + "0".repeat(frontZerosAdded) + rawStr;
+      } else {
+        const cut = rawStr.length - totalDec;
+        rawPlaced = rawStr.slice(0, cut) + "." + rawStr.slice(cut);
+      }
+
+      const trimmed = rawPlaced.includes(".")
+        ? rawPlaced.replace(/0+$/, "").replace(/\.$/, "")
+        : rawPlaced;
+
+      return { intA, intB, decA, decB, rawInt, totalDec, rawPlaced, trimmed, frontZerosAdded };
+    }
+
+    const CONCEPTS = [
+      {
+        id: "shift",
+        tag: "核心一 · 小數點向右精準跳躍",
+        title: "乘以 10、100、1000：小數點向右移 1、2、3 位！",
+        en: "Multiplying by 10, 100, 1000 (Exact Rightward Shift)",
+        summary: "把一個小數乘以 10、100 或 1000，數值會擴大 10 倍、100 倍或 1000 倍！從位值表看，每個數字整齊地向左跳 1、2 或 3 格；速算時則把小數點精準向右移動 1、2 或 3 位，數位不夠時務必在右端「補 0」！",
+        points: [
+          "3.045 × 10 = 30.45（向右移 1 位：十分位的 0 升至個位，百分位的 4 升至十分位）。",
+          "3.045 × 100 = 304.5（向右移 2 位：4 升至個位，5 升至十分位）。",
+          "3.045 × 1000 = 3,045（向右移 3 位：剛好移至最右端變整數，無須寫小數點！）。",
+          "防漏補零例子：0.07 × 1000 → 右移 3 位，原本只得 2 位小數，欠 1 位須補一個 0 → 70！"
+        ],
+        audio: "小數乘以十、一百或一千，數值變大，小數點分別精準向右移動一位、兩位或三位！例如三點零四五乘十等於三十點四五，乘一百等於三百零四點五，乘一千等於三千零四十五；位數不夠時記得補零！"
+      },
+      {
+        id: "twodec",
+        tag: "核心二 · 兩小數乘法三步法",
+        title: "兩小數相乘：「先當整數乘 → 小數位數相加 → 從右數起點小數點」",
+        en: "Multiplying Two Decimals (Sum of Decimal Places)",
+        summary: "計算 2.4 × 1.5 或 0.12 × 0.05 時，完全不用對齊小數點！先把兩個數當成整數相乘，再把兩個乘數原本的小數位數相加，最後從整數積的最右邊向左數出相應位數，點上小數點即可！",
+        points: [
+          "例子一（末尾去零）：0.25（2 位）× 0.4（1 位）→ 25 × 4 = 100 → 向左數 2 + 1 = 3 位點小數點得 0.100 → 劃掉末尾零寫作 0.1！",
+          "例子二（前方補零！）：0.12（2 位）× 0.05（2 位）→ 12 × 5 = 60 → 向左數 2 + 2 = 4 位，只得 2 位數字，要在前面補兩個 0 寫作 0.0060 = 0.006！",
+          "切記順序：必須「先點好小數點，後劃掉小數末尾的 0」，千萬不可先劃掉整數積 100 的零再數小數位！"
+        ],
+        audio: "計算兩個小數相乘有三步：第一先當整數相乘；第二把兩個乘數的小數位數加起來；第三從積的右邊向左數出該位數點上小數點，不夠位就在前方補零，點完小數點後才劃走末尾多餘的零！"
+      },
+      {
+        id: "compare",
+        tag: "核心三 · 積的大小規律",
+        title: "為何 1.25 × 0.8 = 1 會越乘越細？",
+        en: "Product Size Rule & Smart Estimation",
+        summary: "小五呈分試常考不計算直接比較大小：一個大於 0 的數，乘以大於 1 的小數積會變大；乘以等於 1 的數不變；乘以小於 1 的純小數（如 0.8、0.5），積反而會比原數小！",
+        points: [
+          "乘數 > 1（如 3.6 × 1.2 = 4.32）：積 > 3.6。",
+          "乘數 < 1（如 3.6 × 0.8 = 2.88）：積 < 3.6。",
+          "必背黃金組合：0.25 × 4 = 1、0.125 × 8 = 1、1.25 × 0.8 = 1！"
+        ],
+        audio: "記住小數乘法的積大小規律：乘以大於一的數，積會變大；乘以小於一的純小數，積反而會比原本更小！"
+      }
+    ];
+
+    const SHIFT_PRESETS = [
+      { str: "3.045", note: "旗艦範例：3.045（含中間 0）" },
+      { str: "0.07", note: "補零陷阱：0.07（乘 1000 須補 0）" },
+      { str: "12.5", note: "整數補零：12.5（乘 100 須補 0）" },
+      { str: "0.008", note: "極微小數：0.008（多位前導零）" },
+      { str: "4.6", note: "兩次補零：4.6（乘 1000 補兩 0）" }
+    ];
+
+    const TWO_DEC_PRESETS = [
+      { a: "2.4", b: "1.5", tag: "日常：2.4 × 1.5" },
+      { a: "0.25", b: "0.4", tag: "去尾零：0.25 × 0.4" },
+      { a: "0.12", b: "0.05", tag: "補前零：0.12 × 0.05" },
+      { a: "1.25", b: "0.8", tag: "黃金組合：1.25 × 0.8" },
+      { a: "3.06", b: "0.25", tag: "進階：3.06 × 0.25" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "計算 3.045 × 10，小數點應向哪邊移動幾位？正確答案是多少？",
+        options: ["向右移 1 位，答案 30.45", "向左移 1 位，答案 0.3045", "向右移 2 位，答案 304.5", "向右移 1 位，答案 3.45"],
+        ans: 0,
+        tip: "乘以 10 擴大 10 倍，小數點精準向右移動 1 位：3.045 → 30.45。"
+      },
+      {
+        q: "計算 3.045 × 100，正確答案是多少？",
+        options: ["304.5", "30.45", "3,045", "34.5"],
+        ans: 0,
+        tip: "乘以 100 小數點精準向右移動 2 位：3.045 → 30.45 → 304.5。"
+      },
+      {
+        q: "計算 3.045 × 1000，正確答案是多少？",
+        options: ["3,045", "304.5", "30,450", "3,450"],
+        ans: 0,
+        tip: "乘以 1000 小數點精準向右移動 3 位，剛好移至末尾變成整數 3,045！"
+      },
+      {
+        q: "計算 0.07 × 1000（注意末尾補零！），正確答案是多少？",
+        options: ["70", "7", "700", "0.7"],
+        ans: 0,
+        tip: "0.07 小數點向右移 3 位：0.07 → 0.7 → 7 → 數位不夠補一個 0 變 70！"
+      },
+      {
+        q: "計算 12.5 × 100，正確答案是多少？",
+        options: ["1,250", "125", "12,500", "12.50"],
+        ans: 0,
+        tip: "12.5 小數點向右移 2 位：12.5 → 125 → 補一個 0 得 1,250！"
+      },
+      {
+        q: "計算兩小數乘法：2.4 × 1.5，正確答案是多少？",
+        options: ["3.6", "36", "0.36", "3.06"],
+        ans: 0,
+        tip: "先算整數 24 × 15 = 360；共 1 + 1 = 2 位小數 → 3.60 = 3.6。"
+      },
+      {
+        q: "計算 0.25 × 0.4（先點小數點再劃尾零！），正確答案是多少？",
+        options: ["0.1", "0.01", "1", "10"],
+        ans: 0,
+        tip: "25 × 4 = 100；小數位數 2 + 1 = 3 位 → 向左數 3 位點小數點得 0.100，再去尾零得 0.1！"
+      },
+      {
+        q: "計算 0.12 × 0.05（注意前方補零！），正確答案是多少？",
+        options: ["0.006", "0.06", "0.6", "0.0006"],
+        ans: 0,
+        tip: "12 × 5 = 60；小數位數 2 + 2 = 4 位 → 60 前方補兩個 0 得 0.0060，化簡為 0.006！"
+      },
+      {
+        q: "計算黃金組合 1.25 × 0.8，答案是多少？",
+        options: ["1", "0.1", "10", "1.08"],
+        ans: 0,
+        tip: "125 × 8 = 1,000；小數位數 2 + 1 = 3 位 → 1.000 = 1！"
+      },
+      {
+        q: "已知整數乘法 36 × 28 = 1,008。不用重算直式，請立刻推斷 3.6 × 0.28 的精確積是多少？",
+        options: ["1.008", "10.08", "0.1008", "100.8"],
+        ans: 0,
+        tip: "3.6 有 1 位小數，0.28 有 2 位小數，合共 1 + 2 = 3 位小數；把 1008 從右向左數 3 位點上小數點 → 1.008！"
+      }
+    ];
+
+    function ShiftHeroSVG({ showEn }) {
+      const rows = [
+        { mult: "原數 × 1", val: "3.045", cols: ["", "", "", "3", "0", "4", "5"], col: "#64748b", y: 58 },
+        { mult: "× 10（右移1位）", val: "30.45", cols: ["", "", "3", "0", "4", "5", ""], col: "#4f46e5", y: 96 },
+        { mult: "× 100（右移2位）", val: "304.5", cols: ["", "3", "0", "4", "5", "", ""], col: "#7c3aed", y: 134 },
+        { mult: "× 1000（右移3位）", val: "3,045", cols: ["3", "0", "4", "5", "", "", ""], col: "#059669", y: 172 }
+      ];
+      const headers = ["千位", "百位", "十位", "個位", "十分", "百分", "千分"];
+      const colX = (i) => i <= 3 ? (142 + i * 58) : (396 + (i - 4) * 58);
+
+      return h("svg", {
+        viewBox: "0 0 640 218",
+        className: "w-full h-auto rounded-2xl bg-white border border-indigo-100 shadow-inner",
+        role: "img",
+        "aria-label": "3.045 分別乘以 10、100、1000 位值對齊表"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 218, rx: 16, fill: "#fafaff" }),
+        h("text", { x: 320, y: 24, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#312e81" },
+          showEn ? "旗艦精準位值對照表（3.045 × 10 / 100 / 1000）· Zero-Drift Place Value" : "旗艦精準位值對照：3.045 乘 10、100、1000 逐位核驗！"
+        ),
+        // Column headers
+        headers.map((hd, i) =>
+          h("text", { key: hd, x: colX(i) + 25, y: 46, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: i <= 3 ? "#3730a3" : "#047857" }, hd)
+        ),
+        // Permanent decimal point column line
+        h("line", { x1: 382, y1: 36, x2: 382, y2: 204, stroke: "#f59e0b", strokeWidth: 2, strokeDasharray: "4 3" }),
+        rows.map((rw) =>
+          h("g", { key: rw.mult },
+            h("text", { x: 132, y: rw.y + 22, textAnchor: "end", fontSize: 11, fontWeight: 900, fill: rw.col }, rw.mult),
+            rw.cols.map((ch, i) =>
+              h("g", { key: i },
+                h("rect", {
+                  x: colX(i), y: rw.y, width: 50, height: 30, rx: 7,
+                  fill: ch ? (i <= 3 ? "#eef2ff" : "#ecfdf5") : "#f8fafc",
+                  stroke: ch ? rw.col : "#e2e8f0", strokeWidth: ch ? 1.8 : 1
+                }),
+                ch && h("text", { x: colX(i) + 25, y: rw.y + 21, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#0f172a" }, ch)
+              )
+            ),
+            h("circle", { cx: 382, cy: rw.y + 20, r: 4.5, fill: "#f59e0b" }),
+            h("text", { x: 626, y: rw.y + 21, textAnchor: "end", fontSize: 13, fontWeight: 900, fill: rw.col }, "= " + rw.val)
+          )
+        )
+      );
+    }
+
+    function PrecisionShiftTrackSVG({ decStr, shift }) {
+      const res = shiftDecimalRight(decStr, shift);
+      const mult = Math.pow(10, shift);
+      const placeNames = ["千位", "百位", "十位", "個位", "十分位", "百分位", "千分位"];
+      const colX = (k) => k <= 3 ? (32 + k * 76) : (368 + (k - 4) * 76);
+
+      // Bottom Fixed-Pitch Jump Track (ZERO Drift!)
+      const cellW = 54;
+      const trackLen = res.trackDigits.length;
+      const trackStartX = Math.round((640 - trackLen * cellW) / 2);
+      const slotX = (s) => trackStartX + s * cellW;
+      const origX = slotX(res.origDotSlot);
+      const newX = slotX(res.newDotSlot);
+
+      const arcs = [];
+      for (let s = 0; s < shift; s++) {
+        const x1 = slotX(res.origDotSlot + s);
+        const x2 = slotX(res.origDotSlot + s + 1);
+        const mx = (x1 + x2) / 2;
+        arcs.push(h("g", { key: "arc-" + s },
+          h("path", {
+            d: "M " + x1 + " 208 Q " + mx + " 232 " + x2 + " 208",
+            fill: "none", stroke: "#34d399", strokeWidth: 2.8
+          }),
+          h("text", { x: mx, y: 234, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#6ee7b7" }, "+" + (s + 1))
+        ));
+      }
+
+      return h("svg", {
+        viewBox: "0 0 640 252",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "互動小數點精準向右跳躍與七欄固定位值表"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 252, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 24, y: 25, fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          decStr + "  ×  " + mult.toLocaleString() + "  =  " + res.display
+        ),
+        h("text", { x: 616, y: 25, textAnchor: "end", fontSize: 12, fontWeight: 900, fill: "#34d399" },
+          shift === 0 ? "原數未移動" : ("小數點精準向右跳 " + shift + " 位" + (res.paddedZeros > 0 ? ("（補 " + res.paddedZeros + " 個 0！）") : ""))
+        ),
+
+        // TOP SECTION: 7 Fixed Place-Value Columns (Decimal Point PERMANENTLY pinned at x = 350!)
+        placeNames.map((nm, k) => {
+          const x = colX(k);
+          const ch = res.slots[k];
+          const isPad = res.paddedFlags[k];
+          return h("g", { key: nm },
+            h("rect", {
+              x, y: 40, width: 68, height: 68, rx: 10,
+              fill: isPad ? "#78350f" : (ch !== null ? (k <= 3 ? "#1e1b4b" : "#064e3b") : "#1e293b"),
+              stroke: isPad ? "#fbbf24" : (ch !== null ? (k <= 3 ? "#818cf8" : "#34d399") : "#334155"),
+              strokeWidth: ch !== null ? 2 : 1
+            }),
+            h("text", { x: x + 34, y: 58, textAnchor: "middle", fontSize: 10.5, fontWeight: 800, fill: isPad ? "#fde68a" : (k <= 3 ? "#a5b4fc" : "#a7f3d0") }, nm),
+            h("text", { x: x + 34, y: 94, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: isPad ? "#fde047" : (ch !== null ? "#ffffff" : "#475569") }, ch !== null ? ch : "·")
+          );
+        }),
+        // Pinned decimal point between 個位 (right edge 328) and 十分位 (left edge 368) -> exact midpoint x = 348
+        h("circle", { cx: 348, cy: 90, r: 6.5, fill: "#fde047" }),
+        h("text", { x: 348, y: 122, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#fde047" }, "小數點"),
+
+        // BOTTOM SECTION: Fixed-Pitch Rightward Jump Track (0% Drift!)
+        h("line", { x1: 24, y1: 134, x2: 616, y2: 134, stroke: "#334155", strokeWidth: 1.2 }),
+        h("text", { x: 320, y: 152, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#cbd5e1" },
+          "小數點向右跳躍軌（虛線紅點 = 原本位置 → 實心亮黃點 = 移動後精準位置）"
+        ),
+        res.trackDigits.map((dg, idx) => {
+          const isPadRight = idx >= res.trackDigits.length - res.paddedZeros;
+          const bx = trackStartX + idx * cellW + 5;
+          return h("g", { key: "td-" + idx },
+            h("rect", {
+              x: bx, y: 162, width: cellW - 10, height: 42, rx: 9,
+              fill: isPadRight ? "#78350f" : "#1e293b",
+              stroke: isPadRight ? "#fbbf24" : "#64748b", strokeWidth: 1.8
+            }),
+            h("text", { x: bx + (cellW - 10) / 2, y: 190, textAnchor: "middle", fontSize: 22, fontWeight: 900, fill: isPadRight ? "#fde047" : "#ffffff" }, dg)
+          );
+        }),
+        // Original decimal point slot marker
+        shift > 0 && h("circle", { cx: origX, cy: 198, r: 5.5, fill: "none", stroke: "#f87171", strokeWidth: 2.2, strokeDasharray: "3 2" }),
+        // Exact jump arcs
+        arcs,
+        // New decimal point landed with 100% precision
+        h("circle", { cx: newX, cy: 198, r: 6.5, fill: "#fde047", stroke: "#0f172a", strokeWidth: 1.5 })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showEn, setShowEn] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      const [cId, setCId] = useState(CONCEPTS[0].id);
+      const curC = CONCEPTS.find((c) => c.id === cId) || CONCEPTS[0];
+
+      // Lab 1: Exact Place-Value Shift Lab
+      const [decStr, setDecStr] = useState("3.045");
+      const [shift, setShift] = useState(2); // default 3.045 × 100 = 304.5!
+
+      // Lab 2: Exact Two-Decimal Multiplication Verifier
+      const [facA, setFacA] = useState("0.25");
+      const [facB, setFacB] = useState("0.4");
+      const prodRes = useMemo(() => multiplyDecimalsExact(facA, facB), [facA, facB]);
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "小數乘以 10、100、1000 與小數乘法",
+          subtitle: "互動數位跳躍軌逐位核驗小數點向右移位與補零 ＋ 兩小數乘法位數相加驗證器",
+          strand: "數範疇 · 旗艦精準課",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio: slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showEn: showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", en: "Decimal Shift Rules" },
+              { id: "lab", label: "🎮 互動實驗室", en: "Precision Shift Track" },
+              { id: "quiz", label: "🏆 精通測驗", en: "Quiz (" + QUIZ_BANK.length + ")" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-indigo-600 to-emerald-600 text-white border-indigo-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label, showEn ? h("span", { className: "ml-1.5 text-xs opacity-85 font-semibold" }, t.en) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h(ShiftHeroSVG, { showEn: showEn }),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                CONCEPTS.map((c) =>
+                  h("button", {
+                    key: c.id, type: "button", onClick: () => setCId(c.id),
+                    className: "text-left p-3.5 rounded-2xl border-2 transition cursor-pointer " +
+                      (cId === c.id
+                        ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300")
+                  },
+                    h("div", { className: "text-[11px] font-bold opacity-80" }, c.tag),
+                    h("div", { className: "text-sm font-extrabold mt-0.5" }, c.title),
+                    showEn ? h("div", { className: "text-[11px] mt-1 opacity-85" }, c.en) : null
+                  )
+                )
+              ),
+              h("div", { className: "rounded-2xl p-5 bg-indigo-50/75 border border-indigo-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-extrabold text-slate-800" }, curC.title),
+                    showEn ? h("p", { className: "text-xs font-bold text-indigo-800" }, curC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: curC.audio, lang: "zh-HK", slow: slowAudio, label: "粵語講解" }),
+                    showEn ? h(SpeakButton, { text: curC.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base text-slate-700 leading-relaxed font-medium" }, curC.summary),
+                h("div", { className: "space-y-2" },
+                  curC.points.map((pt, i) =>
+                    h("div", { key: i, className: "bg-white/95 rounded-xl px-4 py-2.5 text-sm text-slate-700 border border-indigo-100 flex gap-2" },
+                      h("span", { className: "text-indigo-600 font-black" }, "🎯"),
+                      h("span", null, pt)
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🎯 互動一：小數乘 10、100、1000 零漂移數位跳躍軌"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "挑選小數並切換乘數，上方顯示固定七欄精準位值表，下方顯示小數點向右跳躍與黃色補零軌！")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                SHIFT_PRESETS.map((sp) =>
+                  h("button", {
+                    key: sp.str, type: "button", onClick: () => setDecStr(sp.str),
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (decStr === sp.str ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                  }, sp.note)
+                )
+              ),
+              h("div", { className: "flex flex-wrap items-center gap-2" },
+                h("span", { className: "text-xs font-black text-slate-600" }, "選擇乘數："),
+                [
+                  { s: 0, label: "× 1（原數）" },
+                  { s: 1, label: "× 10（右移 1 位）" },
+                  { s: 2, label: "× 100（右移 2 位）" },
+                  { s: 3, label: "× 1000（右移 3 位）" }
+                ].map((bt) =>
+                  h("button", {
+                    key: bt.s, type: "button", onClick: () => setShift(bt.s),
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer transition " +
+                      (shift === bt.s ? "bg-emerald-600 text-white border-emerald-600 shadow" : "bg-white text-slate-700 border-emerald-200 hover:bg-emerald-50")
+                  }, bt.label)
+                )
+              ),
+              h(PrecisionShiftTrackSVG, { decStr: decStr, shift: shift })
+            ),
+
+            // Lab 2: Two-Decimal Multiplication Exact Verifier
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🧮 互動二：兩小數乘法「小數位數相加」精準驗證器"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "點選精選組合或自選乘數，核驗「整數積 → 位數相加 → 前方補零／末尾去零」每一步！")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                TWO_DEC_PRESETS.map((pr) =>
+                  h("button", {
+                    key: pr.tag, type: "button",
+                    onClick: () => { setFacA(pr.a); setFacB(pr.b); },
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (facA === pr.a && facB === pr.b ? "bg-emerald-600 text-white border-emerald-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50")
+                  }, pr.tag)
+                )
+              ),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "text-xs font-black text-indigo-900" }, "被乘數 A（目前：" + facA + "，共 " + prodRes.decA + " 位小數）"),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    ["2.4", "0.25", "0.12", "1.25", "3.06", "0.08"].map((v) =>
+                      h("button", {
+                        key: v, type: "button", onClick: () => setFacA(v),
+                        className: "px-2.5 py-1 rounded-lg text-xs font-extrabold border cursor-pointer " +
+                          (facA === v ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-indigo-200")
+                      }, v)
+                    )
+                  )
+                ),
+                h("div", { className: "p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5" },
+                  h("div", { className: "text-xs font-black text-amber-900" }, "乘數 B（目前：" + facB + "，共 " + prodRes.decB + " 位小數）"),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    ["1.5", "0.4", "0.05", "0.8", "0.25", "0.2"].map((v) =>
+                      h("button", {
+                        key: v, type: "button", onClick: () => setFacB(v),
+                        className: "px-2.5 py-1 rounded-lg text-xs font-extrabold border cursor-pointer " +
+                          (facB === v ? "bg-amber-600 text-white border-amber-600" : "bg-white text-slate-700 border-amber-200")
+                      }, v)
+                    )
+                  )
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-slate-900 text-slate-100 space-y-2 text-xs sm:text-sm font-bold" },
+                h("div", { className: "text-amber-300 text-base font-black" }, "計算題：" + facA + " × " + facB),
+                h("div", { className: "text-indigo-200" }, "① 先當整數相乘：" + prodRes.intA + " × " + prodRes.intB + " = " + prodRes.rawInt),
+                h("div", { className: "text-sky-200" }, "② 累計小數位數：" + prodRes.decA + " 位 + " + prodRes.decB + " 位 = 共 " + prodRes.totalDec + " 位小數"),
+                h("div", { className: "text-amber-200" },
+                  "③ 從 " + prodRes.rawInt + " 最右端向左數 " + prodRes.totalDec + " 位點上小數點" +
+                  (prodRes.frontZerosAdded > 0 ? ("（位數不夠，前方補 " + prodRes.frontZerosAdded + " 個 0！）") : "") +
+                  " → " + prodRes.rawPlaced
+                ),
+                h("div", { className: "text-emerald-300 text-lg font-black pt-1 border-t border-slate-700" },
+                  "④ 最終精準答案：" + prodRes.trimmed + (prodRes.rawPlaced !== prodRes.trimmed ? ("（已劃掉小數末尾多餘的 0！）") : "")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-6 space-y-4" },
+                  h("div", { className: "text-5xl" }, qScore >= 9 ? "🏆" : "🎯"),
+                  h("h2", { className: "text-2xl font-black text-slate-800" }, "小數移位與乘法旗艦測驗完成！"),
+                  h("p", { className: "text-lg font-extrabold text-indigo-700" }, "成績：" + qScore + " / " + quizItems.length + " 題正確"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-emerald-600 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 重新挑戰")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-2.5" },
+                    curQ.shuffledOpts.map((opt, idx) => {
+                      let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-400";
+                      if (qPicked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold";
+                        else if (qPicked === idx) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx, type: "button", disabled: qPicked !== null,
+                        onClick: () => { setQPicked(idx); if (opt.ok) setQScore((s) => s + 1); },
+                        className: "text-left px-4 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-bold transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "rounded-2xl p-4 border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-extrabold mb-1" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再想一想！"),
+                    h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 flex justify-end" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => {
+                          if (qIdx + 1 >= quizItems.length) setQDone(true);
+                          else { setQIdx((i) => i + 1); setQPicked(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

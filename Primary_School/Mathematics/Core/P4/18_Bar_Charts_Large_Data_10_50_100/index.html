@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 18 · 大數據棒形圖（一格代表 10、50、100）</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='14' y='24' width='9' height='16' rx='2' fill='%23fde047'/%3E%3Crect x='27' y='14' width='9' height='26' rx='2' fill='%23fff'/%3E%3Crect x='40' y='20' width='9' height='20' rx='2' fill='%23fde047'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var DATASETS = [
+        {
+          id: "s10",
+          scale: 10,
+          roundUnit: 10,
+          title: "小四各班環保膠樽回收量（一格代表 10 個）",
+          unit: "個",
+          halfVal: 5,
+          rows: [
+            { name: "4A 班", raw: 62, rounded: 60 },
+            { name: "4B 班", raw: 78, rounded: 80 },
+            { name: "4C 班", raw: 54, rounded: 50 },
+            { name: "4D 班", raw: 67, rounded: 70 }
+          ]
+        },
+        {
+          id: "s50",
+          scale: 50,
+          roundUnit: 50,
+          title: "沙田區公共圖書館單日借書量（一格代表 50 本）",
+          unit: "本",
+          halfVal: 25,
+          rows: [
+            { name: "沙田館", raw: 392, rounded: 400 },
+            { name: "馬鞍山館", raw: 346, rounded: 350 },
+            { name: "圓洲角館", raw: 254, rounded: 250 },
+            { name: "瀝源館", raw: 208, rounded: 200 }
+          ]
+        },
+        {
+          id: "s100",
+          scale: 100,
+          roundUnit: 100,
+          title: "香港小學公益金籌款額（一格代表 100 元）",
+          unit: "元",
+          halfVal: 50,
+          rows: [
+            { name: "三年級", raw: 472, rounded: 500 },
+            { name: "四年級", raw: 638, rounded: 600 },
+            { name: "五年級", raw: 785, rounded: 800 },
+            { name: "六年級", raw: 542, rounded: 500 }
+          ]
+        }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "在一個「一格代表 50 本」的棒形圖中，某條直棒高 6 格，它代表多少本書？",
+          options: ["300 本", "56 本", "600 本", "250 本"],
+          ans: 0,
+          tip: "數量 ＝ 格數 × 每格代表數值 ＝ 6 × 50 ＝ 300 本。"
+        },
+        {
+          q: "在一個「一格代表 100 人」的大數據棒形圖中，直棒高「4 格半（4.5 格）」，代表多少人？",
+          options: ["450 人", "405 人", "410 人", "500 人"],
+          ans: 0,
+          tip: "一格代表 100 人，半格就是 100 ÷ 2 ＝ 50 人！故 4 格半 ＝ 400 ＋ 50 ＝ 450 人。"
+        },
+        {
+          q: "在一個「一格代表 50 元」的棒形圖中，直棒高「3 格半（3.5 格）」，它代表多少元？",
+          options: ["175 元", "155 元", "160 元", "200 元"],
+          ans: 0,
+          tip: "一格代表 50 元，半格代表 25 元；3 × 50 ＋ 25 ＝ 150 ＋ 25 ＝ 175 元！"
+        },
+        {
+          q: "製圖前先把原始數據「246」用四捨五入法取近似值至最接近的「整十」，應寫成多少？",
+          options: ["250", "240", "200", "300"],
+          ans: 0,
+          tip: "取整十要看個位數字：個位是 6（大於或等於 5，須進一），故 246 ≈ 250！"
+        },
+        {
+          q: "把原始數據「638」用四捨五入法取近似值至最接近的「整百」，結果是多少？",
+          options: ["600", "700", "640", "630"],
+          ans: 0,
+          tip: "取整百要看十位數字：十位是 3（小於 5，須捨去），故 638 ≈ 600！"
+        },
+        {
+          q: "把原始數據「472」四捨五入取至最接近的「整百」，答案是多少？",
+          options: ["500", "400", "470", "480"],
+          ans: 0,
+          tip: "取整百看十位：十位是 7（≥ 5 須進一），故 472 ≈ 500！"
+        },
+        {
+          q: "一組數據介乎 200 至 950 之間，而方格紙的縱軸只有 10 格高。選擇哪個比例最合適？",
+          options: ["一格代表 100", "一格代表 10", "一格代表 50", "一格代表 1"],
+          ans: 0,
+          tip: "縱軸 10 格須容納最大值 950：一格代表 100 時最高可畫到 1,000，既不爆格又清晰易讀！（一格代表 50 最高僅 500，會爆格！）"
+        },
+        {
+          q: "在「一格代表 50 本」的借書量棒形圖中，甲館高 8 格，乙館高 5 格，兩館借書量相差多少本？",
+          options: ["150 本", "3 本", "250 本", "400 本"],
+          ans: 0,
+          tip: "相差 8 − 5 ＝ 3 格，每格代表 50 本，故相差 3 × 50 ＝ 150 本（400 − 250 ＝ 150 本）！"
+        },
+        {
+          q: "在「一格代表 10 個」的膠樽回收棒形圖中，四個班別的棒高分別是 6 格、8 格、5 格半及 4 格半，全級共回收了多少個膠樽？",
+          options: ["240 個", "230 個", "24 個", "250 個"],
+          ans: 0,
+          tip: "分別為 60、80、55、45 個；總和 ＝ 60 ＋ 80 ＋ 55 ＋ 45 ＝ 240 個（合共 24 格 × 10 ＝ 240）！"
+        }
+      ];
+
+      function BarChartSVG(props) {
+        var ds = props.ds;
+        var values = props.values; /* array of numbers matching ds.rows */
+        var scale = ds.scale;
+        var maxGrids = 9;
+        var chartL = 86;
+        var chartB = 228;
+        var chartT = 48;
+        var chartH = chartB - chartT; /* 180px => 20px per grid */
+        var gridPx = chartH / maxGrids;
+        var colors = ["#6366f1", "#8b5cf6", "#d946ef", "#0ea5e9"];
+
+        var yLines = [];
+        for (var g = 0; g <= maxGrids; g++) {
+          var yy = chartB - g * gridPx;
+          yLines.push(h("g", { key: g },
+            h("line", { x1: chartL, y1: yy, x2: "620", y2: yy, stroke: g === 0 ? "#312e81" : "#e2e8f0", strokeWidth: g === 0 ? "2.4" : "1.2" }),
+            h("text", { x: chartL - 10, y: yy + 4, textAnchor: "end", fontSize: "11", fontWeight: "800", fill: "#475569" }, String(g * scale))
+          ));
+        }
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 660 270",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": ds.title
+          },
+          h("text", { x: "350", y: "26", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" }, ds.title),
+          h("text", { x: "32", y: "142", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#4338ca", transform: "rotate(-90 32 142)" }, "數量（" + ds.unit + "）"),
+          yLines,
+          h("line", { x1: chartL, y1: chartT, x2: chartL, y2: chartB, stroke: "#312e81", strokeWidth: "2.4" }),
+          ds.rows.map(function (row, idx) {
+            var val = values[idx];
+            var grids = val / scale;
+            var bh = Math.min(chartH, grids * gridPx);
+            var bx = 132 + idx * 124;
+            var by = chartB - bh;
+            return h("g", { key: row.name },
+              h("rect", { x: bx, y: by, width: "68", height: bh, rx: "6", fill: colors[idx % colors.length], opacity: "0.92" }),
+              h("text", { x: bx + 34, y: by - 6, textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#1e1b4b" }, val + ds.unit),
+              h("text", { x: bx + 34, y: chartB + 20, textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#334155" }, row.name)
+            );
+          }),
+          h("text", { x: "350", y: "263", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#6d28d9" },
+            "比例：一格代表 " + scale + " " + ds.unit + "　｜　半格代表 " + ds.halfVal + " " + ds.unit
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _dsIdx = useState(2), dsIdx = _dsIdx[0], setDsIdx = _dsIdx[1];
+
+        /* 互動製圖實驗室 */
+        var _labScale = useState(100), labScale = _labScale[0], setLabScale = _labScale[1];
+        var _rawVals = useState([472, 638, 785, 542]), rawVals = _rawVals[0], setRawVals = _rawVals[1];
+        var _useRound = useState(true), useRound = _useRound[0], setUseRound = _useRound[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curDs = DATASETS[dsIdx];
+        var labRounded = useMemo(function () {
+          var step = labScale === 100 ? 100 : (labScale === 50 ? 50 : 10);
+          return rawVals.map(function (v) { return Math.round(v / step) * step; });
+        }, [rawVals, labScale]);
+
+        var labChartDs = {
+          scale: labScale,
+          title: "互動大數據棒形圖模擬（一格代表 " + labScale + "）",
+          unit: "元",
+          halfVal: labScale / 2,
+          rows: [
+            { name: "三年級" },
+            { name: "四年級" },
+            { name: "五年級" },
+            { name: "六年級" }
+          ]
+        };
+
+        var shownVals = useRound ? labRounded : rawVals;
+        var sumShown = shownVals.reduce(function (a, b) { return a + b; }, 0);
+        var maxShown = Math.max.apply(null, shownVals);
+        var minShown = Math.min.apply(null, shownVals);
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        function switchLabScale(sc) {
+          setLabScale(sc);
+          if (sc === 10) setRawVals([62, 78, 54, 67]);
+          else if (sc === 50) setRawVals([392, 346, 254, 208]);
+          else setRawVals([472, 638, 785, 542]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "大數據棒形圖（一格代表 10、50、100）",
+            subtitle: "掌握大比例尺棒形圖與半格讀數，實作四捨五入取整十／整百製圖",
+            strand: "數據處理",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：四捨五入製圖模擬器" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "📊 切換三種大數據比例：一格代表 10、50、100"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Bar Charts & Rounding") : null
+                    ),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      DATASETS.map(function (ds, i) {
+                        return h("button", {
+                          key: ds.id,
+                          type: "button",
+                          onClick: function () { setDsIdx(i); },
+                          className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                            (dsIdx === i ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, "一格代表 " + ds.scale + "（半格＝" + ds.halfVal + "）");
+                      })
+                    ),
+                    h(BarChartSVG, { ds: curDs, values: curDs.rows.map(function (r) { return r.rounded; }) }),
+                    /* 湊整對照表 */
+                    h("div", { className: "overflow-x-auto" },
+                      h("table", { className: "w-full text-center text-xs sm:text-sm border-collapse rounded-xl overflow-hidden border border-indigo-200" },
+                        h("thead", null,
+                          h("tr", { className: "bg-indigo-100 text-indigo-950 font-black" },
+                            h("th", { className: "p-2 border border-indigo-200" }, "項目"),
+                            curDs.rows.map(function (r) { return h("th", { key: r.name, className: "p-2 border border-indigo-200" }, r.name); })
+                          )
+                        ),
+                        h("tbody", null,
+                          h("tr", { className: "bg-white font-bold text-slate-600" },
+                            h("td", { className: "p-2 border border-indigo-200 font-black text-slate-800" }, "原始數據"),
+                            curDs.rows.map(function (r) { return h("td", { key: r.name, className: "p-2 border border-indigo-200" }, r.raw + " " + curDs.unit); })
+                          ),
+                          h("tr", { className: "bg-fuchsia-50 font-black text-fuchsia-900" },
+                            h("td", { className: "p-2 border border-indigo-200" }, "四捨五入取整（繪圖用）"),
+                            curDs.rows.map(function (r) { return h("td", { key: r.name, className: "p-2 border border-indigo-200" }, r.rounded + " " + curDs.unit); })
+                          )
+                        )
+                      )
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("p", { className: "text-sm text-slate-700 leading-relaxed flex-1 min-w-[240px]" },
+                        "繪製大數據棒形圖步驟：① 觀察最大數據，揀選不爆格又清晰的比例（一格代表 10、50 或 100）；② 先用「四捨五入法」（0–4 捨去，5–9 進一）把原始數據湊成整十或整百；③ 寫齊標題、軸名稱、單位及等寬直棒！"
+                      ),
+                      h(MC.SpeakButton, { text: "閱讀大數據棒形圖要先看清楚一格代表多少。一格代表一百時，半格代表五十；一格代表五十時，半格代表二十五。繪圖前要先把原始數據用四捨五入法取近似值至整十或整百！", lang: "zh-HK", slow: slowAudio, label: "朗讀要訣" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 大數據四捨五入與棒形圖模擬器"),
+                      h("p", { className: "text-sm text-slate-600" }, "切換一格代表 10、50 或 100，自由調校四個年級的原始數值，即時檢視四捨五入結果與統計分析！")
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setUseRound(!useRound); },
+                      className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                        (useRound ? "bg-fuchsia-600 text-white border-fuchsia-600 shadow-sm" : "bg-slate-100 text-slate-700 border-slate-300")
+                    }, useRound ? "✨ 四捨五入取整：開" : "📐 顯示精確原值")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    [10, 50, 100].map(function (sc) {
+                      return h("button", {
+                        key: sc,
+                        type: "button",
+                        onClick: function () { switchLabScale(sc); },
+                        className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                          (labScale === sc ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, "一格代表 " + sc);
+                    })
+                  ),
+                  h(BarChartSVG, { ds: labChartDs, values: shownVals }),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200" },
+                    labChartDs.rows.map(function (row, idx) {
+                      var maxSlider = labScale * 9;
+                      return h("div", { key: row.name, className: "bg-white p-3 rounded-xl border border-slate-200 space-y-1.5" },
+                        h("div", { className: "flex justify-between text-xs font-black" },
+                          h("span", null, row.name),
+                          h("span", { className: "text-indigo-700" }, "原值 " + rawVals[idx])
+                        ),
+                        h("input", {
+                          type: "range",
+                          min: labScale,
+                          max: maxSlider,
+                          value: rawVals[idx],
+                          onChange: function (e) {
+                            var next = rawVals.slice();
+                            next[idx] = parseInt(e.target.value, 10);
+                            setRawVals(next);
+                          },
+                          className: "w-full accent-indigo-600 cursor-pointer"
+                        }),
+                        h("div", { className: "text-[11px] font-extrabold text-fuchsia-700" },
+                          "四捨五入 ≈ " + labRounded[idx] + "（" + (labRounded[idx] / labScale) + " 格）"
+                        )
+                      );
+                    })
+                  ),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3 text-center" },
+                    h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                      h("div", { className: "text-xs font-bold text-slate-600" }, "最高與最低相差"),
+                      h("div", { className: "text-xl font-black text-indigo-900" }, (maxShown - minShown) + " 元")
+                    ),
+                    h("div", { className: "p-3.5 rounded-2xl bg-fuchsia-50 border border-fuchsia-200" },
+                      h("div", { className: "text-xs font-bold text-slate-600" }, "四組總和"),
+                      h("div", { className: "text-xl font-black text-fuchsia-900" }, sumShown.toLocaleString() + " 元")
+                    ),
+                    h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                      h("div", { className: "text-xs font-bold text-slate-600" }, "半格代表數值"),
+                      h("div", { className: "text-xl font-black text-emerald-900" }, (labScale / 2) + " 元")
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "📊"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

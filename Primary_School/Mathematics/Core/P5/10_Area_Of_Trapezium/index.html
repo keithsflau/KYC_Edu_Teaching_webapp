@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 梯形面積推導</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpolygon points='18,18 46,18 54,48 10,48' fill='%23f59e0b'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #fffbeb 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "梯形", en: "Trapezium", desc: "只有一組對邊互相平行的四邊形" },
+      { zh: "上底", en: "Upper Base", desc: "互相平行的一組對邊中其中一條" },
+      { zh: "下底", en: "Lower Base", desc: "與上底互相平行的另一條對邊" },
+      { zh: "高", en: "Height", desc: "上底與下底兩條平行線之間的垂直距離" },
+      { zh: "直角梯形", en: "Right-angled Trapezium", desc: "有一條腰與上下底互相垂直（該垂直腰即為高）" }
+    ];
+
+    const TRAP_VIEWS = [
+      { id: "std", name: "標準梯形", tip: "認準唯一一組互相平行的邊作「上底」和「下底」，高必須與它們互相垂直（90°）。" },
+      { id: "right", name: "直角梯形", tip: "垂直於上下底的那條腰本身就是高，計算時切勿錯用另一條斜腰！" },
+      { id: "side", name: "橫放梯形（破除迷思！）", tip: "梯形轉了 90° 時，上底和下底會在左右兩側！只要找「互相平行的一組邊」便是上底和下底！" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "一個梯形的上底是 6 cm，下底是 10 cm，高是 5 cm。它的面積是多少？",
+        options: ["40 cm²", "80 cm²", "30 cm²", "50 cm²"],
+        ans: 0,
+        exp: "梯形面積 = (上底 + 下底) × 高 ÷ 2 = (6 + 10) × 5 ÷ 2 = 16 × 5 ÷ 2 = 40 cm²。"
+      },
+      {
+        q: "一個直角梯形的上底長 4 m，下底長 9 m，垂直腰長 6 m，斜腰長 8 m。它的面積是多少？",
+        options: ["39 m²", "52 m²", "78 m²", "36 m²"],
+        ans: 0,
+        exp: "直角梯形的垂直腰 6 m 就是高（斜腰 8 m 是干擾資料）：(4 + 9) × 6 ÷ 2 = 13 × 6 ÷ 2 = 39 m²。"
+      },
+      {
+        q: "為甚麼梯形面積公式是「(上底 + 下底) × 高 ÷ 2」？",
+        options: [
+          "兩個全等梯形把其中一個倒轉拼合，可組成底為 (上底 + 下底)、高不變的大平行四邊形，故單個梯形面積是其一半",
+          "梯形共有兩組平行邊，故要除以 2",
+          "把上底乘以下底再除以 2 即可",
+          "梯形面積永遠等於長方形的兩倍"
+        ],
+        ans: 0,
+        exp: "複製並倒轉 180° 拼合成大平行四邊形後，新底＝上底＋下底、高不變，故 2 個梯形＝(上底 + 下底) × 高，1 個梯形須除以 2。"
+      },
+      {
+        q: "一個橫放的梯形，左右兩條互相平行的直邊分別長 7 cm 和 11 cm，兩條平行邊之間的垂直距離是 8 cm。它的面積是多少？",
+        options: ["72 cm²", "144 cm²", "64 cm²", "56 cm²"],
+        ans: 0,
+        exp: "互相平行的兩邊（7 cm 和 11 cm）即為上底與下底，垂距 8 cm 為高：(7 + 11) × 8 ÷ 2 = 18 × 8 ÷ 2 = 72 cm²。"
+      },
+      {
+        q: "一個梯形的面積是 54 cm²，上底 5 cm，下底 13 cm，它的高是多少 cm？",
+        options: ["6 cm", "3 cm", "9 cm", "12 cm"],
+        ans: 0,
+        exp: "反求高須先乘以 2：高 = 面積 × 2 ÷ (上底 + 下底) = 54 × 2 ÷ (5 + 13) = 108 ÷ 18 = 6 cm。"
+      },
+      {
+        q: "一個梯形的面積是 60 m²，高是 6 m，下底長 12 m，它的上底長是多少 m？",
+        options: ["8 m", "10 m", "16 m", "2 m"],
+        ans: 0,
+        exp: "先求 (上底 + 下底) = 面積 × 2 ÷ 高 = 60 × 2 ÷ 6 = 20 m；故上底 = 20 − 12 = 8 m（驗算：(8+12)×6÷2 = 60）。"
+      },
+      {
+        q: "已知一個梯形的上底和下底之和是 24 cm，高是 7 cm，這個梯形的面積是多少？",
+        options: ["84 cm²", "168 cm²", "42 cm²", "96 cm²"],
+        ans: 0,
+        exp: "無須分別知道上底和下底各長多少！直接代入「(上底 + 下底) × 高 ÷ 2」= 24 × 7 ÷ 2 = 84 cm²。"
+      },
+      {
+        q: "把一個長 10 cm、闊 6 cm 的長方形沿一條斜直線剪成兩個全等的直角梯形，每個梯形的面積是多少？",
+        options: ["30 cm²", "60 cm²", "15 cm²", "24 cm²"],
+        ans: 0,
+        exp: "長方形面積 = 10 × 6 = 60 cm²；兩個全等梯形平分長方形，每個面積 = 60 ÷ 2 = 30 cm²。"
+      },
+      {
+        q: "香港某水塘的一道梯形堤壩橫切面，頂闊（上底）3 m，底闊（下底）7 m，壩高 4 m。這道橫切面的面積是多少 m²？",
+        options: ["20 m²", "40 m²", "21 m²", "28 m²"],
+        ans: 0,
+        exp: "橫切面面積 = (3 + 7) × 4 ÷ 2 = 10 × 4 ÷ 2 = 20 m²。"
+      }
+    ];
+
+    function LearnTrapeziumSVG(props) {
+      const view = props.view;
+      return h("svg", {
+        viewBox: "0 0 680 280",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "梯形上底下底與高圖解"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 280, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde68a" },
+          view === "std" ? "🔶 標準梯形：找唯一一組平行邊作「上底」和「下底」"
+            : view === "right" ? "📐 直角梯形：垂直的腰就是高！"
+            : "🔄 橫放梯形：平行邊在左右兩側，高是水平垂距！"
+        ),
+
+        view === "std" && h("g", null,
+          h("polygon", { points: "155,82 305,82 375,222 105,222", fill: "rgba(245,158,11,0.28)", stroke: "#fbbf24", strokeWidth: 3 }),
+          h("line", { x1: 155, y1: 82, x2: 305, y2: 82, stroke: "#34d399", strokeWidth: 5 }),
+          h("line", { x1: 105, y1: 222, x2: 375, y2: 222, stroke: "#38bdf8", strokeWidth: 5 }),
+          h("line", { x1: 190, y1: 82, x2: 190, y2: 222, stroke: "#fde047", strokeWidth: 3, strokeDasharray: "6 5" }),
+          h("polyline", { points: "190,208 204,208 204,222", fill: "none", stroke: "#fde047", strokeWidth: 2.5 }),
+          h("text", { x: 230, y: 68, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#34d399" }, "上底 a = 6 cm ▸"),
+          h("text", { x: 240, y: 248, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#38bdf8" }, "下底 b = 10 cm ▸"),
+          h("text", { x: 204, y: 158, textAnchor: "start", fontSize: 13, fontWeight: 900, fill: "#fde047" }, "高 h = 5 cm")
+        ),
+
+        view === "right" && h("g", null,
+          h("polygon", { points: "130,82 270,82 365,222 130,222", fill: "rgba(99,102,241,0.32)", stroke: "#818cf8", strokeWidth: 3 }),
+          h("line", { x1: 130, y1: 82, x2: 270, y2: 82, stroke: "#34d399", strokeWidth: 5 }),
+          h("line", { x1: 130, y1: 222, x2: 365, y2: 222, stroke: "#38bdf8", strokeWidth: 5 }),
+          h("line", { x1: 130, y1: 82, x2: 130, y2: 222, stroke: "#fde047", strokeWidth: 5 }),
+          h("polyline", { points: "130,206 146,206 146,222", fill: "none", stroke: "#fde047", strokeWidth: 2.5 }),
+          h("polyline", { points: "130,98 146,98 146,82", fill: "none", stroke: "#fde047", strokeWidth: 2.5 }),
+          h("text", { x: 200, y: 68, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#34d399" }, "上底 = 4 m"),
+          h("text", { x: 248, y: 248, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#38bdf8" }, "下底 = 9 m"),
+          h("text", { x: 118, y: 158, textAnchor: "end", fontSize: 13, fontWeight: 900, fill: "#fde047" }, "高 = 6 m"),
+          h("text", { x: 342, y: 146, textAnchor: "start", fontSize: 12, fontWeight: 800, fill: "#fb7185" }, "斜腰 8 m（非高）")
+        ),
+
+        view === "side" && h("g", null,
+          h("polygon", { points: "145,105 335,68 335,235 145,205", fill: "rgba(16,185,129,0.28)", stroke: "#34d399", strokeWidth: 3 }),
+          h("line", { x1: 145, y1: 105, x2: 145, y2: 205, stroke: "#34d399", strokeWidth: 5 }),
+          h("line", { x1: 335, y1: 68, x2: 335, y2: 235, stroke: "#38bdf8", strokeWidth: 5 }),
+          h("line", { x1: 145, y1: 155, x2: 335, y2: 155, stroke: "#fde047", strokeWidth: 3, strokeDasharray: "6 5" }),
+          h("polyline", { points: "321,155 321,141 335,141", fill: "none", stroke: "#fde047", strokeWidth: 2.5 }),
+          h("text", { x: 133, y: 160, textAnchor: "end", fontSize: 13, fontWeight: 900, fill: "#34d399" }, "平行邊 7 cm"),
+          h("text", { x: 347, y: 160, textAnchor: "start", fontSize: 13, fontWeight: 900, fill: "#38bdf8" }, "平行邊 11 cm"),
+          h("text", { x: 240, y: 145, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fde047" }, "高 = 8 cm")
+        ),
+
+        // Right Formula Card
+        h("rect", { x: 458, y: 52, width: 204, height: 200, rx: 14, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5 }),
+        h("text", { x: 560, y: 80, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" }, "梯形面積公式"),
+        h("rect", { x: 470, y: 94, width: 180, height: 44, rx: 10, fill: "#312e81" }),
+        h("text", { x: 560, y: 121, textAnchor: "middle", fontSize: 14.5, fontWeight: 900, fill: "#fde047" }, "(上底 + 下底) × 高 ÷ 2"),
+        h("text", { x: 560, y: 162, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#e2e8f0" }, "反求高 = 面積×2 ÷ (上+下)"),
+        h("text", { x: 560, y: 188, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#e2e8f0" }, "反求上底 = 面積×2÷高 − 下底"),
+        h("text", { x: 560, y: 224, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#34d399" },
+          view === "std" ? "例：(6+10)×5÷2 = 40 cm²"
+            : view === "right" ? "例：(4+9)×6÷2 = 39 m²"
+            : "例：(7+11)×8÷2 = 72 cm²"
+        )
+      );
+    }
+
+    function TrapeziumProofSVG(props) {
+      const a = props.a; // upper base
+      const b = props.b; // lower base
+      const ht = props.ht; // height
+      const prog = props.prog; // 0 to 100
+
+      const scale = 24;
+      const aPx = a * scale;
+      const bPx = b * scale;
+      const hPx = ht * scale;
+
+      const x0 = 90;
+      const yBottom = 245;
+      const yTop = yBottom - hPx;
+      const leftIndent = Math.max(18, (bPx - aPx) * 0.42);
+
+      // Original trapezium vertices: BL(x0, yBottom), BR(x0+bPx, yBottom), TR(x0+leftIndent+aPx, yTop), TL(x0+leftIndent, yTop)
+      const pBL = [x0, yBottom];
+      const pBR = [x0 + bPx, yBottom];
+      const pTR = [x0 + leftIndent + aPx, yTop];
+      const pTL = [x0 + leftIndent, yTop];
+      const origPts = [pBL, pBR, pTR, pTL].map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+
+      // Midpoint of right slanted side (pBR to pTR) -> rotating 180 degrees around this midpoint snaps the inverted copy right onto the side!
+      const mx = (pBR[0] + pTR[0]) / 2;
+      const my = (pBR[1] + pTR[1]) / 2;
+      const rotDeg = (prog / 100) * 180;
+      const isDone = prog >= 99;
+      const areaSingle = ((a + b) * ht) / 2;
+
+      return h("svg", {
+        viewBox: "0 0 680 310",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "複製倒轉梯形拼成大平行四邊形動畫"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 310, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: isDone ? "#6ee7b7" : "#fde047" },
+          isDone
+            ? "✓ 拼成大平行四邊形！大底 = (" + a + " + " + b + ") = " + (a + b) + " cm，大面積 = " + ((a + b) * ht) + " cm² → 單個梯形 = " + areaSingle + " cm²"
+            : "🔄 複製梯形並繞右腰中點倒轉 " + Math.round(rotDeg) + "°……"
+        ),
+
+        // Original trapezium
+        h("polygon", { points: origPts, fill: "rgba(99,102,241,0.68)", stroke: "#a5b4fc", strokeWidth: 2.5 }),
+
+        // Rotating duplicate trapezium
+        h("g", { transform: "rotate(" + rotDeg.toFixed(1) + " " + mx.toFixed(1) + " " + my.toFixed(1) + ")" },
+          h("polygon", {
+            points: origPts,
+            fill: isDone ? "rgba(245,158,11,0.58)" : "rgba(244,114,182,0.52)",
+            stroke: isDone ? "#fde047" : "#f9a8d4",
+            strokeWidth: 2.5,
+            strokeDasharray: prog === 0 ? "5 4" : "none"
+          })
+        ),
+
+        // Pivot dot
+        h("circle", { cx: mx, cy: my, r: 5, fill: "#fde047", stroke: "#0f172a", strokeWidth: 1.5 }),
+
+        // Height line inside original trapezium
+        h("line", { x1: pTL[0], y1: yTop, x2: pTL[0], y2: yBottom, stroke: "#fde047", strokeWidth: 2.5, strokeDasharray: "5 4" }),
+        h("polyline", {
+          points: pTL[0] + "," + (yBottom - 10) + " " + (pTL[0] + 10) + "," + (yBottom - 10) + " " + (pTL[0] + 10) + "," + yBottom,
+          fill: "none", stroke: "#fde047", strokeWidth: 2
+        }),
+
+        // Top base label of original
+        h("text", { x: (pTL[0] + pTR[0]) / 2, y: yTop - 10, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#34d399" }, "上底 " + a + " cm"),
+        // Bottom base label of original
+        h("text", { x: (pBL[0] + pBR[0]) / 2, y: yBottom + 22, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#38bdf8" }, "下底 " + b + " cm"),
+        // When merged, also show inverted upper base along bottom!
+        isDone && h("text", {
+          x: pBR[0] + aPx / 2,
+          y: yBottom + 22,
+          textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fde047"
+        }, "+ 上底 " + a + " cm"),
+        isDone && h("text", {
+          x: x0 + (bPx + aPx) / 2,
+          y: yBottom + 46,
+          textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#6ee7b7"
+        }, "大平行四邊形總底 = " + b + " + " + a + " = " + (a + b) + " cm"),
+
+        // Height label to left of original
+        h("text", { x: x0 - 10, y: (yTop + yBottom) / 2 + 4, textAnchor: "end", fontSize: 12.5, fontWeight: 900, fill: "#fde047" }, "高 " + ht + " cm")
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Learn state
+      const [view, setView] = useState("std");
+
+      // Lab state
+      const [a, setA] = useState(5);
+      const [b, setB] = useState(9);
+      const [ht, setHt] = useState(5);
+      const [prog, setProg] = useState(0);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curViewInfo = TRAP_VIEWS.find((v) => v.id === view);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "梯形面積推導",
+          subtitle: "複製倒轉拼成大平行四邊形證明：(上底 + 下底) × 高 ÷ 2",
+          strand: "度量範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  TRAP_VIEWS.map((tv) =>
+                    h("button", {
+                      key: tv.id, type: "button", onClick: () => setView(tv.id),
+                      className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                        (view === tv.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                    }, tv.name)
+                  )
+                ),
+                h(SpeakButton, {
+                  text: "梯形面積等於括號上底加下底，乘高再除以二。記住上底和下底一定是互相平行的那一對邊！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀口訣"
+                })
+              ),
+              h(LearnTrapeziumSVG, { view }),
+              h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-950" },
+                "💡 辨識要訣：" + curViewInfo.tip
+              ),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 括號優先計算"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "必須先做「(上底 + 下底)」再乘高，最後除以 2！若漏寫括號，按先乘除後加減就會大錯特錯。"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "② 反推未知邊長"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "已知面積求高或底，第一步永遠是「面積 × 2」還原成大平行四邊形，再除以已知量！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "⚠️ 橫放與斜腰陷阱"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "別被「上、下」字面誤導！圖形旋轉後，互相平行的一對邊仍是上底和下底；斜腰絕非高。"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🔄 倒轉拼合大平行四邊形實驗室"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "調校上底、下底和高，拖動「複製倒轉拼合滑桿」，一步看懂公式由來！")
+              ),
+              h("div", { className: "px-4 py-2 rounded-2xl bg-indigo-600 text-white font-black text-sm sm:text-base shadow" },
+                "(" + a + " + " + b + ") × " + ht + " ÷ 2 = " + (((a + b) * ht) / 2) + " cm²"
+              )
+            ),
+
+            h(TrapeziumProofSVG, { a, b, ht, prog }),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                  h("span", null, "上底（a）"),
+                  h("span", { className: "text-emerald-700" }, a + " cm")
+                ),
+                h("input", {
+                  type: "range", min: 2, max: 8, step: 1, value: a,
+                  onChange: (e) => setA(Number(e.target.value)),
+                  className: "w-full accent-emerald-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                  h("span", null, "下底（b）"),
+                  h("span", { className: "text-sky-700" }, b + " cm")
+                ),
+                h("input", {
+                  type: "range", min: 4, max: 11, step: 1, value: b,
+                  onChange: (e) => setB(Number(e.target.value)),
+                  className: "w-full accent-sky-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                  h("span", null, "高（h）"),
+                  h("span", { className: "text-amber-700" }, ht + " cm")
+                ),
+                h("input", {
+                  type: "range", min: 3, max: 6, step: 1, value: ht,
+                  onChange: (e) => setHt(Number(e.target.value)),
+                  className: "w-full accent-amber-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                  h("span", null, "🔄 倒轉拼合"),
+                  h("span", { className: "text-indigo-700" }, prog + "%")
+                ),
+                h("input", {
+                  type: "range", min: 0, max: 100, step: 2, value: prog,
+                  onChange: (e) => setProg(Number(e.target.value)),
+                  className: "w-full accent-indigo-600 cursor-pointer"
+                }),
+                h("div", { className: "flex gap-1.5 mt-2" },
+                  h("button", {
+                    type: "button", onClick: () => setProg(0),
+                    className: "flex-1 py-1 rounded-lg bg-white border border-indigo-200 text-xs font-extrabold text-indigo-800 cursor-pointer"
+                  }, "還原"),
+                  h("button", {
+                    type: "button", onClick: () => setProg(100),
+                    className: "flex-1 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold cursor-pointer"
+                  }, "倒轉拼合")
+                )
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3 text-center" },
+              h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                h("div", { className: "text-xs font-black text-emerald-700" }, "步驟 1：求上下底之和"),
+                h("div", { className: "text-lg font-black text-slate-800 mt-1" }, a + " + " + b + " = " + (a + b) + " cm")
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-amber-50 border border-amber-200" },
+                h("div", { className: "text-xs font-black text-amber-700" }, "步驟 2：乘高（大平行四邊形）"),
+                h("div", { className: "text-lg font-black text-slate-800 mt-1" }, (a + b) + " × " + ht + " = " + ((a + b) * ht) + " cm²")
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                h("div", { className: "text-xs font-black text-indigo-700" }, "步驟 3：除以 2（單個梯形）"),
+                h("div", { className: "text-lg font-black text-indigo-900 mt-1" }, ((a + b) * ht) + " ÷ 2 = " + (((a + b) * ht) / 2) + " cm²")
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🔶"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "完美！無論正放、橫放梯形或反求底高都難不倒你！" : "牢記「(上底 + 下底) × 高 ÷ 2」與反推先乘 2，再戰一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對梯形公式！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

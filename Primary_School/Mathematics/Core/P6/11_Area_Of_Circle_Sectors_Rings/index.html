@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圓面積與組合圓形面積 · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%237c3aed%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3E圓%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(37, 99, 235, 0.10), transparent 42%),
+        #f5f3ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "🍕",
+          zh: "切扇形拼長方形推導 πr²",
+          en: "Deriving Area = πr² via Sectors",
+          desc: "把圓平均切成 8、16、32 甚至更多塊扇形，上下交錯拼成長方形：長方形的「長」接近半圓周（πr），「闊」接近半徑（r），因此圓面積 = πr × r = πr²！"
+        },
+        {
+          icon: "🚨",
+          zh: "頭號陷阱：給「直徑」必須先除以 2 求半徑！",
+          en: "Always Find Radius First (r = d ÷ 2)",
+          desc: "圓面積公式只接受「半徑 r」！如果題目給直徑 10 cm，必先算出 r = 10 ÷ 2 = 5 cm，再計 3.14 × 5 × 5 = 78.5 cm²！切勿誤算 3.14 × 10²！"
+        },
+        {
+          icon: "🍩",
+          zh: "圓環面積 = π(R² − r²)",
+          en: "Annulus / Ring Area = πR² − πr²",
+          desc: "大圓減去同心小圓便形成圓環：大圓面積 − 小圓面積 = πR² − πr² = π(R² − r²)。先算平方差再乘 π，既快又少出錯！注意絕不是 π(R − r)²！"
+        },
+        {
+          icon: "🟦",
+          zh: "呈分試經典陰影：正方形減四分一圓／內切圓",
+          en: "Composite Shaded Figures",
+          desc: "「大圖形減白洞」割補策略！正方形減去半徑等於邊長的四分一圓 = s² − ¼πs²；正方形減去內切圓 = s² − π(s/2)²。記得面積與周界不同，不須額外加直邊！"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "一個半徑為 10 cm 的圓（取 π = 3.14），它的面積是多少 cm²？",
+          options: ["314 cm²", "62.8 cm²", "31.4 cm²", "628 cm²"],
+          ans: 0,
+          tip: "A = πr² = 3.14 × 10 × 10 = 314 cm²。"
+        },
+        {
+          q: "一個半徑為 7 cm 的圓（取 π = 22/7），它的面積是多少 cm²？",
+          options: ["154 cm²", "44 cm²", "77 cm²", "308 cm²"],
+          ans: 0,
+          tip: "A = (22/7) × 7 × 7 = 22 × 7 = 154 cm²。"
+        },
+        {
+          q: "呈分試陷阱：一個「直徑」為 10 cm 的圓（取 π = 3.14），它的面積是多少 cm²？",
+          options: ["78.5 cm²", "314 cm²", "31.4 cm²", "157 cm²"],
+          ans: 0,
+          tip: "先將直徑除以 2 求半徑：r = 10 ÷ 2 = 5 cm；面積 = 3.14 × 5 × 5 = 78.5 cm²！"
+        },
+        {
+          q: "把圓平分成很多塊相同小扇形，交錯拼成一個近似長方形，這長方形的「長」和「闊」分別接近甚麼？",
+          options: ["長 ≈ 半圓周 (πr)，闊 ≈ 半徑 (r)", "長 ≈ 圓周 (2πr)，闊 ≈ 直徑 (2r)", "長 ≈ 直徑 (2r)，闊 ≈ 半徑 (r)", "長 ≈ 半圓周 (πr)，闊 ≈ 直徑 (2r)"],
+          ans: 0,
+          tip: "上下各排一半扇形弧邊，所以長 = ½ × 2πr = πr，闊 = r，長 × 闊 = πr²！"
+        },
+        {
+          q: "一個半徑為 14 cm 的半圓（取 π = 22/7），它的面積是多少 cm²？",
+          options: ["308 cm²", "616 cm²", "154 cm²", "72 cm²"],
+          ans: 0,
+          tip: "半圓面積 = ½ × (22/7) × 14 × 14 = 11 × 2 × 14 = 308 cm²。"
+        },
+        {
+          q: "一個圓環外半徑 R = 10 cm、內半徑 r = 6 cm（取 π = 3.14），圓環面積是多少 cm²？",
+          options: ["200.96 cm²", "50.24 cm²", "314 cm²", "113.04 cm²"],
+          ans: 0,
+          tip: "圓環面積 = π(R² − r²) = 3.14 × (100 − 36) = 3.14 × 64 = 200.96 cm²（切勿誤計 3.14 × (10−6)²！）。"
+        },
+        {
+          q: "從邊長 10 cm 的正方形卡紙中剪出一個最大的圓（內切圓，取 π = 3.14），餘下四個角的總面積是多少 cm²？",
+          options: ["21.5 cm²", "78.5 cm²", "100 cm²", "31.4 cm²"],
+          ans: 0,
+          tip: "正方形面積 = 10 × 10 = 100 cm²；最大圓直徑 10 cm（半徑 5 cm），面積 = 3.14 × 25 = 78.5 cm²；餘下 = 100 − 78.5 = 21.5 cm²！"
+        },
+        {
+          q: "呈分試經典圖：在邊長 14 cm 的正方形內減去一個半徑 14 cm 的四分一圓（取 π = 22/7），餘下陰影面積是多少 cm²？",
+          options: ["42 cm²", "154 cm²", "196 cm²", "84 cm²"],
+          ans: 0,
+          tip: "正方形面積 = 14 × 14 = 196 cm²；四分一圓面積 = ¼ × (22/7) × 14 × 14 = 154 cm²；陰影 = 196 − 154 = 42 cm²！"
+        },
+        {
+          q: "如果把一個圓的半徑擴大為原來的 2 倍，它的圓面積會擴大為原來的多少倍？",
+          options: ["4 倍", "2 倍", "6 倍", "8 倍"],
+          ans: 0,
+          tip: "因為面積公式有 r²（半徑乘半徑），半徑變 2 倍時，面積變 2 × 2 = 4 倍！"
+        }
+      ];
+
+      function CircleAreaLearnSVG(props) {
+        var showEn = props.showEn;
+        /* Build 16-sector circle on left + rearranged rectangle on right */
+        var cx = 112, cy = 128, rad = 64, n = 16;
+        var slices = [];
+        for (var i = 0; i < n; i++) {
+          var a1 = (i * 2 * Math.PI) / n;
+          var a2 = ((i + 1) * 2 * Math.PI) / n;
+          var x1 = cx + rad * Math.cos(a1), y1 = cy + rad * Math.sin(a1);
+          var x2 = cx + rad * Math.cos(a2), y2 = cy + rad * Math.sin(a2);
+          slices.push(h("path", {
+            key: "sl-" + i,
+            d: "M " + cx + " " + cy + " L " + x1.toFixed(1) + " " + y1.toFixed(1) + " A " + rad + " " + rad + " 0 0 1 " + x2.toFixed(1) + " " + y2.toFixed(1) + " Z",
+            fill: i % 2 === 0 ? "#6366f1" : "#38bdf8",
+            stroke: "#ffffff",
+            strokeWidth: 1
+          }));
+        }
+        var wedges = [];
+        var wBaseX = 248, wTopY = 92, wBotY = 160, wStep = 24;
+        for (var k = 0; k < 8; k++) {
+          var bx = wBaseX + k * wStep;
+          /* Up-pointing indigo wedge */
+          wedges.push(h("polygon", {
+            key: "wu-" + k,
+            points: (bx + wStep / 2) + "," + wTopY + " " + bx + "," + wBotY + " " + (bx + wStep) + "," + wBotY,
+            fill: "#6366f1", stroke: "#ffffff", strokeWidth: 0.9
+          }));
+          /* Down-pointing sky wedge */
+          wedges.push(h("polygon", {
+            key: "wd-" + k,
+            points: (bx + wStep / 2) + "," + wTopY + " " + (bx + wStep * 1.5) + "," + wTopY + " " + (bx + wStep) + "," + wBotY,
+            fill: "#38bdf8", stroke: "#ffffff", strokeWidth: 0.9
+          }));
+        }
+
+        return h("svg", {
+          viewBox: "0 0 760 246",
+          className: "w-full h-auto rounded-2xl border border-violet-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "切扇形拼長方形推導圓面積公式與呈分試組合圖示"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 246, rx: 16, fill: "#f5f3ff" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#4c1d95" },
+            "切扇形拼長方形推導圓面積 πr² 與經典組合圖" + (showEn ? " (Area = πr² & Composite)" : "")
+          ),
+          /* Left derivation box */
+          h("rect", { x: 18, y: 40, width: 472, height: 192, rx: 14, fill: "#ffffff", stroke: "#a5b4fc", strokeWidth: 1.8 }),
+          slices,
+          h("line", { x1: 184, y1: 128, x2: 224, y2: 128, stroke: "#4f46e5", strokeWidth: 3.5 }),
+          h("polygon", { points: "232,128 220,121 220,135", fill: "#4f46e5" }),
+          wedges,
+          h("text", { x: 350, y: 82, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#4338ca" }, "長 ≈ 半圓周 = πr"),
+          h("text", { x: 468, y: 132, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#0284c7" }, "闊≈r"),
+          h("text", { x: 254, y: 214, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#4c1d95" }, "圓面積 = 長 × 闊 = πr × r = πr²"),
+
+          /* Right 2 Classic Composite Thumbnails */
+          h("rect", { x: 506, y: 40, width: 236, height: 192, rx: 14, fill: "#ffffff", stroke: "#c4b5fd", strokeWidth: 1.8 }),
+          /* Annulus */
+          h("circle", { cx: 566, cy: 100, r: 36, fill: "#8b5cf6" }),
+          h("circle", { cx: 566, cy: 100, r: 20, fill: "#ffffff" }),
+          h("text", { x: 566, y: 156, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#5b21b6" }, "圓環面積"),
+          h("text", { x: 566, y: 174, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#475569" }, "π(R² − r²)"),
+          /* Square minus Quarter Circle */
+          h("rect", { x: 646, y: 66, width: 68, height: 68, fill: "#10b981", stroke: "#047857", strokeWidth: 1.8 }),
+          h("path", { d: "M 646 134 L 646 66 A 68 68 0 0 1 714 134 Z", fill: "#ffffff", stroke: "#047857", strokeWidth: 1.5 }),
+          h("text", { x: 680, y: 156, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#047857" }, "正方形減 ¼ 圓"),
+          h("text", { x: 680, y: 174, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#475569" }, "s² − ¼πs²"),
+          h("text", { x: 624, y: 214, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#be123c" }, "必背技巧：大圖減去空白洞！")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab Modes */
+        var labModeS = useState("derive"); /* "derive" | "ring" | "composite" */
+        var labMode = labModeS[0], setLabMode = labModeS[1];
+
+        /* Derive state */
+        var nSlicesS = useState(16);
+        var nSlices = nSlicesS[0], setNSlices = nSlicesS[1];
+        var rearrangedS = useState(true);
+        var rearranged = rearrangedS[0], setRearranged = rearrangedS[1];
+
+        /* Ring state */
+        var outerRS = useState(10);
+        var outerR = outerRS[0], setOuterR = outerRS[1];
+        var innerRS = useState(6);
+        var innerR = innerRS[0], setInnerR = innerRS[1];
+
+        /* Composite state */
+        var compKindS = useState("quarter"); /* "quarter" | "inscribed" */
+        var compKind = compKindS[0], setCompKind = compKindS[1];
+        var sideS = useState(14);
+        var side = sideS[0], setSide = sideS[1];
+
+        var safeInnerR = Math.min(innerR, outerR - 1);
+        var ringBig = Math.round(3.14 * outerR * outerR * 100) / 100;
+        var ringSmall = Math.round(3.14 * safeInnerR * safeInnerR * 100) / 100;
+        var ringArea = Math.round((ringBig - ringSmall) * 100) / 100;
+
+        var use227 = side % 7 === 0;
+        var cPi = use227 ? (22 / 7) : 3.14;
+        var sqArea = side * side;
+        var holeArea = compKind === "quarter"
+          ? Math.round(0.25 * cPi * side * side * 100) / 100
+          : Math.round(cPi * (side / 2) * (side / 2) * 100) / 100;
+        var shadedArea = Math.round((sqArea - holeArea) * 100) / 100;
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        /* Build interactive wedges for nSlices = 8 / 16 / 32 */
+        var deriveElems = [];
+        if (!rearranged) {
+          var dcx = 360, dcy = 112, dr = 84;
+          for (var i = 0; i < nSlices; i++) {
+            var a1 = (i * 2 * Math.PI) / nSlices;
+            var a2 = ((i + 1) * 2 * Math.PI) / nSlices;
+            var x1 = dcx + dr * Math.cos(a1), y1 = dcy + dr * Math.sin(a1);
+            var x2 = dcx + dr * Math.cos(a2), y2 = dcy + dr * Math.sin(a2);
+            deriveElems.push(h("path", {
+              key: "dc-" + i,
+              d: "M " + dcx + " " + dcy + " L " + x1.toFixed(1) + " " + y1.toFixed(1) + " A " + dr + " " + dr + " 0 0 1 " + x2.toFixed(1) + " " + y2.toFixed(1) + " Z",
+              fill: i % 2 === 0 ? "#6366f1" : "#38bdf8",
+              stroke: "#ffffff",
+              strokeWidth: nSlices >= 32 ? 0.6 : 1.1
+            }));
+          }
+        } else {
+          var pairs = nSlices / 2;
+          var totalSpan = 420;
+          var wStep = totalSpan / pairs;
+          var startX = 140;
+          var topY = 66, botY = 158;
+          for (var k = 0; k < pairs; k++) {
+            var bx = startX + k * wStep;
+            deriveElems.push(h("polygon", {
+              key: "ru-" + k,
+              points: (bx + wStep / 2).toFixed(1) + "," + topY + " " + bx.toFixed(1) + "," + botY + " " + (bx + wStep).toFixed(1) + "," + botY,
+              fill: "#6366f1", stroke: "#ffffff", strokeWidth: nSlices >= 32 ? 0.5 : 0.9
+            }));
+            deriveElems.push(h("polygon", {
+              key: "rd-" + k,
+              points: (bx + wStep / 2).toFixed(1) + "," + topY + " " + (bx + wStep * 1.5).toFixed(1) + "," + topY + " " + (bx + wStep).toFixed(1) + "," + botY,
+              fill: "#38bdf8", stroke: "#ffffff", strokeWidth: nSlices >= 32 ? 0.5 : 0.9
+            }));
+          }
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "圓面積與組合圓形面積",
+            subtitle: "親手把圓切分為 8/16/32 塊扇形拼成長方形推導 πr²，進階破解圓環與正方形減四分一圓",
+            strand: "度量 · 圓面積",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-violet-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-indigo-700 text-white shadow" : "text-slate-600 hover:bg-violet-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "1. 圓面積推導與組合陰影面積策略"),
+                  h(SpeakButton, {
+                    text: "將一個圓切成好多細塊扇形，再交叉拼埋就會越嚟越接近一個長方形！長係半圓周，闊係半徑，所以圓面積等於圓周率乘半徑嘅平方！題目如果畀直徑，千祈記住先除以二求半徑！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(CircleAreaLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-violet-50/70 border border-violet-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-violet-800 border border-violet-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "🎮 切扇形拼圖推導器 & 圓環組合面積工坊"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "切換三大模式，親眼見證切分數越多越似長方形，並計算呈分試高階圓環與陰影圖！")
+                ),
+                h("div", { className: "flex flex-wrap gap-1.5" },
+                  [
+                    { id: "derive", lbl: "🍕 切餅推導 πr²" },
+                    { id: "ring", lbl: "🍩 圓環面積" },
+                    { id: "composite", lbl: "🟦 呈分試陰影圖" }
+                  ].map(function (m) {
+                    return h("button", {
+                      key: m.id,
+                      type: "button",
+                      onClick: function () { setLabMode(m.id); },
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (labMode === m.id ? "bg-violet-700 text-white border-violet-700 shadow" : "bg-white text-violet-900 border-violet-200 hover:bg-violet-50")
+                    }, m.lbl);
+                  })
+                )
+              ),
+
+              labMode === "derive" ? h("div", { className: "space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex gap-2" },
+                    [8, 16, 32].map(function (ns) {
+                      return h("button", {
+                        key: ns,
+                        type: "button",
+                        onClick: function () { setNSlices(ns); },
+                        className: "px-4 py-1.5 rounded-full text-xs sm:text-sm font-black border cursor-pointer " + (nSlices === ns ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                      }, "切分 " + ns + " 份");
+                    })
+                  ),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setRearranged(!rearranged); },
+                    className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow cursor-pointer"
+                  }, rearranged ? "⭕ 還原成圓形" : "📐 拼成近似長方形")
+                ),
+                h("svg", { viewBox: "0 0 720 226", className: "w-full h-auto rounded-2xl border border-violet-200 bg-slate-50/70", role: "img", "aria-label": "切分 " + nSlices + " 塊扇形拼長方形推導圓面積" },
+                  deriveElems,
+                  rearranged
+                    ? h("g", null,
+                        h("text", { x: 360, y: 46, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#4338ca" }, "長 ≈ 半圓周 = πr（上邊由 " + (nSlices / 2) + " 段弧組成）"),
+                        h("text", { x: 632, y: 118, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#0284c7" }, "闊 ≈ 半徑 r"),
+                        h("text", { x: 360, y: 204, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#047857" },
+                          "切分越多（8 → 16 → 32 份），波浪邊越直，面積 = 長 × 闊 = πr × r = πr²！"
+                        )
+                      )
+                    : h("text", { x: 360, y: 214, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#4c1d95" },
+                        "已把圓平均切分為 " + nSlices + " 塊全等扇形！點擊「拼成近似長方形」觀察神奇變化！"
+                      )
+                )
+              ) : (labMode === "ring" ? h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-5 items-center" },
+                h("svg", { viewBox: "0 0 300 240", className: "w-full max-w-xs mx-auto h-auto rounded-2xl border border-violet-200 bg-slate-50/70", role: "img", "aria-label": "同心圓環面積視覺模擬" },
+                  h("circle", { cx: 150, cy: 112, r: outerR * 7, fill: "#8b5cf6", stroke: "#4c1d95", strokeWidth: 2 }),
+                  h("circle", { cx: 150, cy: 112, r: safeInnerR * 7, fill: "#ffffff", stroke: "#6d28d9", strokeWidth: 2 }),
+                  h("line", { x1: 150, y1: 112, x2: 150 + outerR * 7, y2: 112, stroke: "#fef08a", strokeWidth: 2.5 }),
+                  h("line", { x1: 150, y1: 112, x2: 150, y2: 112 - safeInnerR * 7, stroke: "#dc2626", strokeWidth: 2.5 }),
+                  h("text", { x: 150, y: 224, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#4c1d95" }, "外半徑 R = " + outerR + " cm  |  內半徑 r = " + safeInnerR + " cm")
+                ),
+                h("div", { className: "space-y-3" },
+                  h("div", { className: "rounded-2xl p-3.5 bg-violet-50 border border-violet-200 space-y-1.5" },
+                    h("label", { className: "block text-xs sm:text-sm font-extrabold text-violet-900" }, "🟣 外半徑 R：" + outerR + " cm"),
+                    h("input", { type: "range", min: 5, max: 13, step: 1, value: outerR, onChange: function (e) { var v = Number(e.target.value); setOuterR(v); if (innerR >= v) setInnerR(v - 1); }, className: "w-full accent-violet-600" })
+                  ),
+                  h("div", { className: "rounded-2xl p-3.5 bg-rose-50 border border-rose-200 space-y-1.5" },
+                    h("label", { className: "block text-xs sm:text-sm font-extrabold text-rose-900" }, "⚪ 內半徑 r：" + safeInnerR + " cm"),
+                    h("input", { type: "range", min: 2, max: outerR - 1, step: 1, value: safeInnerR, onChange: function (e) { setInnerR(Number(e.target.value)); }, className: "w-full accent-rose-600" })
+                  ),
+                  h("div", { className: "rounded-2xl p-4 bg-emerald-50 border border-emerald-200 space-y-1 text-xs sm:text-sm font-bold text-emerald-950" },
+                    h("div", null, "大圓面積 = 3.14 × " + outerR + "² = " + ringBig + " cm²"),
+                    h("div", null, "小圓面積 = 3.14 × " + safeInnerR + "² = " + ringSmall + " cm²"),
+                    h("div", { className: "text-base font-black text-violet-900 pt-1 border-t border-emerald-200" },
+                      "圓環面積 = 3.14 × (" + outerR + "² − " + safeInnerR + "²) = " + ringArea + " cm²"
+                    )
+                  )
+                )
+              ) : h("div", { className: "space-y-4" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  h("button", { type: "button", onClick: function () { setCompKind("quarter"); }, className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (compKind === "quarter" ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 text-emerald-900 border-emerald-200") }, "正方形減四分一圓"),
+                  h("button", { type: "button", onClick: function () { setCompKind("inscribed"); }, className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (compKind === "inscribed" ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 text-emerald-900 border-emerald-200") }, "正方形減內切圓"),
+                  [10, 14, 20, 28].map(function (sv) {
+                    return h("button", { key: sv, type: "button", onClick: function () { setSide(sv); }, className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " + (side === sv ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-900 border-indigo-200") }, "邊長 " + sv + " cm");
+                  })
+                ),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-5 items-center" },
+                  h("svg", { viewBox: "0 0 280 230", className: "w-full max-w-xs mx-auto h-auto rounded-2xl border border-emerald-200 bg-slate-50/70", role: "img", "aria-label": "正方形減圓形陰影面積經典圖" },
+                    h("rect", { x: 65, y: 28, width: 150, height: 150, fill: "#10b981", stroke: "#047857", strokeWidth: 2.5 }),
+                    compKind === "quarter"
+                      ? h("path", { d: "M 65 178 L 65 28 A 150 150 0 0 1 215 178 Z", fill: "#ffffff", stroke: "#047857", strokeWidth: 2 })
+                      : h("circle", { cx: 140, cy: 103, r: 75, fill: "#ffffff", stroke: "#047857", strokeWidth: 2 }),
+                    h("text", { x: 140, y: 204, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#065f46" }, "正方形邊長 s = " + side + " cm（π = " + (use227 ? "22/7" : "3.14") + "）")
+                  ),
+                  h("div", { className: "rounded-2xl p-4 bg-emerald-50 border border-emerald-200 space-y-2 text-xs sm:text-sm font-bold text-emerald-950" },
+                    h("div", null, "① 正方形面積 = " + side + " × " + side + " = " + sqArea + " cm²"),
+                    h("div", null, compKind === "quarter"
+                      ? ("② 空白四分一圓面積 = ¼ × " + (use227 ? "22/7" : "3.14") + " × " + side + "² = " + holeArea + " cm²")
+                      : ("② 空白內切圓（半徑 " + (side / 2) + " cm）面積 = " + (use227 ? "22/7" : "3.14") + " × " + (side / 2) + "² = " + holeArea + " cm²")),
+                    h("div", { className: "text-base font-black text-indigo-900 pt-1.5 border-t border-emerald-200" },
+                      "✅ 綠色陰影面積 = " + sqArea + " − " + holeArea + " = " + shadedArea + " cm²"
+                    )
+                  )
+                )
+              ))
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "🏆 精通測驗：圓面積與組合圓形面積"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-violet-700 to-indigo-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 幾何面積冠軍！圓環與陰影圖通通秒殺！" : "💪 已完成測驗！牢記先求半徑再算 πr² 衝滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-violet-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-violet-400 hover:bg-violet-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

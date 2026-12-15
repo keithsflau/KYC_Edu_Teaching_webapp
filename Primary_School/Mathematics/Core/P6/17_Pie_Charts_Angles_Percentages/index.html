@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圓形圖（扇形統計圖） · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%235b21b6%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2728%27 fill=%27white%27%3E圓%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(109, 40, 217, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(37, 99, 235, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(14, 165, 233, 0.10), transparent 44%),
+        #f5f7ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return (a || []).slice(); };
+
+      var VOCAB = [
+        { zh: "圓形圖", en: "Pie Chart", note: "用整個圓代表 100%（總數），各扇形大小表示各部分佔整體的比例。" },
+        { zh: "扇形", en: "Sector", note: "由兩條半徑與一段圓弧圍成的區域，其面積與圓心角成正比。" },
+        { zh: "圓心角", en: "Angle at the Centre", note: "整個圓的圓心角總和是 360°；計算公式：圓心角 = 360° × 百分率。" },
+        { zh: "逆推總數", en: "Finding Total from a Sector", note: "已知某扇形的圓心角 θ 及部分人數 k，總人數 = k ÷ (θ ÷ 360°)。" }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "一個完整圓形圖（扇形統計圖）的圓心角總和與百分率總和分別是多少？",
+          options: ["360° 與 100%", "180° 與 100%", "360° 與 1000%", "90° 與 100%"],
+          ans: 0,
+          tip: "周角為 360°，整體為 100%，因此整個圓形圖對應 360° 和 100%。"
+        },
+        {
+          q: "圓形圖中，代表「25%」的扇形，其圓心角是多少度？",
+          options: ["90°", "45°", "75°", "100°"],
+          ans: 0,
+          tip: "圓心角 = 360° × 25% = 360° × 1/4 = 90°（剛好是一個直角）。"
+        },
+        {
+          q: "在圓形圖中，若「音樂組」佔 15%，該扇形的圓心角應繪畫成多少度？",
+          options: ["54°", "45°", "60°", "36°"],
+          ans: 0,
+          tip: "圓心角 = 360° × 15% = 360 × 0.15 = 54°（或 15 × 3.6° = 54°）。"
+        },
+        {
+          q: "某圓形圖中一個扇形的圓心角是 108°，它佔整體的百分之幾？",
+          options: ["30%", "25%", "36%", "28%"],
+          ans: 0,
+          tip: "百分率 = (108° ÷ 360°) × 100% = 0.3 × 100% = 30%。"
+        },
+        {
+          q: "小六全級共有 200 名學生，圓形圖中「喜愛足球」扇形的圓心角是 72°。喜愛足球的學生有多少人？",
+          options: ["40 人", "50 人", "36 人", "72 人"],
+          ans: 0,
+          tip: "72° ÷ 360° = 1/5（20%）；人數 = 200 × 1/5 = 40 人。"
+        },
+        {
+          q: "某校上學交通工具圓形圖中，「乘港鐵」扇形的圓心角為 144°，代表有 80 名學生。全校共有多少名學生？",
+          options: ["200 人", "160 人", "240 人", "320 人"],
+          ans: 0,
+          tip: "144° ÷ 360° = 2/5（40%）；由部分逆推整體：總人數 = 80 ÷ (2/5) = 80 × 5/2 = 200 人！"
+        },
+        {
+          q: "一個圓形圖分為四部分，其中三個扇形的圓心角分別是 90°、126° 和 54°，第四個扇形佔整體的百分之幾？",
+          options: ["25%", "20%", "30%", "15%"],
+          ans: 0,
+          tip: "第四個扇形圓心角 = 360° − (90° + 126° + 54°) = 360° − 270° = 90°；90° ÷ 360° = 25%。"
+        },
+        {
+          q: "全級有 160 名學生，圓形圖中「閱讀」佔 35%，「運動」佔 20%。喜愛閱讀比喜愛運動多多少人？",
+          options: ["24 人", "15 人", "32 人", "20 人"],
+          ans: 0,
+          tip: "兩者百分率相差 35% − 20% = 15%；人數相差 = 160 × 15% = 24 人（閱讀 56 人 − 運動 32 人 = 24 人）。"
+        },
+        {
+          q: "在圓形圖中，每 1% 對應的圓心角是多少度？",
+          options: ["3.6°", "36°", "1.8°", "10°"],
+          ans: 0,
+          tip: "360° ÷ 100 = 3.6°，所以把百分率數字乘以 3.6 即可秒算圓心角！"
+        }
+      ];
+
+      function prepareQuiz(bank) {
+        return shuffle(bank).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          var mixed = shuffle(tagged);
+          var newAns = 0;
+          for (var i = 0; i < mixed.length; i++) { if (mixed[i].ok) { newAns = i; break; } }
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: newAns, tip: item.tip };
+        });
+      }
+
+      function wedgePath(cx, cy, r, startDeg, endDeg) {
+        if (endDeg - startDeg >= 359.99) {
+          return "M " + cx + " " + (cy - r) + " A " + r + " " + r + " 0 1 1 " + (cx - 0.01) + " " + (cy - r) + " Z";
+        }
+        var s = (startDeg - 90) * Math.PI / 180;
+        var e = (endDeg - 90) * Math.PI / 180;
+        var x1 = cx + r * Math.cos(s);
+        var y1 = cy + r * Math.sin(s);
+        var x2 = cx + r * Math.cos(e);
+        var y2 = cy + r * Math.sin(e);
+        var large = (endDeg - startDeg) > 180 ? 1 : 0;
+        return "M " + cx + " " + cy + " L " + x1.toFixed(2) + " " + y1.toFixed(2) + " A " + r + " " + r + " 0 " + large + " 1 " + x2.toFixed(2) + " " + y2.toFixed(2) + " Z";
+      }
+
+      function LearnPieSVG() {
+        var slices = [
+          { label: "50%", deg: 180, sub: "180° (1/2)", col: "#6366f1" },
+          { label: "25%", deg: 90, sub: "90° (1/4)", col: "#10b981" },
+          { label: "15%", deg: 54, sub: "54°", col: "#f59e0b" },
+          { label: "10%", deg: 36, sub: "36°", col: "#ec4899" }
+        ];
+        var acc = 0;
+        var cx = 165, cy = 135, r = 104;
+        return h(
+          "svg",
+          { viewBox: "0 0 740 270", className: "w-full h-auto rounded-2xl bg-white border border-indigo-200/80" },
+          slices.map(function (sl, i) {
+            var start = acc;
+            var end = acc + sl.deg;
+            acc = end;
+            var midRad = ((start + end) / 2 - 90) * Math.PI / 180;
+            var lx = cx + r * 0.62 * Math.cos(midRad);
+            var ly = cy + r * 0.62 * Math.sin(midRad);
+            return h("g", { key: i },
+              h("path", { d: wedgePath(cx, cy, r, start, end), fill: sl.col, stroke: "#ffffff", strokeWidth: 2.5 }),
+              h("text", { x: lx, y: ly - 2, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, sl.label),
+              h("text", { x: lx, y: ly + 13, textAnchor: "middle", fontSize: 10, fontWeight: 800, fill: "#f8fafc" }, sl.sub)
+            );
+          }),
+          h("circle", { cx: cx, cy: cy, r: 4, fill: "#ffffff" }),
+          /* Right side formula cards */
+          h("rect", { x: 306, y: 20, width: 416, height: 106, rx: 16, fill: "#eef2ff", stroke: "#818cf8", strokeWidth: 1.5 }),
+          h("text", { x: 326, y: 48, fontSize: 15, fontWeight: 900, fill: "#312e81" }, "公式一：由百分率／分數求圓心角"),
+          h("text", { x: 326, y: 78, fontSize: 16, fontWeight: 900, fill: "#4f46e5" }, "圓心角 = 360° × 百分率"),
+          h("text", { x: 326, y: 104, fontSize: 12, fontWeight: 700, fill: "#475569" }, "速記：1% = 3.6° ｜ 10% = 36° ｜ 25% = 90° ｜ 50% = 180°"),
+
+          h("rect", { x: 306, y: 142, width: 416, height: 106, rx: 16, fill: "#ecfdf5", stroke: "#34d399", strokeWidth: 1.5 }),
+          h("text", { x: 326, y: 170, fontSize: 15, fontWeight: 900, fill: "#065f46" }, "公式二：由圓心角求人數／逆推總數"),
+          h("text", { x: 326, y: 200, fontSize: 15, fontWeight: 900, fill: "#047857" }, "部分人數 = 總人數 × (圓心角 ÷ 360°)"),
+          h("text", { x: 326, y: 226, fontSize: 13, fontWeight: 800, fill: "#065f46" }, "逆推總人數 = 部分人數 ÷ (圓心角 ÷ 360°)")
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab A: Live Interactive Pie Builder (4 slices summing to 100%) */
+        var p1S = useState(35);
+        var p1 = p1S[0], setP1 = p1S[1];
+        var p2S = useState(25);
+        var p2 = p2S[0], setP2 = p2S[1];
+        var p3S = useState(20);
+        var p3 = p3S[0], setP3 = p3S[1];
+        var totalNS = useState(200);
+        var totalN = totalNS[0], setTotalN = totalNS[1];
+
+        /* Lab B: Reverse Solver (Angle & Part Count -> Total) */
+        var revDegS = useState(144);
+        var revDeg = revDegS[0], setRevDeg = revDegS[1];
+        var revPartS = useState(80);
+        var revPart = revPartS[0], setRevPart = revPartS[1];
+
+        /* Quiz */
+        var qListS = useState(function () { return prepareQuiz(QUIZ_BANK); });
+        var quizList = qListS[0], setQuizList = qListS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var qPickS = useState(null);
+        var qPick = qPickS[0], setQPick = qPickS[1];
+        var qScoreS = useState(0);
+        var qScore = qScoreS[0], setQScore = qScoreS[1];
+        var qDoneS = useState(false);
+        var qDone = qDoneS[0], setQDone = qDoneS[1];
+
+        var p4 = Math.max(0, 100 - p1 - p2 - p3);
+        function updateSlice(which, val) {
+          var v = Math.max(5, Math.min(70, val));
+          if (which === 1) {
+            if (v + p2 + p3 > 95) v = 95 - p2 - p3;
+            setP1(v);
+          } else if (which === 2) {
+            if (p1 + v + p3 > 95) v = 95 - p1 - p3;
+            setP2(v);
+          } else {
+            if (p1 + p2 + v > 95) v = 95 - p1 - p2;
+            setP3(v);
+          }
+        }
+
+        var items = [
+          { name: "球類運動", pct: p1, col: "#4f46e5" },
+          { name: "STEM 編程", pct: p2, col: "#0ea5e9" },
+          { name: "音樂樂團", pct: p3, col: "#10b981" },
+          { name: "閱讀與繪畫（自動補滿）", pct: p4, col: "#f59e0b" }
+        ];
+
+        function renderInteractivePie() {
+          var cx = 140, cy = 140, r = 114;
+          var acc = 0;
+          return h(
+            "svg",
+            { viewBox: "0 0 280 280", className: "w-full max-w-[280px] mx-auto h-auto" },
+            items.map(function (it, idx) {
+              var deg = it.pct * 3.6;
+              var start = acc;
+              var end = acc + deg;
+              acc = end;
+              var midRad = ((start + end) / 2 - 90) * Math.PI / 180;
+              var lx = cx + r * 0.64 * Math.cos(midRad);
+              var ly = cy + r * 0.64 * Math.sin(midRad);
+              return h("g", { key: idx },
+                h("path", { d: wedgePath(cx, cy, r, start, end), fill: it.col, stroke: "#ffffff", strokeWidth: 2.5 }),
+                it.pct >= 8
+                  ? h("g", null,
+                      h("text", { x: lx, y: ly - 2, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, it.pct + "%"),
+                      h("text", { x: lx, y: ly + 12, textAnchor: "middle", fontSize: 10, fontWeight: 800, fill: "#f8fafc" }, Math.round(deg * 10) / 10 + "°")
+                    )
+                  : null
+              );
+            }),
+            h("circle", { cx: cx, cy: cy, r: 4, fill: "#ffffff" })
+          );
+        }
+
+        var revPct = Math.round((revDeg / 360) * 1000) / 10;
+        var revTotal = Math.round((revPart / (revDeg / 360)) * 100) / 100;
+
+        function resetQuiz() {
+          setQuizList(prepareQuiz(QUIZ_BANK));
+          setQIdx(0); setQPick(null); setQScore(0); setQDone(false);
+        }
+        function handleQuizAnswer(oi) {
+          if (qPick !== null) return;
+          setQPick(oi);
+          if (oi === quizList[qIdx].ans) setQScore(function (s) { return s + 1; });
+        }
+        function nextQuiz() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setQPick(null); }
+          else setQDone(true);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            strand: "數據處理",
+            title: "圓形圖（扇形統計圖）",
+            subtitle: "掌握 360° × 百分率繪製扇形圓心角，以及由扇形角度逆推總人數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (s) { return !s; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (s) { return !s; }); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/90 p-1.5 rounded-2xl border border-indigo-200/80 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_BANK.length + " 題）" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-blue-700 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h("section", { className: "space-y-5" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🥧 圓形圖核心：圓心角與百分率黃金轉換"),
+                      h(SpeakButton, { text: "整個圓形圖代表百分之一百，圓心角總和是三百六十度。所以百分之一等於三點六度，求圓心角用三百六十度乘以百分率；如果要由圓心角逆推總人數，就用部分人數除以圓心角佔三百六十度的分數！", lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                    ),
+                    h(LearnPieSVG)
+                  ),
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-3" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-800" }, "📚 必學中英數學詞彙"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      VOCAB.map(function (v, idx) {
+                        return h("div", { key: idx, className: "rounded-2xl p-4 bg-indigo-50/60 border border-indigo-200/70 space-y-1.5" },
+                          h("div", { className: "flex items-center justify-between gap-2" },
+                            h("span", { className: "font-black text-indigo-950" }, v.zh),
+                            h(SpeakButton, { text: v.zh + "。" + v.note, lang: "zh-HK", slow: slowAudio, label: "粵" })
+                          ),
+                          showEn
+                            ? h("div", { className: "flex items-center justify-between bg-white rounded-xl px-2.5 py-1 border border-indigo-100" },
+                                h("span", { className: "text-xs font-extrabold text-blue-800" }, v.en),
+                                h(SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio, label: "EN", className: "text-[11px] font-extrabold text-blue-700 cursor-pointer" })
+                              )
+                            : null,
+                          h("p", { className: "text-xs text-slate-700 leading-relaxed" }, v.note)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h("section", { className: "space-y-5" },
+                  /* Lab A */
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🎨 實驗室一：調整百分率即時繪製扇形圓心角"),
+                      h("div", { className: "flex flex-wrap items-center gap-1.5" },
+                        h("span", { className: "text-xs font-bold text-slate-600" }, "總人數："),
+                        [40, 80, 120, 200, 360].map(function (n) {
+                          return h("button", {
+                            key: n, type: "button", onClick: function () { setTotalN(n); },
+                            className: "px-2.5 py-1 rounded-full text-xs font-extrabold border cursor-pointer " + (totalN === n ? "bg-violet-700 text-white border-violet-700" : "bg-white text-slate-700 border-slate-200")
+                          }, n + " 人");
+                        })
+                      )
+                    ),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6 items-center" },
+                      renderInteractivePie(),
+                      h("div", { className: "space-y-3" },
+                        [
+                          { id: 1, label: "🟣 球類運動", pct: p1, set: function (v) { updateSlice(1, v); }, col: "accent-indigo-600" },
+                          { id: 2, label: "🔵 STEM 編程", pct: p2, set: function (v) { updateSlice(2, v); }, col: "accent-sky-600" },
+                          { id: 3, label: "🟢 音樂樂團", pct: p3, set: function (v) { updateSlice(3, v); }, col: "accent-emerald-600" }
+                        ].map(function (s) {
+                          return h("div", { key: s.id, className: "rounded-2xl bg-slate-50 border border-slate-200 p-3" },
+                            h("div", { className: "flex justify-between text-xs font-extrabold text-slate-800" },
+                              h("span", null, s.label),
+                              h("span", null, s.pct + "%  |  " + (Math.round(s.pct * 3.6 * 10) / 10) + "°  |  " + (Math.round(totalN * s.pct) / 100) + " 人")
+                            ),
+                            h("input", { type: "range", min: 5, max: 70, step: 5, value: s.pct, onChange: function (e) { s.set(Number(e.target.value)); }, className: "w-full mt-1 " + s.col })
+                          );
+                        }),
+                        h("div", { className: "rounded-2xl bg-amber-50 border border-amber-200 p-3 flex justify-between text-xs font-extrabold text-amber-900" },
+                          h("span", null, "🟠 閱讀與繪畫（100% 餘額）"),
+                          h("span", null, p4 + "%  |  " + (Math.round(p4 * 3.6 * 10) / 10) + "°  |  " + (Math.round(totalN * p4) / 100) + " 人")
+                        ),
+                        h("div", { className: "rounded-xl bg-indigo-50 px-3 py-2 text-xs font-extrabold text-indigo-900 text-center" },
+                          "驗算總和：" + (p1 + p2 + p3 + p4) + "%  =  360°  =  " + totalN + " 人"
+                        )
+                      )
+                    )
+                  ),
+
+                  /* Lab B: Reverse Inference from Angle */
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-emerald-200 shadow-sm space-y-4" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-800" }, "🔍 實驗室二：由扇形圓心角逆推總人數"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      h("div", { className: "rounded-2xl bg-emerald-50/70 p-3.5 border border-emerald-200" },
+                        h("div", { className: "flex justify-between text-xs font-extrabold text-emerald-900 mb-1" }, h("span", null, "已知扇形圓心角"), h("span", null, revDeg + "°（佔 " + revPct + "%）")),
+                        h("input", { type: "range", min: 36, max: 288, step: 18, value: revDeg, onChange: function (e) { setRevDeg(Number(e.target.value)); }, className: "w-full accent-emerald-600" })
+                      ),
+                      h("div", { className: "rounded-2xl bg-blue-50/70 p-3.5 border border-blue-200" },
+                        h("div", { className: "flex justify-between text-xs font-extrabold text-blue-900 mb-1" }, h("span", null, "該扇形代表人數"), h("span", null, revPart + " 人")),
+                        h("input", { type: "range", min: 20, max: 200, step: 10, value: revPart, onChange: function (e) { setRevPart(Number(e.target.value)); }, className: "w-full accent-blue-600" })
+                      )
+                    ),
+                    h("div", { className: "rounded-2xl bg-gradient-to-r from-violet-700 to-blue-700 text-white p-4 space-y-1 shadow" },
+                      h("div", { className: "text-xs font-bold text-indigo-200" }, "逆推算式：總人數 = 部分人數 ÷ (圓心角 ÷ 360°)"),
+                      h("div", { className: "text-lg sm:text-xl font-black" }, revPart + " ÷ (" + revDeg + "° ÷ 360°) = " + revTotal + " 人")
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm" },
+                  qDone
+                    ? h("div", { className: "text-center py-6 space-y-4" },
+                        h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : qScore >= 6 ? "🥧" : "📐"),
+                        h("h2", { className: "text-2xl font-extrabold text-slate-800" }, "測驗完成！得分：" + qScore + " / " + quizList.length),
+                        h("p", { className: "text-sm sm:text-base text-slate-600" }, qScore >= 8 ? "滿分水準！圓心角、百分率與逆推總數全部通殺！" : "牢記 1% = 3.6° 與逆推除法，再挑戰一次吧！"),
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-blue-700 text-white font-extrabold shadow cursor-pointer" }, "🔄 重新洗牌再挑戰")
+                      )
+                    : h("div", { className: "space-y-4" },
+                        h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h("span", { className: "text-xs sm:text-sm font-extrabold text-indigo-800 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 目前得分：" + qScore),
+                          h(SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "粵語讀題" })
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all duration-300", style: { width: Math.round(((qIdx + (qPick !== null ? 1 : 0)) / quizList.length) * 100) + "%" } })
+                        ),
+                        h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                        h("div", { className: "grid grid-cols-1 gap-2.5" },
+                          quizList[qIdx].options.map(function (opt, oi) {
+                            var isAns = oi === quizList[qIdx].ans;
+                            var isPicked = oi === qPick;
+                            var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800";
+                            else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (isPicked) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                            return h("button", { key: oi, type: "button", onClick: function () { handleQuizAnswer(oi); }, className: cls }, String.fromCharCode(65 + oi) + ". " + opt);
+                          })
+                        ),
+                        qPick !== null
+                          ? h("div", { className: "rounded-2xl p-4 border text-sm leading-relaxed " + (qPick === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                              h("div", { className: "font-extrabold mb-1" }, qPick === quizList[qIdx].ans ? "✓ 答對了！" : "✗ 再想一想！"),
+                              h("p", null, quizList[qIdx].tip),
+                              h("button", { type: "button", onClick: nextQuiz, className: "mt-3 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold cursor-pointer" }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

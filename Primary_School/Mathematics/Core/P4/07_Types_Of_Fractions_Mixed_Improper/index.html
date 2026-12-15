@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 07 · 真分數、假分數與帶分數互換</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='24' r='13' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M32 24 L32 11 A13 13 0 1 1 19 24 Z' fill='%23fde047'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      function pieSlicePath(cx, cy, r, idx, total) {
+        var a1 = (idx / total) * Math.PI * 2 - Math.PI / 2;
+        var a2 = ((idx + 1) / total) * Math.PI * 2 - Math.PI / 2;
+        var x1 = cx + r * Math.cos(a1);
+        var y1 = cy + r * Math.sin(a1);
+        var x2 = cx + r * Math.cos(a2);
+        var y2 = cy + r * Math.sin(a2);
+        var large = (a2 - a1) > Math.PI ? 1 : 0;
+        return "M" + cx + " " + cy + " L" + x1.toFixed(2) + " " + y1.toFixed(2) + " A" + r + " " + r + " 0 " + large + " 1 " + x2.toFixed(2) + " " + y2.toFixed(2) + " Z";
+      }
+
+      function renderPie(cx, cy, r, denom, filled, fillColor, keyPrefix) {
+        var slices = [];
+        for (var i = 0; i < denom; i++) {
+          slices.push(h("path", {
+            key: keyPrefix + "-" + i,
+            d: pieSlicePath(cx, cy, r, i, denom),
+            fill: i < filled ? fillColor : "#f8fafc",
+            stroke: "#312e81",
+            strokeWidth: "1.8"
+          }));
+        }
+        return h("g", { key: keyPrefix }, slices);
+      }
+
+      var TYPE_CARDS = [
+        {
+          id: "proper",
+          zh: "真分數（Proper Fraction）",
+          en: "Numerator < Denominator (< 1)",
+          ex: "例如：3/4（4 份中的 3 份）",
+          desc: "分子小於分母，數值一定小於 1（不足一個完整圓餅）。"
+        },
+        {
+          id: "improper",
+          zh: "假分數（Improper Fraction）",
+          en: "Numerator ≥ Denominator (≥ 1)",
+          ex: "例如：4/4（＝1）、11/4（＞1）",
+          desc: "分子大於「或等於」分母！請緊記像 4/4、5/5 這種等於 1 的分數也屬於假分數！"
+        },
+        {
+          id: "mixed",
+          zh: "帶分數（Mixed Number）",
+          en: "Whole Number + Proper Fraction",
+          ex: "例如：2 又 3/4（2 個整圓 ＋ 3/4 個）",
+          desc: "由一個整數與一個真分數組成。11/4 ＝ 11 ÷ 4 ＝ 2 …… 3 ＝ 2 又 3/4；反之 2 又 3/4 ＝ (2 × 4 ＋ 3) / 4 ＝ 11/4！"
+        }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "以下哪一個分數屬於「假分數」（Improper Fraction）？",
+          options: ["5/5", "3/4", "7/8", "1/2"],
+          ans: 0,
+          tip: "假分數的定義是「分子大於或等於分母」，5/5 的分子與分母相等（數值等於 1），所以是假分數！"
+        },
+        {
+          q: "把假分數 11/4 化成帶分數，正確答案是多少？",
+          options: ["2 又 3/4", "2 又 1/4", "3 又 1/4", "1 又 3/4"],
+          ans: 0,
+          tip: "11 ÷ 4 ＝ 2 …… 3，商 2 作整數部分，餘數 3 作新分子，分母 4 不變，得 2 又 3/4。"
+        },
+        {
+          q: "把假分數 17/5 化成帶分數，正確答案是多少？",
+          options: ["3 又 2/5", "3 又 1/5", "2 又 7/5", "4 又 2/5"],
+          ans: 0,
+          tip: "17 ÷ 5 ＝ 3 …… 2，因此 17/5 ＝ 3 又 2/5。"
+        },
+        {
+          q: "把帶分數 3 又 2/7 化成假分數，正確答案是多少？",
+          options: ["23/7", "21/7", "12/7", "25/7"],
+          ans: 0,
+          tip: "新分子 ＝ 整數 × 分母 ＋ 原分子 ＝ 3 × 7 ＋ 2 ＝ 23，分母 7 不變，故為 23/7。"
+        },
+        {
+          q: "把帶分數 4 又 5/8 化成假分數，答案是多少？",
+          options: ["37/8", "32/8", "17/8", "45/8"],
+          ans: 0,
+          tip: "4 × 8 ＋ 5 ＝ 32 ＋ 5 ＝ 37，所以 4 又 5/8 ＝ 37/8。"
+        },
+        {
+          q: "假分數 18/6 化成整數等於多少？",
+          options: ["3", "2", "4", "12"],
+          ans: 0,
+          tip: "18 ÷ 6 ＝ 3（剛好整除沒有餘數），故 18/6 ＝ 3。"
+        },
+        {
+          q: "比較 15/4 和 3 又 1/4 的大小，哪一個較大？",
+          options: ["15/4 較大", "3 又 1/4 較大", "兩者相等", "無法比較"],
+          ans: 0,
+          tip: "把 15/4 化成帶分數：15 ÷ 4 ＝ 3 …… 3，即 3 又 3/4，明顯大於 3 又 1/4！"
+        },
+        {
+          q: "若分母是 6，「最大的真分數」和「最小的假分數」分別是甚麼？",
+          options: ["最大真分數 5/6；最小假分數 6/6", "最大真分數 6/6；最小假分數 7/6", "最大真分數 1/6；最小假分數 7/6", "最大真分數 5/6；最小假分數 7/6"],
+          ans: 0,
+          tip: "分母為 6 的真分數分子須小於 6，最大是 5/6；假分數分子須大於或等於 6，最小是 6/6（＝ 1）！"
+        },
+        {
+          q: "每個薄餅切成 8 等份，小四班派對一共吃了 21 塊薄餅，用帶分數表示一共吃了多少個薄餅？",
+          options: ["2 又 5/8 個", "2 又 3/8 個", "3 又 5/8 個", "2 又 7/8 個"],
+          ans: 0,
+          tip: "21 塊即 21/8 個薄餅；21 ÷ 8 ＝ 2 …… 5，故一共吃了 2 又 5/8 個薄餅。"
+        }
+      ];
+
+      function FractionTypesSVG(props) {
+        var activeType = props.activeType;
+        var onSelect = props.onSelect;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 250",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "真分數 3/4、假分數 11/4 與帶分數 2 又 3/4 圓餅換算圖解"
+          },
+          /* 左：真分數 3/4 */
+          h("g", { onClick: function () { onSelect("proper"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "14", y: "14", width: "178", height: "222", rx: "16", fill: activeType === "proper" ? "#eef2ff" : "#f8fafc", stroke: activeType === "proper" ? "#4f46e5" : "#cbd5e1", strokeWidth: activeType === "proper" ? "2.8" : "1.5" }),
+            h("text", { x: "103", y: "40", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "真分數：3/4"),
+            renderPie(103, 114, 46, 4, 3, "#6366f1", "p"),
+            h("text", { x: "103", y: "186", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#4338ca" }, "分子 3 ＜ 分母 4"),
+            h("text", { x: "103", y: "208", textAnchor: "middle", fontSize: "11.5", fontWeight: "700", fill: "#475569" }, "數值小於 1（不足 1 個）")
+          ),
+
+          /* 右：假分數 11/4 = 帶分數 2 3/4 */
+          h("g", { onClick: function () { onSelect("mixed"); }, style: { cursor: "pointer" } },
+            h("rect", { x: "206", y: "14", width: "460", height: "222", rx: "16", fill: activeType !== "proper" ? "#fdf4ff" : "#f8fafc", stroke: activeType !== "proper" ? "#c026d3" : "#cbd5e1", strokeWidth: activeType !== "proper" ? "2.8" : "1.5" }),
+            h("text", { x: "436", y: "40", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#86198f" }, "🍕 雙向互換圖解：假分數 11/4  ＝  帶分數 2 又 3/4"),
+            renderPie(292, 110, 42, 4, 4, "#a855f7", "m1"),
+            renderPie(404, 110, 42, 4, 4, "#a855f7", "m2"),
+            renderPie(516, 110, 42, 4, 3, "#f59e0b", "m3"),
+            h("text", { x: "292", y: "172", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#6b21a8" }, "1 個（4/4）"),
+            h("text", { x: "404", y: "172", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#6b21a8" }, "1 個（4/4）"),
+            h("text", { x: "516", y: "172", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#b45309" }, "餘 3 份（3/4）"),
+            h("text", { x: "612", y: "102", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#86198f" }, "共 11 份"),
+            h("text", { x: "612", y: "126", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#4f46e5" }, "＝ 11/4"),
+            h("rect", { x: "226", y: "188", width: "420", height: "34", rx: "12", fill: "#ffffff", stroke: "#e879f9", strokeWidth: "1.4" }),
+            h("text", { x: "436", y: "210", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#701a75" }, "假 → 帶：11 ÷ 4 ＝ 2 餘 3（2 又 3/4）　｜　帶 → 假：(2×4＋3)/4 ＝ 11/4")
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _type = useState("mixed"), activeType = _type[0], setActiveType = _type[1];
+
+        /* 圓餅換算實驗室 */
+        var _den = useState(4), denom = _den[0], setDenom = _den[1];
+        var _num = useState(11), numer = _num[0], setNumer = _num[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curType = TYPE_CARDS.find(function (t) { return t.id === activeType; }) || TYPE_CARDS[0];
+        var wholes = Math.floor(numer / denom);
+        var rem = numer % denom;
+        var pieCount = Math.max(1, Math.min(4, Math.ceil(numer / denom)));
+        var kindLabel = numer < denom ? "真分數（小於 1）" : (rem === 0 ? "假分數（剛好等於整數 " + wholes + "）" : "假分數（大於 1，可化成帶分數）");
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "真分數、假分數與帶分數互換",
+            subtitle: "互動圓餅填色展示 11/4 ＝ 2 又 3/4 雙向換算與三類分數辨析",
+            strand: "分數與小數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：圓餅填色雙向換算台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🍕 真分數、假分數與帶分數圓餅圖解"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Proper · Improper · Mixed") : null
+                    ),
+                    h(FractionTypesSVG, { activeType: activeType, onSelect: setActiveType }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      TYPE_CARDS.map(function (c) {
+                        var sel = c.id === activeType;
+                        return h("button", {
+                          key: c.id,
+                          type: "button",
+                          onClick: function () { setActiveType(c.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, c.zh);
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1.5 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base sm:text-lg" }, curType.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curType.en) : null
+                        ),
+                        h("div", { className: "text-sm font-black text-indigo-700" }, curType.ex),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curType.desc)
+                      ),
+                      h(MC.SpeakButton, { text: curType.zh + "。" + curType.desc, lang: "zh-HK", slow: slowAudio, label: "朗讀重點" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                    [
+                      { icon: "➡️", zh: "假分數 → 帶分數（或整數）", en: "Improper to Mixed", text: "用「分子 ÷ 分母」：商寫成整數，餘數寫成新分子，分母不變！若剛好整除（餘 0），直接寫成整數。" },
+                      { icon: "⬅️", zh: "帶分數 → 假分數", en: "Mixed to Improper", text: "記住順時針口訣：「整數 × 分母 ＋ 分子」作新分子，分母保持不變！例如 3 又 2/7 ＝ (3×7＋2)/7 ＝ 23/7。" }
+                    ].map(function (c, i) {
+                      return h("div", { key: i, className: "bg-white/95 rounded-2xl border border-indigo-100 p-4 shadow-sm space-y-1.5" },
+                        h("div", { className: "flex items-center justify-between" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h(MC.SpeakButton, { text: c.zh + "。" + c.text, lang: "zh-HK", slow: slowAudio, className: "px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer" })
+                        ),
+                        h("h3", { className: "font-black text-slate-900" }, c.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-fuchsia-700" }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed" }, c.text)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 互動圓餅填色雙向換算台"),
+                    h("p", { className: "text-sm text-slate-600" }, "選擇每個圓餅切成幾份（分母），再增減填色份數（分子），即時看到真分數、假分數與帶分數之間的雙向換算公式！")
+                  ),
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("span", { className: "text-xs font-black text-slate-600" }, "分母（每餅切幾份）："),
+                    [2, 3, 4, 5, 6, 8].map(function (d) {
+                      return h("button", {
+                        key: d,
+                        type: "button",
+                        onClick: function () {
+                          setDenom(d);
+                          if (numer > d * 4) setNumer(d * 4);
+                        },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                          (denom === d ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                      }, "分母 " + d);
+                    })
+                  ),
+                  h("svg", {
+                    viewBox: "0 0 660 190",
+                    className: "w-full h-auto rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white",
+                    role: "img",
+                    "aria-label": numer + "/" + denom + " 互動圓餅圖"
+                  },
+                    h("text", { x: "330", y: "28", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "目前填色：共 " + numer + " 份（每份為 1/" + denom + "）→ " + kindLabel),
+                    (function () {
+                      var pies = [];
+                      var gap = 148;
+                      var startX = 330 - ((pieCount - 1) * gap) / 2;
+                      for (var p = 0; p < pieCount; p++) {
+                        var filledHere = Math.max(0, Math.min(denom, numer - p * denom));
+                        var isFull = filledHere === denom;
+                        var px = startX + p * gap;
+                        pies.push(renderPie(px, 104, 48, denom, filledHere, isFull ? "#7c3aed" : "#f59e0b", "lab" + p));
+                        pies.push(h("text", { key: "lbl" + p, x: px, y: "174", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: isFull ? "#5b21b6" : "#b45309" },
+                          isFull ? "完整 1 個（" + denom + "/" + denom + "）" : filledHere + "/" + denom
+                        ));
+                      }
+                      return pies;
+                    })()
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3" },
+                    h("div", { className: "flex items-center justify-between text-sm font-black" },
+                      h("span", null, "總份數（分子）：" + numer + " / " + denom),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("button", { type: "button", onClick: function () { setNumer(Math.max(1, numer - 1)); }, className: "px-3 py-1 rounded-lg bg-rose-100 text-rose-800 font-black cursor-pointer" }, "− 1 份"),
+                        h("button", { type: "button", onClick: function () { setNumer(Math.min(denom * 4, numer + 1)); }, className: "px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-black cursor-pointer" }, "＋ 1 份")
+                      )
+                    ),
+                    h("input", {
+                      type: "range",
+                      min: 1,
+                      max: denom * 4,
+                      value: numer,
+                      onChange: function (e) { setNumer(parseInt(e.target.value, 10)); },
+                      className: "w-full accent-indigo-600 cursor-pointer"
+                    })
+                  ),
+                  h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1" },
+                      h("div", { className: "text-xs font-black text-indigo-700" }, "➡️ 假分數化帶分數（除法）"),
+                      h("div", { className: "text-lg font-black text-indigo-950" },
+                        numer + "/" + denom + " ＝ " + (wholes === 0 ? numer + "/" + denom + "（真分數）" : (rem === 0 ? String(wholes) + "（整數）" : wholes + " 又 " + rem + "/" + denom))
+                      ),
+                      h("div", { className: "text-xs font-bold text-slate-600" }, "算式：" + numer + " ÷ " + denom + " ＝ " + wholes + " …… " + rem)
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-fuchsia-50 border border-fuchsia-200 space-y-1" },
+                      h("div", { className: "text-xs font-black text-fuchsia-700" }, "⬅️ 帶分數化假分數（乘加）"),
+                      h("div", { className: "text-lg font-black text-fuchsia-950" },
+                        wholes === 0 ? "尚未滿 1，本身為真分數 " + numer + "/" + denom : "(" + wholes + " × " + denom + " ＋ " + rem + ") / " + denom + " ＝ " + numer + "/" + denom
+                      ),
+                      h("div", { className: "text-xs font-bold text-slate-600" }, wholes + " 個整圓有 " + (wholes * denom) + " 份，加餘下 " + rem + " 份 ＝ 共 " + numer + " 份！")
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🍕"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

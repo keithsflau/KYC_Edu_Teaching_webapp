@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 平行四邊形面積推導</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Cpolygon points='18,46 28,18 50,18 40,46' fill='%23fde047'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "平行四邊形", en: "Parallelogram", desc: "兩組對邊分別平行且相等的四邊形" },
+      { zh: "底", en: "Base", desc: "選定用作計算面積的邊（四條邊皆可作底）" },
+      { zh: "對應高", en: "Corresponding Height", desc: "與所選底邊互相垂直的距離（標有直角符號 ∟）" },
+      { zh: "互相垂直", en: "Perpendicular", desc: "兩條線相交成 90° 直角" },
+      { zh: "面積", en: "Area", desc: "平面圖形所佔空間的大小，單位如 cm²、m²" }
+    ];
+
+    const TRAP_CASES = [
+      {
+        id: 1,
+        title: "標準斜邊干擾題",
+        desc: "底邊為 12 cm，斜邊為 8 cm，垂直高為 6 cm。面積是多少？",
+        base: 12, height: 6, slant: 8,
+        opts: ["72 cm²（12 × 6）", "96 cm²（12 × 8）", "48 cm²（8 × 6）", "36 cm²（12 × 6 ÷ 2）"],
+        ans: 0,
+        explain: "高必須與底互相垂直！斜邊 8 cm 與底邊並不垂直，故面積 = 底 12 × 對應高 6 = 72 cm²。"
+      },
+      {
+        id: 2,
+        title: "兩組底和高配對題",
+        desc: "平行四邊形兩條鄰邊長 15 cm 和 10 cm。已知長 15 cm 的底對應高是 6 cm，那麼長 10 cm 的底對應高是多少 cm？",
+        base: 15, height: 6, slant: 10,
+        opts: ["9 cm（15 × 6 ÷ 10）", "6 cm（兩條高一定相等）", "12 cm（15 × 8 ÷ 10）", "4 cm（10 × 6 ÷ 15）"],
+        ans: 0,
+        explain: "同一個平行四邊形面積不變：面積 = 15 × 6 = 90 cm²；所以 10 cm 底邊的對應高 = 90 ÷ 10 = 9 cm！"
+      },
+      {
+        id: 3,
+        title: "側放平行四邊形",
+        desc: "把平行四邊形直立擺放，垂直左邊長 9 cm，兩平行直邊之間的水平垂直距離為 5 cm，另一條斜邊長 7 cm，面積是多少？",
+        base: 9, height: 5, slant: 7,
+        opts: ["45 cm²（9 × 5）", "63 cm²（9 × 7）", "35 cm²（7 × 5）", "28 cm²（(9+5)×2）"],
+        ans: 0,
+        explain: "底不一定要在最下方！這裏以 9 cm 直邊作底，與它垂直的 5 cm 便是對應高，面積 = 9 × 5 = 45 cm²。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "一個平行四邊形的底長 12 cm，對應的高是 7 cm，斜邊長 9 cm。它的面積是多少？",
+        options: ["84 cm²", "108 cm²", "63 cm²", "42 cm²"],
+        ans: 0,
+        exp: "平行四邊形面積 = 底 × 對應高 = 12 × 7 = 84 cm²。斜邊 9 cm 與底並不垂直，不能用作高！"
+      },
+      {
+        q: "把一個平行四邊形沿高剪下一個直角三角形，再平移拼成長方形。下列哪一項敘述正確？",
+        options: [
+          "面積不變；長方形的長等於平行四邊形的底，闊等於平行四邊形的高",
+          "面積變大，周界也變大",
+          "面積不變；長方形的闊等於平行四邊形的斜邊",
+          "面積變成原來的一半"
+        ],
+        ans: 0,
+        exp: "剪拼過程中圖形總面積完全不變，長方形的「長」即「底」、「闊」即「高」，因此證明平行四邊形面積 = 底 × 高。"
+      },
+      {
+        q: "一個平行四邊形的面積是 96 cm²，底長 12 cm，對應的高是多少 cm？",
+        options: ["8 cm", "7 cm", "12 cm", "16 cm"],
+        ans: 0,
+        exp: "由「面積 = 底 × 高」反推：高 = 面積 ÷ 底 = 96 ÷ 12 = 8 cm（驗算：12 × 8 = 96）。"
+      },
+      {
+        q: "一個平行四邊形草坪的面積是 72 m²，高是 9 m，對應的底長是多少 m？",
+        options: ["8 m", "6 m", "9 m", "16 m"],
+        ans: 0,
+        exp: "底 = 面積 ÷ 高 = 72 ÷ 9 = 8 m（驗算：8 × 9 = 72 m²）。"
+      },
+      {
+        q: "一個平行四邊形的兩條鄰邊分別長 15 cm 和 10 cm。已知 15 cm 底邊對應的高是 6 cm，10 cm 底邊對應的高是多少 cm？",
+        options: ["9 cm", "6 cm", "10 cm", "4 cm"],
+        ans: 0,
+        exp: "先求總面積 = 15 × 6 = 90 cm²，再除以另一條底 10 cm：90 ÷ 10 = 9 cm。"
+      },
+      {
+        q: "一個平行四邊形花壇的底長 2 m，對應的高是 50 cm。它的面積是多少平方厘米（cm²）？",
+        options: ["10,000 cm²", "100 cm²", "1,000 cm²", "1,000,000 cm²"],
+        ans: 0,
+        exp: "計算前必須統一單位！2 m = 200 cm，面積 = 200 × 50 = 10,000 cm²（即 1 m²）。"
+      },
+      {
+        q: "甲、乙兩個平行四邊形的底都是 8 cm，對應的高都是 5 cm，但甲較端正、乙較傾斜。它們的面積關係是甚麼？",
+        options: ["甲和乙面積完全相等，都是 40 cm²", "乙較傾斜，所以乙面積較大", "甲較端正，所以甲面積較大", "無法比較"],
+        ans: 0,
+        exp: "「等底等高」的平行四邊形，無論傾斜程度如何，面積皆相等：8 × 5 = 40 cm²。"
+      },
+      {
+        q: "用四條木條釘成一個長 10 cm、闊 6 cm 的長方形框架，再把它拉斜變成平行四邊形，面積和周界會有甚麼變化？",
+        options: ["周界不變，面積變小", "周界不變，面積也不變", "周界變大，面積變小", "周界變小，面積變大"],
+        ans: 0,
+        exp: "四條木條長度不變故周界不變；拉斜後底仍為 10 cm，但垂直高度變得比原來的闊 6 cm 短，所以面積變小！"
+      },
+      {
+        q: "一個平行四邊形停車場的底長 14 m，高比底短 5 m，停車場的面積是多少 m²？",
+        options: ["126 m²", "70 m²", "196 m²", "63 m²"],
+        ans: 0,
+        exp: "高 = 14 − 5 = 9 m；面積 = 底 × 高 = 14 × 9 = 126 m²。"
+      }
+    ];
+
+    function LearnConceptSVG(props) {
+      const pair = props.pair; // 0: bottom base + vertical height, 1: side base + perpendicular height
+      return h("svg", {
+        viewBox: "0 0 680 285",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "平行四邊形底與對應高互相垂直圖解"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 285, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#e0e7ff" },
+          "📐 核心鐵律：底（Base）與對應高（Height）必須互相垂直（90°）！"
+        ),
+
+        // Left: Parallelogram anatomy
+        pair === 0
+          ? h("g", null,
+              h("polygon", { points: "110,225 320,225 385,78 175,78", fill: "rgba(99,102,241,0.32)", stroke: "#818cf8", strokeWidth: 3 }),
+              // Highlight Base
+              h("line", { x1: 110, y1: 225, x2: 320, y2: 225, stroke: "#34d399", strokeWidth: 5 }),
+              h("text", { x: 215, y: 252, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#34d399" }, "底 Base = 12 cm"),
+              // Height line
+              h("line", { x1: 175, y1: 78, x2: 175, y2: 225, stroke: "#fde047", strokeWidth: 3, strokeDasharray: "6 5" }),
+              // Right angle box
+              h("polyline", { points: "175,211 189,211 189,225", fill: "none", stroke: "#fde047", strokeWidth: 2.5 }),
+              h("text", { x: 226, y: 158, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" }, "對應高 = 7 cm"),
+              // Slant side trap
+              h("line", { x1: 110, y1: 225, x2: 175, y2: 78, stroke: "#fb7185", strokeWidth: 3 }),
+              h("text", { x: 96, y: 142, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fb7185" }, "✗ 斜邊 9 cm"),
+              h("text", { x: 96, y: 160, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#fda4af" }, "（不是高！）")
+            )
+          : h("g", null,
+              h("polygon", { points: "110,225 320,225 385,78 175,78", fill: "rgba(139,92,246,0.32)", stroke: "#a78bfa", strokeWidth: 3 }),
+              // Highlight Right Slanted Base
+              h("line", { x1: 320, y1: 225, x2: 385, y2: 78, stroke: "#34d399", strokeWidth: 5 }),
+              h("text", { x: 404, y: 172, textAnchor: "start", fontSize: 13.5, fontWeight: 900, fill: "#34d399" }, "另一組底 = 9 cm"),
+              // Perpendicular height from (175,78) onto line (320,225)-(385,78)
+              // Vector along side: (65, -147), len^2 = 25834. Foot projection approx (342, 175)
+              h("line", { x1: 175, y1: 78, x2: 348, y2: 162, stroke: "#fde047", strokeWidth: 3, strokeDasharray: "6 5" }),
+              h("circle", { cx: 348, cy: 162, r: 4, fill: "#fde047" }),
+              h("text", { x: 256, y: 110, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fde047" }, "對應高（∟ 垂直此底）"),
+              h("text", { x: 215, y: 252, textAnchor: "middle", fontSize: 12, fontWeight: 700, fill: "#94a3b8" }, "每條邊都可作底，必須配垂直於它的高！")
+            ),
+
+        // Right summary box
+        h("rect", { x: 448, y: 54, width: 210, height: 196, rx: 14, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5 }),
+        h("text", { x: 553, y: 84, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" }, "平行四邊形面積公式"),
+        h("rect", { x: 466, y: 98, width: 174, height: 42, rx: 10, fill: "#312e81" }),
+        h("text", { x: 553, y: 125, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#fde047" }, "面積 = 底 × 高"),
+        h("text", { x: 553, y: 168, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#e2e8f0" }, "反求底 = 面積 ÷ 高"),
+        h("text", { x: 553, y: 194, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#e2e8f0" }, "反求高 = 面積 ÷ 底"),
+        h("text", { x: 553, y: 226, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#34d399" }, "例：12 × 7 = 84 cm²")
+      );
+    }
+
+    function ShearProofSVG(props) {
+      const base = props.base;
+      const height = props.height;
+      const slidePct = props.slidePct; // 0 to 100
+      const scale = 34;
+      const slant = 2.2;
+      const bPx = base * scale;
+      const hPx = height * scale;
+      const sPx = slant * scale;
+
+      const x0 = 95;
+      const yBottom = 260;
+      const yTop = yBottom - hPx;
+      const cutX = x0 + sPx;
+      const dx = (slidePct / 100) * bPx;
+
+      // Remaining trapezoid on the right of cutX: (cutX, yBottom) -> (x0+bPx, yBottom) -> (x0+bPx+sPx, yTop) -> (cutX, yTop)
+      const trapPts = [
+        cutX + "," + yBottom,
+        (x0 + bPx) + "," + yBottom,
+        (x0 + bPx + sPx) + "," + yTop,
+        cutX + "," + yTop
+      ].join(" ");
+
+      // Moving right-angled triangle originally at: (x0, yBottom), (cutX, yBottom), (cutX, yTop)
+      const triPts = [
+        (x0 + dx) + "," + yBottom,
+        (cutX + dx) + "," + yBottom,
+        (cutX + dx) + "," + yTop
+      ].join(" ");
+
+      const isRect = slidePct >= 99;
+
+      return h("svg", {
+        viewBox: "0 0 680 310",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "平行四邊形剪下直角三角形平移拼成長方形動畫"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 310, rx: 16, fill: "#0f172a" }),
+        // Subtle grid
+        Array.from({ length: 17 }).map((_, i) =>
+          h("line", { key: "gv" + i, x1: 60 + i * 34, y1: 42, x2: 60 + i * 34, y2: 266, stroke: "rgba(148,163,184,0.12)", strokeWidth: 1 })
+        ),
+        Array.from({ length: 7 }).map((_, i) =>
+          h("line", { key: "gh" + i, x1: 60, y1: 56 + i * 34, x2: 604, y2: 56 + i * 34, stroke: "rgba(148,163,184,0.12)", strokeWidth: 1 })
+        ),
+
+        h("text", { x: 340, y: 28, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: isRect ? "#6ee7b7" : "#fde047" },
+          isRect
+            ? "✓ 拼合完成！變成標準長方形：長 = " + base + " cm，闊 = " + height + " cm，面積 = " + (base * height) + " cm²"
+            : "✂️ 沿高剪下左側橙色直角三角形，向右平移 " + slidePct + "%……"
+        ),
+
+        // Ghost outline of original triangle position
+        slidePct > 2 && h("polygon", {
+          points: x0 + "," + yBottom + " " + cutX + "," + yBottom + " " + cutX + "," + yTop,
+          fill: "rgba(251,146,60,0.08)",
+          stroke: "#64748b",
+          strokeDasharray: "5 4",
+          strokeWidth: 1.5
+        }),
+
+        // Stationary main body
+        h("polygon", { points: trapPts, fill: "rgba(99,102,241,0.58)", stroke: "#a5b4fc", strokeWidth: 2.5 }),
+
+        // Sliding right-angled triangle
+        h("polygon", { points: triPts, fill: isRect ? "rgba(16,185,129,0.65)" : "rgba(251,146,60,0.75)", stroke: isRect ? "#6ee7b7" : "#fdba74", strokeWidth: 2.5 }),
+
+        // Right-angle symbol on sliding triangle
+        h("polyline", {
+          points: (cutX + dx - 12) + "," + yBottom + " " + (cutX + dx - 12) + "," + (yBottom - 12) + " " + (cutX + dx) + "," + (yBottom - 12),
+          fill: "none", stroke: "#ffffff", strokeWidth: 2
+        }),
+
+        // Cut line indicator
+        h("line", { x1: cutX, y1: yTop, x2: cutX, y2: yBottom, stroke: "#fde047", strokeWidth: 2.5, strokeDasharray: "5 4" }),
+
+        // Dimension labels (carefully spaced so zero overlap)
+        h("line", { x1: isRect ? cutX : x0, y1: yBottom + 16, x2: isRect ? cutX + bPx : x0 + bPx, y2: yBottom + 16, stroke: "#34d399", strokeWidth: 2.5 }),
+        h("text", {
+          x: (isRect ? cutX : x0) + bPx / 2,
+          y: yBottom + 36,
+          textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#34d399"
+        }, (isRect ? "長方形長 = " : "底 = ") + base + " cm"),
+
+        h("text", {
+          x: cutX - 10,
+          y: (yTop + yBottom) / 2 + 4,
+          textAnchor: "end", fontSize: 13, fontWeight: 900, fill: "#fde047"
+        }, (isRect ? "闊 = " : "高 = ") + height + " cm")
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Learn state
+      const [pair, setPair] = useState(0);
+
+      // Lab state
+      const [base, setBase] = useState(8);
+      const [height, setHeight] = useState(5);
+      const [slidePct, setSlidePct] = useState(0);
+      const [trapIdx, setTrapIdx] = useState(0);
+      const [trapPick, setTrapPick] = useState(null);
+      const trapShuffled = useMemo(() =>
+        TRAP_CASES.map((c) => Object.assign({}, c, {
+          shuffledOpts: shuffle(c.opts.map((txt, i) => ({ txt, ok: i === c.ans })))
+        })), []);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curTrap = trapShuffled[trapIdx];
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "平行四邊形面積推導",
+          subtitle: "剪拼轉化長方形證明：面積 = 底 × 對應高（互相垂直！）",
+          strand: "度量範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  h("button", {
+                    type: "button", onClick: () => setPair(0),
+                    className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                      (pair === 0 ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                  }, "檢視第 1 組底與高（水平底）"),
+                  h("button", {
+                    type: "button", onClick: () => setPair(1),
+                    className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                      (pair === 1 ? "bg-purple-600 text-white border-purple-600" : "bg-purple-50 text-purple-900 border-purple-200")
+                  }, "檢視第 2 組底與高（側邊作底）")
+                ),
+                h(SpeakButton, {
+                  text: "平行四邊形面積等於底乘以對應高。緊記底和高必須互相垂直，千萬不要把斜邊當作高！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀口訣"
+                })
+              ),
+              h(LearnConceptSVG, { pair }),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 剪拼轉化原理"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "沿高剪下左側直角三角形並平移至右邊，完美拼成長方形。長＝底、闊＝高，因此面積＝底 × 高！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "② 對應底高配對"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "平行四邊形有兩組不同的底和對應高，不論選哪一組計算，乘積（面積）都必然完全相等！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "⚠️ 必考易錯陷阱"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "題目常同時標出「斜邊」與「高」，記得找直角記號「∟」！此外，米（m）與厘米（cm）必須先統一單位。"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-800" }, "✂️ 剪拼變形證明實驗室"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "調校底和高，再拖動「剪下平移滑桿」，親眼見證平行四邊形變成等面積長方形！")
+                ),
+                h("div", { className: "px-4 py-2 rounded-2xl bg-indigo-600 text-white font-black text-sm sm:text-base shadow" },
+                  "面積 = " + base + " × " + height + " = " + (base * height) + " cm²"
+                )
+              ),
+
+              h(ShearProofSVG, { base, height, slidePct }),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                    h("span", null, "底（Base）"),
+                    h("span", { className: "text-emerald-700" }, base + " cm")
+                  ),
+                  h("input", {
+                    type: "range", min: 4, max: 11, step: 1, value: base,
+                    onChange: (e) => setBase(Number(e.target.value)),
+                    className: "w-full accent-emerald-600 cursor-pointer"
+                  })
+                ),
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                    h("span", null, "對應高（Height）"),
+                    h("span", { className: "text-amber-700" }, height + " cm")
+                  ),
+                  h("input", {
+                    type: "range", min: 3, max: 6, step: 1, value: height,
+                    onChange: (e) => setHeight(Number(e.target.value)),
+                    className: "w-full accent-amber-600 cursor-pointer"
+                  })
+                ),
+                h("div", null,
+                  h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                    h("span", null, "✂️ 剪下平移進度"),
+                    h("span", { className: "text-indigo-700" }, slidePct + "%")
+                  ),
+                  h("input", {
+                    type: "range", min: 0, max: 100, step: 2, value: slidePct,
+                    onChange: (e) => setSlidePct(Number(e.target.value)),
+                    className: "w-full accent-indigo-600 cursor-pointer"
+                  }),
+                  h("div", { className: "flex gap-2 mt-2" },
+                    h("button", {
+                      type: "button", onClick: () => setSlidePct(0),
+                      className: "flex-1 py-1 rounded-lg bg-white border border-indigo-200 text-xs font-extrabold text-indigo-800 cursor-pointer"
+                    }, "還原平行四邊形"),
+                    h("button", {
+                      type: "button", onClick: () => setSlidePct(100),
+                      className: "flex-1 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold cursor-pointer"
+                    }, "一鍵拼成長方形")
+                  )
+                )
+              )
+            ),
+
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("h3", { className: "text-lg font-black text-slate-800" }, "🎯 對應底與高陷阱檢測器"),
+                h("div", { className: "flex gap-1.5" },
+                  trapShuffled.map((c, idx) =>
+                    h("button", {
+                      key: c.id, type: "button",
+                      onClick: () => { setTrapIdx(idx); setTrapPick(null); },
+                      className: "px-3 py-1 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (trapIdx === idx ? "bg-purple-600 text-white border-purple-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                    }, "個案 " + c.id)
+                  )
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-3" },
+                h("div", { className: "text-xs font-black text-purple-700" }, curTrap.title),
+                h("p", { className: "text-sm sm:text-base font-extrabold text-slate-800" }, curTrap.desc),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                  curTrap.shuffledOpts.map((opt, oi) => {
+                    let cls = "p-3 rounded-xl text-left text-sm font-bold border-2 cursor-pointer transition ";
+                    if (trapPick === null) cls += "bg-white border-slate-200 hover:border-purple-400";
+                    else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                    else if (trapPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                    else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                    return h("button", {
+                      key: oi, type: "button",
+                      onClick: () => { if (trapPick === null) setTrapPick(oi); },
+                      className: cls
+                    }, opt.txt);
+                  })
+                ),
+                trapPick !== null && h("div", {
+                  className: "p-3 rounded-xl text-xs sm:text-sm font-bold " +
+                    (curTrap.shuffledOpts[trapPick].ok ? "bg-emerald-100 text-emerald-950" : "bg-rose-100 text-rose-950")
+                }, (curTrap.shuffledOpts[trapPick].ok ? "✓ 識破陷阱！" : "✗ 小心斜邊干擾！") + curTrap.explain)
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "📐"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "平行四邊形面積大師！對應底與高絕難不倒你！" : "記緊「底與對應高必須互相垂直」，再試一次衝高分！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對底與對應高！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

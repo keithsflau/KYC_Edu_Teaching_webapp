@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>解兩步方程（天平平衡法） · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%236d28d9%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2726%27 fill=%27white%27%3Ex%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(109, 40, 217, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(59, 130, 246, 0.13), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.10), transparent 42%),
+        #f5f3ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return a.slice(); };
+
+      var CONCEPTS = [
+        {
+          icon: "⚖️",
+          zh: "天平平衡鐵律（等量公理）",
+          en: "Balance Scale Principle",
+          desc: "方程就像一座平衡天平：左邊加、減、乘、除一個數，右邊也必須「同時」進行完全相同的運算，天平才會保持絕對平衡！"
+        },
+        {
+          icon: "🧅",
+          zh: "剝洋蔥法：先清外層、再解內層",
+          en: "Inverse Operations in Reverse Order",
+          desc: "解 2x + 5 = 17 時，先處理距離 x 較遠的「+ 5」（兩邊同減 5 得 2x = 12），再處理緊貼 x 的「× 2」（兩邊同除 2 得 x = 6）！"
+        },
+        {
+          icon: "📦",
+          zh: "括號方程：先消去括號外倍數",
+          en: "Equations with Brackets",
+          desc: "解 3(x − 4) = 18 時，把 (x − 4) 當成一個整體禮盒！第一步先兩邊同除以 3 得 x − 4 = 6，第二步兩邊同加 4 即得 x = 10！"
+        },
+        {
+          icon: "✅",
+          zh: "自動代入驗算（左式 = 右式）",
+          en: "Substitution Check (L.H.S. = R.H.S.)",
+          desc: "求出 x 後，立即代回原方程左邊計算：例如 2(6) + 5 = 12 + 5 = 17，與右邊 17 完全相等，百分百確定滿分！"
+        }
+      ];
+
+      var EQ_PRESETS = [
+        {
+          id: "e1",
+          label: "2x + 5 = 17",
+          steps: [
+            { lhs: "2x + 5", rhs: "17", opDesc: "初始平衡方程：左邊有兩個 x 和 5，右邊是 17。" },
+            { lhs: "2x", rhs: "12", opLabel: "兩邊同時 − 5", opDesc: "第一步：兩邊同時減去 5（17 − 5 = 12），消去常數項！" },
+            { lhs: "x", rhs: "6", opLabel: "兩邊同時 ÷ 2", opDesc: "第二步：兩邊同時除以 2（12 ÷ 2 = 6），解出 x = 6！" }
+          ],
+          check: "代入 x = 6：左邊 = 2 × 6 + 5 = 12 + 5 = 17 = 右邊 ✓"
+        },
+        {
+          id: "e2",
+          label: "3(x − 4) = 18",
+          steps: [
+            { lhs: "3(x − 4)", rhs: "18", opDesc: "括號方程：3 個「x − 4」合共等於 18。" },
+            { lhs: "x − 4", rhs: "6", opLabel: "兩邊同時 ÷ 3", opDesc: "第一步：兩邊同時除以 3（18 ÷ 3 = 6），打開括號外層！" },
+            { lhs: "x", rhs: "10", opLabel: "兩邊同時 + 4", opDesc: "第二步：兩邊同時加上 4（6 + 4 = 10），解出 x = 10！" }
+          ],
+          check: "代入 x = 10：左邊 = 3 × (10 − 4) = 3 × 6 = 18 = 右邊 ✓"
+        },
+        {
+          id: "e3",
+          label: "x/4 + 2 = 7",
+          steps: [
+            { lhs: "x/4 + 2", rhs: "7", opDesc: "分數除法方程：x 除以 4 再加 2 等於 7。" },
+            { lhs: "x/4", rhs: "5", opLabel: "兩邊同時 − 2", opDesc: "第一步：先處理外層的 + 2，兩邊同減 2（7 − 2 = 5）！" },
+            { lhs: "x", rhs: "20", opLabel: "兩邊同時 × 4", opDesc: "第二步：兩邊同時乘以 4（5 × 4 = 20），解出 x = 20！" }
+          ],
+          check: "代入 x = 20：左邊 = 20 ÷ 4 + 2 = 5 + 2 = 7 = 右邊 ✓"
+        },
+        {
+          id: "e4",
+          label: "3x − 7 = 20",
+          steps: [
+            { lhs: "3x − 7", rhs: "20", opDesc: "減法兩步方程：3 個 x 減去 7 等於 20。" },
+            { lhs: "3x", rhs: "27", opLabel: "兩邊同時 + 7", opDesc: "第一步：兩邊同時加上 7（20 + 7 = 27），抵銷 − 7！" },
+            { lhs: "x", rhs: "9", opLabel: "兩邊同時 ÷ 3", opDesc: "第二步：兩邊同時除以 3（27 ÷ 3 = 9），解出 x = 9！" }
+          ],
+          check: "代入 x = 9：左邊 = 3 × 9 − 7 = 27 − 7 = 20 = 右邊 ✓"
+        },
+        {
+          id: "e5",
+          label: "x/3 − 5 = 4",
+          steps: [
+            { lhs: "x/3 − 5", rhs: "4", opDesc: "除法加減方程：x 除以 3 再減 5 等於 4。" },
+            { lhs: "x/3", rhs: "9", opLabel: "兩邊同時 + 5", opDesc: "第一步：兩邊同時加上 5（4 + 5 = 9）！" },
+            { lhs: "x", rhs: "27", opLabel: "兩邊同時 × 3", opDesc: "第二步：兩邊同時乘以 3（9 × 3 = 27），解出 x = 27！" }
+          ],
+          check: "代入 x = 27：左邊 = 27 ÷ 3 − 5 = 9 − 5 = 4 = 右邊 ✓"
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "解方程：2x + 5 = 17，x 等於多少？",
+          options: ["x = 6", "x = 11", "x = 12", "x = 5"],
+          ans: 0,
+          tip: "兩邊先同減 5 得 2x = 12，再同除以 2 得 x = 6（驗算：2×6 + 5 = 17）。"
+        },
+        {
+          q: "解方程：3x − 7 = 20，x 等於多少？",
+          options: ["x = 9", "x = 4.3", "x = 27", "x = 8"],
+          ans: 0,
+          tip: "兩邊先同加 7 得 3x = 27，再同除以 3 得 x = 9（驗算：3×9 − 7 = 20）。"
+        },
+        {
+          q: "解括號方程：3(x − 4) = 18，x 等於多少？",
+          options: ["x = 10", "x = 2", "x = 6", "x = 14"],
+          ans: 0,
+          tip: "先兩邊同除以 3 得 x − 4 = 6，再兩邊同加 4 得 x = 10（驗算：3×(10−4) = 18）。"
+        },
+        {
+          q: "解方程：x ÷ 4 + 2 = 7，x 等於多少？",
+          options: ["x = 20", "x = 36", "x = 5", "x = 12"],
+          ans: 0,
+          tip: "先兩邊同減 2 得 x ÷ 4 = 5，再兩邊同乘 4 得 x = 20（驗算：20÷4 + 2 = 7）。"
+        },
+        {
+          q: "解方程：x ÷ 3 − 5 = 4，x 等於多少？",
+          options: ["x = 27", "x = 3", "x = 12", "x = 9"],
+          ans: 0,
+          tip: "兩邊同加 5 得 x ÷ 3 = 9，再兩邊同乘 3 得 x = 27（驗算：27÷3 − 5 = 4）。"
+        },
+        {
+          q: "解括號方程：4(x + 3) = 44，x 等於多少？",
+          options: ["x = 8", "x = 11", "x = 14", "x = 10"],
+          ans: 0,
+          tip: "兩邊同除以 4 得 x + 3 = 11，再同減 3 得 x = 8（驗算：4×(8+3) = 44）。"
+        },
+        {
+          q: "解方程：5x + 12 = 62，x 等於多少？",
+          options: ["x = 10", "x = 14.8", "x = 50", "x = 12"],
+          ans: 0,
+          tip: "兩邊同減 12 得 5x = 50，再同除以 5 得 x = 10（驗算：5×10 + 12 = 62）。"
+        },
+        {
+          q: "解小數方程：2.5x + 5 = 20，x 等於多少？",
+          options: ["x = 6", "x = 10", "x = 8", "x = 5"],
+          ans: 0,
+          tip: "兩邊同減 5 得 2.5x = 15，再同除以 2.5（即 150 ÷ 25 = 6）得 x = 6（驗算：2.5×6 + 5 = 20）。"
+        },
+        {
+          q: "如何用「代入法」驗算 x = 8 是否方程 2(x + 3) = 22 的正確解？",
+          options: ["代入左式得 2 × (8 + 3) = 22，與右式相等，故正確", "代入左式得 2 × 8 + 3 = 19，所以不正確", "直接把 22 ÷ 8 驗算", "方程不需要驗算"],
+          ans: 0,
+          tip: "先算括號內 8 + 3 = 11，再乘 2 得 22，左式 = 右式，證實 x = 8 完全正確！"
+        }
+      ];
+
+      function EquationLearnSVG(props) {
+        var showEn = props.showEn;
+        return h("svg", {
+          viewBox: "0 0 760 246",
+          className: "w-full h-auto rounded-2xl border border-violet-200 bg-white shadow-sm",
+          role: "img",
+          "aria-label": "天平平衡法解兩步方程 2x+5=17 圖解"
+        },
+          h("rect", { x: 0, y: 0, width: 760, height: 246, rx: 16, fill: "#f5f3ff" }),
+          h("text", { x: 380, y: 26, textAnchor: "middle", fontSize: 15.5, fontWeight: 900, fill: "#4c1d95" },
+            "天平平衡法逐步解方程：2x + 5 = 17" + (showEn ? " (Two-Step Linear Equations)" : "")
+          ),
+          [
+            { x: 20, step: "原本天平平衡", eq: "2x + 5 = 17", lhs: "2x + 5", rhs: "17", action: "下一步：兩邊同 − 5", col: "#4f46e5" },
+            { x: 268, step: "第 1 步（兩邊 − 5）", eq: "2x = 12", lhs: "2x", rhs: "12", action: "下一步：兩邊同 ÷ 2", col: "#7c3aed" },
+            { x: 516, step: "第 2 步（兩邊 ÷ 2）", eq: "x = 6", lhs: "x", rhs: "6", action: "驗算：2(6)+5 = 17 ✓", col: "#059669" }
+          ].map(function (c, i) {
+            return h("g", { key: c.step },
+              i < 2 ? h("polygon", { points: (c.x + 242) + ",132 " + (c.x + 230) + ",124 " + (c.x + 230) + ",140", fill: c.col }) : null,
+              h("rect", { x: c.x, y: 42, width: 224, height: 188, rx: 14, fill: "#ffffff", stroke: c.col, strokeWidth: 2 }),
+              h("rect", { x: c.x, y: 42, width: 224, height: 30, rx: 14, fill: c.col }),
+              h("text", { x: c.x + 112, y: 62, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, c.step),
+              /* Balance beam */
+              h("line", { x1: c.x + 34, y1: 136, x2: c.x + 190, y2: 136, stroke: "#475569", strokeWidth: 4, strokeLinecap: "round" }),
+              h("polygon", { points: (c.x + 112) + ",138 " + (c.x + 96) + ",166 " + (c.x + 128) + ",166", fill: "#64748b" }),
+              /* Left pan */
+              h("rect", { x: c.x + 28, y: 98, width: 72, height: 34, rx: 8, fill: "#eef2ff", stroke: c.col, strokeWidth: 1.8 }),
+              h("text", { x: c.x + 64, y: 120, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: c.col }, c.lhs),
+              /* Right pan */
+              h("rect", { x: c.x + 124, y: 98, width: 72, height: 34, rx: 8, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 1.8 }),
+              h("text", { x: c.x + 160, y: 120, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#047857" }, c.rhs),
+              h("text", { x: c.x + 112, y: 192, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#0f172a" }, c.eq),
+              h("text", { x: c.x + 112, y: 215, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: c.col }, c.action)
+            );
+          })
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Interactive Balance Scale Lab */
+        var eqIdxS = useState(0);
+        var eqIdx = eqIdxS[0], setEqIdx = eqIdxS[1];
+        var stageS = useState(0); /* 0, 1, 2 */
+        var stage = stageS[0], setStage = stageS[1];
+
+        var curEq = EQ_PRESETS[eqIdx];
+        var curState = curEq.steps[stage];
+
+        /* Quiz state */
+        var quizSeedS = useState(0);
+        var quizSeed = quizSeedS[0], setQuizSeed = quizSeedS[1];
+        var questions = useMemo(function () {
+          return shuffle(QUIZ_BANK).map(function (q) {
+            return {
+              q: q.q,
+              tip: q.tip,
+              opts: shuffle(q.options.map(function (txt, i) { return { txt: txt, ok: i === q.ans }; }))
+            };
+          });
+        }, [quizSeed]);
+        var ansMapS = useState({});
+        var ansMap = ansMapS[0], setAnsMap = ansMapS[1];
+        var answeredCount = Object.keys(ansMap).length;
+        var correctCount = Object.keys(ansMap).filter(function (k) { return ansMap[k] && ansMap[k].ok; }).length;
+
+        function resetQuiz() {
+          setAnsMap({});
+          setQuizSeed(function (s) { return s + 1; });
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            title: "解兩步方程（天平平衡法）",
+            subtitle: "操作平衡天平逐步破解 2x + 5 = 17、3(x − 4) = 18 及 x/4 + 2 = 7 並自動代入驗算",
+            strand: "代數 · 簡易方程",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); },
+            backHref: "../index.html",
+            hubHref: "../../../index.html"
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-2 rounded-2xl border border-violet-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗 (" + questions.length + " 題)" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-indigo-700 text-white shadow" : "text-slate-600 hover:bg-violet-50")
+                }, t.label);
+              })
+            ),
+
+            /* LEARN TAB */
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "1. 天平平衡法與「剝洋蔥」兩步解方程"),
+                  h(SpeakButton, {
+                    text: "解兩步方程好似剝洋蔥一樣，要維持天平兩邊平衡！例如 2x 加 5 等於 17，第一步兩邊同時減 5 得到 2x 等於 12，第二步兩邊同時除以 2 得出 x 等於 6，最後代入原式驗算就一定攞滿分！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(EquationLearnSVG, { showEn: showEn }),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" },
+                  CONCEPTS.map(function (c) {
+                    return h("div", { key: c.zh, className: "rounded-2xl p-4 bg-violet-50/70 border border-violet-200 space-y-1.5" },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2 flex-wrap" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("span", { className: "font-extrabold text-slate-800 text-base" }, c.zh),
+                          showEn ? h("span", { className: "px-2 py-0.5 rounded-full bg-white text-violet-800 border border-violet-200 text-xs font-bold" }, c.en) : null
+                        ),
+                        showEn
+                          ? h(SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "EN" })
+                          : h(SpeakButton, { text: c.zh + "。" + c.desc, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, c.desc)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            /* LAB TAB */
+            tab === "lab" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "🎮 互動天平兩步解方程與自動驗算台"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "挑選小六常考方程，按下方等量操作按鈕逐層剝開，最後驗證左邊等於右邊！")
+                ),
+                h("span", { className: "px-4 py-1.5 rounded-full bg-violet-100 text-violet-900 border border-violet-300 text-sm font-black" },
+                  curState.lhs + " = " + curState.rhs
+                )
+              ),
+
+              /* Equation Selector */
+              h("div", { className: "flex flex-wrap gap-2" },
+                EQ_PRESETS.map(function (eq, idx) {
+                  return h("button", {
+                    key: eq.id,
+                    type: "button",
+                    onClick: function () { setEqIdx(idx); setStage(0); },
+                    className: "px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-black border cursor-pointer " +
+                      (eqIdx === idx ? "bg-violet-700 text-white border-violet-700 shadow" : "bg-violet-50 text-violet-900 border-violet-200 hover:bg-violet-100")
+                  }, eq.label);
+                })
+              ),
+
+              /* Interactive Balance Scale SVG */
+              h("svg", {
+                viewBox: "0 0 720 220",
+                className: "w-full h-auto rounded-2xl border border-violet-200 bg-slate-50/70",
+                role: "img",
+                "aria-label": "天平平衡解方程 " + curState.lhs + " 等於 " + curState.rhs
+              },
+                /* Equal pill top */
+                h("rect", { x: 240, y: 12, width: 240, height: 32, rx: 16, fill: stage === 2 ? "#059669" : "#6d28d9" }),
+                h("text", { x: 360, y: 33, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#ffffff" },
+                  stage === 2 ? "🎉 解方程完成！天平完美平衡" : ("第 " + stage + " / 2 步 · 天平保持水平平衡")
+                ),
+                /* Left & Right pans */
+                h("rect", { x: 110, y: 66, width: 190, height: 64, rx: 14, fill: "#eef2ff", stroke: "#4f46e5", strokeWidth: 2.6 }),
+                h("text", { x: 205, y: 107, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#312e81" }, curState.lhs),
+                h("rect", { x: 420, y: 66, width: 190, height: 64, rx: 14, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 2.6 }),
+                h("text", { x: 515, y: 107, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#065f46" }, curState.rhs),
+                /* Center = badge */
+                h("circle", { cx: 360, cy: 98, r: 22, fill: "#ffffff", stroke: "#6d28d9", strokeWidth: 2.5 }),
+                h("text", { x: 360, y: 106, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: "#6d28d9" }, "="),
+                /* Beam & Fulcrum */
+                h("line", { x1: 110, y1: 138, x2: 610, y2: 138, stroke: "#334155", strokeWidth: 6, strokeLinecap: "round" }),
+                h("polygon", { points: "360,141 324,192 396,192", fill: "#475569" }),
+                h("rect", { x: 270, y: 192, width: 180, height: 14, rx: 7, fill: "#1e293b" })
+              ),
+
+              /* Action Buttons */
+              h("div", { className: "flex flex-wrap items-center justify-center gap-3" },
+                h("button", {
+                  type: "button",
+                  onClick: function () { setStage(0); },
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " + (stage === 0 ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-300")
+                }, "0. 初始：" + curEq.steps[0].lhs + " = " + curEq.steps[0].rhs),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setStage(1); },
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " + (stage === 1 ? "bg-violet-600 text-white border-violet-600 shadow" : "bg-violet-50 text-violet-900 border-violet-300 hover:bg-violet-100")
+                }, "① 執行：" + curEq.steps[1].opLabel),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setStage(2); },
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " + (stage === 2 ? "bg-emerald-600 text-white border-emerald-600 shadow" : "bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100")
+                }, "② 執行：" + curEq.steps[2].opLabel)
+              ),
+
+              /* Step Log + Auto Verification */
+              h("div", { className: "rounded-2xl p-4 bg-violet-50/80 border border-violet-200 space-y-1.5 text-xs sm:text-sm" },
+                h("div", { className: "font-black text-violet-900" }, "📋 解題步驟詳解："),
+                h("div", { className: "font-bold text-slate-700" }, curState.opDesc),
+                stage === 2 ? h("div", { className: "mt-2 p-3 rounded-xl bg-emerald-100 border border-emerald-300 font-black text-emerald-900" }, "✅ 自動代入驗算：" + curEq.check) : null
+              )
+            ) : null,
+
+            /* QUIZ TAB */
+            tab === "quiz" ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-violet-100 shadow-sm space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 pb-4" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-violet-900" }, "🏆 精通測驗：解兩步方程"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600" }, "已完成 " + answeredCount + " / " + questions.length + " 題 · 目前答對 " + correctCount + " 題")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-900 text-xs sm:text-sm font-extrabold cursor-pointer" }, "🔄 重新洗牌測驗")
+              ),
+              answeredCount === questions.length ? h("div", { className: "rounded-2xl p-4 bg-gradient-to-r from-violet-700 to-indigo-600 text-white flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("div", { className: "text-lg font-black" }, correctCount >= 8 ? "🎉 代數解方程高手！所有兩步方程難不倒你！" : "💪 已完成測驗！溫習天平兩邊同步步驟再挑戰滿分！"),
+                  h("div", { className: "text-sm opacity-95" }, "得分：" + correctCount + " / " + questions.length + "（" + Math.round(correctCount * 100 / questions.length) + "%）")
+                ),
+                h("button", { type: "button", onClick: resetQuiz, className: "px-4 py-2 rounded-xl bg-white text-violet-800 font-extrabold text-sm cursor-pointer" }, "再測一次")
+              ) : null,
+              h("div", { className: "space-y-4" },
+                questions.map(function (item, idx) {
+                  var picked = ansMap[idx];
+                  return h("div", { key: idx, className: "rounded-2xl p-4 border border-slate-200 bg-slate-50/50 space-y-2.5" },
+                    h("div", { className: "flex items-start justify-between gap-2" },
+                      h("div", { className: "font-extrabold text-slate-800 text-sm sm:text-base leading-snug" }, (idx + 1) + ". " + item.q),
+                      h(SpeakButton, { text: item.q, lang: "zh-HK", slow: slowAudio })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                      item.opts.map(function (opt, oi) {
+                        var isPicked = picked && picked.oi === oi;
+                        var cls = "text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ";
+                        if (picked) {
+                          if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (isPicked) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                          else cls += "bg-white border-slate-200 text-slate-400";
+                        } else {
+                          cls += "bg-white border-slate-200 hover:border-violet-400 hover:bg-violet-50 text-slate-700";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: Boolean(picked),
+                          onClick: function () {
+                            setAnsMap(function (prev) {
+                              var next = Object.assign({}, prev);
+                              next[idx] = { oi: oi, ok: opt.ok };
+                              return next;
+                            });
+                          },
+                          className: cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked ? h("div", { className: "rounded-xl p-3 text-xs sm:text-sm font-medium " + (picked.ok ? "bg-emerald-50 text-emerald-900 border border-emerald-200" : "bg-amber-50 text-amber-900 border border-amber-200") },
+                      (picked.ok ? "✓ 答對了！" : "✗ 再想一想：") + item.tip
+                    ) : null
+                  );
+                })
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 16 · 圖形的分割與拼合</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpolygon points='14,36 24,14 48,14 38,36' fill='%23fde047' stroke='%23fff' stroke-width='2'/%3E%3Cline x1='24' y1='14' x2='24' y2='36' stroke='%23e11d48' stroke-width='2.5' stroke-dasharray='3 2'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var CASES = [
+        {
+          id: "para2rect",
+          zh: "平行四邊形沿高剪一刀 → 拼成長方形",
+          en: "Parallelogram → Rectangle",
+          detail: "從平行四邊形頂點沿高垂直剪下左側直角三角形，水平平移到右側貼齊，便拼成一個面積完全相等的長方形！"
+        },
+        {
+          id: "rect2tri",
+          zh: "長方形沿對角線剪一刀 → 2 個全等直角三角形",
+          en: "Rectangle → 2 Congruent Right Triangles",
+          detail: "把長方形沿一條對角線剪開，分成兩個大小形狀完全相同的直角三角形；若原圖是正方形，則得到 2 個等腰直角三角形！"
+        },
+        {
+          id: "trap2para",
+          zh: "2 個全等梯形顛倒拼合 → 拼成平行四邊形",
+          en: "2 Congruent Trapeziums → Parallelogram",
+          detail: "把兩個完全相同的梯形其中一個旋轉 180° 顛倒拼合，斜邊緊貼，便必定拼成一個大平行四邊形（若為直角梯形更可拼成長方形）！"
+        },
+        {
+          id: "trapSplit",
+          zh: "梯形剪一刀 → 平行四邊形 ＋ 三角形",
+          en: "Trapezium → Parallelogram + Triangle",
+          detail: "從梯形上底一端畫出與另一斜腰平行的線並剪開，就能把任何梯形俐落分割成 1 個平行四邊形與 1 個三角形！"
+        }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "把一個平行四邊形沿高剪下左邊的三角形，再平移到右邊拼合，會拼成甚麼圖形？總面積有改變嗎？",
+          options: ["拼成長方形，總面積完全不變", "拼成梯形，總面積變大", "拼成三角形，總面積變小", "拼成長方形，總面積增加一倍"],
+          ans: 0,
+          tip: "平移剪拼只改變邊的形狀（周界可能變），但紙張沒有多也沒有少，所以拼成長方形後面積完全不變！"
+        },
+        {
+          q: "把一個長方形沿著其中一條對角線剪開，會分割成甚麼圖形？",
+          options: ["兩個全等的直角三角形", "兩個正方形", "兩個梯形", "兩個鈍角三角形"],
+          ans: 0,
+          tip: "長方形的四個角都是 90° 直角，沿對角線一分為二必然得到兩個全等的直角三角形！"
+        },
+        {
+          q: "把一個正方形沿著它的「兩條對角線」同時剪開，會得到甚麼圖形？",
+          options: ["四個全等的等腰直角三角形", "四個小正方形", "四個梯形", "兩個長方形"],
+          ans: 0,
+          tip: "正方形的兩條對角線相等且互相垂直平分，因此分割出四個完全一樣的等腰直角三角形！"
+        },
+        {
+          q: "把兩個完全相同（全等）的梯形其中一個上下顛倒後拼在一起，一定可以拼成甚麼圖形？",
+          options: ["平行四邊形", "正五邊形", "三角形", "圓形"],
+          ans: 0,
+          tip: "兩塊全等梯形一正一反對拼，上底加下底形成相等的上下平行對邊，必定拼成平行四邊形！"
+        },
+        {
+          q: "把兩個完全相同的直角三角形沿著最長的斜邊對拼，可以拼成甚麼圖形？",
+          options: ["長方形", "五邊形", "梯形", "圓形"],
+          ans: 0,
+          tip: "兩個全等直角三角形沿斜邊互補拼接，四個內角全變為 90°，可拼成長方形（若是等腰直角三角形則成正方形）！"
+        },
+        {
+          q: "從一個梯形上底的一個頂點出發，沿著與其中一條腰平行的直線剪一刀，可以把梯形分割成哪兩個圖形？",
+          options: ["一個平行四邊形和一個三角形", "兩個正方形", "兩個圓形", "一個長方形和一個五邊形"],
+          ans: 0,
+          tip: "剪線與另一條腰平行，且上下底原本平行，故一側有兩組平行對邊（平行四邊形），另一側是三角形！"
+        },
+        {
+          q: "由正六邊形的中心向六個頂點各畫一條線剪開，可以把它分割成多少個全等的等邊三角形？",
+          options: ["6 個", "4 個", "3 個", "8 個"],
+          ans: 0,
+          tip: "正六邊形中心一圈 360° ÷ 6 ＝ 60°，因此恰好分成 6 個完全一樣的等邊三角形！"
+        },
+        {
+          q: "一張面積為 36 cm² 的正方形紙剪成兩塊後，無重疊地重新拼成一個大三角形，這個大三角形的面積是多少 cm²？",
+          options: ["36 cm²", "18 cm²", "72 cm²", "24 cm²"],
+          ans: 0,
+          tip: "圖形分割再無重疊拼合時，所佔面積守恆完全不變，仍為 36 cm²！"
+        },
+        {
+          q: "最少需要多少個完全相同的等邊三角形，才能拼成一個「菱形」？",
+          options: ["2 個", "3 個", "4 個", "6 個"],
+          ans: 0,
+          tip: "把 2 個全等的等邊三角形邊對邊拼在一起，外圍四條邊長度全相等，剛好組成一個菱形！"
+        }
+      ];
+
+      function DissectStageSVG(props) {
+        var caseId = props.caseId;
+        var prog = props.prog; /* 0..100 */
+        var t = prog / 100;
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 660 236",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "圖形分割與拼合動態演示圖"
+          },
+          h("rect", { x: "10", y: "10", width: "640", height: "216", rx: "18", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.6" }),
+
+          caseId === "para2rect"
+            ? h("g", null,
+                h("text", { x: "330", y: "34", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "✂️ 平行四邊形沿高剪下三角形 → 向右平移拼成長方形！"),
+                /* 固定右半梯形：(240,66)-(440,66)-(380,186)-(240,186) */
+                h("polygon", { points: "240,66 440,66 380,186 240,186", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2.4" }),
+                /* 移動中的左三角：(240,66)-(240,186)-(180,186) 平移 +200*t */
+                h("polygon", {
+                  points: (240 + 200 * t) + ",66 " + (240 + 200 * t) + ",186 " + (180 + 200 * t) + ",186",
+                  fill: "#fde047",
+                  stroke: "#b45309",
+                  strokeWidth: "2.4"
+                }),
+                t < 0.15 ? h("line", { x1: "240", y1: "62", x2: "240", y2: "190", stroke: "#e11d48", strokeWidth: "3", strokeDasharray: "6 4" }) : null,
+                h("text", { x: "330", y: "212", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: t > 0.9 ? "#059669" : "#4338ca" },
+                  t > 0.9 ? "✅ 拼成完整長方形！面積與原本平行四邊形 100% 相等！" : "拖動滑桿把黃色直角三角形向右平移拼合 →"
+                )
+              )
+            : caseId === "rect2tri"
+              ? h("g", null,
+                  h("text", { x: "330", y: "34", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "✂️ 長方形沿對角線剪開 → 2 個全等直角三角形"),
+                  h("polygon", {
+                    points: (210 - 26 * t) + "," + (64 - 8 * t) + " " + (450 - 26 * t) + "," + (64 - 8 * t) + " " + (210 - 26 * t) + "," + (184 - 8 * t),
+                    fill: "#c7d2fe",
+                    stroke: "#4338ca",
+                    strokeWidth: "2.4"
+                  }),
+                  h("polygon", {
+                    points: (450 + 26 * t) + "," + (64 + 8 * t) + " " + (450 + 26 * t) + "," + (184 + 8 * t) + " " + (210 + 26 * t) + "," + (184 + 8 * t),
+                    fill: "#f5d0fe",
+                    stroke: "#a21caf",
+                    strokeWidth: "2.4"
+                  }),
+                  t < 0.15 ? h("line", { x1: "210", y1: "184", x2: "450", y2: "64", stroke: "#e11d48", strokeWidth: "3", strokeDasharray: "6 4" }) : null,
+                  h("text", { x: "330", y: "212", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#5b21b6" },
+                    t > 0.8 ? "✅ 分成 2 個完全相同的直角三角形（各佔原長方形面積的一半）！" : "沿紅虛對角線剪開兩半！"
+                  )
+                )
+              : caseId === "trap2para"
+                ? h("g", null,
+                    h("text", { x: "330", y: "34", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "🧩 兩個全等梯形（一正一反）拼合 → 大平行四邊形！"),
+                    /* 左梯形固定：(140,180)-(280,180)-(250,76)-(180,76) */
+                    h("polygon", { points: "140,180 280,180 250,76 180,76", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2.4" }),
+                    /* 右倒梯形，當 t=1 時 (280,180)-(350,180)-(390,76)-(250,76)，t=0 時右移 +110 */
+                    h("polygon", {
+                      points: (280 + 100 * (1 - t)) + ",180 " + (350 + 100 * (1 - t)) + ",180 " + (390 + 100 * (1 - t)) + ",76 " + (250 + 100 * (1 - t)) + ",76",
+                      fill: "#fde047",
+                      stroke: "#b45309",
+                      strokeWidth: "2.4"
+                    }),
+                    h("text", { x: "330", y: "212", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: t > 0.9 ? "#059669" : "#4338ca" },
+                      t > 0.9 ? "✅ 無縫拼合！形成兩組對邊分別平行的大平行四邊形！" : "向左推動顛倒的黃色全等梯形，斜腰貼合！"
+                    )
+                  )
+                : h("g", null,
+                    h("text", { x: "330", y: "34", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "✂️ 梯形沿平行於左腰的直線剪一刀 → 平行四邊形 ＋ 三角形"),
+                    /* 左：平行四邊形 (160,182)-(310,182)-(345,74)-(195,74) */
+                    h("polygon", {
+                      points: (160 - 20 * t) + ",182 " + (310 - 20 * t) + ",182 " + (345 - 20 * t) + ",74 " + (195 - 20 * t) + ",74",
+                      fill: "#c7d2fe",
+                      stroke: "#4338ca",
+                      strokeWidth: "2.4"
+                    }),
+                    /* 右：三角形 (310,182)-(465,182)-(345,74) */
+                    h("polygon", {
+                      points: (310 + 30 * t) + ",182 " + (465 + 30 * t) + ",182 " + (345 + 30 * t) + ",74",
+                      fill: "#a7f3d0",
+                      stroke: "#059669",
+                      strokeWidth: "2.4"
+                    }),
+                    t < 0.15 ? h("line", { x1: "345", y1: "74", x2: "310", y2: "182", stroke: "#e11d48", strokeWidth: "3", strokeDasharray: "6 4" }) : null,
+                    h("text", { x: "330", y: "212", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#047857" },
+                      t > 0.8 ? "✅ 左邊為平行四邊形，右邊為三角形！" : "沿與左腰平行的紅虛線剪開！"
+                    )
+                  )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _cid = useState("para2rect"), caseId = _cid[0], setCaseId = _cid[1];
+        var _prog = useState(100), prog = _prog[0], setProg = _prog[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curCase = CASES.find(function (c) { return c.id === caseId; }) || CASES[0];
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "圖形的分割與拼合",
+            subtitle: "互動剪開平行四邊形、梯形、長方形並重組新多邊形，探索面積守恆",
+            strand: "周界、面積與圖形",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：剪開與拼合動態工坊" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "📐 四大核心剪拼變身圖解"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Dissecting & Combining Polygons") : null
+                    ),
+                    h(DissectStageSVG, { caseId: caseId, prog: 100 }),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      CASES.map(function (c) {
+                        var sel = c.id === caseId;
+                        return h("button", {
+                          key: c.id,
+                          type: "button",
+                          onClick: function () { setCaseId(c.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, c.zh.split("→")[0]);
+                      })
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base" }, curCase.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curCase.en) : null
+                        ),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curCase.detail)
+                      ),
+                      h(MC.SpeakButton, { text: curCase.zh + "。" + curCase.detail, lang: "zh-HK", slow: slowAudio, label: "朗讀變身" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                    [
+                      { icon: "⚖️", zh: "面積守恆定律", en: "Area Conservation", text: "把圖形剪開再無重疊地重新拼合，總面積永遠保持不變！但外圍的周界長度則可能會改變！" },
+                      { icon: "✂️", zh: "對角線一刀兩半", en: "Diagonal Cut", text: "長方形、正方形與平行四邊形沿一條對角線剪開，都能分成兩個全等三角形！" },
+                      { icon: "🔷", zh: "2 個等邊三角形拼菱形", en: "Rhombus from 2 Triangles", text: "兩個全等等邊三角形邊對邊拼合就是菱形；6 個等邊三角形圍繞中心拼合就是正六邊形！" }
+                    ].map(function (c, i) {
+                      return h("div", { key: i, className: "bg-white/95 rounded-2xl border border-indigo-100 p-4 shadow-sm space-y-1.5" },
+                        h("div", { className: "flex items-center justify-between" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h(MC.SpeakButton, { text: c.zh + "。" + c.text, lang: "zh-HK", slow: slowAudio, className: "px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer" })
+                        ),
+                        h("h3", { className: "font-black text-slate-900" }, c.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-fuchsia-700" }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed" }, c.text)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 互動剪刀工坊：拖動滑桿實時分割拼合！"),
+                    h("p", { className: "text-sm text-slate-600" }, "選擇任何一個幾何任務，拉動滑桿由 0% 到 100%，親手控制圖形沿虛線剪開或平移拼成全新多邊形！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    CASES.map(function (c) {
+                      return h("button", {
+                        key: c.id,
+                        type: "button",
+                        onClick: function () { setCaseId(c.id); setProg(0); },
+                        className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                          (caseId === c.id ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, c.zh);
+                    })
+                  ),
+                  h(DissectStageSVG, { caseId: caseId, prog: prog }),
+                  h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-4" },
+                    h("span", { className: "text-sm font-black text-indigo-900 shrink-0" }, "✂️ 剪拼進度：" + prog + "%"),
+                    h("input", {
+                      type: "range",
+                      min: 0,
+                      max: 100,
+                      value: prog,
+                      onChange: function (e) { setProg(parseInt(e.target.value, 10)); },
+                      className: "flex-1 min-w-[160px] accent-indigo-600 cursor-pointer"
+                    }),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setProg(prog < 50 ? 100 : 0); },
+                      className: "px-4 py-2 rounded-full text-xs font-black bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow cursor-pointer"
+                    }, prog < 50 ? "▶ 一鍵完成剪拼" : "↺ 還原初始形狀")
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "📐"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

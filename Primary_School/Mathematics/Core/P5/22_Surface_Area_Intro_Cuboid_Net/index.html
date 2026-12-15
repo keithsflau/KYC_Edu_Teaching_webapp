@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 長方體與正方體展開圖表面總面積</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Crect x='24' y='10' width='16' height='14' fill='%23818cf8' stroke='%23fff' stroke-width='2'/%3E%3Crect x='24' y='24' width='16' height='16' fill='%2334d399' stroke='%23fff' stroke-width='2'/%3E%3Crect x='8' y='24' width='16' height='16' fill='%23fbbf24' stroke='%23fff' stroke-width='2'/%3E%3Crect x='40' y='24' width='16' height='16' fill='%23fbbf24' stroke='%23fff' stroke-width='2'/%3E%3Crect x='24' y='40' width='16' height='14' fill='%23818cf8' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #ecfdf5 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "表面總面積", en: "Total Surface Area", desc: "立體所有外表面的面積總和，單位為平方（如 cm²、m²）" },
+      { zh: "展開圖", en: "Net", desc: "把立體沿稜剪開平鋪而成的二維平面圖形" },
+      { zh: "三對全等面", en: "3 Pairs of Congruent Faces", desc: "長方體的上下面（lw）、前後面（lh）、左右面（wh）兩兩全等" },
+      { zh: "無蓋盒", en: "Open-top Box", desc: "缺少頂面，只有 5 個面：lw + 2lh + 2wh" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "一個長方體禮盒長 10 cm、闊 6 cm、高 4 cm，包裝整個禮盒最少需要多少 cm² 的包裝紙（不計接口重疊）？",
+        options: ["248 cm²", "240 cm²", "124 cm²", "200 cm²"],
+        ans: 0,
+        exp: "代入公式 2 × (長×闊 + 長×高 + 闊×高) = 2 × (10×6 + 10×4 + 6×4) = 2 × (60 + 40 + 24) = 2 × 124 = 248 cm²。"
+      },
+      {
+        q: "一個邊長為 5 cm 的正方體紙盒，它的表面總面積是多少？",
+        options: ["150 cm²", "125 cm²", "25 cm²", "100 cm²"],
+        ans: 0,
+        exp: "正方體有 6 個全等正方形面：6 × 5 × 5 = 6 × 25 = 150 cm²（注意 125 cm³ 是體積，切勿混淆！）。"
+      },
+      {
+        q: "一個無蓋（沒有頂面）的長方體玻璃魚缸，長 8 cm、闊 5 cm、高 4 cm，製作它需要玻璃多少 cm²？",
+        options: ["144 cm²", "184 cm²", "160 cm²", "104 cm²"],
+        ans: 0,
+        exp: "無蓋只有 5 個面：底面 (8×5 = 40) ＋ 前後面 2×(8×4) = 64 ＋ 左右面 2×(5×4) = 40，共 40 + 64 + 40 = 144 cm²。"
+      },
+      {
+        q: "長方體展開圖由 6 個長方形組成，這 6 個面可以配成多少對「形狀與大小完全相同（全等）」的對面？",
+        options: ["3 對", "2 對", "6 對", "1 對"],
+        ans: 0,
+        exp: "分別是「上、下面」、「前、後面」及「左、右面」，一共 3 對全等面！"
+      },
+      {
+        q: "一個正方體的表面總面積是 96 cm²，請問它其中一個面的面積以及每條邊長分別是多少？",
+        options: ["一面面積 16 cm²，邊長 4 cm", "一面面積 16 cm²，邊長 8 cm", "一面面積 24 cm²，邊長 4 cm", "一面面積 12 cm²，邊長 3 cm"],
+        ans: 0,
+        exp: "6 個面面積相等：一面面積 = 96 ÷ 6 = 16 cm²；因為 4 × 4 = 16，故正方體邊長是 4 cm。"
+      },
+      {
+        q: "一間長方體課室長 5 m、闊 4 m、高 3 m。師傅要粉刷四面牆壁及天花板（不刷地板），粉刷總面積是多少 m²？",
+        options: ["74 m²", "94 m²", "60 m²", "54 m²"],
+        ans: 0,
+        exp: "天花板 5×4 = 20 m²；前後牆 2×(5×3) = 30 m²；左右牆 2×(4×3) = 24 m²；總計 20 + 30 + 24 = 74 m²。"
+      },
+      {
+        q: "關於「表面總面積」與「體積」的分別，下列哪一項說法完全正確？",
+        options: [
+          "表面總面積量度外殼所有面的面積總和（單位如 cm²）；體積量度內部空間（單位如 cm³）",
+          "表面總面積和體積的單位都是 cm³",
+          "表面總面積和體積的數值永遠相同",
+          "表面總面積只需計算 3 個面即可"
+        ],
+        ans: 0,
+        exp: "包裝紙／油漆計「表面面積（平方單位 cm²）」；裝水／裝積木計「體積（立方單位 cm³）」。"
+      },
+      {
+        q: "把兩個邊長 3 cm 的小正方體拼成一個長 6 cm、闊 3 cm、高 3 cm 的長方體，表面總面積比原來兩個分開的正方體總和有甚麼變化？",
+        options: ["減少了 18 cm²", "增加了 18 cm²", "完全不變", "減少了 9 cm²"],
+        ans: 0,
+        exp: "拼合時兩個正方體貼合處藏起了 2 個正方形面（2 × 3×3 = 18 cm²），故總表面面積由 108 cm² 減少 18 cm² 變為 90 cm²！"
+      },
+      {
+        q: "一個長方體餅乾罐長 7 cm、闊 5 cm、高 10 cm，只在「四個側面」（不含上下底面）圍貼一圈招紙，招紙面積是多少 cm²？",
+        options: ["240 cm²", "310 cm²", "120 cm²", "350 cm²"],
+        ans: 0,
+        exp: "四個側面面積 = 2 × (7×10 + 5×10) = 2 × (70 + 50) = 2 × 120 = 240 cm²。"
+      }
+    ];
+
+    function CuboidNetSVG(props) {
+      const l = props.l;
+      const w = props.w;
+      const ht = props.ht;
+      const focusPair = props.focusPair; // all | lw | lh | wh
+      const openTop = Boolean(props.openTop);
+
+      // Left: 2.5D Cuboid preview (centered around x=145, y=165)
+      const ox = 135, oy = 188, sx = 12, sy = 6.5, sz = 13;
+      const pt = (x, y, z) => [ox + (x - y) * sx, oy + (x + y) * sy - z * sz];
+      const str = (arr) => arr.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+
+      const p001 = pt(0, 0, ht), p101 = pt(l, 0, ht), p111 = pt(l, w, ht), p011 = pt(0, w, ht);
+      const p100 = pt(l, 0, 0), p110 = pt(l, w, 0), p010 = pt(0, w, 0);
+
+      const opLW = focusPair === "all" || focusPair === "lw" ? 1 : 0.22;
+      const opLH = focusPair === "all" || focusPair === "lh" ? 1 : 0.22;
+      const opWH = focusPair === "all" || focusPair === "wh" ? 1 : 0.22;
+
+      // Right: Proportional Cross-shaped 2D Net centered in x=[310..655], y=[48..288]
+      // Total net width = w + l + w = l + 2w; Total net height = h + w + h + w = 2h + 2w
+      const maxNetW = 315;
+      const maxNetH = 225;
+      const sc = Math.min(maxNetW / (l + 2 * w), maxNetH / (2 * ht + 2 * w));
+      const nl = l * sc;
+      const nw = w * sc;
+      const nh = ht * sc;
+      const startX = 482 - (nl + 2 * nw) / 2;
+      const startY = 170 - (2 * nh + 2 * nw) / 2;
+
+      const xCol = startX + nw; // central vertical strip x
+      const yBack = startY;
+      const yBot = yBack + nh;
+      const yFront = yBot + nw;
+      const yTop = yFront + nh;
+
+      const areaLW = l * w;
+      const areaLH = l * ht;
+      const areaWH = w * ht;
+      const totalSA = (openTop ? 1 : 2) * areaLW + 2 * areaLH + 2 * areaWH;
+
+      return h("svg", {
+        viewBox: "0 0 680 315",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "長方體3D模型與十字展開圖三對全等面高亮圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 315, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          (openTop ? "📦 無蓋 5 面盒" : "🎁 完整 6 面禮盒") + "（" + l + "×" + w + "×" + ht + " cm）｜ 表面總面積 = " + totalSA + " cm²"
+        ),
+
+        // 2.5D Cuboid (Left)
+        h("polygon", {
+          points: str([p001, p101, p111, p011]),
+          fill: openTop ? "rgba(99,102,241,0.12)" : "#818cf8",
+          stroke: "#e0e7ff",
+          strokeWidth: 2,
+          strokeDasharray: openTop ? "5 4" : "none",
+          opacity: opLW
+        }),
+        h("polygon", { points: str([p011, p111, p110, p010]), fill: "#10b981", stroke: "#d1fae5", strokeWidth: 2, opacity: opLH }),
+        h("polygon", { points: str([p101, p111, p110, p100]), fill: "#f59e0b", stroke: "#fef3c7", strokeWidth: 2, opacity: opWH }),
+        h("text", { x: 145, y: 274, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#cbd5e1" },
+          "長 l=" + l + " · 闊 w=" + w + " · 高 h=" + ht
+        ),
+        h("text", { x: 145, y: 294, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#94a3b8" },
+          openTop ? "（虛線頂面無蓋，不計入）" : "紫=上下面 · 綠=前後面 · 橙=左右面"
+        ),
+
+        // Divider line
+        h("line", { x1: 292, y1: 46, x2: 292, y2: 296, stroke: "#334155", strokeWidth: 1.5, strokeDasharray: "4 4" }),
+
+        // 2D Net (Right)
+        // Back face (lh)
+        h("g", { opacity: opLH },
+          h("rect", { x: xCol, y: yBack, width: nl, height: nh, fill: "#10b981", stroke: "#ffffff", strokeWidth: 2 }),
+          h("text", { x: xCol + nl / 2, y: yBack + nh / 2 + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "後 " + areaLH)
+        ),
+        // Bottom face (lw)
+        h("g", { opacity: opLW },
+          h("rect", { x: xCol, y: yBot, width: nl, height: nw, fill: "#6366f1", stroke: "#ffffff", strokeWidth: 2 }),
+          h("text", { x: xCol + nl / 2, y: yBot + nw / 2 + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "底 " + areaLW)
+        ),
+        // Left face (wh) attached to bottom
+        h("g", { opacity: opWH },
+          h("rect", { x: startX, y: yBot, width: nw, height: nw, fill: "#f59e0b", stroke: "#ffffff", strokeWidth: 2 }),
+          h("text", { x: startX + nw / 2, y: yBot + nw / 2 + 4, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#0f172a" }, "左 " + areaWH)
+        ),
+        // Right face (wh) attached to bottom
+        h("g", { opacity: opWH },
+          h("rect", { x: xCol + nl, y: yBot, width: nw, height: nw, fill: "#f59e0b", stroke: "#ffffff", strokeWidth: 2 }),
+          h("text", { x: xCol + nl + nw / 2, y: yBot + nw / 2 + 4, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#0f172a" }, "右 " + areaWH)
+        ),
+        // Front face (lh)
+        h("g", { opacity: opLH },
+          h("rect", { x: xCol, y: yFront, width: nl, height: nh, fill: "#10b981", stroke: "#ffffff", strokeWidth: 2 }),
+          h("text", { x: xCol + nl / 2, y: yFront + nh / 2 + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#ffffff" }, "前 " + areaLH)
+        ),
+        // Top face (lw) — dashed/empty if openTop
+        h("g", { opacity: openTop ? 0.35 : opLW },
+          h("rect", {
+            x: xCol, y: yTop, width: nl, height: nw,
+            fill: openTop ? "rgba(99,102,241,0.12)" : "#6366f1",
+            stroke: openTop ? "#fb7185" : "#ffffff",
+            strokeWidth: 2,
+            strokeDasharray: openTop ? "5 4" : "none"
+          }),
+          h("text", { x: xCol + nl / 2, y: yTop + nw / 2 + 4, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: openTop ? "#fda4af" : "#ffffff" },
+            openTop ? "無蓋" : "頂 " + areaLW
+          )
+        ),
+
+        h("text", { x: 482, y: 300, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#a5b4fc" },
+          "展開圖 3 對全等面（數字為各面面積 cm²）"
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Learn state
+      const [learnFocus, setLearnFocus] = useState("all");
+
+      // Lab state
+      const [l, setL] = useState(8);
+      const [w, setW] = useState(5);
+      const [ht, setHt] = useState(4);
+      const [focusPair, setFocusPair] = useState("all");
+      const [openTop, setOpenTop] = useState(false);
+
+      const saLW = l * w;
+      const saLH = l * ht;
+      const saWH = w * ht;
+      const totalSA = (openTop ? 1 : 2) * saLW + 2 * saLH + 2 * saWH;
+      const vol = l * w * ht;
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "長方體與正方體展開圖表面總面積",
+          subtitle: "互動高亮三對全等面：2(lw + lh + wh) · 包裝紙與無蓋魚缸計算增潤",
+          strand: "資優增潤 · 度量範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-1.5" },
+                  [
+                    { id: "all", label: "全部 6 面" },
+                    { id: "lw", label: "🟣 上下面 (l×w)" },
+                    { id: "lh", label: "🟢 前後面 (l×h)" },
+                    { id: "wh", label: "🟠 左右面 (w×h)" }
+                  ].map((f) =>
+                    h("button", {
+                      key: f.id, type: "button", onClick: () => setLearnFocus(f.id),
+                      className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                        (learnFocus === f.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                    }, f.label)
+                  )
+                ),
+                h(SpeakButton, {
+                  text: "長方體展開後有三對全等面：上下面、前後面和左右面，所以表面總面積等於二乘括號長乘闊加長乘高加闊乘高。無蓋盒子只有五個面，切記少算一個頂面！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀公式"
+                })
+              ),
+              h(CuboidNetSVG, { l: 8, w: 5, ht: 4, focusPair: learnFocus, openTop: false }),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 長方體表面總面積"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "表面總面積 ＝ 2 × (長×闊 + 長×高 + 闊×高) ＝ 2(lw + lh + wh)。先算三種不同面的面積相加，再乘以 2！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "② 正方體表面總面積"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "6 個面完全全等：表面總面積 ＝ 6 × 邊長 × 邊長（6a²）。反求邊長時先除以 6 找一面面積！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "⚠️ 無蓋魚缸與單位陷阱"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "無蓋魚缸、粉刷課室不刷地板皆只有 5 個面；煙囪／圍貼罐頭標籤只有 4 個側面！單位一定是 cm² 或 m²！"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🎁 包裝紙計算器與三對全等面高亮實驗室"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "調校禮盒長、闊、高，切換 6 面完整盒／5 面無蓋盒，對照表面總面積（cm²）與體積（cm³）！")
+              ),
+              h("div", { className: "flex gap-2" },
+                h("button", {
+                  type: "button", onClick: () => setOpenTop(false),
+                  className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                    (!openTop ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "🎁 完整 6 面禮盒"),
+                h("button", {
+                  type: "button", onClick: () => setOpenTop(true),
+                  className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                    (openTop ? "bg-rose-600 text-white border-rose-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "🐠 無蓋 5 面魚缸")
+              )
+            ),
+
+            h(CuboidNetSVG, { l, w, ht, focusPair, openTop }),
+
+            h("div", { className: "flex flex-wrap gap-2" },
+              [
+                { id: "all", label: "全部顯示" },
+                { id: "lw", label: "🟣 高亮上下面：" + (openTop ? "1" : "2") + " × (" + l + "×" + w + ") = " + ((openTop ? 1 : 2) * saLW) + " cm²" },
+                { id: "lh", label: "🟢 高亮前後面：2 × (" + l + "×" + ht + ") = " + (2 * saLH) + " cm²" },
+                { id: "wh", label: "🟠 高亮左右面：2 × (" + w + "×" + ht + ") = " + (2 * saWH) + " cm²" }
+              ].map((b) =>
+                h("button", {
+                  key: b.id, type: "button", onClick: () => setFocusPair(b.id),
+                  className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                    (focusPair === b.id ? "bg-purple-600 text-white border-purple-600" : "bg-white text-slate-700 border-indigo-200")
+                }, b.label)
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" }, h("span", null, "長 l"), h("span", { className: "text-indigo-700" }, l + " cm")),
+                h("input", { type: "range", min: 3, max: 10, step: 1, value: l, onChange: (e) => setL(Number(e.target.value)), className: "w-full accent-indigo-600 cursor-pointer" })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" }, h("span", null, "闊 w"), h("span", { className: "text-emerald-700" }, w + " cm")),
+                h("input", { type: "range", min: 3, max: 8, step: 1, value: w, onChange: (e) => setW(Number(e.target.value)), className: "w-full accent-emerald-600 cursor-pointer" })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" }, h("span", null, "高 h"), h("span", { className: "text-amber-700" }, ht + " cm")),
+                h("input", { type: "range", min: 2, max: 8, step: 1, value: ht, onChange: (e) => setHt(Number(e.target.value)), className: "w-full accent-amber-600 cursor-pointer" })
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-300" },
+                h("div", { className: "text-xs font-black text-indigo-700" }, "📜 最少需要包裝紙（表面總面積）"),
+                h("div", { className: "text-2xl font-black text-indigo-950 mt-1" }, totalSA + " cm²"),
+                h("div", { className: "text-xs font-bold text-slate-600 mt-1" },
+                  openTop
+                    ? saLW + " + 2×" + saLH + " + 2×" + saWH + " = " + totalSA + " cm²"
+                    : "2 × (" + saLW + " + " + saLH + " + " + saWH + ") = " + totalSA + " cm²"
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                h("div", { className: "text-xs font-black text-emerald-700" }, "📦 內部容納空間（體積對照）"),
+                h("div", { className: "text-2xl font-black text-emerald-950 mt-1" }, vol + " cm³"),
+                h("div", { className: "text-xs font-bold text-slate-600 mt-1" }, l + " × " + w + " × " + ht + " = " + vol + " cm³（注意單位是立方 cm³！）")
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🎁"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "包裝大師！三對全等面、無蓋盒與展開圖表面積完全精通！" : "記得點算清楚題目需要計算 6 面、5 面還是 4 個側面，再試一次！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對各面面積！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

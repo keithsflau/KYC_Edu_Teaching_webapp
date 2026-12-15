@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小一加減文字應用題 | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='26' font-family='serif' font-weight='bold' fill='white'%3E題%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var TERMS = [
+        { zh: "線段圖", en: "Bar Model", tip: "用長方形條代表數量大小，一眼看穿全體與部分、大數與小數！" },
+        { zh: "部分－全體圖", en: "Part-Whole Model", tip: "求「合共」用加法（部分 ＋ 部分）；求「還餘」用減法（全體 − 取走）。" },
+        { zh: "比較圖", en: "Comparison Model", tip: "上下排齊兩條長條，長的是大數、短的是小數，突出的那段就是相差！" },
+        { zh: "單位與答句", en: "Unit & Statement", tip: "應用題算出數值後必須寫上正確單位（如：元、個、本、位）。" }
+      ];
+
+      var MODELS = [
+        {
+          id: "m1",
+          tag: "① 合共（求全體）",
+          type: "pw_add",
+          story: "果盤有紅蘋果 14 個，青蘋果 12 個，果盤裏合共有多少個蘋果？",
+          leftLbl: "紅蘋果 14 個", rightLbl: "青蘋果 12 個", wholeLbl: "合共：14 + 12 = 26 個",
+          eq: "14 + 12 = 26（個）",
+          tip: "已知兩部分（14 和 12），求合起來的全體 → 用加法！"
+        },
+        {
+          id: "m2",
+          tag: "② 還餘（求餘下）",
+          type: "pw_sub",
+          story: "課室原有 38 位同學，有 15 位去了操場做體操，課室還餘多少位同學？",
+          leftLbl: "去操場 15 位", rightLbl: "還餘：38 − 15 = 23 位", wholeLbl: "課室原有 38 位",
+          eq: "38 − 15 = 23（位）",
+          tip: "已知全體（38）和離開部分（15），求剩下部分 → 用減法！"
+        },
+        {
+          id: "m3",
+          tag: "③ 比較求大數",
+          type: "cmp_add",
+          story: "妹妹有 16 元，哥哥比妹妹多 8 元，哥哥有多少元？",
+          topLbl: "哥哥：16 + 8 = 24 元（較多・大數）", botLbl: "妹妹 16 元", diffLbl: "多 8 元",
+          eq: "16 + 8 = 24（元）",
+          tip: "畫比較圖看清哥哥較多（大數），所以把妹妹的 16 加上多的 8！"
+        },
+        {
+          id: "m4",
+          tag: "④ 比較陷阱：求小數！",
+          type: "cmp_sub",
+          story: "小狗重 19 公斤，小狗比小貓重 12 公斤，小貓重多少公斤？",
+          topLbl: "小狗 19 公斤（較重・大數）", botLbl: "小貓：19 − 12 = 7 公斤", diffLbl: "重 12 公斤",
+          eq: "19 − 12 = 7（公斤）",
+          tip: "⚠️ 看到「重」別衝動加！畫圖發現小狗較重、小貓較輕，求小數要用減法！"
+        }
+      ];
+
+      var LAB_STORIES = [
+        {
+          id: 1,
+          story: "維港渡輪上層有 24 位乘客，下層有 35 位乘客，渡輪合共有多少位乘客？",
+          model: "pw", op: "+", ans: 59, unit: "位",
+          choices: [59, 49, 11, 69],
+          barA: "上層 24 位", barB: "下層 35 位", barTot: "合共 ? 位",
+          exp: "把上層 24 位和下層 35 位合起來：24 + 35 = 59 位。"
+        },
+        {
+          id: 2,
+          story: "媽媽買了 46 粒魚蛋，一家人吃了 21 粒，還餘多少粒魚蛋？",
+          model: "pw", op: "-", ans: 25, unit: "粒",
+          choices: [25, 67, 27, 35],
+          barA: "吃了 21 粒", barB: "還餘 ? 粒", barTot: "原有 46 粒",
+          exp: "原有全體 46 粒減去吃了的 21 粒：46 − 21 = 25 粒。"
+        },
+        {
+          id: 3,
+          story: "小明有 18 張閃卡，小晴比小明多 9 張，小晴有多少張閃卡？",
+          model: "cmp", op: "+", ans: 27, unit: "張",
+          choices: [27, 9, 26, 28],
+          barA: "小晴（較多）? 張", barB: "小明 18 張", barTot: "多 9 張",
+          exp: "小晴比小明多 9 張（小晴是大數）：18 + 9 = 27 張。"
+        },
+        {
+          id: 4,
+          story: "體育室有籃球 37 個、足球 23 個，籃球比足球多多少個？",
+          model: "cmp", op: "-", ans: 14, unit: "個",
+          choices: [14, 60, 15, 24],
+          barA: "籃球 37 個", barB: "足球 23 個", barTot: "相差 ? 個",
+          exp: "求兩種球相差多少，大數減小數：37 − 23 = 14 個。"
+        },
+        {
+          id: 5,
+          story: "【防陷阱】一甲班有 29 位同學，一甲班比一乙班多 4 位同學，一乙班有多少位同學？",
+          model: "cmp", op: "-", ans: 25, unit: "位",
+          choices: [25, 33, 24, 26],
+          barA: "一甲班 29 位（較多）", barB: "一乙班 ? 位（較少）", barTot: "多 4 位",
+          exp: "一甲班比一乙班多 4 位，即一乙班較少！求小數用減法：29 − 4 = 25 位。"
+        },
+        {
+          id: 6,
+          story: "【防陷阱】故事書售 32 元，故事書比繪本便宜 15 元，繪本售多少元？",
+          model: "cmp", op: "+", ans: 47, unit: "元",
+          choices: [47, 17, 46, 37],
+          barA: "繪本 ? 元（較貴）", barB: "故事書 32 元（較便宜）", barTot: "貴 15 元",
+          exp: "故事書比繪本便宜 15 元，即繪本較貴（大數）！求大數用加法：32 + 15 = 47 元。"
+        }
+      ];
+
+      var QUIZ_RAW = [
+        { q: "課室原有 25 本圖書，老師再放入 14 本，現在共有多少本圖書？", options: ["39 本", "11 本", "38 本", "49 本"], ans: 0, exp: "求合共總數用加法：25 + 14 = 39 本。" },
+        { q: "便利店有 48 盒牛奶，上午賣出 16 盒，還餘多少盒牛奶？", options: ["32 盒", "64 盒", "34 盒", "22 盒"], ans: 0, exp: "求還餘數量用減法：48 − 16 = 32 盒。" },
+        { q: "弟弟有 17 粒糖，姐姐比弟弟多 8 粒，姐姐有多少粒糖？", options: ["25 粒", "9 粒", "24 粒", "26 粒"], ans: 0, exp: "姐姐較多（大數）：17 + 8 = 25 粒。" },
+        { q: "花圃有紅花 36 朵，黃花 22 朵，紅花比黃花多多少朵？", options: ["14 朵", "58 朵", "16 朵", "24 朵"], ans: 0, exp: "求兩數相差用大數減小數：36 − 22 = 14 朵。" },
+        { q: "【細心畫線段圖】小強有 28 元，小強比小美多 6 元，小美有多少元？", options: ["22 元", "34 元", "24 元", "21 元"], ans: 0, exp: "小強比小美多 6 元，代表小美較少（小數），故 28 − 6 = 22 元！" },
+        { q: "【細心畫線段圖】鉛筆售 15 元，鉛筆比擦膠盒便宜 12 元，擦膠盒售多少元？", options: ["27 元", "3 元", "26 元", "17 元"], ans: 0, exp: "鉛筆比擦膠盒便宜 12 元，代表擦膠盒較貴（大數），故 15 + 12 = 27 元！" },
+        { q: "巴士上原有 39 位乘客，到站後有 13 位乘客下車，現在車上有多少位乘客？", options: ["26 位", "52 位", "23 位", "16 位"], ans: 0, exp: "下車代表減少：39 − 13 = 26 位。" },
+        { q: "果盤有 19 粒士多啤梨和 26 粒藍莓，兩種水果合共有多少粒？", options: ["45 粒", "35 粒", "7 粒", "44 粒"], ans: 0, exp: "進位加法：19 + 26 = 45 粒（9+6=15 進 1，1+2+1=4）。" },
+        { q: "解文字應用題時，為甚麼「畫線段圖」比死背「看到『多』就做加法」更可靠？", options: ["線段圖能清楚分辨誰是大數、誰是小數，不怕被反問語句誤導", "線段圖不需要做加減計算", "所有題目都只能用加法", "畫圖可以省略單位"], ans: 0, exp: "畫線段圖能把文字轉成清晰的長短關係，輕鬆擊破所有反問陷阱！" }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, options: MC.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function renderModelSVG(m) {
+        if (m.type === "pw_add" || m.type === "pw_sub") {
+          return h("svg", { viewBox: "0 0 680 235", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 to-slate-50 border border-indigo-100" },
+            h("text", { x: "340", y: "30", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#312e81" }, "部分－全體線段圖（Part-Whole Bar Model）"),
+            /* 上括號：全體 */
+            h("path", { d: "M 64 78 Q 64 56 84 56 L 320 56 Q 340 56 340 44 Q 340 56 360 56 L 596 56 Q 616 56 616 78", fill: "none", stroke: "#4f46e5", strokeWidth: "2.5" }),
+            h("rect", { x: "210", y: "42", width: "260", height: "28", rx: "10", fill: "#4f46e5" }),
+            h("text", { x: "340", y: "61", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#ffffff" }, m.wholeLbl),
+            /* 兩個部分長條 */
+            h("rect", { x: "64", y: "92", width: "272", height: "58", rx: "12", fill: "#e0e7ff", stroke: "#4f46e5", strokeWidth: "2.5" }),
+            h("text", { x: "200", y: "126", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#312e81" }, m.leftLbl),
+            h("rect", { x: "344", y: "92", width: "272", height: "58", rx: "12", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "2.5" }),
+            h("text", { x: "480", y: "126", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#92400e" }, m.rightLbl),
+            /* 算式總結 */
+            h("rect", { x: "64", y: "172", width: "552", height: "42", rx: "12", fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "2" }),
+            h("text", { x: "340", y: "199", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#4338ca" }, "算式：" + m.eq)
+          );
+        }
+        return h("svg", { viewBox: "0 0 680 245", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-violet-50/70 to-slate-50 border border-violet-100" },
+          h("text", { x: "340", y: "30", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#4c1d95" }, "上下比較線段圖（Comparison Bar Model）"),
+          /* 長條（大數） */
+          h("rect", { x: "64", y: "54", width: "552", height: "46", rx: "12", fill: "#4f46e5" }),
+          h("text", { x: "340", y: "83", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#ffffff" }, m.topLbl),
+          /* 短條（小數） + 虛線相差 */
+          h("rect", { x: "64", y: "118", width: "340", height: "46", rx: "12", fill: "#ec4899" }),
+          h("text", { x: "234", y: "147", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#ffffff" }, m.botLbl),
+          h("line", { x1: "404", y1: "102", x2: "404", y2: "168", stroke: "#d97706", strokeWidth: "2.5", strokeDasharray: "4 3" }),
+          h("rect", { x: "410", y: "118", width: "206", height: "46", rx: "12", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "2.5", strokeDasharray: "6 4" }),
+          h("text", { x: "513", y: "147", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#92400e" }, m.diffLbl),
+          /* 算式總結 */
+          h("rect", { x: "64", y: "184", width: "552", height: "42", rx: "12", fill: "#ffffff", stroke: "#ddd6fe", strokeWidth: "2" }),
+          h("text", { x: "340", y: "211", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#5b21b6" }, "算式：" + m.eq)
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+
+        /* 重點學習狀態 */
+        var modS = useState(0); var modIdx = modS[0]; var setModIdx = modS[1];
+
+        /* 互動實驗室狀態 */
+        var sIdxS = useState(0); var sIdx = sIdxS[0]; var setSIdx = sIdxS[1];
+        var pickModS = useState(null); var pickMod = pickModS[0]; var setPickMod = pickModS[1];
+        var pickOpS = useState(null); var pickOp = pickOpS[0]; var setPickOp = pickOpS[1];
+        var pickAnsS = useState(null); var pickAns = pickAnsS[0]; var setPickAns = pickAnsS[1];
+        var solvedS = useState({}); var solved = solvedS[0]; var setSolved = solvedS[1];
+        var fbS = useState(null); var labFb = fbS[0]; var setLabFb = fbS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curMod = MODELS[modIdx];
+        var curS = LAB_STORIES[sIdx];
+        var solvedCount = Object.keys(solved).length;
+
+        function selectStory(i) {
+          setSIdx(i);
+          setPickMod(null);
+          setPickOp(null);
+          setPickAns(null);
+          setLabFb(null);
+        }
+
+        function verifyStory() {
+          if (!pickMod || !pickOp || pickAns === null) {
+            setLabFb({ ok: false, msg: "請依序完成三步：① 選線段圖類型、② 選加或減、③ 選正確答案！" });
+            return;
+          }
+          if (pickMod !== curS.model) {
+            setLabFb({ ok: false, msg: "再看一次題目！這題是" + (curS.model === "pw" ? "「部分－全體（合共／還餘）」" : "「上下比較（誰多誰少）」") + "模型喔！" });
+            return;
+          }
+          if (pickOp !== curS.op) {
+            setLabFb({ ok: false, msg: "細心看看線段圖：我們要找的是大數／合共（用 ＋）還是小數／相差／還餘（用 −）？" });
+            return;
+          }
+          if (pickAns !== curS.ans) {
+            setLabFb({ ok: false, msg: "模型和加減法都選對了！再細心重算一次加減結果吧！" });
+            return;
+          }
+          var next = Object.assign({}, solved);
+          next[curS.id] = true;
+          setSolved(next);
+          setLabFb({ ok: true, msg: "解題大師！" + curS.exp });
+          MC.speak("完全正確！" + curS.exp, { lang: "zh-HK", slow: slowAudio });
+        }
+
+        function handlePick(oi) {
+          if (picked !== null) return;
+          setPicked(oi);
+          if (quizList[qIdx].options[oi].ok) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+          else setQuizDone(true);
+        }
+
+        function restartQuiz() {
+          setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P1",
+            title: "小一加減文字應用題",
+            subtitle: "合共、還餘、多幾少幾線段圖（Bar Model）解題台",
+            strand: "數 · 第 10 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* ==================== 分頁一：重點學習 ==================== */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    MODELS.map(function (m, idx) {
+                      return h("button", {
+                        key: m.id,
+                        type: "button",
+                        onClick: function () { setModIdx(idx); },
+                        className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                          (modIdx === idx ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200")
+                      }, m.tag);
+                    })
+                  ),
+                  h(MC.SpeakButton, { text: curMod.story + "。" + curMod.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" })
+                ),
+
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                  h("p", { className: "text-base sm:text-lg font-black text-slate-800" }, "例題：" + curMod.story),
+                  h("p", { className: "text-xs sm:text-sm font-bold text-indigo-700 mt-1" }, "💡 解題思路：" + curMod.tip)
+                ),
+
+                renderModelSVG(curMod)
+              ),
+
+              h("div", { className: "p-5 rounded-3xl bg-rose-50 border-2 border-rose-200 flex flex-col sm:flex-row sm:items-center gap-4" },
+                h("div", { className: "text-3xl shrink-0" }, "🚨"),
+                h("div", null,
+                  h("h3", { className: "font-black text-rose-950 text-base" }, "破解應用題黃金法則：不要死背關鍵字！"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-rose-900 mt-1 leading-relaxed" },
+                    "千萬不要以為見到「多」就一定做加法、見到「少」就一定做減法！畫出線段圖，立刻看清要求的是較長的「大數／合共」（用 ＋）還是較短的「小數／還餘／相差」（用 −）！"
+                  )
+                )
+              ),
+
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                TERMS.map(function (tm) {
+                  return h("div", { key: tm.zh, className: "bg-white rounded-2xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-slate-800 text-base" }, tm.zh),
+                      showEn && h("div", { className: "text-xs font-bold text-indigo-600 mt-0.5" }, tm.en),
+                      h("p", { className: "text-xs text-slate-600 mt-1.5 leading-relaxed" }, tm.tip)
+                    ),
+                    showEn && h("div", { className: "pt-1" },
+                      h(MC.SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio, label: "讀英文" })
+                    )
+                  );
+                })
+              )
+            ),
+
+            /* ==================== 分頁二：互動實驗室 ==================== */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "📊 三步線段圖解題台"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "細閱香港生活應用題，依序完成「選圖形 → 選加減 → 選答案」三步！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs sm:text-sm font-extrabold" },
+                  "解題進度：" + solvedCount + " / " + LAB_STORIES.length + " ⭐"
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                LAB_STORIES.map(function (st, i) {
+                  var done = Boolean(solved[st.id]);
+                  var active = i === sIdx;
+                  return h("button", {
+                    key: st.id,
+                    type: "button",
+                    onClick: function () { selectStory(i); },
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                      (active ? "bg-indigo-600 text-white border-indigo-600" : done ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300")
+                  }, (done ? "✓ " : "") + "應用題 " + st.id);
+                })
+              ),
+
+              h("div", { className: "p-4 sm:p-5 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                h("p", { className: "text-base sm:text-lg font-black text-slate-800 leading-snug" }, "題目 " + curS.id + "：" + curS.story),
+                h(MC.SpeakButton, { text: curS.story, lang: "zh-HK", slow: slowAudio, label: "讀出題目" })
+              ),
+
+              /* 動態預覽所選線段圖 */
+              pickMod && h("svg", { viewBox: "0 0 680 155", className: "w-full h-auto rounded-2xl bg-slate-50 border border-indigo-100" },
+                pickMod === "pw"
+                  ? h("g", null,
+                      h("text", { x: "340", y: "26", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "已選：部分－全體線段圖（全體：" + curS.barTot + "）"),
+                      h("rect", { x: "60", y: "48", width: "276", height: "54", rx: "12", fill: "#e0e7ff", stroke: "#4f46e5", strokeWidth: "2" }),
+                      h("text", { x: "198", y: "80", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" }, curS.barA),
+                      h("rect", { x: "344", y: "48", width: "276", height: "54", rx: "12", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "2" }),
+                      h("text", { x: "482", y: "80", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#92400e" }, curS.barB),
+                      h("text", { x: "340", y: "132", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#475569" }, "思考：兩個部分合起來是全體！")
+                    )
+                  : h("g", null,
+                      h("text", { x: "340", y: "24", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#5b21b6" }, "已選：上下比較線段圖（誰多誰少一目了然！）"),
+                      h("rect", { x: "60", y: "38", width: "540", height: "40", rx: "10", fill: "#4f46e5" }),
+                      h("text", { x: "330", y: "63", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#ffffff" }, curS.barA),
+                      h("rect", { x: "60", y: "92", width: "330", height: "40", rx: "10", fill: "#ec4899" }),
+                      h("text", { x: "225", y: "117", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#ffffff" }, curS.barB),
+                      h("rect", { x: "398", y: "92", width: "202", height: "40", rx: "10", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "2", strokeDasharray: "5 4" }),
+                      h("text", { x: "499", y: "117", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#92400e" }, curS.barTot)
+                    )
+              ),
+
+              /* 三步選項 */
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-indigo-800" }, "第一步：選擇線段圖模型"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setPickMod("pw"); setLabFb(null); },
+                    className: "w-full py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                      (pickMod === "pw" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-indigo-200")
+                  }, "📦 部分－全體圖（合共／還餘）"),
+                  h("button", {
+                    type: "button",
+                    onClick: function () { setPickMod("cmp"); setLabFb(null); },
+                    className: "w-full py-2.5 px-3 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                      (pickMod === "cmp" ? "bg-violet-600 text-white border-violet-600" : "bg-white text-slate-700 border-violet-200")
+                  }, "📊 上下比較圖（多幾／少幾）")
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-indigo-800" }, "第二步：決定用加法還是減法"),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setPickOp("+"); setLabFb(null); },
+                      className: "py-3 rounded-xl font-black text-lg border-2 cursor-pointer transition " +
+                        (pickOp === "+" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-800 border-indigo-200")
+                    }, "＋ 加法"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setPickOp("-"); setLabFb(null); },
+                      className: "py-3 rounded-xl font-black text-lg border-2 cursor-pointer transition " +
+                        (pickOp === "-" ? "bg-rose-600 text-white border-rose-600" : "bg-white text-rose-800 border-rose-200")
+                    }, "− 減法")
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                  h("div", { className: "text-xs font-black text-indigo-800" }, "第三步：選出正確答案（連單位）"),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    curS.choices.map(function (c) {
+                      return h("button", {
+                        key: c,
+                        type: "button",
+                        onClick: function () { setPickAns(c); setLabFb(null); },
+                        className: "py-2.5 rounded-xl font-black text-sm border-2 cursor-pointer transition " +
+                          (pickAns === c ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-800 border-slate-200 hover:border-indigo-400")
+                      }, c + " " + curS.unit);
+                    })
+                  )
+                )
+              ),
+
+              h("div", { className: "flex justify-end" },
+                h("button", {
+                  type: "button",
+                  onClick: verifyStory,
+                  className: "px-6 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-extrabold text-sm sm:text-base shadow cursor-pointer"
+                }, "✓ 提交三步解題")
+              ),
+
+              labFb && h("div", {
+                className: "p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-wrap items-center justify-between gap-3 " +
+                  (labFb.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+              },
+                h("span", null, (labFb.ok ? "🎉 " : "💡 ") + labFb.msg),
+                labFb.ok && sIdx + 1 < LAB_STORIES.length && h("button", {
+                  type: "button",
+                  onClick: function () { selectStory(sIdx + 1); },
+                  className: "px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+                }, "下一題 →")
+              )
+            ),
+
+            /* ==================== 分頁三：精通測驗 ==================== */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("p", { className: "text-sm text-slate-600 max-w-md mx-auto" },
+                      score >= 8
+                        ? "太出色了！線段圖幫你完美擊破所有文字應用題與反問陷阱！"
+                        : "表現不錯！遇到「比……多／便宜」記得先想清楚誰是大數、誰是小數，再來挑戰滿分！"
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰（題目隨機重排）")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { handlePick(oi); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: nextQ,
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+
+          h(MC.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

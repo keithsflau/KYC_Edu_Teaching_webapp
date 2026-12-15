@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>比例尺與香港馬鞍山實境地圖量算 · 小六數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%235b21b6%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-weight=%27900%27 font-size=%2728%27 fill=%27white%27%3E尺%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(109, 40, 217, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(37, 99, 235, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.12), transparent 44%),
+        #f5f7ff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon || {};
+      var SpeakButton = MC.SpeakButton || function () { return null; };
+      var TopBar = MC.TopBar || function () { return null; };
+      var Footer = MC.Footer || function () { return null; };
+      var shuffle = MC.shuffle || function (a) { return (a || []).slice(); };
+
+      var PX_PER_CM = 40;
+
+      var LANDMARKS = [
+        {
+          id: "mos_mtr",
+          name: "港鐵馬鞍山站",
+          en: "MTR Ma On Shan Station",
+          x: 365, y: 268,
+          lx: 378, ly: 304, lw: 118,
+          kind: "mtr",
+          col: "#be123c",
+          desc: "屯馬綫核心高架車站，毗鄰馬鞍山廣場及市中心。"
+        },
+        {
+          id: "wks_mtr",
+          name: "港鐵烏溪沙站",
+          en: "MTR Wu Kai Sha Station",
+          x: 645, y: 152,
+          lx: 658, ly: 188, lw: 118,
+          kind: "mtr",
+          col: "#be123c",
+          desc: "港鐵屯馬綫東北端終點站，鄰近烏溪沙石灘及迎海。"
+        },
+        {
+          id: "park",
+          name: "馬鞍山公園",
+          en: "Ma On Shan Park",
+          x: 245, y: 175,
+          lx: 245, ly: 138, lw: 96,
+          kind: "park",
+          col: "#15803d",
+          desc: "飽覽吐露港及八仙嶺海景的大型海濱公園，設有歷奇迷宮與礦業展覽角。"
+        },
+        {
+          id: "promenade",
+          name: "馬鞍山海濱長廊",
+          en: "Ma On Shan Promenade",
+          x: 115, y: 262,
+          lx: 118, ly: 298, lw: 124,
+          kind: "promenade",
+          col: "#0284c7",
+          desc: "全長約 3.2 公里的海濱散步與單車熱點，沿途欣賞吐露港日落。"
+        },
+        {
+          id: "sports",
+          name: "馬鞍山體育館",
+          en: "Ma On Shan Sports Centre",
+          x: 240, y: 358,
+          lx: 240, ly: 394, lw: 112,
+          kind: "sports",
+          col: "#2563eb",
+          desc: "弧形圓頂設計的社區體育地標，內設兒童遊戲室、羽毛球及籃球場。"
+        },
+        {
+          id: "library",
+          name: "馬鞍山公共圖書館",
+          en: "Ma On Shan Public Library",
+          x: 405, y: 178,
+          lx: 405, ly: 141, lw: 126,
+          kind: "library",
+          col: "#6d28d9",
+          desc: "極具建築特色的圓柱形公共圖書館，坐落馬鞍山公園旁。"
+        },
+        {
+          id: "youth",
+          name: "烏溪沙青年新村",
+          en: "Wu Kai Sha Youth Village",
+          x: 520, y: 98,
+          lx: 520, ly: 61, lw: 118,
+          kind: "youth",
+          col: "#d97706",
+          desc: "香港中華基督教青年會營地，擁有海景草坪及歷史悠久的營舍。"
+        },
+        {
+          id: "mine",
+          name: "鞍山探索館／鐵礦場遺址",
+          en: "Grace Yard / Ma On Shan Iron Mine",
+          x: 660, y: 378,
+          lx: 642, ly: 414, lw: 174,
+          kind: "mine",
+          col: "#7c2d12",
+          desc: "昔日香港唯一大型鐵礦場遺址與礦工社區保育館，見證馬鞍山百年礦業史。"
+        }
+      ];
+
+      var SCALES = [
+        { denom: 5000, label: "1 : 5,000", cmToM: 50, tag: "大比例尺（1 cm = 50 m）" },
+        { denom: 10000, label: "1 : 10,000", cmToM: 100, tag: "標準社區圖（1 cm = 100 m）" },
+        { denom: 20000, label: "1 : 20,000", cmToM: 200, tag: "全區實境圖（1 cm = 200 m）" }
+      ];
+
+      var QUICK_ROUTES = [
+        { a: "mos_mtr", b: "wks_mtr", label: "馬鞍山站 ↔ 烏溪沙站" },
+        { a: "promenade", b: "park", label: "海濱長廊 ↔ 馬鞍山公園" },
+        { a: "mos_mtr", b: "mine", label: "馬鞍山站 ↔ 鞍山探索館" },
+        { a: "library", b: "youth", label: "公共圖書館 ↔ 烏溪沙青年新村" },
+        { a: "sports", b: "wks_mtr", label: "馬鞍山體育館 ↔ 烏溪沙站" }
+      ];
+
+      var VOCAB = [
+        { zh: "比例尺", en: "Scale", note: "地圖距離與實際距離的比（分子通常是 1），例如 1 : 10,000。" },
+        { zh: "地圖距離", en: "Map Distance", note: "用直尺在地圖上量得的長度（一般以厘米 cm 為單位）。" },
+        { zh: "實際距離", en: "Actual Distance", note: "現實世界兩地之間的距離（一般以米 m 或公里 km 為單位）。" },
+        { zh: "線段比例尺", en: "Linear Scale Bar", note: "印在地圖角落的標尺線段，方便直接對照實際米數或公里數。" }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "比例尺 1 : 10,000 表示地圖上每 1 厘米（cm），代表實際距離多少米（m）？",
+          options: ["100 米", "10 米", "1,000 米", "10,000 米"],
+          ans: 0,
+          tip: "地圖 1 cm = 實際 10,000 cm；由於 1 m = 100 cm，故 10,000 ÷ 100 = 100 m。"
+        },
+        {
+          q: "在比例尺 1 : 20,000 的馬鞍山地圖上，港鐵馬鞍山站與港鐵烏溪沙站相距 7.5 cm，兩站實際直線距離是多少公里？",
+          options: ["1.5 公里", "15 公里", "0.15 公里", "3 公里"],
+          ans: 0,
+          tip: "實際距離 = 7.5 × 20,000 = 150,000 cm = 1,500 m = 1.5 km。"
+        },
+        {
+          q: "馬鞍山海濱長廊其中一段實際長 1.2 公里。在比例尺 1 : 10,000 的地圖上，這段路應畫成多少厘米（cm）？",
+          options: ["12 cm", "1.2 cm", "120 cm", "0.12 cm"],
+          ans: 0,
+          tip: "先統一單位：1.2 km = 1,200 m = 120,000 cm；地圖長度 = 120,000 ÷ 10,000 = 12 cm。"
+        },
+        {
+          q: "馬鞍山公園至馬鞍山公共圖書館的實際距離為 400 米，在某幅地圖上量得 8 cm。這幅地圖的比例尺是多少？",
+          options: ["1 : 5,000", "1 : 50", "1 : 500", "1 : 50,000"],
+          ans: 0,
+          tip: "先統一為厘米：400 m = 40,000 cm；比例尺 = 8 : 40,000 = 1 : 5,000。"
+        },
+        {
+          q: "在比例尺 1 : 5,000 的地圖上，烏溪沙青年新村至港鐵烏溪沙站量得 6 cm，兩地實際相距多少米？",
+          options: ["300 米", "30 米", "3,000 米", "120 米"],
+          ans: 0,
+          tip: "1 cm 代表 5,000 cm = 50 m；因此 6 cm 代表 6 × 50 = 300 米。"
+        },
+        {
+          q: "兩幅尺寸相同的馬鞍山地圖，甲圖比例尺為 1 : 5,000，乙圖比例尺為 1 : 20,000。哪一幅地圖能把建築物細節顯示得更清晰？",
+          options: ["甲圖（1 : 5,000）", "乙圖（1 : 20,000）", "兩幅清晰度完全相同", "無法比較"],
+          ans: 0,
+          tip: "1/5,000 大於 1/20,000，甲圖屬於較大比例尺，縮放倍數較少，能展示更清晰的建築細節（乙圖則涵蓋較大範圍）。"
+        },
+        {
+          q: "計算比例尺前須統一單位：2.5 公里（km）等於多少厘米（cm）？",
+          options: ["250,000 cm", "25,000 cm", "2,500 cm", "2,500,000 cm"],
+          ans: 0,
+          tip: "1 km = 1,000 m = 100,000 cm，因此 2.5 km = 2.5 × 100,000 = 250,000 cm。"
+        },
+        {
+          q: "在比例尺 1 : 50,000 的郊野公園地圖上，由馬鞍山村到昂平的遠足徑量得 9 cm，這段遠足徑實際長多少公里？",
+          options: ["4.5 公里", "45 公里", "0.45 公里", "5.5 公里"],
+          ans: 0,
+          tip: "實際距離 = 9 × 50,000 = 450,000 cm = 4,500 m = 4.5 km。"
+        },
+        {
+          q: "計算地圖比例尺應用題時，以下哪一個是香港小六呈分試最常見的失分陷阱？",
+          options: ["忘記把 km、m 與 cm 統一成相同單位就直接相乘或相除", "用直尺量度厘米數", "把分子約簡為 1", "在答案寫上正確單位"],
+          ans: 0,
+          tip: "緊記單位換算橋樑：km（×1000）→ m（×100）→ cm，共差 5 個零（1 km = 100,000 cm）！"
+        }
+      ];
+
+      function prepareQuiz(bank) {
+        return shuffle(bank).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          var mixed = shuffle(tagged);
+          var newAns = 0;
+          for (var i = 0; i < mixed.length; i++) { if (mixed[i].ok) { newAns = i; break; } }
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: newAns, tip: item.tip };
+        });
+      }
+
+      function ScaleBridgeSVG() {
+        return h(
+          "svg",
+          { viewBox: "0 0 760 210", className: "w-full h-auto rounded-2xl bg-white border border-indigo-200/80" },
+          h("text", { x: 380, y: 28, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#312e81" }, "比例尺與單位換算黃金橋樑（以 1 : 10,000 為例）"),
+          /* Box 1: Map cm */
+          h("rect", { x: 24, y: 52, width: 146, height: 84, rx: 14, fill: "#fef3c7", stroke: "#f59e0b", strokeWidth: 2 }),
+          h("text", { x: 97, y: 78, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#92400e" }, "地圖距離"),
+          h("text", { x: 97, y: 108, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#b45309" }, "1 cm"),
+          /* Arrow 1 */
+          h("line", { x1: 174, y1: 94, x2: 222, y2: 94, stroke: "#4f46e5", strokeWidth: 3 }),
+          h("polygon", { points: "228,94 218,88 218,100", fill: "#4f46e5" }),
+          h("text", { x: 199, y: 83, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#4f46e5" }, "× 10,000"),
+          /* Box 2: Real cm */
+          h("rect", { x: 232, y: 52, width: 154, height: 84, rx: 14, fill: "#eef2ff", stroke: "#6366f1", strokeWidth: 2 }),
+          h("text", { x: 309, y: 78, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#312e81" }, "實際（厘米）"),
+          h("text", { x: 309, y: 108, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#4f46e5" }, "10,000 cm"),
+          /* Arrow 2 */
+          h("line", { x1: 390, y1: 94, x2: 438, y2: 94, stroke: "#0284c7", strokeWidth: 3 }),
+          h("polygon", { points: "444,94 434,88 434,100", fill: "#0284c7" }),
+          h("text", { x: 415, y: 83, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#0284c7" }, "÷ 100"),
+          /* Box 3: Real m */
+          h("rect", { x: 448, y: 52, width: 126, height: 84, rx: 14, fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: 2 }),
+          h("text", { x: 511, y: 78, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#0c4a6e" }, "實際（米）"),
+          h("text", { x: 511, y: 108, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#0369a1" }, "100 m"),
+          /* Arrow 3 */
+          h("line", { x1: 578, y1: 94, x2: 616, y2: 94, stroke: "#059669", strokeWidth: 3 }),
+          h("polygon", { points: "622,94 612,88 612,100", fill: "#059669" }),
+          h("text", { x: 598, y: 83, textAnchor: "middle", fontSize: 11, fontWeight: 900, fill: "#059669" }, "÷ 1000"),
+          /* Box 4: Real km */
+          h("rect", { x: 626, y: 52, width: 112, height: 84, rx: 14, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 2 }),
+          h("text", { x: 682, y: 78, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#065f46" }, "實際（公里）"),
+          h("text", { x: 682, y: 108, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: "#047857" }, "0.1 km"),
+
+          /* Bottom summary strip */
+          h("rect", { x: 24, y: 152, width: 714, height: 42, rx: 12, fill: "#f8fafc", stroke: "#cbd5e1" }),
+          h("text", { x: 380, y: 178, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#1e293b" },
+            "速算秘技：1 : 5,000 → 1 cm = 50 m   ｜   1 : 10,000 → 1 cm = 100 m   ｜   1 : 20,000 → 1 cm = 200 m"
+          )
+        );
+      }
+
+      function renderLandmarkIcon(lm, isSel) {
+        var r = isSel ? 20 : 16;
+        var children = [
+          h("circle", { cx: 0, cy: 0, r: r + 4, fill: isSel ? "#facc15" : "#ffffff", fillOpacity: isSel ? 0.55 : 0.75 }),
+          h("circle", { cx: 0, cy: 0, r: r, fill: lm.col, stroke: "#ffffff", strokeWidth: isSel ? 3 : 2 })
+        ];
+        if (lm.kind === "mtr") {
+          children.push(
+            h("path", { d: "M -7 -5 C -3 -5 -3 5 -7 5 M 7 -5 C 3 -5 3 5 7 5 M 0 -7 L 0 7", fill: "none", stroke: "#ffffff", strokeWidth: 2.3, strokeLinecap: "round" })
+          );
+        } else if (lm.kind === "park") {
+          children.push(
+            h("polygon", { points: "0,-9 -8,2 8,2", fill: "#bbf7d0" }),
+            h("polygon", { points: "0,-4 -9,6 9,6", fill: "#dcfce7" }),
+            h("rect", { x: -2, y: 5, width: 4, height: 4, fill: "#fde68a" })
+          );
+        } else if (lm.kind === "promenade") {
+          children.push(
+            h("path", { d: "M -9 3 Q -4 -2 0 3 T 9 3", fill: "none", stroke: "#ffffff", strokeWidth: 2.2, strokeLinecap: "round" }),
+            h("line", { x1: -8, y1: -3, x2: 8, y2: -3, stroke: "#fde047", strokeWidth: 2 }),
+            h("circle", { cx: 0, cy: -6, r: 2.5, fill: "#fef08a" })
+          );
+        } else if (lm.kind === "sports") {
+          children.push(
+            h("path", { d: "M -9 4 Q 0 -10 9 4 Z", fill: "#dbeafe", stroke: "#ffffff", strokeWidth: 1.5 }),
+            h("rect", { x: -8, y: 4, width: 16, height: 4, fill: "#ffffff" })
+          );
+        } else if (lm.kind === "library") {
+          children.push(
+            h("path", { d: "M -8 -4 Q -4 -7 0 -4 Q 4 -7 8 -4 L 8 6 Q 4 3 0 6 Q -4 3 -8 6 Z", fill: "#ede9fe", stroke: "#ffffff", strokeWidth: 1.4 }),
+            h("line", { x1: 0, y1: -4, x2: 0, y2: 6, stroke: "#6d28d9", strokeWidth: 1.4 })
+          );
+        } else if (lm.kind === "youth") {
+          children.push(
+            h("polygon", { points: "0,-8 -9,1 9,1", fill: "#fef3c7" }),
+            h("rect", { x: -6, y: 1, width: 12, height: 7, fill: "#ffffff" }),
+            h("rect", { x: -2, y: 3, width: 4, height: 5, fill: "#d97706" })
+          );
+        } else if (lm.kind === "mine") {
+          children.push(
+            h("path", { d: "M -8 7 L -8 -1 A 8 8 0 0 1 8 -1 L 8 7 Z", fill: "#fed7aa", stroke: "#ffffff", strokeWidth: 1.4 }),
+            h("path", { d: "M -4 7 L -4 1 A 4 4 0 0 1 4 1 L 4 7 Z", fill: "#431407" })
+          );
+        }
+        return children;
+      }
+
+      function MaOnShanMapSVG(props) {
+        var idA = props.idA;
+        var idB = props.idB;
+        var scaleObj = props.scaleObj;
+        var onSelectLandmark = props.onSelectLandmark;
+
+        var lmA = LANDMARKS.find(function (x) { return x.id === idA; }) || LANDMARKS[0];
+        var lmB = LANDMARKS.find(function (x) { return x.id === idB; }) || LANDMARKS[1];
+        var dx = lmB.x - lmA.x;
+        var dy = lmB.y - lmA.y;
+        var distPx = Math.sqrt(dx * dx + dy * dy);
+        var distCm = Math.round((distPx / PX_PER_CM) * 10) / 10;
+        var angDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+        var flipText = angDeg > 90 || angDeg < -90;
+
+        /* Ruler ticks along the yellow measuring ruler */
+        var maxHalfCm = Math.floor(distPx / (PX_PER_CM / 2));
+        var rulerTicks = [];
+        for (var k = 0; k <= maxHalfCm; k++) {
+          var tx = k * (PX_PER_CM / 2);
+          var isWhole = k % 2 === 0;
+          rulerTicks.push(h("line", {
+            key: "rk" + k,
+            x1: tx, y1: -11, x2: tx, y2: isWhole ? -2 : -6,
+            stroke: "#713f12", strokeWidth: isWhole ? 1.5 : 1
+          }));
+          if (isWhole && k / 2 <= 16) {
+            var numX = tx;
+            rulerTicks.push(h("text", {
+              key: "rn" + k,
+              x: numX, y: 7,
+              textAnchor: "middle",
+              fontSize: 8.5,
+              fontWeight: 900,
+              fill: "#713f12",
+              transform: flipText ? ("rotate(180 " + numX + " 4)") : undefined
+            }, k / 2));
+          }
+        }
+
+        var midX = (lmA.x + lmB.x) / 2;
+        var midY = (lmA.y + lmB.y) / 2;
+
+        return h(
+          "svg",
+          { viewBox: "0 0 820 500", className: "w-full h-auto rounded-3xl border-2 border-indigo-200 shadow-inner select-none bg-[#ecf8ee]" },
+          /* Base Land Background */
+          h("rect", { x: 0, y: 0, width: 820, height: 500, fill: "#eef7eb" }),
+
+          /* SE Mountain Contours: Ma On Shan Country Park & Peak */
+          h("path", { d: "M 420 500 Q 520 390 645 340 Q 740 300 820 270 L 820 500 Z", fill: "#d8f0d0" }),
+          h("path", { d: "M 520 500 Q 615 415 710 375 Q 775 348 820 330 L 820 500 Z", fill: "#c3e6b8" }),
+          h("path", { d: "M 635 500 Q 715 445 820 405 L 820 500 Z", fill: "#a8d89c" }),
+          h("text", { x: 735, y: 472, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#166534", opacity: 0.9 }, "⛰️ 馬鞍山郊野公園"),
+
+          /* NW Sea: Tolo Harbour 吐露港 */
+          h("path", { d: "M 0 0 L 635 0 Q 575 42 505 72 Q 415 110 305 140 Q 190 178 95 232 Q 40 264 0 296 Z", fill: "#bae6fd" }),
+          h("path", { d: "M 0 0 L 590 0 Q 535 35 465 62 Q 370 98 265 128 Q 160 162 72 214 Q 25 242 0 262 Z", fill: "#7dd3fc", opacity: 0.6 }),
+          /* Subtle waves on Tolo Harbour */
+          h("path", { d: "M 55 58 Q 75 50 95 58 T 135 58 T 175 58", fill: "none", stroke: "#ffffff", strokeWidth: 2, opacity: 0.65, strokeLinecap: "round" }),
+          h("path", { d: "M 210 88 Q 230 80 250 88 T 290 88", fill: "none", stroke: "#ffffff", strokeWidth: 2, opacity: 0.6, strokeLinecap: "round" }),
+          h("path", { d: "M 36 135 Q 56 127 76 135 T 116 135", fill: "none", stroke: "#ffffff", strokeWidth: 2, opacity: 0.6, strokeLinecap: "round" }),
+          h("text", { x: 148, y: 44, textAnchor: "middle", fontSize: 17, fontWeight: 900, fill: "#0369a1", letterSpacing: "0.08em" }, "吐露港  Tolo Harbour"),
+          h("text", { x: 148, y: 63, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#0284c7" }, "（新界東北海岸線）"),
+
+          /* Coastal Green Strip: Ma On Shan Promenade & Cycling Track */
+          h("path", { d: "M 4 294 Q 55 262 115 232 Q 208 182 308 148 Q 418 112 510 76", fill: "none", stroke: "#34d399", strokeWidth: 11, strokeLinecap: "round", opacity: 0.72 }),
+          h("path", { d: "M 4 294 Q 55 262 115 232 Q 208 182 308 148 Q 418 112 510 76", fill: "none", stroke: "#0284c7", strokeWidth: 2.2, strokeDasharray: "6 5" }),
+
+          /* Secondary Urban Roads (Ma On Shan Road / Sai Sha Road) */
+          h("path", { d: "M 45 452 Q 195 362 345 292 Q 495 224 665 182 Q 740 164 800 185", fill: "none", stroke: "#ffffff", strokeWidth: 8, strokeLinecap: "round", opacity: 0.85 }),
+          h("path", { d: "M 365 268 Q 445 312 545 342 Q 610 362 660 378", fill: "none", stroke: "#f8fafc", strokeWidth: 5, strokeDasharray: "6 4" }),
+
+          /* MTR Tuen Ma Line (Authentic Copper-Brown Rail) */
+          h("path", { d: "M 22 444 Q 175 365 365 268 Q 515 198 645 152", fill: "none", stroke: "#9a3412", strokeWidth: 6.5, strokeLinecap: "round" }),
+          h("path", { d: "M 22 444 Q 175 365 365 268 Q 515 198 645 152", fill: "none", stroke: "#fed7aa", strokeWidth: 2, strokeDasharray: "10 8" }),
+          h("rect", { x: 64, y: 386, width: 96, height: 22, rx: 11, fill: "#9a3412" }),
+          h("text", { x: 112, y: 401, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#ffffff" }, "🚇 港鐵屯馬綫"),
+
+          /* Compass Rose (Top-Right) */
+          h("g", { transform: "translate(762, 54)" },
+            h("circle", { cx: 0, cy: 0, r: 28, fill: "#ffffff", fillOpacity: 0.92, stroke: "#6366f1", strokeWidth: 1.8 }),
+            h("polygon", { points: "0,-20 -6,2 0,-3 6,2", fill: "#dc2626" }),
+            h("polygon", { points: "0,20 -6,-2 0,3 6,-2", fill: "#94a3b8" }),
+            h("text", { x: 0, y: -22, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#dc2626" }, "北 N")
+          ),
+
+          /* Dynamic Linear Scale Bar (Bottom-Left) */
+          h("g", { transform: "translate(22, 444)" },
+            h("rect", { x: 0, y: 0, width: 204, height: 42, rx: 12, fill: "#ffffff", fillOpacity: 0.94, stroke: "#818cf8", strokeWidth: 1.5 }),
+            h("text", { x: 10, y: 15, fontSize: 10, fontWeight: 900, fill: "#312e81" }, "線段比例尺（" + scaleObj.label + "）"),
+            h("rect", { x: 12, y: 22, width: 40, height: 7, fill: "#1e293b" }),
+            h("rect", { x: 52, y: 22, width: 40, height: 7, fill: "#ffffff", stroke: "#1e293b", strokeWidth: 1.2 }),
+            h("rect", { x: 92, y: 22, width: 40, height: 7, fill: "#1e293b" }),
+            h("rect", { x: 132, y: 22, width: 40, height: 7, fill: "#ffffff", stroke: "#1e293b", strokeWidth: 1.2 }),
+            h("text", { x: 12, y: 39, fontSize: 9, fontWeight: 800, fill: "#475569" }, "0"),
+            h("text", { x: 52, y: 39, textAnchor: "middle", fontSize: 9, fontWeight: 800, fill: "#475569" }, scaleObj.cmToM + "m"),
+            h("text", { x: 92, y: 39, textAnchor: "middle", fontSize: 9, fontWeight: 800, fill: "#475569" }, (scaleObj.cmToM * 2) + "m"),
+            h("text", { x: 172, y: 39, textAnchor: "middle", fontSize: 9, fontWeight: 800, fill: "#475569" }, (scaleObj.cmToM * 4) + "m")
+          ),
+
+          /* Interactive Yellow Measuring Ruler between A and B */
+          distPx > 1
+            ? h("g", null,
+                h("g", { transform: "translate(" + lmA.x + "," + lmA.y + ") rotate(" + angDeg.toFixed(2) + ")" },
+                  h("rect", { x: -8, y: -12, width: distPx + 16, height: 24, rx: 4, fill: "#fde047", fillOpacity: 0.92, stroke: "#b45309", strokeWidth: 2 }),
+                  rulerTicks
+                ),
+                /* Crisp Distance Badge near midpoint (offset slightly above line) */
+                h("rect", { x: Math.min(Math.max(midX - 54, 16), 696), y: Math.min(Math.max(midY - 38, 12), 458), width: 108, height: 25, rx: 12.5, fill: "#713f12", stroke: "#fde047", strokeWidth: 2 }),
+                h("text", { x: Math.min(Math.max(midX, 70), 750), y: Math.min(Math.max(midY - 21, 29), 475), textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fef08a" }, "📏 " + distCm + " cm")
+              )
+            : null,
+
+          /* 8 Clickable Real Ma On Shan Landmarks */
+          LANDMARKS.map(function (lm) {
+            var isA = lm.id === idA;
+            var isB = lm.id === idB;
+            var isSel = isA || isB;
+            return h("g", {
+              key: lm.id,
+              onClick: function () { onSelectLandmark(lm.id); },
+              style: { cursor: "pointer" }
+            },
+              h("g", { transform: "translate(" + lm.x + "," + lm.y + ")" }, renderLandmarkIcon(lm, isSel)),
+              /* A / B Badge if selected */
+              isSel
+                ? h("g", { transform: "translate(" + (lm.x + 17) + "," + (lm.y - 16) + ")" },
+                    h("circle", { cx: 0, cy: 0, r: 10, fill: isA ? "#4f46e5" : "#e11d48", stroke: "#ffffff", strokeWidth: 2 }),
+                    h("text", { x: 0, y: 4, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#ffffff" }, isA ? "A" : "B")
+                  )
+                : null,
+              /* Non-overlapping Label Pill */
+              h("rect", {
+                x: lm.lx - lm.lw / 2,
+                y: lm.ly - 12,
+                width: lm.lw,
+                height: 22,
+                rx: 11,
+                fill: isSel ? "#312e81" : "#ffffff",
+                fillOpacity: isSel ? 0.96 : 0.92,
+                stroke: isSel ? "#facc15" : lm.col,
+                strokeWidth: isSel ? 2 : 1.3
+              }),
+              h("text", {
+                x: lm.lx,
+                y: lm.ly + 3,
+                textAnchor: "middle",
+                fontSize: 11,
+                fontWeight: 900,
+                fill: isSel ? "#ffffff" : "#0f172a"
+              }, lm.name)
+            );
+          })
+        );
+      }
+
+      function App() {
+        var tabS = useState("lab"); /* Open straight to flagship Ma On Shan map or allow seamless tab switch — wait: keep consistent default "learn" so TopBar/3-tab flow is uniform, and put an instant preview & jump button! */
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Interactive Ma On Shan Map State */
+        var idAS = useState("mos_mtr");
+        var idA = idAS[0], setIdA = idAS[1];
+        var idBS = useState("wks_mtr");
+        var idB = idBS[0], setIdB = idBS[1];
+        var nextSlotS = useState("B");
+        var nextSlot = nextSlotS[0], setNextSlot = nextSlotS[1];
+        var scaleIdxS = useState(1); // default 1 : 10,000
+        var scaleIdx = scaleIdxS[0], setScaleIdx = scaleIdxS[1];
+
+        /* Quiz */
+        var qListS = useState(function () { return prepareQuiz(QUIZ_BANK); });
+        var quizList = qListS[0], setQuizList = qListS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var qPickS = useState(null);
+        var qPick = qPickS[0], setQPick = qPickS[1];
+        var qScoreS = useState(0);
+        var qScore = qScoreS[0], setQScore = qScoreS[1];
+        var qDoneS = useState(false);
+        var qDone = qDoneS[0], setQDone = qDoneS[1];
+
+        var scaleObj = SCALES[scaleIdx];
+        var lmA = LANDMARKS.find(function (x) { return x.id === idA; }) || LANDMARKS[0];
+        var lmB = LANDMARKS.find(function (x) { return x.id === idB; }) || LANDMARKS[1];
+        var distPx = Math.sqrt(Math.pow(lmB.x - lmA.x, 2) + Math.pow(lmB.y - lmA.y, 2));
+        var mapCm = Math.round((distPx / PX_PER_CM) * 10) / 10;
+        var actualCm = Math.round(mapCm * scaleObj.denom);
+        var actualM = Math.round(actualCm / 100);
+        var actualKm = Math.round((actualM / 1000) * 1000) / 1000;
+        var walkMin = Math.max(1, Math.round(actualM / 83.33)); // ~5 km/h
+        var bikeMin = Math.max(1, Math.round(actualM / 250)); // ~15 km/h
+
+        function handlePickLandmark(id) {
+          if (id === idA || id === idB) return;
+          if (nextSlot === "A") {
+            setIdA(id);
+            setNextSlot("B");
+          } else {
+            setIdB(id);
+            setNextSlot("A");
+          }
+        }
+
+        function resetQuiz() {
+          setQuizList(prepareQuiz(QUIZ_BANK));
+          setQIdx(0); setQPick(null); setQScore(0); setQDone(false);
+        }
+        function handleQuizAnswer(oi) {
+          if (qPick !== null) return;
+          setQPick(oi);
+          if (oi === quizList[qIdx].ans) setQScore(function (s) { return s + 1; });
+        }
+        function nextQuiz() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setQPick(null); }
+          else setQDone(true);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P6",
+            strand: "度量 · 旗艦本地實境數學課",
+            title: "比例尺與香港馬鞍山實境地圖量算",
+            subtitle: "在馬鞍山八大真實地標地圖上用黃尺實測厘米，即時換算實際米數與公里數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (s) { return !s; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (s) { return !s; }); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/90 p-1.5 rounded-2xl border border-indigo-200/80 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🗺️ 馬鞍山互動實境量算" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_BANK.length + " 題）" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id, type: "button", onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (active ? "bg-gradient-to-r from-violet-700 to-blue-700 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h("section", { className: "space-y-5" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "📏 比例尺公式與 cm → m → km 三步換算"),
+                      h(SpeakButton, { text: "比例尺等於地圖距離比實際距離。例如一比一萬，代表地圖上一厘米等於實際一萬厘米，除以一百等於一百米，再除以一千等於零點一公里！記緊計算前要先統一單位！", lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                    ),
+                    h(ScaleBridgeSVG),
+                    h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                      [
+                        { t: "求實際距離", f: "地圖距離 × 比例尺分母", ex: "例（1:10,000）：7 cm × 10,000 = 70,000 cm = 700 m", cls: "bg-indigo-50 border-indigo-200 text-indigo-950" },
+                        { t: "求地圖距離", f: "實際距離(化cm) ÷ 比例尺分母", ex: "例（1:10,000）：1.5 km = 150,000 cm → ÷10,000 = 15 cm", cls: "bg-sky-50 border-sky-200 text-sky-950" },
+                        { t: "求比例尺", f: "地圖距離 : 實際距離(同單位)", ex: "例：8 cm : 400 m = 8 : 40,000 = 1 : 5,000", cls: "bg-emerald-50 border-emerald-200 text-emerald-950" }
+                      ].map(function (c, i) {
+                        return h("div", { key: i, className: "rounded-2xl p-4 border " + c.cls },
+                          h("div", { className: "text-xs font-extrabold opacity-75" }, c.t),
+                          h("div", { className: "text-sm font-black mt-0.5" }, c.f),
+                          h("div", { className: "text-xs mt-1.5 bg-white/80 rounded-lg p-2 font-bold" }, c.ex)
+                        );
+                      })
+                    )
+                  ),
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-emerald-200 shadow-sm space-y-3" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h3", { className: "text-lg font-extrabold text-slate-800" }, "🏙️ 認識馬鞍山八大實境建築地標"),
+                      h("button", { type: "button", onClick: function () { setTab("lab"); }, className: "px-4 py-1.5 rounded-full bg-gradient-to-r from-violet-700 to-blue-700 text-white text-xs font-extrabold shadow cursor-pointer" }, "🗺️ 立即進入互動地圖量算 →")
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" },
+                      LANDMARKS.map(function (lm) {
+                        return h("div", { key: lm.id, className: "rounded-2xl p-3 bg-slate-50 border border-slate-200 space-y-1" },
+                          h("div", { className: "font-black text-sm text-slate-800" }, lm.name),
+                          showEn ? h("div", { className: "text-[11px] font-bold text-indigo-700" }, lm.en) : null,
+                          h("p", { className: "text-xs text-slate-600 leading-snug" }, lm.desc)
+                        );
+                      })
+                    )
+                  ),
+                  h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm space-y-3" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-800" }, "📚 必學中英數學詞彙"),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      VOCAB.map(function (v, idx) {
+                        return h("div", { key: idx, className: "rounded-2xl p-4 bg-indigo-50/60 border border-indigo-200/70 space-y-1.5" },
+                          h("div", { className: "flex items-center justify-between gap-2" },
+                            h("span", { className: "font-black text-indigo-950" }, v.zh),
+                            h(SpeakButton, { text: v.zh + "。" + v.note, lang: "zh-HK", slow: slowAudio, label: "粵" })
+                          ),
+                          showEn
+                            ? h("div", { className: "flex items-center justify-between bg-white rounded-xl px-2.5 py-1 border border-indigo-100" },
+                                h("span", { className: "text-xs font-extrabold text-blue-800" }, v.en),
+                                h(SpeakButton, { text: v.en, lang: "en-GB", slow: slowAudio, label: "EN", className: "text-[11px] font-extrabold text-blue-700 cursor-pointer" })
+                              )
+                            : null,
+                          h("p", { className: "text-xs text-slate-700 leading-relaxed" }, v.note)
+                        );
+                      })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h("section", { className: "space-y-4" },
+                  h("div", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 border border-indigo-100 shadow-sm space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("div", null,
+                        h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800" }, "🗺️ 香港馬鞍山實境地圖量算器（點擊任意兩個地標！）"),
+                        h("p", { className: "text-xs text-slate-500 mt-0.5" }, "地圖配備吐露港、港鐵屯馬綫及 8 個真實地標；點選 A、B 兩點即自動拉出量度黃尺並換算實際距離。")
+                      ),
+                      h("div", { className: "flex flex-wrap gap-1.5" },
+                        SCALES.map(function (sc, idx) {
+                          return h("button", {
+                            key: sc.denom, type: "button", onClick: function () { setScaleIdx(idx); },
+                            className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border-2 cursor-pointer transition " +
+                              (scaleIdx === idx ? "bg-violet-700 text-white border-violet-700 shadow" : "bg-white text-slate-700 border-indigo-200 hover:border-violet-400")
+                          }, sc.label);
+                        })
+                      )
+                    ),
+
+                    /* Quick route chips */
+                    h("div", { className: "flex flex-wrap items-center gap-1.5" },
+                      h("span", { className: "text-xs font-extrabold text-slate-600 mr-1" }, "快捷路線："),
+                      QUICK_ROUTES.map(function (rt, i) {
+                        var active = (idA === rt.a && idB === rt.b) || (idA === rt.b && idB === rt.a);
+                        return h("button", {
+                          key: i, type: "button",
+                          onClick: function () { setIdA(rt.a); setIdB(rt.b); },
+                          className: "px-3 py-1 rounded-full text-xs font-bold border cursor-pointer " + (active ? "bg-amber-400 text-amber-950 border-amber-500" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50")
+                        }, rt.label);
+                      })
+                    ),
+
+                    /* The Flagship Ma On Shan SVG Map */
+                    h(MaOnShanMapSVG, { idA: idA, idB: idB, scaleObj: scaleObj, onSelectLandmark: handlePickLandmark }),
+
+                    /* Live Calculation Breakdown Panel */
+                    h("div", { className: "rounded-3xl bg-gradient-to-r from-violet-700 via-indigo-700 to-blue-700 text-white p-5 space-y-3 shadow" },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                        h("div", null,
+                          h("div", { className: "text-xs font-bold text-indigo-200" }, "已選量度路線 · " + scaleObj.tag),
+                          h("div", { className: "text-lg sm:text-xl font-black mt-0.5" }, "📍 " + lmA.name + "  ↔  " + lmB.name),
+                          showEn
+                            ? h("div", { className: "text-xs font-bold text-sky-200 mt-0.5 flex flex-wrap items-center gap-1.5" },
+                                h("span", null, lmA.en + "  ↔  " + lmB.en),
+                                h(SpeakButton, { text: lmA.en + " to " + lmB.en, lang: "en-GB", slow: slowAudio, label: "EN", className: "px-2 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-extrabold cursor-pointer" })
+                              )
+                            : null
+                        ),
+                        h(SpeakButton, {
+                          text: "在比例尺" + scaleObj.label + "的馬鞍山地圖上，" + lmA.name + "到" + lmB.name + "量得" + mapCm + "厘米，實際距離是" + actualM + "米，即" + actualKm + "公里！",
+                          lang: "zh-HK", slow: slowAudio, label: "朗讀量算結果",
+                          className: "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-indigo-900 text-xs font-extrabold shadow cursor-pointer"
+                        })
+                      ),
+                      h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5" },
+                        h("div", { className: "rounded-2xl bg-white/15 p-3" },
+                          h("div", { className: "text-[11px] font-bold text-amber-200" }, "① 黃尺量度（地圖）"),
+                          h("div", { className: "text-xl font-black text-amber-300 mt-0.5" }, mapCm + " cm")
+                        ),
+                        h("div", { className: "rounded-2xl bg-white/15 p-3" },
+                          h("div", { className: "text-[11px] font-bold text-indigo-200" }, "② 乘以比例尺（cm）"),
+                          h("div", { className: "text-lg font-black mt-0.5" }, actualCm.toLocaleString() + " cm")
+                        ),
+                        h("div", { className: "rounded-2xl bg-white/15 p-3" },
+                          h("div", { className: "text-[11px] font-bold text-sky-200" }, "③ 實際距離（米 m）"),
+                          h("div", { className: "text-xl font-black text-sky-200 mt-0.5" }, actualM.toLocaleString() + " m")
+                        ),
+                        h("div", { className: "rounded-2xl bg-white/15 p-3" },
+                          h("div", { className: "text-[11px] font-bold text-emerald-200" }, "④ 實際距離（公里 km）"),
+                          h("div", { className: "text-xl font-black text-emerald-300 mt-0.5" }, actualKm + " km")
+                        )
+                      ),
+                      h("div", { className: "text-xs text-indigo-100 bg-black/15 rounded-xl px-3.5 py-2 flex flex-wrap justify-between gap-2" },
+                        h("span", null, "算式：" + mapCm + " cm × " + scaleObj.denom.toLocaleString() + " = " + actualCm.toLocaleString() + " cm = " + actualM.toLocaleString() + " m = " + actualKm + " km"),
+                        h("span", null, "🚶 步行約 " + walkMin + " 分鐘 ｜ 🚴 單車約 " + bikeMin + " 分鐘")
+                      )
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-indigo-100 shadow-sm" },
+                  qDone
+                    ? h("div", { className: "text-center py-6 space-y-4" },
+                        h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : qScore >= 6 ? "🗺️" : "📏"),
+                        h("h2", { className: "text-2xl font-extrabold text-slate-800" }, "測驗完成！得分：" + qScore + " / " + quizList.length),
+                        h("p", { className: "text-sm sm:text-base text-slate-600" }, qScore >= 8 ? "馬鞍山實境地圖小達人！你已完全精通比例尺與公里厘米換算！" : "牢記 1 km = 100,000 cm，回到馬鞍山地圖再量算幾次吧！"),
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-700 to-blue-700 text-white font-extrabold shadow cursor-pointer" }, "🔄 重新洗牌再挑戰")
+                      )
+                    : h("div", { className: "space-y-4" },
+                        h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h("span", { className: "text-xs sm:text-sm font-extrabold text-indigo-800 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 目前得分：" + qScore),
+                          h(SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "粵語讀題" })
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all duration-300", style: { width: Math.round(((qIdx + (qPick !== null ? 1 : 0)) / quizList.length) * 100) + "%" } })
+                        ),
+                        h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                        h("div", { className: "grid grid-cols-1 gap-2.5" },
+                          quizList[qIdx].options.map(function (opt, oi) {
+                            var isAns = oi === quizList[qIdx].ans;
+                            var isPicked = oi === qPick;
+                            var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800";
+                            else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (isPicked) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                            return h("button", { key: oi, type: "button", onClick: function () { handleQuizAnswer(oi); }, className: cls }, String.fromCharCode(65 + oi) + ". " + opt);
+                          })
+                        ),
+                        qPick !== null
+                          ? h("div", { className: "rounded-2xl p-4 border text-sm leading-relaxed " + (qPick === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                              h("div", { className: "font-extrabold mb-1" }, qPick === quizList[qIdx].ans ? "✓ 答對了！" : "✗ 再想一想！"),
+                              h("p", null, quizList[qIdx].tip),
+                              h("button", { type: "button", onClick: nextQuiz, className: "mt-3 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold cursor-pointer" }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      var rootEl = document.getElementById("root");
+      if (rootEl && window.ReactDOM && window.ReactDOM.createRoot) {
+        window.ReactDOM.createRoot(rootEl).render(h(App));
+      }
+    })();
+  </script>
+</body>
+</html>

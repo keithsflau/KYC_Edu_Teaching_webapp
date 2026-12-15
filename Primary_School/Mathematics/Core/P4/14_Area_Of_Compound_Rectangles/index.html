@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 14 · 拼合多邊形面積：分割法與填補法</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 12 h18 v12 h14 v14 h-32 Z' fill='%23fde047' stroke='%23fff' stroke-width='2'/%3E%3Cline x1='16' y1='24' x2='34' y2='24' stroke='%234f46e5' stroke-width='2' stroke-dasharray='3 2'/%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var METHODS = [
+        {
+          id: "horiz",
+          zh: "方法 ①：橫切分割法（分成上、下兩長方形）",
+          en: "Horizontal Dissection",
+          eq: "上塊 (6 × 3) ＋ 下塊 (10 × 5) ＝ 18 ＋ 50 ＝ 68 cm²",
+          note: "沿凹角畫一條水平虛線：上塊長 6 cm、闊 3 cm（8 − 5 ＝ 3），下塊長 10 cm、闊 5 cm，兩塊相加得 68 cm²！"
+        },
+        {
+          id: "vert",
+          zh: "方法 ②：豎切分割法（分成左、右兩長方形）",
+          en: "Vertical Dissection",
+          eq: "左塊 (6 × 8) ＋ 右塊 (4 × 5) ＝ 48 ＋ 20 ＝ 68 cm²",
+          note: "沿凹角畫一條垂直虛線：左塊長 6 cm、高 8 cm，右塊長 4 cm（10 − 6 ＝ 4）、高 5 cm，兩塊相加同樣得 68 cm²！"
+        },
+        {
+          id: "fill",
+          zh: "方法 ③：填補法（完整大長方形 − 右上角缺口）",
+          en: "Fill-in & Subtract Method",
+          eq: "大長方形 (10 × 8) − 缺角 (4 × 3) ＝ 80 − 12 ＝ 68 cm²",
+          note: "先把右上角填滿成 10 cm × 8 cm 的大長方形（80 cm²），再減去補上的 4 cm × 3 cm 小長方形（12 cm²），一減即得 68 cm²！"
+        }
+      ];
+
+      var LAB_SHAPES = [
+        {
+          id: "U",
+          name: "凹字形（U 形）",
+          desc: "外框 12 cm × 8 cm，頂部中央凹口闊 4 cm、深 3 cm。",
+          splitLabel: "三塊分割：左(4×8) ＋ 中(4×5) ＋ 右(4×8) ＝ 32 ＋ 20 ＋ 32 ＝ 84 cm²",
+          fillLabel: "大減小填補（超快！）：大框(12×8) − 凹口(4×3) ＝ 96 − 12 ＝ 84 cm²",
+          ans: "84 cm²"
+        },
+        {
+          id: "T",
+          name: "凸字形（倒 T 形）",
+          desc: "底橫條 14 cm × 4 cm，頂部中央凸起闊 6 cm、高 5 cm（總高 9 cm）。",
+          splitLabel: "橫切分割（超快！）：頂塊(6×5) ＋ 底塊(14×4) ＝ 30 ＋ 56 ＝ 86 cm²",
+          fillLabel: "大減兩角填補：大框(14×9) − 兩側(4×5 × 2) ＝ 126 − 40 ＝ 86 cm²",
+          ans: "86 cm²"
+        },
+        {
+          id: "frame",
+          name: "回字形花圃與小路",
+          desc: "外大長方形 12 m × 10 m，中央水池 8 m × 6 m，求外圍小路面積。",
+          splitLabel: "四邊分割：上下兩條(12×2 × 2) ＋ 左右兩條(6×2 × 2) ＝ 48 ＋ 24 ＝ 72 m²",
+          fillLabel: "大減小填補（最快！）：外框(12×10) − 水池(8×6) ＝ 120 − 48 ＝ 72 m²",
+          ans: "72 m²"
+        }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "一個 L 形外框總長 10 cm、總高 8 cm，右上角缺去一個長 4 cm、闊 3 cm 的小長方形，這個 L 形的面積是多少 cm²？",
+          options: ["68 cm²", "80 cm²", "36 cm²", "92 cm²"],
+          ans: 0,
+          tip: "用填補法最快：10 × 8 − 4 × 3 ＝ 80 − 12 ＝ 68 cm²（橫切 6×3＋10×5＝68，豎切 6×8＋4×5＝68，三法完全一致！）。"
+        },
+        {
+          q: "一個拼合多邊形橫切後分成上面 7 cm × 4 cm 和下面 12 cm × 5 cm 兩個長方形，它的總面積是多少 cm²？",
+          options: ["88 cm²", "96 cm²", "78 cm²", "108 cm²"],
+          ans: 0,
+          tip: "上塊 7 × 4 ＝ 28 cm²，下塊 12 × 5 ＝ 60 cm²，總面積 ＝ 28 ＋ 60 ＝ 88 cm²。"
+        },
+        {
+          q: "一個 L 形底邊總長 15 cm、左邊總高 10 cm；頂部左邊長 9 cm，右邊下方高 4 cm。它的面積是多少 cm²？",
+          options: ["114 cm²", "150 cm²", "126 cm²", "90 cm²"],
+          ans: 0,
+          tip: "先推算缺邊：右段寬 15 − 9 ＝ 6 cm，豎切法得左塊 9 × 10 ＝ 90 cm²，右塊 6 × 4 ＝ 24 cm²，共 114 cm²（填補法 15×10 − 6×6 ＝ 114 cm²）！"
+        },
+        {
+          q: "一個凹字形（U 形）外框長 12 cm、高 8 cm，頂邊中間凹入一個闊 4 cm、深 3 cm 的缺口，它的面積是多少 cm²？",
+          options: ["84 cm²", "96 cm²", "108 cm²", "46 cm²"],
+          ans: 0,
+          tip: "填補法最快捷：大長方形 12 × 8 ＝ 96 cm²，減去凹口 4 × 3 ＝ 12 cm²，得 84 cm²！"
+        },
+        {
+          q: "一個「T」字形標誌由頂部橫條（長 12 cm、闊 3 cm）和下方直柱（長 7 cm、闊 4 cm）無重疊拼成，總面積是多少 cm²？",
+          options: ["64 cm²", "84 cm²", "56 cm²", "72 cm²"],
+          ans: 0,
+          tip: "橫條 12 × 3 ＝ 36 cm²，直柱 7 × 4 ＝ 28 cm²，總面積 ＝ 36 ＋ 28 ＝ 64 cm²。"
+        },
+        {
+          q: "一個回字形正方形相框外邊長 10 cm，中央鏤空的正方形邊長 6 cm，相框邊框的面積是多少 cm²？",
+          options: ["64 cm²", "16 cm²", "36 cm²", "40 cm²"],
+          ans: 0,
+          tip: "外正方形面積 10 × 10 ＝ 100 cm²，減去中空部分 6 × 6 ＝ 36 cm²，得 64 cm²。"
+        },
+        {
+          q: "【資優必考小路題】一個長 10 m、闊 8 m 的長方形花圃，在它的四周「外面」鋪設一條闊 1 m 的行人小路，這條小路的面積是多少 m²？",
+          options: ["40 m²", "19 m²", "36 m²", "20 m²"],
+          ans: 0,
+          tip: "四周各加闊 1 m，代表總長和總闊各增加 2 m！大長方形為 12 m × 10 m ＝ 120 m²，小路面積 ＝ 120 − (10 × 8) ＝ 40 m²！"
+        },
+        {
+          q: "對同一個 L 形拼合圖形分別使用「橫切分割法」、「豎切分割法」與「填補減缺角法」，三種方法算出的面積結果會怎樣？",
+          options: ["三種方法得出的面積必然完全相同", "填補法算出的面積較大", "橫切法與豎切法答案不同", "只有分割法才準確"],
+          ans: 0,
+          tip: "不論從哪個方向切割或先填補再相減，圖形所佔平面大小不變，三種方法必得完全相同面積，互相驗算最穩妥！"
+        },
+        {
+          q: "兩張長 6 cm、闊 4 cm 的長方形卡紙平放桌上，重疊部分剛好是一個邊長 2 cm 的正方形，它們共覆蓋了多少 cm² 的桌面？",
+          options: ["44 cm²", "48 cm²", "40 cm²", "46 cm²"],
+          ans: 0,
+          tip: "每張面積 6 × 4 ＝ 24 cm²，兩張合共 48 cm²，須減去被重複計算一次的重疊正方形（2 × 2 ＝ 4 cm²）：48 − 4 ＝ 44 cm²！"
+        }
+      ];
+
+      function ThreeMethodSVG(props) {
+        var method = props.method;
+        /* 外框 (x:70..310, y:56..216) => 240x160 (10cm x 8cm), 缺角 (x:214..310, y:56..116) => 96x60 (4cm x 3cm) */
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 264",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "L 形多邊形三種面積解法切換圖解"
+          },
+          h("rect", { x: "12", y: "12", width: "656", height: "240", rx: "18", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.6" }),
+          h("text", { x: "340", y: "36", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" },
+            method === "horiz" ? "✂️ 方法 ①：橫切分割成上塊（6×3）＋ 下塊（10×5）"
+              : method === "vert" ? "✂️ 方法 ②：豎切分割成左塊（6×8）＋ 右塊（4×5）"
+                : "🧩 方法 ③：填補成完整大長方形（10×8）− 缺角（4×3）"
+          ),
+
+          /* 按解法填色 */
+          method === "horiz"
+            ? h("g", null,
+                h("rect", { x: "86", y: "56", width: "144", height: "60", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2" }),
+                h("rect", { x: "86", y: "116", width: "240", height: "100", fill: "#f5d0fe", stroke: "#a21caf", strokeWidth: "2" }),
+                h("line", { x1: "86", y1: "116", x2: "230", y2: "116", stroke: "#e11d48", strokeWidth: "3.2", strokeDasharray: "6 4" }),
+                h("text", { x: "158", y: "92", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" }, "6×3 ＝ 18"),
+                h("text", { x: "206", y: "172", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#701a75" }, "10×5 ＝ 50")
+              )
+            : method === "vert"
+              ? h("g", null,
+                  h("rect", { x: "86", y: "56", width: "144", height: "160", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2" }),
+                  h("rect", { x: "230", y: "116", width: "96", height: "100", fill: "#a7f3d0", stroke: "#059669", strokeWidth: "2" }),
+                  h("line", { x1: "230", y1: "116", x2: "230", y2: "216", stroke: "#e11d48", strokeWidth: "3.2", strokeDasharray: "6 4" }),
+                  h("text", { x: "158", y: "142", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#312e81" }, "6×8 ＝ 48"),
+                  h("text", { x: "278", y: "172", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#065f46" }, "4×5 ＝ 20")
+                )
+              : h("g", null,
+                  h("rect", { x: "86", y: "56", width: "240", height: "160", fill: "#e0e7ff", stroke: "#4338ca", strokeWidth: "2.4" }),
+                  h("rect", { x: "230", y: "56", width: "96", height: "60", fill: "#ffe4e6", stroke: "#e11d48", strokeWidth: "2.4", strokeDasharray: "5 3" }),
+                  h("text", { x: "278", y: "91", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#be123c" }, "減 4×3＝12"),
+                  h("text", { x: "168", y: "156", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#312e81" }, "大框 10×8＝80")
+                ),
+
+          /* 清晰標註四面尺寸 */
+          h("text", { x: "158", y: "50", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#312e81" }, "6 cm"),
+          h("text", { x: "52", y: "140", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "8 cm"),
+          h("text", { x: "206", y: "236", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "10 cm"),
+          h("text", { x: "352", y: "170", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "5 cm"),
+
+          /* 右側三法同歸總結卡 */
+          h("rect", { x: "388", y: "54", width: "262", height: "176", rx: "16", fill: "#ffffff", stroke: "#818cf8", strokeWidth: "1.8" }),
+          h("text", { x: "519", y: "80", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "★ 先推算未知邊長"),
+          h("text", { x: "519", y: "104", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#4338ca" }, "缺角闊 ＝ 10 − 6 ＝ 4 cm"),
+          h("text", { x: "519", y: "124", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#4338ca" }, "缺角高 ＝ 8 − 5 ＝ 3 cm"),
+          h("line", { x1: "408", y1: "138", x2: "630", y2: "138", stroke: "#e2e8f0", strokeWidth: "1.5" }),
+          h("text", { x: "519", y: "164", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#7c3aed" },
+            method === "horiz" ? "18 ＋ 50" : method === "vert" ? "48 ＋ 20" : "80 − 12"
+          ),
+          h("text", { x: "519", y: "202", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#059669" }, "＝ 68 cm²！")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _meth = useState("horiz"), method = _meth[0], setMethod = _meth[1];
+
+        /* 實驗室狀態 */
+        var _sid = useState("U"), labShapeId = _sid[0], setLabShapeId = _sid[1];
+        var _useFill = useState(true), useFill = _useFill[0], setUseFill = _useFill[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curMethod = METHODS.find(function (m) { return m.id === method; }) || METHODS[0];
+        var curShape = LAB_SHAPES.find(function (s) { return s.id === labShapeId; }) || LAB_SHAPES[0];
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "拼合多邊形面積：分割法與填補法",
+            subtitle: "一鍵切換橫切分割、豎切分割與大長方形減缺角填補，三法同歸驗證面積",
+            strand: "周界、面積與圖形",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：凹形／凸形／回字形解題台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🧩 一題三解：橫切、豎切與填補法同得 68 cm²"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Dissection & Fill-in Methods") : null
+                    ),
+                    h(ThreeMethodSVG, { method: method }),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      METHODS.map(function (m) {
+                        var sel = m.id === method;
+                        return h("button", {
+                          key: m.id,
+                          type: "button",
+                          onClick: function () { setMethod(m.id); },
+                          className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, m.id === "horiz" ? "✂️ 橫切分割法" : m.id === "vert" ? "✂️ 豎切分割法" : "🧩 填補減缺角法");
+                      })
+                    ),
+                    h("div", { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1 flex-1 min-w-[240px]" },
+                        h("div", { className: "font-black text-indigo-950 text-base" }, curMethod.zh),
+                        h("div", { className: "text-sm font-black text-emerald-700" }, curMethod.eq),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curMethod.note)
+                      ),
+                      h(MC.SpeakButton, { text: curMethod.zh + "。" + curMethod.note, lang: "zh-HK", slow: slowAudio, label: "朗讀解法" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 經典拼合圖形策略選擇實驗室"),
+                      h("p", { className: "text-sm text-slate-600" }, "觀察凹字形、凸字形與回字形，比較「分割法」與「填補法」哪一種更快捷省時！")
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setUseFill(!useFill); },
+                      className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow cursor-pointer"
+                    }, useFill ? "切換查看：✂️ 分割法" : "切換查看：🧩 填補減法")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    LAB_SHAPES.map(function (s) {
+                      return h("button", {
+                        key: s.id,
+                        type: "button",
+                        onClick: function () { setLabShapeId(s.id); },
+                        className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                          (labShapeId === s.id ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, s.name);
+                    })
+                  ),
+                  h("svg", { viewBox: "0 0 640 220", className: "w-full h-auto rounded-2xl border border-indigo-200 bg-white", role: "img", "aria-label": curShape.name + "面積分割與填補圖解" },
+                    h("rect", { x: "10", y: "10", width: "620", height: "200", rx: "16", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.5" }),
+                    labShapeId === "U"
+                      ? h("g", null,
+                          useFill
+                            ? h("g", null,
+                                h("rect", { x: "180", y: "34", width: "240", height: "140", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2.4" }),
+                                h("rect", { x: "260", y: "34", width: "80", height: "54", fill: "#ffe4e6", stroke: "#e11d48", strokeWidth: "2.4", strokeDasharray: "5 3" }),
+                                h("text", { x: "300", y: "66", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#be123c" }, "− 4×3＝12")
+                              )
+                            : h("g", null,
+                                h("rect", { x: "180", y: "34", width: "80", height: "140", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2" }),
+                                h("rect", { x: "260", y: "88", width: "80", height: "86", fill: "#f5d0fe", stroke: "#a21caf", strokeWidth: "2" }),
+                                h("rect", { x: "340", y: "34", width: "80", height: "140", fill: "#a7f3d0", stroke: "#059669", strokeWidth: "2" }),
+                                h("text", { x: "220", y: "110", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "32"),
+                                h("text", { x: "300", y: "136", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#701a75" }, "20"),
+                                h("text", { x: "380", y: "110", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#065f46" }, "32")
+                              ),
+                          h("text", { x: "300", y: "194", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "外框 12 cm × 8 cm，凹口 4 cm × 3 cm → 面積 ＝ 84 cm²")
+                        )
+                      : labShapeId === "T"
+                        ? h("g", null,
+                            useFill
+                              ? h("g", null,
+                                  h("rect", { x: "160", y: "32", width: "280", height: "144", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2.4" }),
+                                  h("rect", { x: "160", y: "32", width: "80", height: "80", fill: "#ffe4e6", stroke: "#e11d48", strokeWidth: "2", strokeDasharray: "5 3" }),
+                                  h("rect", { x: "360", y: "32", width: "80", height: "80", fill: "#ffe4e6", stroke: "#e11d48", strokeWidth: "2", strokeDasharray: "5 3" }),
+                                  h("text", { x: "200", y: "76", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#be123c" }, "−20"),
+                                  h("text", { x: "400", y: "76", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#be123c" }, "−20")
+                                )
+                              : h("g", null,
+                                  h("rect", { x: "240", y: "32", width: "120", height: "80", fill: "#c7d2fe", stroke: "#4338ca", strokeWidth: "2" }),
+                                  h("rect", { x: "160", y: "112", width: "280", height: "64", fill: "#f5d0fe", stroke: "#a21caf", strokeWidth: "2" }),
+                                  h("text", { x: "300", y: "78", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "6×5 ＝ 30"),
+                                  h("text", { x: "300", y: "150", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#701a75" }, "14×4 ＝ 56")
+                                ),
+                            h("text", { x: "300", y: "196", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "凸字形：30 ＋ 56 ＝ 126 − 40 ＝ 86 cm²")
+                          )
+                        : h("g", null,
+                            h("rect", { x: "180", y: "30", width: "240", height: "144", fill: "#a7f3d0", stroke: "#059669", strokeWidth: "2.4" }),
+                            h("rect", { x: "220", y: "58", width: "160", height: "88", fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: "2.4", strokeDasharray: useFill ? "5 3" : "none" }),
+                            h("text", { x: "300", y: "106", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#0369a1" }, "水池 8m × 6m ＝ 48 m²"),
+                            h("text", { x: "300", y: "194", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#065f46" }, "外框 12m × 10m ＝ 120 m² → 小路面積 ＝ 120 − 48 ＝ 72 m²")
+                          )
+                  ),
+                  h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                    h("div", { className: "text-sm font-black text-indigo-950" }, curShape.desc),
+                    h("div", { className: "text-xs sm:text-sm font-bold " + (!useFill ? "text-emerald-800" : "text-slate-600") }, "✂️ " + curShape.splitLabel),
+                    h("div", { className: "text-xs sm:text-sm font-bold " + (useFill ? "text-emerald-800" : "text-slate-600") }, "🧩 " + curShape.fillLabel)
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🧩"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

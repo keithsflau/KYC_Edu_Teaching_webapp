@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 拼合立體圖形體積</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpolygon points='16,24 32,16 40,20 40,32 52,38 36,48 16,38' fill='%23fde047'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "拼合立體圖形", en: "Compound 3D Solid", desc: "由兩個或以上長方體／正方體拼合或切去缺口而成的立體" },
+      { zh: "分割相加法", en: "Splitting Method", desc: "橫切或豎切成幾個標準長方體，分別求體積再相加" },
+      { zh: "補全大減小法", en: "Filling & Subtraction Method", desc: "把缺口補成完整大長方體，再用大體積減去缺口體積" },
+      { zh: "隱藏邊長", en: "Hidden Dimension", desc: "利用對邊平行且相等的性質，用總長度相減求出的未知邊" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "一個 L 形階梯立體總長 10 cm、總闊 4 cm、總高 6 cm，右上角切去一個長 4 cm、闊 4 cm、高 3 cm 的缺口。用「補全大減小法」求它的體積是多少？",
+        options: ["192 cm³", "240 cm³", "288 cm³", "144 cm³"],
+        ans: 0,
+        exp: "完整大長方體 = 10 × 4 × 6 = 240 cm³；缺口 = 4 × 4 × 3 = 48 cm³；總體積 = 240 − 48 = 192 cm³。"
+      },
+      {
+        q: "承上題同一個 L 形立體，改用「豎切分割相加」：左塊長 6 cm、闊 4 cm、高 6 cm；右塊長 4 cm、闊 4 cm、高 3 cm。總體積是多少？",
+        options: ["192 cm³", "180 cm³", "144 cm³", "216 cm³"],
+        ans: 0,
+        exp: "左塊 = 6 × 4 × 6 = 144 cm³；右塊 = 4 × 4 × 3 = 48 cm³；合計 = 144 + 48 = 192 cm³，與補全大減小完全一致！"
+      },
+      {
+        q: "把一個邊長 3 cm 的正方體積木疊放在一個長 8 cm、闊 5 cm、高 4 cm 的長方體上方，拼合後的總體積是多少？",
+        options: ["187 cm³", "169 cm³", "160 cm³", "196 cm³"],
+        ans: 0,
+        exp: "正方體 = 3 × 3 × 3 = 27 cm³；長方體 = 8 × 5 × 4 = 160 cm³；總體積 = 160 + 27 = 187 cm³。"
+      },
+      {
+        q: "一個「凸」字形頒獎台由左、中、右三塊長方體拼成，闊度全部都是 5 cm：左座長 4 cm 高 3 cm、中座長 4 cm 高 5 cm、右座長 4 cm 高 2 cm。總體積是多少？",
+        options: ["200 cm³", "180 cm³", "240 cm³", "160 cm³"],
+        ans: 0,
+        exp: "左 = 4×5×3 = 60 cm³；中 = 4×5×5 = 100 cm³；右 = 4×5×2 = 40 cm³；總和 = 60 + 100 + 40 = 200 cm³。"
+      },
+      {
+        q: "一個長 12 cm、闊 6 cm、高 8 cm 的長方體木塊，從頂部正中央挖去一個長 4 cm、闊 6 cm、高 5 cm 的長方體凹槽（U 形）。餘下木塊體積是多少？",
+        options: ["456 cm³", "576 cm³", "696 cm³", "432 cm³"],
+        ans: 0,
+        exp: "大長方體 = 12 × 6 × 8 = 576 cm³；挖去凹槽 = 4 × 6 × 5 = 120 cm³；餘下 = 576 − 120 = 456 cm³。"
+      },
+      {
+        q: "一座兩級樓梯模型：底層長 10 cm、闊 6 cm、高 3 cm；上層只疊在後方一半（長 5 cm、闊 6 cm、高 3 cm）。樓梯總體積是多少？",
+        options: ["270 cm³", "360 cm³", "180 cm³", "240 cm³"],
+        ans: 0,
+        exp: "底層 = 10 × 6 × 3 = 180 cm³；上層 = 5 × 6 × 3 = 90 cm³；總體積 = 180 + 90 = 270 cm³。"
+      },
+      {
+        q: "一個邊長 6 cm 的實心大正方體，從其中一個角落切去一個邊長 2 cm 的小正方體，剩餘立體的體積是多少？",
+        options: ["208 cm³", "212 cm³", "200 cm³", "216 cm³"],
+        ans: 0,
+        exp: "大正方體 = 6 × 6 × 6 = 216 cm³；小正方體 = 2 × 2 × 2 = 8 cm³；剩餘 = 216 − 8 = 208 cm³。"
+      },
+      {
+        q: "計算拼合立體的體積時，遇到某些未直接標註數字的「隱藏邊」，應怎樣正確推算？",
+        options: [
+          "利用長方體相對平行的邊長度相等的性質，把總邊長減去已知段長來求得",
+          "隨意猜測一個接近的整數",
+          "把所有標出的數字全部相乘",
+          "跳過該部分不計算"
+        ],
+        ans: 0,
+        exp: "找隱藏邊長是計算拼合立體的關鍵！例如總長 10 cm 減去左段 6 cm，立即得出右段長 4 cm。"
+      },
+      {
+        q: "一條中空「回」字形方管柱，外圍長 10 cm、闊 10 cm、高 8 cm，內部上下貫穿一個長 6 cm、闊 6 cm、高 8 cm 的正方形通孔。實心部分的體積是多少？",
+        options: ["512 cm³", "800 cm³", "288 cm³", "640 cm³"],
+        ans: 0,
+        exp: "外圍大柱 = 10 × 10 × 8 = 800 cm³；內部中空 = 6 × 6 × 8 = 288 cm³；實心部分 = 800 − 288 = 512 cm³。"
+      }
+    ];
+
+    function isoBox(x0, y0, z0, lx, ly, lz, ox, oy, sx, sy, sz, cols, dashed, keyStr) {
+      const pt = (x, y, z) => [ox + (x - y) * sx, oy + (x + y) * sy - z * sz];
+      const p001 = pt(x0, y0, z0 + lz);
+      const p101 = pt(x0 + lx, y0, z0 + lz);
+      const p111 = pt(x0 + lx, y0 + ly, z0 + lz);
+      const p011 = pt(x0, y0 + ly, z0 + lz);
+      const p100 = pt(x0 + lx, y0, z0);
+      const p110 = pt(x0 + lx, y0 + ly, z0);
+      const p010 = pt(x0, y0 + ly, z0);
+      const str = (arr) => arr.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+      const strokeDash = dashed ? "5 4" : "none";
+      const strokeCol = dashed ? "#fb7185" : "#0f172a";
+      const sw = dashed ? 2 : 1.5;
+
+      return h("g", { key: keyStr },
+        h("polygon", { points: str([p001, p101, p111, p011]), fill: cols[0], stroke: strokeCol, strokeWidth: sw, strokeDasharray: strokeDash }),
+        h("polygon", { points: str([p011, p111, p110, p010]), fill: cols[1], stroke: strokeCol, strokeWidth: sw, strokeDasharray: strokeDash }),
+        h("polygon", { points: str([p101, p111, p110, p100]), fill: cols[2], stroke: strokeCol, strokeWidth: sw, strokeDasharray: strokeDash })
+      );
+    }
+
+    function LSolidSVG(props) {
+      const L = props.L;     // total length (e.g. 10)
+      const W = props.W;     // total width/depth (e.g. 4)
+      const H = props.H;     // total height (e.g. 6)
+      const cutL = props.cutL; // right notch length (e.g. 4)
+      const cutH = props.cutH; // right notch height (e.g. 3)
+      const mode = props.mode; // vsplit | hsplit | fill
+
+      const leftL = L - cutL;
+      const lowH = H - cutH;
+
+      const ox = 200;
+      const oy = 180;
+      const sx = 17;
+      const sy = 9;
+      const sz = 20;
+
+      const volTotal = L * W * H - cutL * W * cutH;
+      const volV1 = leftL * W * H;
+      const volV2 = cutL * W * lowH;
+      const volH1 = L * W * lowH;
+      const volH2 = leftL * W * cutH;
+      const volBig = L * W * H;
+      const volCut = cutL * W * cutH;
+
+      const gap = 0.55; // small visual separation for splitting modes
+
+      return h("svg", {
+        viewBox: "0 0 680 315",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "L形階梯立體2.5D分割相加與補全大減小透視圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 315, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          mode === "vsplit"
+            ? "🔪 豎切分割相加：左高柱 (" + volV1 + ") ＋ 右矮塊 (" + volV2 + ") ＝ " + volTotal + " cm³"
+            : mode === "hsplit"
+              ? "🔪 橫切分割相加：下底盤 (" + volH1 + ") ＋ 上凸塊 (" + volH2 + ") ＝ " + volTotal + " cm³"
+              : "🧱 補全大減小：完整大長方體 (" + volBig + ") − 紅色缺口 (" + volCut + ") ＝ " + volTotal + " cm³"
+        ),
+
+        // 2.5D Isometric L-shaped solid rendered cleanly according to selected method
+        mode === "vsplit" && h("g", null,
+          isoBox(0, 0, 0, leftL, W, H, ox, oy, sx, sy, sz, ["#818cf8", "#6366f1", "#4338ca"], false, "vl"),
+          isoBox(leftL + gap, 0, 0, cutL, W, lowH, ox, oy, sx, sy, sz, ["#34d399", "#10b981", "#047857"], false, "vr")
+        ),
+
+        mode === "hsplit" && h("g", null,
+          isoBox(0, 0, 0, L, W, lowH, ox, oy, sx, sy, sz, ["#38bdf8", "#0284c7", "#0369a1"], false, "hb"),
+          isoBox(0, 0, lowH + gap, leftL, W, cutH, ox, oy, sx, sy, sz, ["#fbbf24", "#f59e0b", "#b45309"], false, "ht")
+        ),
+
+        mode === "fill" && h("g", null,
+          // Draw solid bottom + left tall
+          isoBox(0, 0, 0, leftL, W, H, ox, oy, sx, sy, sz, ["#818cf8", "#6366f1", "#4338ca"], false, "fl"),
+          isoBox(leftL, 0, 0, cutL, W, lowH, ox, oy, sx, sy, sz, ["#818cf8", "#6366f1", "#4338ca"], false, "fr"),
+          // Translucent dashed missing corner block on top-right
+          isoBox(leftL, 0, lowH, cutL, W, cutH, ox, oy, sx, sy, sz, ["rgba(244,63,94,0.34)", "rgba(225,29,72,0.28)", "rgba(190,18,60,0.28)"], true, "fcut")
+        ),
+
+        // Dimension legend bottom-left
+        h("text", { x: 205, y: 294, textAnchor: "middle", fontSize: 12, fontWeight: 800, fill: "#cbd5e1" },
+          "總長 " + L + " · 總闊 " + W + " · 總高 " + H + " ｜ 缺口 " + cutL + " × " + W + " × " + cutH + " cm"
+        ),
+
+        // Right Step-by-Step Calculation Box
+        h("rect", { x: 406, y: 48, width: 254, height: 242, rx: 14, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5 }),
+        h("text", { x: 533, y: 78, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" },
+          mode === "vsplit" ? "方法一：豎切分割相加" : mode === "hsplit" ? "方法二：橫切分割相加" : "方法三：補全大減小"
+        ),
+
+        mode === "vsplit" && h("g", null,
+          h("text", { x: 533, y: 112, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#a5b4fc" }, "左段長（隱藏邊）= " + L + " − " + cutL + " = " + leftL + " cm"),
+          h("text", { x: 533, y: 142, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#e2e8f0" }, "左塊：" + leftL + " × " + W + " × " + H + " = " + volV1 + " cm³"),
+          h("text", { x: 533, y: 170, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#6ee7b7" }, "右塊：" + cutL + " × " + W + " × " + lowH + " = " + volV2 + " cm³"),
+          h("rect", { x: 424, y: 190, width: 218, height: 46, rx: 10, fill: "#312e81" }),
+          h("text", { x: 533, y: 219, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#fde047" }, volV1 + " + " + volV2 + " = " + volTotal + " cm³")
+        ),
+
+        mode === "hsplit" && h("g", null,
+          h("text", { x: 533, y: 112, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#fde68a" }, "底層高（隱藏邊）= " + H + " − " + cutH + " = " + lowH + " cm"),
+          h("text", { x: 533, y: 142, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#7dd3fc" }, "下塊：" + L + " × " + W + " × " + lowH + " = " + volH1 + " cm³"),
+          h("text", { x: 533, y: 170, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#fde68a" }, "上塊：" + leftL + " × " + W + " × " + cutH + " = " + volH2 + " cm³"),
+          h("rect", { x: 424, y: 190, width: 218, height: 46, rx: 10, fill: "#312e81" }),
+          h("text", { x: 533, y: 219, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#fde047" }, volH1 + " + " + volH2 + " = " + volTotal + " cm³")
+        ),
+
+        mode === "fill" && h("g", null,
+          h("text", { x: 533, y: 112, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#fda4af" }, "補滿缺口變完整大長方體！"),
+          h("text", { x: 533, y: 142, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#e2e8f0" }, "大塊：" + L + " × " + W + " × " + H + " = " + volBig + " cm³"),
+          h("text", { x: 533, y: 170, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#fb7185" }, "缺口：" + cutL + " × " + W + " × " + cutH + " = " + volCut + " cm³"),
+          h("rect", { x: 424, y: 190, width: 218, height: 46, rx: 10, fill: "#312e81" }),
+          h("text", { x: 533, y: 219, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#fde047" }, volBig + " − " + volCut + " = " + volTotal + " cm³")
+        ),
+
+        h("text", { x: 533, y: 270, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#6ee7b7" }, "✓ 三種解法答案恆等於 " + volTotal + " cm³！")
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Learn state
+      const [learnMode, setLearnMode] = useState("fill");
+
+      // Lab state
+      const [L, setL] = useState(10);
+      const [W, setW] = useState(4);
+      const [H, setH] = useState(6);
+      const [cutL, setCutL] = useState(4);
+      const [cutH, setCutH] = useState(3);
+      const [labMode, setLabMode] = useState("vsplit");
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "拼合立體圖形體積",
+          subtitle: "L 形階梯立體 2.5D 圖示 · 「分割相加」與「補全大減小」雙解法互驗",
+          strand: "度量範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  [
+                    { id: "vsplit", label: "🔪 豎切分割相加" },
+                    { id: "hsplit", label: "🔪 橫切分割相加" },
+                    { id: "fill", label: "🧱 補全大減小" }
+                  ].map((m) =>
+                    h("button", {
+                      key: m.id, type: "button", onClick: () => setLearnMode(m.id),
+                      className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                        (learnMode === m.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                    }, m.label)
+                  )
+                ),
+                h(SpeakButton, {
+                  text: "計算拼合立體體積有兩大必殺技：分割相加法，或者補全大減小法。動筆前先用總邊長減去已知段長，找出所有隱藏邊長！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀解題策略"
+                })
+              ),
+              h(LSolidSVG, { L: 10, W: 4, H: 6, cutL: 4, cutH: 3, mode: learnMode }),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900" }, "① 分割相加法"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "把 L 形或凸字形立體一刀切成 2 至 3 個獨立長方體，逐塊計算「長 × 闊 × 高」再相加。"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900" }, "② 補全大減小法"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "對於 L 形、U 形槽或中空方管，把缺口補滿成大長方體再減去缺口，算式往往更簡潔！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5" },
+                  h("div", { className: "font-black text-emerald-900" }, "③ 雙法互驗保滿分"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "考試時可用「分割法」作答、心算用「大減小」覆核，若兩者結果一模一樣，代表 100% 滿分！"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🧱 L 形階梯立體 2.5D 雙解法實驗室"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "自訂長、闊、高與缺口尺寸，隨時切換三種拆解視角，見證三法算出的體積完全相同！")
+              ),
+              h("div", { className: "flex flex-wrap gap-1.5" },
+                [
+                  { id: "vsplit", label: "🔪 豎切分割" },
+                  { id: "hsplit", label: "🔪 橫切分割" },
+                  { id: "fill", label: "🧱 補全大減小" }
+                ].map((m) =>
+                  h("button", {
+                    key: m.id, type: "button", onClick: () => setLabMode(m.id),
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                      (labMode === m.id ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, m.label)
+                )
+              )
+            ),
+
+            h(LSolidSVG, { L, W, H, cutL, cutH, mode: labMode }),
+
+            h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "總長 L"), h("span", { className: "text-indigo-700" }, L + " cm")),
+                h("input", {
+                  type: "range", min: 6, max: 11, step: 1, value: L,
+                  onChange: (e) => { const v = Number(e.target.value); setL(v); if (cutL >= v - 1) setCutL(v - 2); },
+                  className: "w-full accent-indigo-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "總闊 W"), h("span", { className: "text-emerald-700" }, W + " cm")),
+                h("input", {
+                  type: "range", min: 2, max: 6, step: 1, value: W,
+                  onChange: (e) => setW(Number(e.target.value)),
+                  className: "w-full accent-emerald-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "總高 H"), h("span", { className: "text-amber-700" }, H + " cm")),
+                h("input", {
+                  type: "range", min: 4, max: 7, step: 1, value: H,
+                  onChange: (e) => { const v = Number(e.target.value); setH(v); if (cutH >= v - 1) setCutH(v - 2); },
+                  className: "w-full accent-amber-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "缺口長"), h("span", { className: "text-rose-700" }, cutL + " cm")),
+                h("input", {
+                  type: "range", min: 2, max: Math.max(2, L - 2), step: 1, value: cutL,
+                  onChange: (e) => setCutL(Number(e.target.value)),
+                  className: "w-full accent-rose-600 cursor-pointer"
+                })
+              ),
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs font-black text-slate-700 mb-1" }, h("span", null, "缺口高"), h("span", { className: "text-rose-700" }, cutH + " cm")),
+                h("input", {
+                  type: "range", min: 1, max: Math.max(1, H - 2), step: 1, value: cutH,
+                  onChange: (e) => setCutH(Number(e.target.value)),
+                  className: "w-full accent-rose-600 cursor-pointer"
+                })
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🧱"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "空間建築師！拼合與挖空立體體積全數拿滿分！" : "先找齊隱藏邊長，再用分割相加或補全大減小互驗！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再核對拆解算式！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

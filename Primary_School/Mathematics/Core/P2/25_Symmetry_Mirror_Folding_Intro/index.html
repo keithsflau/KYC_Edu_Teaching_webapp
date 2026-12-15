@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>對稱圖形摺紙初探 | 小二數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c3aed'/%3E%3Cline x1='32' y1='10' x2='32' y2='54' stroke='%23fde047' stroke-width='3' stroke-dasharray='5 4'/%3E%3Cpolygon points='30,16 14,32 30,48' fill='white'/%3E%3Cpolygon points='34,16 50,32 34,48' fill='%23c4b5fd'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var SHAPES = [
+        {
+          id: "heart",
+          name: "愛心",
+          en: "Heart",
+          sym: true,
+          axes: 1,
+          note: "沿著中間豎直線對摺，左半邊和右半邊完全重合，有 1 條對稱軸！",
+          leftPath: "M 0 -54 C -24 -86 -82 -64 -82 -16 C -82 32 -32 62 0 84 L 0 -54 Z",
+          rightPath: "M 0 -54 C 24 -86 82 -64 82 -16 C 82 32 32 62 0 84 L 0 -54 Z",
+          fillL: "#ec4899",
+          fillR: "#f472b6"
+        },
+        {
+          id: "butterfly",
+          name: "蝴蝶",
+          en: "Butterfly",
+          sym: true,
+          axes: 1,
+          note: "蝴蝶左右兩對翅膀大小與形狀完全相同，屬於大自然經典的軸對稱圖形（1 條對稱軸）。",
+          leftPath: "M -4 -44 C -46 -88 -106 -52 -88 -4 C -74 14 -48 14 -34 12 C -68 24 -82 68 -44 76 C -20 82 -6 56 -4 34 Z",
+          rightPath: "M 4 -44 C 46 -88 106 -52 88 -4 C 74 14 48 14 34 12 C 68 24 82 68 44 76 C 20 82 6 56 4 34 Z",
+          fillL: "#8b5cf6",
+          fillR: "#a78bfa"
+        },
+        {
+          id: "square",
+          name: "正方形",
+          en: "Square",
+          sym: true,
+          axes: 4,
+          note: "正方形四條邊相等且四個角都是直角，橫摺、豎摺和沿兩條對角線摺都完全重合，共有 4 條對稱軸！",
+          leftPath: "M -70 -70 L 0 -70 L 0 70 L -70 70 Z",
+          rightPath: "M 0 -70 L 70 -70 L 70 70 L 0 70 Z",
+          fillL: "#3b82f6",
+          fillR: "#60a5fa"
+        },
+        {
+          id: "rect",
+          name: "長方形",
+          en: "Rectangle",
+          sym: true,
+          axes: 2,
+          note: "長方形左右對摺和上下對摺都會完全重合（2 條對稱軸）；但沿對角線對摺並不會重合喔！",
+          leftPath: "M -96 -54 L 0 -54 L 0 54 L -96 54 Z",
+          rightPath: "M 0 -54 L 96 -54 L 96 54 L 0 54 Z",
+          fillL: "#10b981",
+          fillR: "#34d399"
+        },
+        {
+          id: "letterF",
+          name: "字母 F",
+          en: "Letter F (Not Symmetric)",
+          sym: false,
+          axes: 0,
+          note: "把字母 F 左右對摺，左邊直豎摺去右邊無法與右邊橫劃重合，因此它不是軸對稱圖形（0 條對稱軸）。",
+          leftPath: "M -46 -74 L 0 -74 L 0 -46 L -18 -46 L -18 -14 L 0 -14 L 0 12 L -18 12 L -18 74 L -46 74 Z",
+          rightPath: "M 0 -74 L 54 -74 L 54 -46 L 0 -46 Z M 0 -14 L 40 -14 L 40 12 L 0 12 Z",
+          fillL: "#f59e0b",
+          fillR: "#fbbf24"
+        },
+        {
+          id: "para",
+          name: "一般平行四邊形",
+          en: "Parallelogram (Not Symmetric)",
+          sym: false,
+          axes: 0,
+          note: "重要必考陷阱！一般平行四邊形看似工整，但沿任何直線對摺，斜邊方向會相反，無法重合（0 條對稱軸）！",
+          leftPath: "M -48 -56 L 0 -56 L 0 56 L -96 56 Z",
+          rightPath: "M 0 -56 L 96 -56 L 48 56 L 0 56 Z",
+          fillL: "#ef4444",
+          fillR: "#f87171"
+        }
+      ];
+
+      /* 8x8 pixel art templates: left half coordinates [row, col] with col in 0..3 */
+      var TEMPLATES = [
+        {
+          id: "heart",
+          name: "像素愛心",
+          color: "#ec4899",
+          leftCells: [
+            [1, 1], [1, 2],
+            [2, 0], [2, 1], [2, 2], [2, 3],
+            [3, 0], [3, 1], [3, 2], [3, 3],
+            [4, 1], [4, 2], [4, 3],
+            [5, 2], [5, 3],
+            [6, 3]
+          ]
+        },
+        {
+          id: "tree",
+          name: "聖誕小樹",
+          color: "#10b981",
+          leftCells: [
+            [0, 3],
+            [1, 2], [1, 3],
+            [2, 1], [2, 2], [2, 3],
+            [3, 2], [3, 3],
+            [4, 1], [4, 2], [4, 3],
+            [5, 0], [5, 1], [5, 2], [5, 3],
+            [6, 3],
+            [7, 3]
+          ]
+        },
+        {
+          id: "butterfly",
+          name: "對稱蝴蝶",
+          color: "#8b5cf6",
+          leftCells: [
+            [1, 0], [1, 1],
+            [2, 0], [2, 1], [2, 2], [2, 3],
+            [3, 1], [3, 2], [3, 3],
+            [4, 2], [4, 3],
+            [5, 1], [5, 2], [5, 3],
+            [6, 0], [6, 1]
+          ]
+        },
+        {
+          id: "robot",
+          name: "笑臉機械人",
+          color: "#3b82f6",
+          leftCells: [
+            [0, 2],
+            [1, 1], [1, 2], [1, 3],
+            [2, 1], [2, 3],
+            [3, 1], [3, 2], [3, 3],
+            [4, 3],
+            [5, 1], [5, 2], [5, 3],
+            [6, 2], [6, 3]
+          ]
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "把一個平面圖形沿著一條直線對摺，若兩邊完全重合沒有多出或缺少，這個圖形稱為甚麼？",
+          options: ["軸對稱圖形", "立體圖形", "平行四邊形", "三角形"],
+          ans: 0,
+          exp: "沿一條直線對摺後兩邊完全重合的圖形稱為「軸對稱圖形」（Symmetrical Figure）。"
+        },
+        {
+          q: "使軸對稱圖形對摺後兩邊完全重合的那條摺痕直線，稱為甚麼？",
+          options: ["對稱軸", "水平線", "平行線", "邊界線"],
+          ans: 0,
+          exp: "這條像鏡子一樣把圖形分成完全對稱兩半的直線稱為「對稱軸」（Line of Symmetry）。"
+        },
+        {
+          q: "下列哪一個英文字母是軸對稱圖形？",
+          options: ["A", "F", "G", "J"],
+          ans: 0,
+          exp: "字母 A 沿中間豎直線對摺左右完全重合；F、G、J 無論怎樣對摺都不能重合。"
+        },
+        {
+          q: "下列哪一個中文字是軸對稱圖形？",
+          options: ["日", "乃", "九", "力"],
+          ans: 0,
+          exp: "「日」字左右對摺或上下對摺都完全重合；「乃」、「九」、「力」均不對稱。"
+        },
+        {
+          q: "一個長方形（非正方形）共有多少條對稱軸？",
+          options: ["2 條", "4 條", "1 條", "0 條"],
+          ans: 0,
+          exp: "長方形有 1 條橫向對稱軸和 1 條縱向對稱軸，共 2 條（沿對角線對摺不能重合）。"
+        },
+        {
+          q: "一個正方形共有多少條對稱軸？",
+          options: ["4 條", "2 條", "1 條", "8 條"],
+          ans: 0,
+          exp: "正方形有橫向、縱向及兩條對角線，合共 4 條對稱軸。"
+        },
+        {
+          q: "把一張色紙對摺後，沿摺痕剪出半顆愛心再打開，展開後的圖形一定是甚麼？",
+          options: ["左右完全對稱的完整愛心", "一個長方形", "半顆愛心", "不對稱的圖案"],
+          ans: 0,
+          exp: "對摺剪紙時摺痕就是對稱軸，展開後兩側必定成為完全鏡像對稱的完整愛心！"
+        },
+        {
+          q: "下列哪一個圖形「不是」軸對稱圖形（有 0 條對稱軸）？",
+          options: ["一般平行四邊形", "等腰三角形", "正方形", "圓形"],
+          ans: 0,
+          exp: "一般平行四邊形沿任何直線對摺，斜邊都會錯開無法重合，因此有 0 條對稱軸。"
+        }
+      ];
+
+      function buildShuffledQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, i) { return { txt: txt, ok: i === item.ans }; });
+          var shuffledOpts = MC.shuffle(tagged);
+          var newAns = 0;
+          for (var k = 0; k < shuffledOpts.length; k++) {
+            if (shuffledOpts[k].ok) { newAns = k; break; }
+          }
+          return {
+            q: item.q,
+            options: shuffledOpts.map(function (o) { return o.txt; }),
+            ans: newAns,
+            exp: item.exp
+          };
+        });
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Learn states */
+        var shapeIdxS = useState(0);
+        var shapeIdx = shapeIdxS[0], setShapeIdx = shapeIdxS[1];
+        var foldPctS = useState(0);
+        var foldPct = foldPctS[0], setFoldPct = foldPctS[1];
+
+        /* Lab states */
+        var tplIdxS = useState(0);
+        var tplIdx = tplIdxS[0], setTplIdx = tplIdxS[1];
+        var rightMapS = useState({});
+        var rightMap = rightMapS[0], setRightMap = rightMapS[1];
+        var showHintS = useState(false);
+        var showHint = showHintS[0], setShowHint = showHintS[1];
+
+        /* Quiz states */
+        var quizS = useState(buildShuffledQuiz);
+        var quizList = quizS[0], setQuizList = quizS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var pickS = useState(null);
+        var picked = pickS[0], setPicked = pickS[1];
+        var scoreS = useState(0);
+        var score = scoreS[0], setScore = scoreS[1];
+        var doneS = useState(false);
+        var quizDone = doneS[0], setQuizDone = doneS[1];
+
+        var curShape = SHAPES[shapeIdx];
+        var curTpl = TEMPLATES[tplIdx];
+
+        /* Mirror folding scaleX for left half: 1 -> -1 as foldPct goes 0 -> 100 */
+        var foldScaleX = 1 - (foldPct / 50);
+
+        /* Pixel art lookup sets */
+        var leftSet = {};
+        var targetRightSet = {};
+        curTpl.leftCells.forEach(function (rc) {
+          leftSet[rc[0] + "-" + rc[1]] = true;
+          targetRightSet[rc[0] + "-" + (7 - rc[1])] = true;
+        });
+
+        function toggleRightCell(r, c) {
+          var key = r + "-" + c;
+          setRightMap(function (prev) {
+            var next = Object.assign({}, prev);
+            if (next[key]) delete next[key];
+            else next[key] = true;
+            return next;
+          });
+        }
+
+        function switchTemplate(idx) {
+          setTplIdx(idx);
+          setRightMap({});
+          setShowHint(false);
+        }
+
+        var targetKeys = Object.keys(targetRightSet);
+        var userKeys = Object.keys(rightMap);
+        var correctHits = targetKeys.filter(function (k) { return !!rightMap[k]; }).length;
+        var extraWrongs = userKeys.filter(function (k) { return !targetRightSet[k]; }).length;
+        var isPerfect = correctHits === targetKeys.length && extraWrongs === 0;
+
+        function restartQuiz() {
+          setQuizList(buildShuffledQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function handlePick(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          if (idx === quizList[qIdx].ans) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) {
+            setQIdx(qIdx + 1);
+            setPicked(null);
+          } else {
+            setQuizDone(true);
+          }
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P2",
+            title: "對稱圖形摺紙初探",
+            subtitle: "互動鏡面摺合檢驗軸對稱圖案，並點選完成另一半對稱像素畫",
+            strand: "圖形與空間範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active ? "bg-violet-600 text-white border-violet-600 shadow-md" : "bg-white text-slate-600 border-violet-100 hover:border-violet-300")
+                }, t.label);
+              })
+            ),
+
+            /* Tab 1: Learn */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-violet-900" }, "🪞 互動鏡面摺紙檢驗台"),
+                    h("p", { className: "text-sm text-slate-600" }, "揀選圖形再拉動「摺紙進度條」，親眼檢驗左半邊摺過去後是否與右半邊完全重合！")
+                  ),
+                  h(MC.SpeakButton, {
+                    text: curShape.name + "。" + curShape.note,
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("div", { className: "flex flex-wrap gap-2" },
+                  SHAPES.map(function (sh, idx) {
+                    return h("button", {
+                      key: sh.id,
+                      type: "button",
+                      onClick: function () { setShapeIdx(idx); setFoldPct(0); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                        (shapeIdx === idx ? "bg-violet-600 text-white border-violet-600 shadow" : "bg-violet-50 text-violet-900 border-violet-200 hover:bg-violet-100")
+                    }, sh.name + (sh.sym ? " ✓" : " ✗"));
+                  })
+                ),
+
+                h("svg", { viewBox: "0 0 680 260", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-violet-50/70 to-white border border-violet-200" },
+                  h("text", { x: "340", y: "26", textAnchor: "middle", fontSize: "14", fontWeight: "800", fill: "#4c1d95" },
+                    curShape.name + (showEn ? " (" + curShape.en + ")" : "") + " — 對稱軸數目：" + curShape.axes + " 條"
+                  ),
+                  /* Left & Right labels */
+                  h("text", { x: "140", y: "52", textAnchor: "middle", fontSize: "12", fontWeight: "700", fill: "#64748b" }, "左半邊（可向右摺疊）"),
+                  h("text", { x: "540", y: "52", textAnchor: "middle", fontSize: "12", fontWeight: "700", fill: "#64748b" }, "右半邊（固定底圖）"),
+                  /* Right static half centered at (340, 142) */
+                  h("g", { transform: "translate(340, 142)" },
+                    h("path", { d: curShape.rightPath, fill: curShape.fillR, stroke: "#1e293b", strokeWidth: "2", fillOpacity: "0.85" })
+                  ),
+                  /* Left folding half */
+                  h("g", { transform: "translate(340, 142) scale(" + foldScaleX.toFixed(3) + ", 1)" },
+                    h("path", { d: curShape.leftPath, fill: curShape.fillL, stroke: "#1e293b", strokeWidth: "2", fillOpacity: foldPct > 50 ? "0.68" : "0.92" })
+                  ),
+                  /* Symmetry line (axis) */
+                  h("line", { x1: "340", y1: "42", x2: "340", y2: "234", stroke: "#dc2626", strokeWidth: "3", strokeDasharray: "7 5" }),
+                  h("rect", { x: "282", y: "234", width: "116", height: "22", rx: "11", fill: "#dc2626" }),
+                  h("text", { x: "340", y: "249", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#ffffff" }, "摺痕（對稱軸）")
+                ),
+
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2.5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "text-sm font-black text-indigo-950" }, "📄 拉動摺紙檢驗：" + foldPct + "%"),
+                    h("div", { className: "flex gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setFoldPct(0); },
+                        className: "px-3 py-1 rounded-lg bg-white border border-indigo-300 text-xs font-extrabold text-indigo-800 cursor-pointer"
+                      }, "展開（0%）"),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setFoldPct(100); },
+                        className: "px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold cursor-pointer"
+                      }, "完全對摺（100%）")
+                    )
+                  ),
+                  h("input", {
+                    type: "range",
+                    min: "0",
+                    max: "100",
+                    value: foldPct,
+                    onChange: function (e) { setFoldPct(Number(e.target.value)); },
+                    className: "w-full accent-indigo-600"
+                  }),
+                  h("div", {
+                    className: "text-sm font-bold " + (curShape.sym ? "text-emerald-800" : "text-rose-800")
+                  },
+                    foldPct === 100
+                      ? (curShape.sym ? "✅ 完全重合！左右形狀、大小和距離絲毫不差，這是軸對稱圖形！" : "❌ 無法重合！你看左邊摺過來後露出了空位和凸出部分，所以不是軸對稱圖形！")
+                      : curShape.note
+                  )
+                )
+              )
+            ),
+
+            /* Tab 2: Lab */
+            tab === "lab" && h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-violet-900" }, "🎨 鏡像對稱像素畫工坊"),
+                    h("p", { className: "text-sm text-slate-600" }, "左半邊已經畫好圖案，請點選右半邊的方格，畫出沿紅色對稱軸完全鏡像對稱的另一半！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    TEMPLATES.map(function (tp, idx) {
+                      return h("button", {
+                        key: tp.id,
+                        type: "button",
+                        onClick: function () { switchTemplate(idx); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                          (tplIdx === idx ? "bg-violet-600 text-white border-violet-600" : "bg-violet-50 text-violet-900 border-violet-200")
+                      }, tp.name);
+                    })
+                  )
+                ),
+
+                h("div", { className: "flex flex-col md:flex-row items-center justify-center gap-6" },
+                  /* 8x8 Interactive SVG Pixel Grid */
+                  h("svg", { viewBox: "0 0 380 390", className: "w-full max-w-sm h-auto rounded-2xl bg-slate-50 border-2 border-violet-200" },
+                    h("text", { x: "100", y: "24", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#475569" }, "左半邊（題目範本）"),
+                    h("text", { x: "280", y: "24", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#7c3aed" }, "右半邊（點擊上色！）"),
+                    Array.from({ length: 8 }).map(function (_, r) {
+                      return Array.from({ length: 8 }).map(function (__, c) {
+                        var x = 22 + c * 42 + (c >= 4 ? 6 : 0);
+                        var y = 36 + r * 42;
+                        var key = r + "-" + c;
+                        var isLeft = c < 4;
+                        var leftFilled = !!leftSet[key];
+                        var rightFilled = !!rightMap[key];
+                        var shouldFill = !!targetRightSet[key];
+                        var fillCol = "#ffffff";
+                        if (isLeft) {
+                          fillCol = leftFilled ? curTpl.color : "#f8fafc";
+                        } else {
+                          if (rightFilled) {
+                            fillCol = shouldFill ? curTpl.color : "#fb7185";
+                          } else if (showHint && shouldFill) {
+                            fillCol = "#ede9fe";
+                          }
+                        }
+                        return h("g", {
+                          key: key,
+                          onClick: !isLeft ? function () { toggleRightCell(r, c); } : undefined,
+                          style: !isLeft ? { cursor: "pointer" } : undefined
+                        },
+                          h("rect", {
+                            x: x,
+                            y: y,
+                            width: "38",
+                            height: "38",
+                            rx: "7",
+                            fill: fillCol,
+                            stroke: !isLeft && rightFilled && !shouldFill ? "#dc2626" : "#cbd5e1",
+                            strokeWidth: !isLeft && rightFilled && !shouldFill ? "2.5" : "1.5"
+                          }),
+                          !isLeft && rightFilled && !shouldFill
+                            ? h("text", { x: x + 19, y: y + 25, textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#ffffff" }, "✗")
+                            : null
+                        );
+                      });
+                    }),
+                    /* Red vertical mirror axis */
+                    h("line", { x1: "191", y1: "30", x2: "191", y2: "374", stroke: "#dc2626", strokeWidth: "3.5", strokeDasharray: "7 5" })
+                  ),
+
+                  h("div", { className: "w-full md:w-72 space-y-4" },
+                    h("div", {
+                      className: "p-4 rounded-2xl border-2 space-y-2 " +
+                        (isPerfect ? "bg-emerald-50 border-emerald-400" : "bg-violet-50/70 border-violet-200")
+                    },
+                      h("div", { className: "font-black text-base " + (isPerfect ? "text-emerald-800" : "text-violet-900") },
+                        isPerfect ? "🎉 完美對稱！大功告成！" : "📊 鏡像完成進度"
+                      ),
+                      h("p", { className: "text-sm font-bold text-slate-700" },
+                        "已填對格數：" + correctHits + " / " + targetKeys.length
+                      ),
+                      extraWrongs > 0 && h("p", { className: "text-xs font-extrabold text-rose-700" },
+                        "⚠️ 有 " + extraWrongs + " 格畫錯位置了（標示 ✗），再點擊可取消！"
+                      ),
+                      h("p", { className: "text-xs text-slate-600 leading-relaxed" },
+                        "小秘訣：數一數左邊有顏色的方格距離紅色對稱軸隔了幾格，右邊就向相反方向數同樣的格數！"
+                      )
+                    ),
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setShowHint(!showHint); },
+                        className: "flex-1 px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black border border-amber-300 cursor-pointer"
+                      }, showHint ? "🙈 隱藏位置提示" : "💡 顯示淺紫提示"),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setRightMap({}); },
+                        className: "px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer"
+                      }, "🔄 清空重畫")
+                    )
+                  )
+                )
+              )
+            ),
+
+            /* Tab 3: Quiz */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl font-black text-violet-900" }, "精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-slate-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-black shadow cursor-pointer"
+                    }, "🔄 重新隨機出題")
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-violet-100" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-black" },
+                        "第 " + (qIdx + 1) + " / " + quizList.length + " 題"
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-xs font-extrabold text-slate-500" }, "目前得分：" + score),
+                        h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                    h("div", { className: "grid sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, idx) {
+                        var chosen = picked === idx;
+                        var isAns = idx === quizList[qIdx].ans;
+                        var cls = "p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (picked === null) cls += "bg-violet-50/50 hover:bg-violet-100 border-violet-200 text-slate-800";
+                        else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (chosen) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          onClick: function () { handlePick(idx); },
+                          className: cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt);
+                      })
+                    ),
+                    picked !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (picked === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950")
+                    },
+                      h("div", { className: "font-black mb-1" }, picked === quizList[qIdx].ans ? "✅ 答對了！" : "💡 解析提示："),
+                      h("p", { className: "text-sm leading-relaxed" }, quizList[qIdx].exp),
+                      h("div", { className: "mt-3 flex justify-end" },
+                        h("button", {
+                          type: "button",
+                          onClick: nextQ,
+                          className: "px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-black cursor-pointer"
+                        }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                      )
+                    )
+                  )
+            )
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

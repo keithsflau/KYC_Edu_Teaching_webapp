@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>兩位數加法（不進位直式對位） | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='28' font-family='sans-serif' font-weight='bold' fill='white'%3E＋%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var TERMS = [
+        { zh: "直式加法", en: "Column Addition", tip: "把兩個加數上下排列，相同數位整齊對齊計算。" },
+        { zh: "數位對齊", en: "Place Alignment", tip: "個位對齊個位、十位對齊十位，一位數必須靠右對齊個位！" },
+        { zh: "先加個位", en: "Add Ones First", tip: "直式加減永遠由最右邊的「個位」先算，再算十位。" },
+        { zh: "加數與和", en: "Addends & Sum", tip: "相加的數叫加數，算出來的總數叫和。" }
+      ];
+
+      var DEMO_CASES = [
+        { id: "d1", a: 34, b: 25, label: "34 + 25（兩位加兩位）" },
+        { id: "d2", a: 42, b: 6, label: "42 + 6（一位數對位重點！）" }
+      ];
+
+      var LAB_MISSIONS = [
+        { id: 1, a: 32, b: 15, story: "書架上層有 32 本書，下層有 15 本書，一共有多少本？" },
+        { id: 2, a: 41, b: 26, story: "一甲班有 41 張貼紙，一乙班有 26 張，合共有多少張？" },
+        { id: 3, a: 53, b: 6, story: "對位挑戰：籃子有 53 粒波子，再放入 6 粒（留意 6 對齊個位！），共多少粒？" },
+        { id: 4, a: 60, b: 28, story: "小賣部上午賣出 60 個麵包，下午賣出 28 個，全日共賣出多少個？" },
+        { id: 5, a: 24, b: 73, story: "積木盒原有 24 塊藍積木和 73 塊黃積木，合共有多少塊？" },
+        { id: 6, a: 7, b: 82, story: "一位數在上面！計算 7 + 82，細心對齊個位再相加！" }
+      ];
+
+      var QUIZ_RAW = [
+        { q: "計算直式兩位數加法時，應該先從哪一個數位開始相加？", options: ["個位", "十位", "哪一位都可以隨便跳", "只算十位"], ans: 0, exp: "直式加減法規則：相同數位對齊，永遠先算個位，再算十位。" },
+        { q: "計算「34 + 25」，正確答案是多少？", options: ["59", "58", "69", "49"], ans: 0, exp: "個位 4 + 5 = 9，十位 3 + 2 = 5，合起來是 59。" },
+        { q: "計算「42 + 6」，數字「6」應該對齊「42」中的哪一個數字？答案是多少？", options: ["對齊個位 2，答案是 48", "對齊十位 4，答案是 102", "對齊個位 2，答案是 46", "對齊十位 4，答案是 48"], ans: 0, exp: "6 是一位數（6 個一），必須對齊個位的 2：2 + 6 = 8，十位 4 不變，得 48。" },
+        { q: "計算「51 + 37」，正確答案是多少？", options: ["88", "78", "89", "98"], ans: 0, exp: "個位 1 + 7 = 8，十位 5 + 3 = 8，答案是 88。" },
+        { q: "計算「60 + 29」，正確答案是多少？", options: ["89", "80", "99", "69"], ans: 0, exp: "個位 0 + 9 = 9，十位 6 + 2 = 8，答案是 89。" },
+        { q: "計算「7 + 62」，正確答案是多少？", options: ["69", "79", "132", "68"], ans: 0, exp: "7 對齊個位 2：7 + 2 = 9，十位是 6，答案是 69。" },
+        { q: "小朗把「23 + 5」錯算成「73」，他犯了甚麼錯誤？", options: ["把個位數 5 錯寫到十位下，變成加了 50", "個位 3 + 5 算錯成 8", "忘記寫加號", "把加法看成減法"], ans: 0, exp: "5 是個位數，寫錯到十位就會變成 23 + 50 = 73！正確應對齊個位 3，得 28。" },
+        { q: "果欄原有 43 個橙，店員再運來 34 個，現在共有多少個橙？", options: ["77 個", "76 個", "87 個", "67 個"], ans: 0, exp: "43 + 34：個位 3 + 4 = 7，十位 4 + 3 = 7，共有 77 個。" },
+        { q: "計算「18 + 81」，正確答案是多少？", options: ["99", "89", "98", "100"], ans: 0, exp: "個位 8 + 1 = 9，十位 1 + 8 = 9，答案是 99。" }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, options: MC.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function renderColumnAddSVG(a, b, step, showTensAns, showOnesAns) {
+        var ta = Math.floor(a / 10), oa = a % 10;
+        var tb = Math.floor(b / 10), ob = b % 10;
+        var sumO = oa + ob;
+        var sumT = ta + tb;
+        var nodes = [];
+
+        /* 左側積木對照區 */
+        nodes.push(h("rect", { key: "lb", x: "18", y: "18", width: "338", height: "250", rx: "18", fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "2" }));
+        nodes.push(h("text", { key: "lt", x: "187", y: "42", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#4338ca" }, "十進制積木直觀合拼"));
+        /* 第一排 A */
+        nodes.push(h("text", { key: "la", x: "30", y: "72", fontSize: "12", fontWeight: "900", fill: "#334155" }, String(a) + "："));
+        for (var i = 0; i < ta; i++) {
+          nodes.push(h("rect", { key: "at-" + i, x: 70 + i * 16, y: "58", width: "11", height: "64", rx: "2", fill: "#f59e0b", stroke: "#b45309", strokeWidth: "1" }));
+        }
+        for (var j = 0; j < oa; j++) {
+          nodes.push(h("rect", { key: "ao-" + j, x: 218 + (j % 5) * 24, y: 60 + Math.floor(j / 5) * 26, width: "18", height: "18", rx: "3", fill: "#4f46e5" }));
+        }
+        /* 分隔線 */
+        nodes.push(h("line", { key: "mid", x1: "32", y1: "136", x2: "340", y2: "136", stroke: "#e2e8f0", strokeWidth: "1.5", strokeDasharray: "5 4" }));
+        /* 第二排 B */
+        nodes.push(h("text", { key: "lb2", x: "30", y: "164", fontSize: "12", fontWeight: "900", fill: "#334155" }, "+" + String(b) + "："));
+        for (var k = 0; k < tb; k++) {
+          nodes.push(h("rect", { key: "bt-" + k, x: 70 + k * 16, y: "148", width: "11", height: "64", rx: "2", fill: "#fb923c", stroke: "#c2410c", strokeWidth: "1" }));
+        }
+        for (var m = 0; m < ob; m++) {
+          nodes.push(h("rect", { key: "bo-" + m, x: 218 + (m % 5) * 24, y: 150 + Math.floor(m / 5) * 26, width: "18", height: "18", rx: "3", fill: "#0ea5e9" }));
+        }
+        /* 下方合拼總結 */
+        nodes.push(h("rect", { key: "sumbar", x: "30", y: "226", width: "314", height: "30", rx: "10", fill: "#eef2ff" }));
+        nodes.push(h("text", { key: "sumtxt", x: "187", y: "246", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#312e81" },
+          "十棒共 " + ta + "+" + tb + "=" + sumT + " 條   ｜   個粒共 " + oa + "+" + ob + "=" + sumO + " 粒"
+        ));
+
+        /* 右側直式對位板 */
+        nodes.push(h("rect", { key: "rb", x: "372", y: "18", width: "290", height: "250", rx: "18", fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "2" }));
+        /* 十位列底色 */
+        nodes.push(h("rect", { key: "tcol", x: "470", y: "34", width: "76", height: "218", rx: "12", fill: step === 2 ? "#fef3c7" : "#fffbeb", stroke: step === 2 ? "#f59e0b" : "#fde68a", strokeWidth: step === 2 ? "2.5" : "1" }));
+        /* 個位列底色 */
+        nodes.push(h("rect", { key: "ocol", x: "558", y: "34", width: "76", height: "218", rx: "12", fill: step === 1 ? "#e0e7ff" : "#eef2ff", stroke: step === 1 ? "#4f46e5" : "#c7d2fe", strokeWidth: step === 1 ? "2.5" : "1" }));
+        nodes.push(h("text", { key: "th", x: "508", y: "58", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#b45309" }, "十位"));
+        nodes.push(h("text", { key: "oh", x: "596", y: "58", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#4338ca" }, "個位"));
+
+        /* 第一加數 */
+        if (ta > 0) nodes.push(h("text", { key: "da-t", x: "508", y: "108", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: "#1e293b" }, String(ta)));
+        nodes.push(h("text", { key: "da-o", x: "596", y: "108", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: "#1e293b" }, String(oa)));
+        /* 加號與第二加數 */
+        nodes.push(h("text", { key: "plus", x: "426", y: "160", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: "#4f46e5" }, "+"));
+        if (tb > 0) nodes.push(h("text", { key: "db-t", x: "508", y: "160", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: "#1e293b" }, String(tb)));
+        nodes.push(h("text", { key: "db-o", x: "596", y: "160", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: "#1e293b" }, String(ob)));
+        /* 橫線 */
+        nodes.push(h("line", { key: "eqline", x1: "400", y1: "178", x2: "640", y2: "178", stroke: "#0f172a", strokeWidth: "3.5", strokeLinecap: "round" }));
+        /* 答案列 */
+        nodes.push(h("text", { key: "ans-t", x: "508", y: "226", textAnchor: "middle", fontSize: "36", fontWeight: "900", fill: showTensAns !== null ? "#b45309" : "#cbd5e1" }, showTensAns !== null ? String(showTensAns) : "?"));
+        nodes.push(h("text", { key: "ans-o", x: "596", y: "226", textAnchor: "middle", fontSize: "36", fontWeight: "900", fill: showOnesAns !== null ? "#4338ca" : "#cbd5e1" }, showOnesAns !== null ? String(showOnesAns) : "?"));
+
+        return nodes;
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+
+        /* 重點學習狀態 */
+        var demoS = useState(0); var demoIdx = demoS[0]; var setDemoIdx = demoS[1];
+        var stepS = useState(0); var learnStep = stepS[0]; var setLearnStep = stepS[1];
+
+        /* 互動實驗室狀態 */
+        var mIdxS = useState(0); var mIdx = mIdxS[0]; var setMIdx = mIdxS[1];
+        var uOnesS = useState(null); var uOnes = uOnesS[0]; var setUOnes = uOnesS[1];
+        var uTensS = useState(null); var uTens = uTensS[0]; var setUTens = uTensS[1];
+        var activeColS = useState("ones"); var activeCol = activeColS[0]; var setActiveCol = activeColS[1];
+        var solvedS = useState({}); var solved = solvedS[0]; var setSolved = solvedS[1];
+        var fbS = useState(null); var labFb = fbS[0]; var setLabFb = fbS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curD = DEMO_CASES[demoIdx];
+        var curM = LAB_MISSIONS[mIdx];
+        var mSum = curM.a + curM.b;
+        var solvedCount = Object.keys(solved).length;
+
+        function selectMission(i) {
+          setMIdx(i);
+          setUOnes(null);
+          setUTens(null);
+          setActiveCol("ones");
+          setLabFb(null);
+        }
+
+        function pickDigit(d) {
+          if (activeCol === "ones") {
+            setUOnes(d);
+            setActiveCol("tens");
+            setLabFb(null);
+          } else {
+            setUTens(d);
+            setLabFb(null);
+          }
+        }
+
+        function checkLab() {
+          if (uOnes === null || uTens === null) {
+            setLabFb({ ok: false, msg: "請先分別選出「個位」和「十位」的答案數字！" });
+            return;
+          }
+          var got = uTens * 10 + uOnes;
+          var expO = mSum % 10;
+          var expT = Math.floor(mSum / 10);
+          if (got === mSum) {
+            var next = Object.assign({}, solved);
+            next[curM.id] = true;
+            setSolved(next);
+            setLabFb({ ok: true, msg: "完全正確！" + curM.a + " + " + curM.b + " = " + mSum + "（個位 " + expO + "，十位 " + expT + "）！" });
+            MC.speak("答對了！" + curM.a + "加" + curM.b + "等於" + mSum, { lang: "zh-HK", slow: slowAudio });
+          } else if (uOnes !== expO) {
+            setLabFb({ ok: false, msg: "先檢查右邊個位：" + (curM.a % 10) + " + " + (curM.b % 10) + " 應該等於多少？點按「重填個位」再試！" });
+            MC.speak("再檢查一下個位相加！", { lang: "zh-HK", slow: slowAudio });
+          } else {
+            setLabFb({ ok: false, msg: "個位對了！再檢查左邊十位：" + Math.floor(curM.a / 10) + " + " + Math.floor(curM.b / 10) + " 應該是多少？" });
+            MC.speak("個位對了，再檢查一下十位！", { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function handlePick(oi) {
+          if (picked !== null) return;
+          setPicked(oi);
+          if (quizList[qIdx].options[oi].ok) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+          else setQuizDone(true);
+        }
+
+        function restartQuiz() {
+          setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false);
+        }
+
+        var dSum = curD.a + curD.b;
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P1",
+            title: "兩位數加法（不進位直式對位）",
+            subtitle: "個位對個位、十位對十位互動分步板",
+            strand: "數 · 第 07 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* ==================== 分頁一：重點學習 ==================== */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    DEMO_CASES.map(function (dc, idx) {
+                      return h("button", {
+                        key: dc.id,
+                        type: "button",
+                        onClick: function () { setDemoIdx(idx); setLearnStep(0); },
+                        className: "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                          (demoIdx === idx ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200")
+                      }, dc.label);
+                    })
+                  ),
+                  h(MC.SpeakButton, {
+                    text: "計算直式" + curD.a + "加" + curD.b + "：首先個位對齊個位，十位對齊十位。先算個位" + (curD.a % 10) + "加" + (curD.b % 10) + "等於" + (dSum % 10) + "，再算十位" + Math.floor(curD.a / 10) + "加" + Math.floor(curD.b / 10) + "等於" + Math.floor(dSum / 10) + "，答案是" + dSum + "。",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("svg", { viewBox: "0 0 680 286", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 to-slate-50 border border-indigo-100" },
+                  renderColumnAddSVG(curD.a, curD.b, learnStep, learnStep >= 2 ? Math.floor(dSum / 10) : null, learnStep >= 1 ? (dSum % 10) : null)
+                ),
+
+                h("div", { className: "mt-4 flex flex-wrap items-center justify-center gap-2" },
+                  [
+                    { s: 0, lbl: "① 相同數位整齊對齊" },
+                    { s: 1, lbl: "② 先加個位（" + (curD.a % 10) + " + " + (curD.b % 10) + " = " + (dSum % 10) + "）" },
+                    { s: 2, lbl: "③ 再加十位（" + Math.floor(curD.a / 10) + " + " + Math.floor(curD.b / 10) + " = " + Math.floor(dSum / 10) + "）→ " + dSum }
+                  ].map(function (b) {
+                    return h("button", {
+                      key: b.s,
+                      type: "button",
+                      onClick: function () { setLearnStep(b.s); },
+                      className: "px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm border-2 cursor-pointer transition " +
+                        (learnStep === b.s ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200 hover:border-indigo-400")
+                    }, b.lbl);
+                  })
+                )
+              ),
+
+              h("div", { className: "p-5 rounded-3xl bg-amber-50 border-2 border-amber-200 flex flex-col sm:flex-row sm:items-center gap-4" },
+                h("div", { className: "text-3xl shrink-0" }, "⚠️"),
+                h("div", null,
+                  h("h3", { className: "font-black text-amber-950 text-base" }, "常犯對位陷阱診所：42 + 6 絕不是 102！"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-amber-900 mt-1 leading-relaxed" },
+                    "數字「6」是一位數（只有 6 個一），排直式時必須靠右對齊個位的「2」，千萬不要對齊十位的「4」！"
+                  )
+                )
+              ),
+
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                TERMS.map(function (tm) {
+                  return h("div", { key: tm.zh, className: "bg-white rounded-2xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-slate-800 text-base" }, tm.zh),
+                      showEn && h("div", { className: "text-xs font-bold text-indigo-600 mt-0.5" }, tm.en),
+                      h("p", { className: "text-xs text-slate-600 mt-1.5 leading-relaxed" }, tm.tip)
+                    ),
+                    showEn && h("div", { className: "pt-1" },
+                      h(MC.SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio, label: "讀英文" })
+                    )
+                  );
+                })
+              )
+            ),
+
+            /* ==================== 分頁二：互動實驗室 ==================== */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "🎮 直式對位互動分步板"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "依照直式黃金順序：先填右邊「個位」，再填左邊「十位」，完成 6 題任務！")
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs sm:text-sm font-extrabold" },
+                  "完成題數：" + solvedCount + " / " + LAB_MISSIONS.length + " ⭐"
+                )
+              ),
+
+              h("div", { className: "flex flex-wrap gap-2" },
+                LAB_MISSIONS.map(function (m, i) {
+                  var done = Boolean(solved[m.id]);
+                  var active = i === mIdx;
+                  return h("button", {
+                    key: m.id,
+                    type: "button",
+                    onClick: function () { selectMission(i); },
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition " +
+                      (active ? "bg-indigo-600 text-white border-indigo-600" : done ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300")
+                  }, (done ? "✓ " : "") + m.a + " + " + m.b);
+                })
+              ),
+
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                h("p", { className: "text-base sm:text-lg font-black text-slate-800" }, "第 " + curM.id + " 題：" + curM.story),
+                h(MC.SpeakButton, { text: curM.story, lang: "zh-HK", slow: slowAudio, label: "讀出題目" })
+              ),
+
+              h("svg", { viewBox: "0 0 680 286", className: "w-full h-auto rounded-2xl bg-slate-50 border border-indigo-100" },
+                renderColumnAddSVG(curM.a, curM.b, activeCol === "ones" ? 1 : 2, uTens, uOnes)
+              ),
+
+              h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex gap-2" },
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setActiveCol("ones"); },
+                      className: "px-4 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer " +
+                        (activeCol === "ones" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-indigo-800 border-indigo-200")
+                    }, "① 正在填：個位 (" + (uOnes === null ? "?" : uOnes) + ")"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setActiveCol("tens"); },
+                      className: "px-4 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer " +
+                        (activeCol === "tens" ? "bg-amber-500 text-white border-amber-500" : "bg-white text-amber-800 border-amber-200")
+                    }, "② 正在填：十位 (" + (uTens === null ? "?" : uTens) + ")")
+                  ),
+                  h("button", {
+                    type: "button",
+                    onClick: checkLab,
+                    className: "px-6 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-extrabold text-sm shadow cursor-pointer"
+                  }, "✓ 檢查直式")
+                ),
+                h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (d) {
+                    return h("button", {
+                      key: d,
+                      type: "button",
+                      onClick: function () { pickDigit(d); },
+                      className: "w-11 h-11 rounded-xl bg-white hover:bg-indigo-600 hover:text-white border-2 border-indigo-200 font-black text-lg text-indigo-900 shadow-sm transition cursor-pointer"
+                    }, String(d));
+                  })
+                )
+              ),
+
+              labFb && h("div", {
+                className: "p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-wrap items-center justify-between gap-3 " +
+                  (labFb.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+              },
+                h("span", null, (labFb.ok ? "🎉 " : "💡 ") + labFb.msg),
+                labFb.ok && mIdx + 1 < LAB_MISSIONS.length && h("button", {
+                  type: "button",
+                  onClick: function () { selectMission(mIdx + 1); },
+                  className: "px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+                }, "下一題 →")
+              )
+            ),
+
+            /* ==================== 分頁三：精通測驗 ==================== */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("p", { className: "text-sm text-slate-600 max-w-md mx-auto" },
+                      score >= 8
+                        ? "超棒！你的直式對位工整準確，準備好迎接「滿十進一」挑戰了！"
+                        : "表現不錯！記牢個位對個位、十位對十位，再試一次奪取滿分！"
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰（題目隨機重排）")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { handlePick(oi); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: nextQ,
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+
+          h(MC.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

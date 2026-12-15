@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>硬幣購物付款與等值兌換 | 小一數學三頁式核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='26' font-family='serif' font-weight='bold' fill='white'%3E購%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #e0e7ff 48%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3 { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var COINS = [
+        { id: "d10",  label: "10 元", short: "$10", hao: 100, bg: "#e2e8f0", inner: "#f5c542", txt: "#713f12", kind: "bi" },
+        { id: "d5",   label: "5 元",  short: "$5",  hao: 50,  bg: "#e2e8f0", inner: null,      txt: "#1e293b", kind: "thick" },
+        { id: "d2",   label: "2 元",  short: "$2",  hao: 20,  bg: "#e2e8f0", inner: null,      txt: "#1e293b", kind: "wave" },
+        { id: "d1",   label: "1 元",  short: "$1",  hao: 10,  bg: "#e2e8f0", inner: null,      txt: "#1e293b", kind: "round" },
+        { id: "c50c", label: "5 毫",  short: "50¢", hao: 5,   bg: "#f5c542", inner: null,      txt: "#713f12", kind: "round" },
+        { id: "c20c", label: "2 毫",  short: "20¢", hao: 2,   bg: "#f5c542", inner: null,      txt: "#713f12", kind: "wave" },
+        { id: "c10c", label: "1 毫",  short: "10¢", hao: 1,   bg: "#f5c542", inner: null,      txt: "#713f12", kind: "round" }
+      ];
+
+      function formatHaoZh(hao) {
+        var d = Math.floor(hao / 10);
+        var c = hao % 10;
+        if (d === 0 && c === 0) return "0 元";
+        if (d === 0) return c + " 毫";
+        if (c === 0) return d + " 元";
+        return d + " 元 " + c + " 毫";
+      }
+
+      function formatPriceTag(hao) {
+        var d = Math.floor(hao / 10);
+        var c = hao % 10;
+        return "$" + d + "." + c + "0";
+      }
+
+      var TERMS = [
+        { zh: "價錢牌讀法", en: "Price Tag", tip: "小數點左邊是「元」，小數點右邊第一位是「毫」，如 $6.50 讀作 6 元 5 毫。" },
+        { zh: "由大數到小", en: "Count Largest First", tip: "點算硬幣先數 10 元、5 元、2 元、1 元，再把毫子每 10 毫進位成 1 元！" },
+        { zh: "等值組合", en: "Equivalent Combinations", tip: "同一金額有多種付法，例如 $7 可用 $5+$2（2 枚），也可用 $2+$2+$2+$1（4 枚）。" },
+        { zh: "最少枚數付款", en: "Fewest Coins", tip: "優先選用不超過餘額的最大面額硬幣，就能用最少枚數輕鬆付款！" }
+      ];
+
+      var SHOP_ITEMS = [
+        { id: 1, icon: "✏️", name: "卡通鉛筆", targetHao: 45, minCoins: 3, minDesc: "2 元 ＋ 2 元 ＋ 5 毫（3 枚）" },
+        { id: 2, icon: "🧽", name: "香香擦膠", targetHao: 32, minCoins: 3, minDesc: "2 元 ＋ 1 元 ＋ 2 毫（3 枚）" },
+        { id: 3, icon: "🍢", name: "咖喱魚蛋", targetHao: 80, minCoins: 3, minDesc: "5 元 ＋ 2 元 ＋ 1 元（3 枚）" },
+        { id: 4, icon: "🌟", name: "獎勵貼紙", targetHao: 67, minCoins: 4, minDesc: "5 元 ＋ 1 元 ＋ 5 毫 ＋ 2 毫（4 枚）" },
+        { id: 5, icon: "🧃", name: "鮮橙果汁", targetHao: 125, minCoins: 3, minDesc: "10 元 ＋ 2 元 ＋ 5 毫（3 枚）" },
+        { id: 6, icon: "📓", name: "精裝筆記簿", targetHao: 173, minCoins: 5, minDesc: "10 元 ＋ 5 元 ＋ 2 元 ＋ 2 毫 ＋ 1 毫（5 枚）" }
+      ];
+
+      var QUIZ_RAW = [
+        { q: "香港文具店價錢牌寫著「$6.80」，正確讀法是多少錢？", options: ["6 元 8 毫", "68 元", "6 元 80 毫", "8 元 6 毫"], ans: 0, exp: "小數點左邊 6 代表 6 元，右邊 80 代表 8 毫（80 仙），讀作 6 元 8 毫。" },
+        { q: "點算桌上雜亂的一堆硬幣時，哪一個方法最快捷又不易數錯？", options: ["由最大面額開始數起，元數完再把毫子每 10 毫湊成 1 元", "閉上眼睛隨便數硬幣個數", "由最細的 1 毫慢慢加起", "只數銀白色的硬幣"], ans: 0, exp: "從大面額到小面額分組點算，最清晰快捷且零失誤！" },
+        { q: "剛剛好付款「$7.00」，最少需要多少枚香港硬幣？", options: ["2 枚（5 元 ＋ 2 元）", "3 枚（5 元 ＋ 1 元 ＋ 1 元）", "4 枚（2 元 × 3 ＋ 1 元）", "7 枚（1 元 × 7）"], ans: 0, exp: "先選最大不超過 7 元的 5 元，餘下 2 元再選 1 枚 2 元，只需 2 枚！" },
+        { q: "錢包裏有「1 枚 5 元、2 枚 2 元、1 枚 5 毫」，一共有多少錢？", options: ["9 元 5 毫（$9.50）", "7 元 5 毫（$7.50）", "10 元 5 毫（$10.50）", "8 元 5 毫（$8.50）"], ans: 0, exp: "5 元 ＋ 2 元 ＋ 2 元 ＝ 9 元，再加 5 毫 ＝ 9 元 5 毫（$9.50）。" },
+        { q: "一支果汁售「$8.50」，小晴拿出「1 枚 5 元、1 枚 2 元、1 枚 1 元、1 枚 5 毫」，足夠付款嗎？", options: ["剛剛好足夠（合共 $8.50）", "不夠，還差 5 毫", "多給了 1 元", "不夠，還差 1 元"], ans: 0, exp: "5 + 2 + 1 = 8 元，加上 5 毫剛剛好是 8 元 5 毫（$8.50）！" },
+        { q: "買一塊「$3.50」的擦膠，如果付「1 枚 5 元」硬幣，店員應該找回多少錢？", options: ["1 元 5 毫（$1.50）", "2 元 5 毫（$2.50）", "1 元（$1.00）", "2 元（$2.00）"], ans: 0, exp: "5 元 ＝ 50 毫，減去 35 毫得 15 毫 ＝ 1 元 5 毫（驗算：3 元 5 毫 ＋ 1 元 5 毫 ＝ 5 元）。" },
+        { q: "下列哪一組硬幣合起來剛剛好等於「$1.00」？", options: ["1 枚 5 毫 ＋ 2 枚 2 毫 ＋ 1 枚 1 毫", "1 枚 5 毫 ＋ 3 枚 2 毫", "4 枚 2 毫 ＋ 1 枚 1 毫", "1 枚 5 毫 ＋ 1 枚 2 毫 ＋ 1 枚 1 毫"], ans: 0, exp: "5 + 2 + 2 + 1 = 10 毫 ＝ 1 元！" },
+        { q: "付款「$12.20」，最少需要多少枚香港硬幣？", options: ["3 枚（10 元 ＋ 2 元 ＋ 2 毫）", "4 枚（10 元 ＋ 1 元 ＋ 1 元 ＋ 2 毫）", "2 枚", "5 枚"], ans: 0, exp: "10 元（1 枚）＋ 2 元（1 枚）＋ 2 毫（1 枚）＝ $12.20，最少只需 3 枚。" },
+        { q: "小明有「1 枚 10 元」硬幣，買了一本「$6.00」的習作簿後，還餘多少錢？", options: ["4 元（$4.00）", "6 元（$6.00）", "3 元（$3.00）", "16 元（$16.00）"], ans: 0, exp: "10 元 − 6 元 ＝ 4 元。" },
+        { q: "桌上有「3 枚 5 毫」硬幣，合起來總值是多少？", options: ["1 元 5 毫（$1.50）", "1 元（$1.00）", "2 元（$2.00）", "3 元 5 毫（$3.50）"], ans: 0, exp: "2 枚 5 毫湊成 1 元，再加第 3 枚 5 毫，合共 1 元 5 毫（$1.50）。" }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, options: MC.shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function coinSVG(c, size) {
+        var r = size / 2 - 4;
+        var mid = size / 2;
+        return h("svg", { viewBox: "0 0 " + size + " " + size, width: size, height: size, className: "shrink-0" },
+          h("circle", {
+            cx: mid, cy: mid, r: r,
+            fill: c.bg,
+            stroke: c.kind === "wave" ? "#4f46e5" : (c.hao < 10 ? "#a16207" : "#475569"),
+            strokeWidth: c.kind === "thick" ? "3.5" : "2.2",
+            strokeDasharray: c.kind === "wave" ? "6 2" : undefined
+          }),
+          c.inner && h("circle", { cx: mid, cy: mid, r: r * 0.66, fill: c.inner, stroke: "#a16207", strokeWidth: "1.5" }),
+          h("text", { x: mid, y: mid + 1, textAnchor: "middle", dominantBaseline: "middle", fontSize: String(Math.round(size * 0.28)), fontWeight: "900", fill: c.txt }, c.short)
+        );
+      }
+
+      function App() {
+        var tabS = useState("learn"); var tab = tabS[0]; var setTab = tabS[1];
+        var slowS = useState(false); var slowAudio = slowS[0]; var setSlowAudio = slowS[1];
+        var enS = useState(true); var showEn = enS[0]; var setShowEn = enS[1];
+
+        /* 重點學習示範：同一 $7.50 的兩種組法 */
+        var wayS = useState(0); var learnWay = wayS[0]; var setLearnWay = wayS[1];
+
+        /* 互動實驗室狀態 */
+        var sIdxS = useState(0); var sIdx = sIdxS[0]; var setSIdx = sIdxS[1];
+        var trayS = useState([]); var tray = trayS[0]; var setTray = trayS[1];
+        var solvedS = useState({}); var solved = solvedS[0]; var setSolved = solvedS[1];
+        var goldS = useState({}); var goldSolved = goldS[0]; var setGoldSolved = goldS[1];
+        var fbS = useState(null); var labFb = fbS[0]; var setLabFb = fbS[1];
+
+        /* 測驗狀態 */
+        var quizS = useState(buildQuiz); var quizList = quizS[0]; var setQuizList = quizS[1];
+        var qIdxS = useState(0); var qIdx = qIdxS[0]; var setQIdx = qIdxS[1];
+        var pickS = useState(null); var picked = pickS[0]; var setPicked = pickS[1];
+        var scoreS = useState(0); var score = scoreS[0]; var setScore = scoreS[1];
+        var doneS = useState(false); var quizDone = doneS[0]; var setQuizDone = doneS[1];
+
+        var curShop = SHOP_ITEMS[sIdx];
+        var trayHao = tray.reduce(function (acc, c) { return acc + c.hao; }, 0);
+        var solvedCount = Object.keys(solved).length;
+        var goldCount = Object.keys(goldSolved).length;
+
+        function selectShop(i) {
+          setSIdx(i);
+          setTray([]);
+          setLabFb(null);
+        }
+
+        function addCoin(c) {
+          if (tray.length >= 16) return;
+          setTray(tray.concat([c]));
+          setLabFb(null);
+        }
+
+        function removeCoin(idx) {
+          var copy = tray.slice();
+          copy.splice(idx, 1);
+          setTray(copy);
+          setLabFb(null);
+        }
+
+        function checkPayment() {
+          if (trayHao === curShop.targetHao) {
+            var next = Object.assign({}, solved);
+            next[curShop.id] = true;
+            setSolved(next);
+            if (tray.length === curShop.minCoins) {
+              var nextG = Object.assign({}, goldSolved);
+              nextG[curShop.id] = true;
+              setGoldSolved(nextG);
+              setLabFb({
+                ok: true,
+                msg: "🌟 最少枚數金星！剛好付出 " + formatHaoZh(curShop.targetHao) + "（" + formatPriceTag(curShop.targetHao) + "），只用了最少 " + tray.length + " 枚硬幣！"
+              });
+              MC.speak("太厲害了！你用最少枚數硬幣付清了" + formatHaoZh(curShop.targetHao), { lang: "zh-HK", slow: slowAudio });
+            } else {
+              setLabFb({
+                ok: true,
+                msg: "✅ 付款金額完全正確（" + formatHaoZh(curShop.targetHao) + "），用了 " + tray.length + " 枚硬幣！想拿「最少枚數金星」嗎？試試只用 " + curShop.minCoins + " 枚（" + curShop.minDesc + "）！"
+              });
+              MC.speak("付款正確！試試用更少枚數硬幣挑戰金星吧！", { lang: "zh-HK", slow: slowAudio });
+            }
+          } else if (trayHao < curShop.targetHao) {
+            var diff = curShop.targetHao - trayHao;
+            setLabFb({ ok: false, msg: "托盤上現有 " + formatHaoZh(trayHao) + "，還差 " + formatHaoZh(diff) + " 才足夠付清 " + formatPriceTag(curShop.targetHao) + "！" });
+            MC.speak("還差" + formatHaoZh(diff) + "，再多放一點硬幣吧！", { lang: "zh-HK", slow: slowAudio });
+          } else {
+            var extra = trayHao - curShop.targetHao;
+            setLabFb({ ok: false, msg: "多放了 " + formatHaoZh(extra) + "！點擊托盤上的硬幣即可取回，湊出剛剛好 " + formatPriceTag(curShop.targetHao) + "！" });
+            MC.speak("多放了" + formatHaoZh(extra) + "，請點托盤上的硬幣拿走多餘的！", { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function handlePick(oi) {
+          if (picked !== null) return;
+          setPicked(oi);
+          if (quizList[qIdx].options[oi].ok) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) { setQIdx(qIdx + 1); setPicked(null); }
+          else setQuizDone(true);
+        }
+
+        function restartQuiz() {
+          setQuizList(buildQuiz()); setQIdx(0); setPicked(null); setScore(0); setQuizDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P1",
+            title: "硬幣購物付款與等值兌換",
+            subtitle: "互動硬幣托盤湊出指定港幣金額與最少枚數挑戰",
+            strand: "度量 · 第 14 課",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-600 border-indigo-100 hover:border-indigo-300")
+                }, t.label);
+              })
+            ),
+
+            /* ==================== 分頁一：重點學習 ==================== */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "🏷️ 讀懂香港價錢牌與等值硬幣組合（示範：$7.50）"),
+                  h(MC.SpeakButton, {
+                    text: "價錢牌寫著七點五零元，讀作七元五毫。付七元五毫可以有不同的硬幣配搭，先選大面額的五元、二元和五毫，最少只需三枚硬幣。",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                h("svg", { viewBox: "0 0 680 236", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 to-slate-50 border border-indigo-100" },
+                  /* 左側價錢牌解剖 */
+                  h("rect", { x: "22", y: "22", width: "228", height: "192", rx: "18", fill: "#ffffff", stroke: "#4f46e5", strokeWidth: "2.5" }),
+                  h("text", { x: "136", y: "48", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "香港商店價錢牌"),
+                  h("rect", { x: "48", y: "64", width: "176", height: "66", rx: "14", fill: "#fef3c7", stroke: "#d97706", strokeWidth: "2" }),
+                  h("text", { x: "136", y: "108", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: "#92400e" }, "$7.50"),
+                  h("text", { x: "94", y: "152", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "點左邊：7 元"),
+                  h("text", { x: "182", y: "152", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#be123c" }, "點右邊：5 毫"),
+                  h("rect", { x: "40", y: "168", width: "192", height: "30", rx: "10", fill: "#eef2ff" }),
+                  h("text", { x: "136", y: "188", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "讀作：7 元 5 毫"),
+
+                  /* 右側兩種等值配搭 */
+                  h("rect", { x: "270", y: "22", width: "388", height: "192", rx: "18", fill: "#ffffff", stroke: "#10b981", strokeWidth: "2.5" }),
+                  h("text", { x: "464", y: "48", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#047857" },
+                    learnWay === 0 ? "🌟 方案一：最少枚數配搭（只需 3 枚！）" : "🪙 方案二：等值零錢配搭（共 6 枚，總值相同！）"
+                  ),
+                  learnWay === 0
+                    ? h("g", null,
+                        h("circle", { cx: "354", cy: "110", r: "34", fill: "#e2e8f0", stroke: "#475569", strokeWidth: "3.5" }),
+                        h("text", { x: "354", y: "115", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#1e293b" }, "$5"),
+                        h("text", { x: "408", y: "116", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#64748b" }, "+"),
+                        h("circle", { cx: "464", cy: "110", r: "34", fill: "#e2e8f0", stroke: "#4f46e5", strokeWidth: "2.5", strokeDasharray: "6 2" }),
+                        h("text", { x: "464", y: "115", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#1e293b" }, "$2"),
+                        h("text", { x: "518", y: "116", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#64748b" }, "+"),
+                        h("circle", { cx: "568", cy: "110", r: "26", fill: "#f5c542", stroke: "#a16207", strokeWidth: "2.2" }),
+                        h("text", { x: "568", y: "115", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#713f12" }, "50¢"),
+                        h("text", { x: "464", y: "184", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#047857" }, "5 元 ＋ 2 元 ＋ 5 毫 ＝ 7 元 5 毫（先取大面額最省枚數！）")
+                      )
+                    : h("g", null,
+                        [
+                          { x: 312, s: "$2", b: "#e2e8f0", r: 24 },
+                          { x: 368, s: "$2", b: "#e2e8f0", r: 24 },
+                          { x: 424, s: "$2", b: "#e2e8f0", r: 24 },
+                          { x: 480, s: "$1", b: "#e2e8f0", r: 22 },
+                          { x: 534, s: "20¢", b: "#f5c542", r: 19 },
+                          { x: 582, s: "20¢", b: "#f5c542", r: 19 },
+                          { x: 626, s: "10¢", b: "#f5c542", r: 17 }
+                        ].map(function (it, idx) {
+                          return h("g", { key: "w2-" + idx },
+                            h("circle", { cx: it.x, cy: "110", r: it.r, fill: it.b, stroke: it.b === "#f5c542" ? "#a16207" : "#475569", strokeWidth: "2" }),
+                            h("text", { x: it.x, y: "114", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#1e293b" }, it.s)
+                          );
+                        }),
+                        h("text", { x: "464", y: "184", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#4338ca" }, "2+2+2+1 = 7 元，2+2+1 = 5 毫 → 合共亦是 7 元 5 毫！")
+                      )
+                ),
+
+                h("div", { className: "flex justify-center gap-2" },
+                  h("button", { type: "button", onClick: function () { setLearnWay(0); }, className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer " + (learnWay === 0 ? "bg-emerald-600 text-white border-emerald-600 shadow" : "bg-white text-slate-700 border-slate-200") }, "🌟 方案一：最少枚數（3 枚）"),
+                  h("button", { type: "button", onClick: function () { setLearnWay(1); }, className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer " + (learnWay === 1 ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-slate-200") }, "🪙 方案二：零錢等值（7 枚）")
+                )
+              ),
+
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" },
+                TERMS.map(function (tm) {
+                  return h("div", { key: tm.zh, className: "bg-white rounded-2xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-slate-800 text-base" }, tm.zh),
+                      showEn && h("div", { className: "text-xs font-bold text-indigo-600 mt-0.5" }, tm.en),
+                      h("p", { className: "text-xs text-slate-600 mt-1.5 leading-relaxed" }, tm.tip)
+                    ),
+                    showEn && h("div", { className: "pt-1" },
+                      h(MC.SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio, label: "讀英文" })
+                    )
+                  );
+                })
+              )
+            ),
+
+            /* ==================== 分頁二：互動實驗室（購物付款托盤） ==================== */
+            tab === "lab" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-indigo-900" }, "🛍️ 香港校園文具小食部付款托盤"),
+                  h("p", { className: "text-sm text-slate-600 font-semibold" }, "點選硬幣放上綠色付款托盤湊出剛剛好金額，若用最少枚數還可贏得金星！")
+                ),
+                h("div", { className: "flex gap-2" },
+                  h("span", { className: "px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-900 text-xs font-extrabold" }, "已購買：" + solvedCount + "/" + SHOP_ITEMS.length),
+                  h("span", { className: "px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold" }, "🌟 最少枚數金星：" + goldCount)
+                )
+              ),
+
+              /* 商品架選擇列 */
+              h("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" },
+                SHOP_ITEMS.map(function (it, i) {
+                  var active = i === sIdx;
+                  var done = Boolean(solved[it.id]);
+                  var isGold = Boolean(goldSolved[it.id]);
+                  return h("button", {
+                    key: it.id,
+                    type: "button",
+                    onClick: function () { selectShop(i); },
+                    className: "p-3 rounded-2xl border-2 text-center cursor-pointer transition " +
+                      (active ? "bg-indigo-600 text-white border-indigo-600 shadow" : done ? "bg-emerald-50 text-emerald-900 border-emerald-300" : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300")
+                  },
+                    h("div", { className: "text-2xl" }, it.icon),
+                    h("div", { className: "text-xs font-black mt-1" }, it.name),
+                    h("div", { className: "text-xs font-extrabold mt-0.5 " + (active ? "text-amber-200" : "text-indigo-700") }, formatPriceTag(it.targetHao) + (isGold ? " 🌟" : (done ? " ✓" : "")))
+                  );
+                })
+              ),
+
+              /* 當前購物目標欄 */
+              h("div", { className: "p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-3" },
+                h("div", { className: "flex items-center gap-3" },
+                  h("span", { className: "text-4xl" }, curShop.icon),
+                  h("div", null,
+                    h("div", { className: "text-lg sm:text-xl font-black text-slate-800" },
+                      "購買「" + curShop.name + "」 — 標價 " + formatPriceTag(curShop.targetHao) + "（" + formatHaoZh(curShop.targetHao) + "）"
+                    ),
+                    h("div", { className: "text-xs font-bold text-indigo-700 mt-0.5" },
+                      "🌟 最少枚數挑戰目標：只用 " + curShop.minCoins + " 枚硬幣剛剛好付款！"
+                    )
+                  )
+                ),
+                h(MC.SpeakButton, { text: "購買" + curShop.name + "，價錢是" + formatHaoZh(curShop.targetHao) + "。", lang: "zh-HK", slow: slowAudio, label: "讀出價錢" })
+              ),
+
+              /* 綠色絨布付款托盤 */
+              h("div", { className: "rounded-3xl bg-emerald-900 text-white p-5 border-4 border-emerald-700 shadow-inner min-h-[146px] flex flex-col justify-between gap-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-emerald-100" },
+                  h("span", null, "💳 付款托盤（點按托盤內硬幣可取回）"),
+                  h("span", { className: "px-3 py-1 rounded-full bg-emerald-800 border border-emerald-500 text-amber-200" },
+                    "目前總額：" + formatHaoZh(trayHao) + "（" + formatPriceTag(trayHao) + "） · 共 " + tray.length + " 枚"
+                  )
+                ),
+                tray.length === 0
+                  ? h("div", { className: "text-center py-4 text-emerald-200/80 text-sm font-bold" }, "👆 請從下方硬幣盒點擊硬幣放到托盤上！")
+                  : h("div", { className: "flex flex-wrap gap-2 items-center" },
+                      tray.map(function (c, idx) {
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          title: "點此取回 " + c.label,
+                          onClick: function () { removeCoin(idx); },
+                          className: "p-1 rounded-full hover:scale-110 transition cursor-pointer bg-white/10"
+                        }, coinSVG(c, 54));
+                      })
+                    )
+              ),
+
+              /* 7 款硬幣點擊取用列 */
+              h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("span", { className: "text-xs font-black text-slate-600" }, "點擊加入香港硬幣（由大到小排列）："),
+                  h("div", { className: "flex gap-2" },
+                    h("button", { type: "button", onClick: function () { setTray([]); setLabFb(null); }, className: "px-3.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs cursor-pointer" }, "清空托盤"),
+                    h("button", { type: "button", onClick: checkPayment, className: "px-6 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-extrabold text-sm shadow cursor-pointer" }, "✓ 確認付款")
+                  )
+                ),
+                h("div", { className: "flex flex-wrap justify-center gap-2.5" },
+                  COINS.map(function (c) {
+                    return h("button", {
+                      key: c.id,
+                      type: "button",
+                      onClick: function () { addCoin(c); },
+                      className: "flex flex-col items-center gap-1 p-2.5 rounded-2xl bg-white hover:bg-indigo-50 border-2 border-indigo-100 hover:border-indigo-400 shadow-sm transition cursor-pointer min-w-[78px]"
+                    },
+                      coinSVG(c, 54),
+                      h("span", { className: "text-xs font-black text-slate-700" }, "+ " + c.label)
+                    );
+                  })
+                )
+              ),
+
+              labFb && h("div", {
+                className: "p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-wrap items-center justify-between gap-3 " +
+                  (labFb.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+              },
+                h("span", null, labFb.msg),
+                labFb.ok && sIdx + 1 < SHOP_ITEMS.length && h("button", {
+                  type: "button",
+                  onClick: function () { selectShop(sIdx + 1); },
+                  className: "px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+                }, "買下一件商品 →")
+              )
+            ),
+
+            /* ==================== 分頁三：精通測驗 ==================== */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-6xl" }, score >= 8 ? "🏆" : score >= 6 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-indigo-700" }, "你答對了 " + score + " / " + quizList.length + " 題"),
+                    h("p", { className: "text-sm text-slate-600 max-w-md mx-auto" },
+                      score >= 8
+                        ? "太棒了！你已成為精明小顧客，付款點算與最少枚數組合都難不倒你！"
+                        : "做得不錯！記得由大面額硬幣數起、每 10 毫進 1 元，再挑戰滿分！"
+                    ),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow cursor-pointer"
+                    }, "🔄 重新挑戰（題目隨機重排）")
+                  )
+                : h("div", { className: "space-y-5" },
+                    h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                      h("span", null, "第 " + (qIdx + 1) + " 題 / 共 " + quizList.length + " 題"),
+                      h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                    ),
+                    h("div", { className: "w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden" },
+                      h("div", { className: "h-full bg-indigo-600 transition-all", style: { width: Math.round(((qIdx + 1) / quizList.length) * 100) + "%" } })
+                    ),
+                    h("div", { className: "flex items-start justify-between gap-3" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, quizList[qIdx].q),
+                      h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀" })
+                    ),
+                    h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, oi) {
+                        var cls = "bg-indigo-50/50 border-indigo-200 hover:border-indigo-500 text-slate-800";
+                        if (picked !== null) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                          else if (oi === picked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                          else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          disabled: picked !== null,
+                          onClick: function () { handlePick(oi); },
+                          className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                        }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                      })
+                    ),
+                    picked !== null && h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3" },
+                      h("p", { className: "text-sm font-bold text-slate-700 leading-relaxed" },
+                        (quizList[qIdx].options[picked].ok ? "✅ 答對了！" : "❌ 再記一記：") + quizList[qIdx].exp
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: nextQ,
+                        className: "px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                    )
+                  )
+            )
+          ),
+
+          h(MC.Footer, null)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App, null));
+    })();
+  </script>
+</body>
+</html>

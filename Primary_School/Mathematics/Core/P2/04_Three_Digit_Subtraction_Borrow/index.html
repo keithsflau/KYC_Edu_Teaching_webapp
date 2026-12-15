@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>三位數退位減法 | 小二數學核心課</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c3aed'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Noto Sans TC,sans-serif' font-weight='900' font-size='32' fill='white'%3E%E2%88%92%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 52%, #faf5ff 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3, .display-font { font-family: "Noto Sans TC", "Fredoka", sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var CONCEPT_CARDS = [
+        {
+          id: "align",
+          icon: "📏",
+          title: "數位對齊，由個位減起",
+          en: "Place Value Alignment",
+          color: "bg-indigo-50 border-indigo-200 text-indigo-950",
+          body: "列三位數直式減法時，百位對百位、十位對十位、個位對個位，並由最右邊的個位開始計算。切記必須用「上面被減數的數字」減去「下面減數的數字」，不可倒轉大減小！",
+          speak: "列直式減法時，百位、十位同個位必須整齊對齊，並由個位減起，千萬不可倒轉用下數減上數！"
+        },
+        {
+          id: "borrow",
+          icon: "🔄",
+          title: "不夠減時向高一位借 1 當 10",
+          en: "Borrowing / Regrouping",
+          color: "bg-violet-50 border-violet-200 text-violet-950",
+          body: "當個位不夠減時，向十位借 1 個十（化作 10 個一）加到個位再減；十位被借去 1 後記得減 1！同樣，十位不夠減時向百位借 1 個百（化作 10 個十）。",
+          speak: "個位不夠減時，向十位借一當十；十位不夠減時，向百位借一當十，借走之後原位記得減一！"
+        },
+        {
+          id: "acrosszero",
+          icon: "⚡",
+          title: "隔位借位秘訣：十位是 0 怎麼辦？",
+          en: "Borrowing Across Zero",
+          color: "bg-rose-50 border-rose-200 text-rose-950",
+          body: "計算如 502 − 168 時，個位 2 減 8 不夠減，但十位是 0！這時先由百位 5 借 1 給十位（百位變 4、十位變 10），再由十位 10 借 1 給個位（十位變 9、個位變 12）。接著 12−8=4、9−6=3、4−1=3，得 334！",
+          speak: "計算五百零二減一百六十八，十位是零不能借，先向百位借一給十位變成十，再由十位借一給個位變成十二，十位留下九，最後得出三百三十四！"
+        },
+        {
+          id: "check",
+          icon: "✅",
+          title: "滿分法寶：加法逆驗算",
+          en: "Inverse Addition Check",
+          color: "bg-emerald-50 border-emerald-200 text-emerald-950",
+          body: "減法與加法互為逆運算！算完「被減數 − 減數 = 差」後，只要把「差 + 減數」相加，看看結果是否等於原來的「被減數」。例如 334 + 168 = 502，立即確認 100% 正確！",
+          speak: "完成減法後，只要用差加上減數進行加法逆驗算，如果等於原來的被減數，就保證完全正確！"
+        }
+      ];
+
+      var PRESETS = [
+        { label: "502 − 168（隔位借位經典）", a: 502, b: 168 },
+        { label: "600 − 247（雙零隔位借位）", a: 600, b: 247 },
+        { label: "435 − 178（連續兩次退位）", a: 435, b: 178 },
+        { label: "803 − 456（隔位退位挑戰）", a: 803, b: 456 }
+      ];
+
+      var BUG_CASES = [
+        {
+          id: "bug1",
+          expr: "502 − 168",
+          wrongAns: "446",
+          rightAns: "334",
+          reason: "小明把個位倒轉算成 8 − 2 = 6，十位倒轉算成 6 − 0 = 6，犯了「倒轉大減小」的大忌！正確應隔位借位得 334。",
+          options: ["忘記進位", "倒轉用下面減上面，沒有退位借數", "百位少減了 1"],
+          ans: 1
+        },
+        {
+          id: "bug2",
+          expr: "600 − 247",
+          wrongAns: "453",
+          rightAns: "353",
+          reason: "百位 6 借了 1 給十位後應該變成 5，所以百位是 5 − 2 = 3，不是 6 − 2 = 4！",
+          options: ["百位借出 1 後忘記減 1", "個位 10 − 7 算錯", "十位忘記補 9"],
+          ans: 0
+        },
+        {
+          id: "bug3",
+          expr: "502 − 168",
+          wrongAns: "344",
+          rightAns: "334",
+          reason: "十位由 0 借成 10 後，又借了 1 給個位，所以十位剩下 9，9 − 6 = 3，不是 10 − 6 = 4！",
+          options: ["個位 12 − 8 算錯", "十位借給個位後忘記減 1（應剩 9 而非 10）", "減數寫錯數位"],
+          ans: 1
+        },
+        {
+          id: "bug4",
+          expr: "435 − 178",
+          wrongAns: "267",
+          rightAns: "257",
+          reason: "十位原為 3，借了 1 給個位變 2，再向百位借 1 變 12；12 − 7 = 5，不是 13 − 7 = 6！",
+          options: ["十位忘記先減去借給個位的 1", "百位 3 − 1 算錯", "個位沒有借位"],
+          ans: 0
+        }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "計算隔位退位減法 502 − 168，答案是多少？",
+          options: ["334", "344", "434", "336"],
+          ans: 0,
+          tip: "十位是 0 先向百位借 1 變 10，再借 1 給個位（百位剩 4、十位剩 9、個位變 12）：12−8=4、9−6=3、4−1=3，得 334（驗算：334 + 168 = 502）。"
+        },
+        {
+          q: "計算 600 − 247，正確答案是多少？",
+          options: ["353", "453", "363", "343"],
+          ans: 0,
+          tip: "600 借位拆解為 5 個百、9 個十、10 個一：10−7=3、9−4=5、5−2=3，答案是 353（驗算：353 + 247 = 600）。"
+        },
+        {
+          q: "計算 435 − 178，正確答案是多少？",
+          options: ["257", "267", "357", "247"],
+          ans: 0,
+          tip: "個位 15−8=7，十位 3 借 1 剩 2 再借 1 變 12，12−7=5，百位 3−1=2，得 257（驗算：257 + 178 = 435）。"
+        },
+        {
+          q: "計算 803 − 456，答案是多少？",
+          options: ["347", "357", "447", "343"],
+          ans: 0,
+          tip: "803 隔位借位後：個位 13−6=7，十位 9−5=4，百位 7−4=3，得 347（驗算：347 + 456 = 803）。"
+        },
+        {
+          q: "在算式 502 − 168 = 334 中，如果想用「加法逆驗算」檢查答案是否正確，應該列哪一條算式？",
+          options: ["334 + 168 = 502", "502 + 168 = 670", "502 + 334 = 836", "334 − 168 = 166"],
+          ans: 0,
+          tip: "減法的逆驗算公式是「差 + 減數 = 被減數」，即 334 + 168 = 502！"
+        },
+        {
+          q: "學校圖書館原有故事書 724 本，這個月被同學借出了 359 本，現在還剩多少本？",
+          options: ["365 本", "375 本", "465 本", "355 本"],
+          ans: 0,
+          tip: "724 − 359：個位 14−9=5，十位 11−5=6，百位 6−3=3，剩 365 本（驗算：365 + 359 = 724）。"
+        },
+        {
+          q: "文具店有 400 枝原子筆，賣出了 136 枝，還餘下多少枝？",
+          options: ["264 枝", "364 枝", "274 枝", "254 枝"],
+          ans: 0,
+          tip: "400 − 136：個位 10−6=4，十位 9−3=6，百位 3−1=2，餘下 264 枝（驗算：264 + 136 = 400）。"
+        },
+        {
+          q: "計算 905 − 628，十位借位後應該用哪一個數字減去 2？",
+          options: ["9（因為 10 借了 1 給個位後剩 9）", "10（向百位借 1 就是 10）", "0（十位原本是 0）", "8（向百位借 1 剩 8）"],
+          ans: 0,
+          tip: "十位先向百位借 1 變 10，再借 1 給個位，所以十位剩下 9，9 − 2 = 7（全題 905 − 628 = 277）。"
+        },
+        {
+          q: "姐姐有 621 元，買了一個 275 元的書包後，她還剩下多少元？",
+          options: ["346 元", "356 元", "446 元", "336 元"],
+          ans: 0,
+          tip: "621 − 275：個位 11−5=6，十位 11−7=4，百位 5−2=3，剩 346 元（驗算：346 + 275 = 621）。"
+        }
+      ];
+
+      function buildQuiz() {
+        return MC.shuffle(QUIZ_BANK).map(function (item) {
+          return {
+            q: item.q,
+            tip: item.tip,
+            opts: MC.shuffle(item.options.map(function (t, i) { return { text: t, isAns: i === item.ans }; }))
+          };
+        });
+      }
+
+      function computeSteps(a, b) {
+        var ah = Math.floor(a / 100), at = Math.floor((a % 100) / 10), ao = a % 10;
+        var bh = Math.floor(b / 100), bt = Math.floor((b % 100) / 10), bo = b % 10;
+        var needOnesBorrow = ao < bo;
+        var acrossZero = needOnesBorrow && at === 0;
+        var hAfterO = acrossZero ? ah - 1 : ah;
+        var tAfterO = needOnesBorrow ? (acrossZero ? 9 : at - 1) : at;
+        var oEff = needOnesBorrow ? ao + 10 : ao;
+        var resO = oEff - bo;
+
+        var needTensBorrow = !acrossZero && (tAfterO < bt);
+        var hEff = needTensBorrow ? hAfterO - 1 : hAfterO;
+        var tEff = needTensBorrow ? tAfterO + 10 : tAfterO;
+        var resT = tEff - bt;
+        var resH = hEff - bh;
+        return {
+          ah: ah, at: at, ao: ao,
+          bh: bh, bt: bt, bo: bo,
+          needOnesBorrow: needOnesBorrow,
+          acrossZero: acrossZero,
+          needTensBorrow: needTensBorrow,
+          hEff: hEff, tEff: tEff, oEff: oEff,
+          resH: resH, resT: resT, resO: resO,
+          diff: a - b
+        };
+      }
+
+      function IntroBorrowSVG() {
+        return h("svg", {
+          viewBox: "0 0 680 280",
+          className: "w-full h-auto rounded-2xl border border-violet-200 bg-gradient-to-br from-white via-violet-50/40 to-indigo-50/50 shadow-inner",
+          role: "img",
+          "aria-label": "502 減 168 隔位退位減法直式與加法逆驗算原理圖解"
+        },
+          /* Title banner */
+          h("rect", { x: "130", y: "12", width: "420", height: "32", rx: "16", fill: "#6d28d9" }),
+          h("text", { x: "340", y: "33", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#ffffff" }, "⚡ 隔位借位示範：502 − 168 = 334（配加法驗算）"),
+
+          /* Left Box: Column Subtraction */
+          h("rect", { x: "22", y: "58", width: "310", height: "204", rx: "18", fill: "#ffffff", stroke: "#c4b5fd", strokeWidth: "2" }),
+          h("text", { x: "177", y: "82", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#5b21b6" }, "直式隔位退位（百位→十位→個位）"),
+
+          /* Column Headers */
+          h("text", { x: "124", y: "105", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "百位"),
+          h("text", { x: "186", y: "105", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "十位"),
+          h("text", { x: "248", y: "105", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "個位"),
+
+          /* Borrow markers row */
+          h("rect", { x: "108", y: "112", width: "32", height: "22", rx: "6", fill: "#fee2e2" }),
+          h("text", { x: "124", y: "128", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#dc2626" }, "4"),
+          h("rect", { x: "164", y: "112", width: "44", height: "22", rx: "6", fill: "#fef3c7" }),
+          h("text", { x: "186", y: "128", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#b45309" }, "10→9"),
+          h("rect", { x: "230", y: "112", width: "36", height: "22", rx: "6", fill: "#dcfce7" }),
+          h("text", { x: "248", y: "128", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#15803d" }, "12"),
+
+          /* Minuend 502 with strike-throughs */
+          h("text", { x: "124", y: "164", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#94a3b8" }, "5"),
+          h("line", { x1: "112", y1: "160", x2: "136", y2: "144", stroke: "#ef4444", strokeWidth: "2.5" }),
+          h("text", { x: "186", y: "164", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#94a3b8" }, "0"),
+          h("line", { x1: "174", y1: "160", x2: "198", y2: "144", stroke: "#ef4444", strokeWidth: "2.5" }),
+          h("text", { x: "248", y: "164", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#94a3b8" }, "2"),
+          h("line", { x1: "236", y1: "160", x2: "260", y2: "144", stroke: "#ef4444", strokeWidth: "2.5" }),
+
+          /* Subtrahend - 168 */
+          h("text", { x: "72", y: "200", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#6d28d9" }, "−"),
+          h("text", { x: "124", y: "200", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#1e293b" }, "1"),
+          h("text", { x: "186", y: "200", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#1e293b" }, "6"),
+          h("text", { x: "248", y: "200", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#1e293b" }, "8"),
+
+          /* Horizontal bar & Answer 334 */
+          h("line", { x1: "62", y1: "212", x2: "276", y2: "212", stroke: "#334155", strokeWidth: "3", strokeLinecap: "round" }),
+          h("text", { x: "124", y: "246", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#6d28d9" }, "3"),
+          h("text", { x: "186", y: "246", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#6d28d9" }, "3"),
+          h("text", { x: "248", y: "246", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#6d28d9" }, "4"),
+
+          /* Arrow from left to right */
+          h("line", { x1: "340", y1: "160", x2: "372", y2: "160", stroke: "#10b981", strokeWidth: "4", strokeLinecap: "round" }),
+          h("polygon", { points: "370,152 384,160 370,168", fill: "#10b981" }),
+
+          /* Right Box: Inverse Addition Check */
+          h("rect", { x: "390", y: "58", width: "268", height: "204", rx: "18", fill: "#ecfdf5", stroke: "#6ee7b7", strokeWidth: "2" }),
+          h("text", { x: "524", y: "82", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#047857" }, "✅ 加法逆驗算：差 + 減數 = 被減數"),
+
+          h("text", { x: "476", y: "106", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#059669" }, "進 1"),
+          h("text", { x: "532", y: "106", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#059669" }, "進 1"),
+
+          h("text", { x: "476", y: "144", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#6d28d9" }, "3"),
+          h("text", { x: "532", y: "144", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#6d28d9" }, "3"),
+          h("text", { x: "588", y: "144", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#6d28d9" }, "4"),
+
+          h("text", { x: "430", y: "184", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#059669" }, "+"),
+          h("text", { x: "476", y: "184", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#1e293b" }, "1"),
+          h("text", { x: "532", y: "184", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#1e293b" }, "6"),
+          h("text", { x: "588", y: "184", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: "#1e293b" }, "8"),
+
+          h("line", { x1: "420", y1: "198", x2: "612", y2: "198", stroke: "#047857", strokeWidth: "3", strokeLinecap: "round" }),
+          h("text", { x: "476", y: "234", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#047857" }, "5"),
+          h("text", { x: "532", y: "234", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#047857" }, "0"),
+          h("text", { x: "588", y: "234", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#047857" }, "2"),
+          h("text", { x: "524", y: "254", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#065f46" }, "還原 502，完全正確！")
+        );
+      }
+
+      function ColumnAnimatorSVG(props) {
+        var a = props.a, b = props.b, step = props.step;
+        var st = computeSteps(a, b);
+        var showO = step >= 1;
+        var showT = step >= 2;
+        var showH = step >= 3;
+        var showCheck = step >= 4;
+
+        var stepMsg = "";
+        if (step === 0) {
+          stepMsg = "步驟 0：把被減數 " + a + " 放在上面，減數 " + b + " 放在下面，百位、十位、個位整齊對齊！";
+        } else if (step === 1) {
+          if (st.acrossZero) {
+            stepMsg = "步驟 1（個位隔位借位）：" + st.ao + " 減 " + st.bo + " 不夠減，但十位是 0！先由百位 " + st.ah + " 借 1 變 " + (st.ah - 1) + " 給十位變 10，十位再借 1 變 9 給個位變 " + st.oEff + "；" + st.oEff + " − " + st.bo + " = " + st.resO + "！";
+          } else if (st.needOnesBorrow) {
+            stepMsg = "步驟 1（個位退位）：" + st.ao + " 減 " + st.bo + " 不夠減，向十位借 1 當 10，個位變 " + st.oEff + "，十位剩 " + (st.at - 1) + "；" + st.oEff + " − " + st.bo + " = " + st.resO + "！";
+          } else {
+            stepMsg = "步驟 1（個位直減）：" + st.ao + " − " + st.bo + " = " + st.resO + "，不用借位！";
+          }
+        } else if (step === 2) {
+          if (st.acrossZero) {
+            stepMsg = "步驟 2（十位計算）：十位由 10 借了 1 給個位後剩下 9；9 − " + st.bt + " = " + st.resT + "！";
+          } else if (st.needTensBorrow) {
+            var beforeT = st.needOnesBorrow ? (st.at - 1) : st.at;
+            stepMsg = "步驟 2（十位退位）：十位剩 " + beforeT + " 減 " + st.bt + " 不夠減，向百位借 1 當 10 變 " + st.tEff + "，百位變 " + st.hEff + "；" + st.tEff + " − " + st.bt + " = " + st.resT + "！";
+          } else {
+            stepMsg = "步驟 2（十位計算）：" + st.tEff + " − " + st.bt + " = " + st.resT + "！";
+          }
+        } else if (step === 3) {
+          stepMsg = "步驟 3（百位計算）：百位 " + st.hEff + " − " + st.bh + " = " + st.resH + "，得出最終答案 " + st.diff + "！";
+        } else {
+          stepMsg = "步驟 4（加法逆驗算）：" + st.diff + " + " + b + " = " + (st.diff + b) + "，與原來的被減數 " + a + " 一模一樣，驗算成功！";
+        }
+
+        var hCrossed = (st.acrossZero && step >= 1) || (st.needTensBorrow && step >= 2);
+        var tCrossed = (st.needOnesBorrow && step >= 1) || (st.needTensBorrow && step >= 2);
+        var oCrossed = st.needOnesBorrow && step >= 1;
+
+        var topHLabel = hCrossed ? String(st.hEff) : "";
+        var topTLabel = "";
+        if (st.acrossZero && step >= 1) topTLabel = "10→9";
+        else if (st.needTensBorrow && step >= 2) topTLabel = String(st.tEff);
+        else if (st.needOnesBorrow && step >= 1) topTLabel = String(st.at - 1);
+        var topOLabel = oCrossed ? String(st.oEff) : "";
+
+        return h("div", { className: "space-y-3" },
+          h("svg", {
+            viewBox: "0 0 660 250",
+            className: "w-full h-auto rounded-2xl border border-violet-200 bg-white shadow-inner",
+            role: "img",
+            "aria-label": "三位數退位減法互動直式分步動畫"
+          },
+            /* Left Panel: Vertical Subtraction */
+            h("rect", { x: "18", y: "16", width: "304", height: "218", rx: "18", fill: "#faf5ff", stroke: "#ddd6fe", strokeWidth: "2" }),
+            h("text", { x: "170", y: "40", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#5b21b6" }, "直式減法（分步追蹤）"),
+
+            /* Active column highlight */
+            step === 1 ? h("rect", { x: "212", y: "48", width: "62", height: "174", rx: "12", fill: "#fef08a", fillOpacity: "0.45" }) : null,
+            step === 2 ? h("rect", { x: "148", y: "48", width: "62", height: "174", rx: "12", fill: "#ddd6fe", fillOpacity: "0.5" }) : null,
+            step === 3 ? h("rect", { x: "84", y: "48", width: "62", height: "174", rx: "12", fill: "#fecdd3", fillOpacity: "0.45" }) : null,
+
+            h("text", { x: "115", y: "66", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "百位"),
+            h("text", { x: "179", y: "66", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "十位"),
+            h("text", { x: "243", y: "66", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#64748b" }, "個位"),
+
+            /* Top borrow badges */
+            topHLabel ? h("g", null,
+              h("rect", { x: "99", y: "74", width: "32", height: "22", rx: "6", fill: "#fee2e2" }),
+              h("text", { x: "115", y: "90", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#dc2626" }, topHLabel)
+            ) : null,
+            topTLabel ? h("g", null,
+              h("rect", { x: "155", y: "74", width: "48", height: "22", rx: "6", fill: "#fef3c7" }),
+              h("text", { x: "179", y: "90", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#b45309" }, topTLabel)
+            ) : null,
+            topOLabel ? h("g", null,
+              h("rect", { x: "225", y: "74", width: "36", height: "22", rx: "6", fill: "#dcfce7" }),
+              h("text", { x: "243", y: "90", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#15803d" }, topOLabel)
+            ) : null,
+
+            /* Minuend digits */
+            h("text", { x: "115", y: "128", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: hCrossed ? "#94a3b8" : "#0f172a" }, String(st.ah)),
+            hCrossed ? h("line", { x1: "102", y1: "124", x2: "128", y2: "106", stroke: "#ef4444", strokeWidth: "2.6" }) : null,
+            h("text", { x: "179", y: "128", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: tCrossed ? "#94a3b8" : "#0f172a" }, String(st.at)),
+            tCrossed ? h("line", { x1: "166", y1: "124", x2: "192", y2: "106", stroke: "#ef4444", strokeWidth: "2.6" }) : null,
+            h("text", { x: "243", y: "128", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: oCrossed ? "#94a3b8" : "#0f172a" }, String(st.ao)),
+            oCrossed ? h("line", { x1: "230", y1: "124", x2: "256", y2: "106", stroke: "#ef4444", strokeWidth: "2.6" }) : null,
+
+            /* Subtrahend digits */
+            h("text", { x: "62", y: "166", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#7c3aed" }, "−"),
+            h("text", { x: "115", y: "166", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#0f172a" }, String(st.bh)),
+            h("text", { x: "179", y: "166", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#0f172a" }, String(st.bt)),
+            h("text", { x: "243", y: "166", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#0f172a" }, String(st.bo)),
+
+            h("line", { x1: "52", y1: "178", x2: "272", y2: "178", stroke: "#334155", strokeWidth: "3", strokeLinecap: "round" }),
+
+            /* Answer digits revealed step by step */
+            h("text", { x: "115", y: "212", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: showH ? "#6d28d9" : "#cbd5e1" }, showH ? String(st.resH) : "?"),
+            h("text", { x: "179", y: "212", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: showT ? "#6d28d9" : "#cbd5e1" }, showT ? String(st.resT) : "?"),
+            h("text", { x: "243", y: "212", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: showO ? "#6d28d9" : "#cbd5e1" }, showO ? String(st.resO) : "?"),
+
+            /* Right Panel: Inverse Check or Status */
+            h("rect", { x: "344", y: "16", width: "298", height: "218", rx: "18", fill: showCheck ? "#ecfdf5" : "#f8fafc", stroke: showCheck ? "#34d399" : "#cbd5e1", strokeWidth: "2" }),
+            h("text", { x: "493", y: "44", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: showCheck ? "#047857" : "#475569" }, showCheck ? "✅ 加法逆驗算通過！" : "🔍 加法逆驗算預備區"),
+
+            showCheck
+              ? h("g", null,
+                  h("text", { x: "493", y: "88", textAnchor: "middle", fontSize: "14", fontWeight: "800", fill: "#065f46" }, "把「差」加回「減數」："),
+                  h("rect", { x: "372", y: "104", width: "242", height: "54", rx: "14", fill: "#ffffff", stroke: "#6ee7b7", strokeWidth: "2" }),
+                  h("text", { x: "493", y: "139", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#047857" }, st.diff + " + " + b + " = " + a),
+                  h("text", { x: "493", y: "186", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#065f46" }, "個位：" + st.resO + " + " + st.bo + " = " + (st.resO + st.bo)),
+                  h("text", { x: "493", y: "210", textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#065f46" }, "結果還原原數 " + a + "，準確無誤！")
+                )
+              : h("g", null,
+                  h("text", { x: "493", y: "100", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#64748b" }, "按下方「下一步」逐步完成"),
+                  h("text", { x: "493", y: "126", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#64748b" }, "個位 → 十位 → 百位減法，"),
+                  h("text", { x: "493", y: "152", textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#64748b" }, "第 4 步會自動用加法驗算！"),
+                  h("rect", { x: "406", y: "174", width: "174", height: "34", rx: "12", fill: "#ede9fe" }),
+                  h("text", { x: "493", y: "196", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#5b21b6" }, a + " − " + b + " = " + (showH ? st.diff : "???"))
+                )
+          ),
+          h("div", { className: "p-4 rounded-2xl bg-violet-50 border border-violet-200 flex flex-wrap items-center justify-between gap-2" },
+            h("p", { className: "text-sm sm:text-base font-extrabold text-violet-950" }, stepMsg),
+            h(MC.SpeakButton, { text: stepMsg, slow: props.slowAudio, label: "聽步驟" })
+          )
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn"), tab = tabState[0], setTab = tabState[1];
+        var slowState = useState(false), slowAudio = slowState[0], setSlowAudio = slowState[1];
+        var enState = useState(true), showEn = enState[0], setShowEn = enState[1];
+
+        var aState = useState(502), numA = aState[0], setNumA = aState[1];
+        var bState = useState(168), numB = bState[0], setNumB = bState[1];
+        var stepState = useState(1), step = stepState[0], setStep = stepState[1];
+        var bugPickState = useState({}), bugPick = bugPickState[0], setBugPick = bugPickState[1];
+
+        var quizState = useState(buildQuiz), quiz = quizState[0], setQuiz = quizState[1];
+        var qIdxState = useState(0), qIdx = qIdxState[0], setQIdx = qIdxState[1];
+        var qAnsState = useState(null), qAns = qAnsState[0], setQAns = qAnsState[1];
+        var qScoreState = useState(0), qScore = qScoreState[0], setQScore = qScoreState[1];
+        var qDoneState = useState(false), qDone = qDoneState[0], setQDone = qDoneState[1];
+
+        function pickPreset(p) {
+          setNumA(p.a);
+          setNumB(p.b);
+          setStep(0);
+        }
+
+        function handleAChange(val) {
+          var v = Math.max(200, Math.min(999, val));
+          setNumA(v);
+          if (numB >= v) setNumB(Math.max(100, v - 15));
+          setStep(0);
+        }
+
+        function handleBChange(val) {
+          var v = Math.max(100, Math.min(numA - 1, val));
+          setNumB(v);
+          setStep(0);
+        }
+
+        var bugsOk = BUG_CASES.filter(function (c) { return bugPick[c.id] === c.ans; }).length;
+
+        function resetQuiz() {
+          setQuiz(buildQuiz());
+          setQIdx(0);
+          setQAns(null);
+          setQScore(0);
+          setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P2",
+            title: "三位數退位減法",
+            subtitle: "攻克隔位借位（如 502 − 168 = 334）直式分步動畫與加法逆驗算",
+            strand: "數範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h("div", { className: "flex flex-wrap gap-2 mb-5 justify-center" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl text-sm sm:text-base font-extrabold transition cursor-pointer shadow-sm border " +
+                    (tab === t.id
+                      ? "bg-gradient-to-r from-violet-500 to-purple-600 text-white border-purple-600 scale-105 shadow-md"
+                      : "bg-white/90 text-slate-700 border-violet-200 hover:bg-violet-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "space-y-5" },
+              h("section", { className: "bg-white/95 rounded-3xl border border-violet-200 shadow-md p-4 sm:p-6" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-violet-900" }, "⚡ 隔位借位與加法逆驗算圖解"),
+                  h(MC.SpeakButton, {
+                    text: "計算五百零二減一百六十八，因為個位二減八不夠減，十位又是零，所以先由百位借一給十位變成十，再借一給個位變成十二，十位留下九，最後計出三百三十四！用三百三十四加一百六十八驗算，正好等於五百零二！",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+                h(IntroBorrowSVG)
+              ),
+              h("section", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                CONCEPT_CARDS.map(function (c) {
+                  return h("div", { key: c.id, className: "rounded-3xl border p-5 shadow-sm flex flex-col justify-between " + c.color },
+                    h("div", null,
+                      h("div", { className: "flex items-center gap-2 mb-2" },
+                        h("span", { className: "text-2xl" }, c.icon),
+                        h("h3", { className: "text-base sm:text-lg font-extrabold" }, c.title)
+                      ),
+                      showEn ? h("div", { className: "inline-block mb-2 px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-600 text-white" }, c.en) : null,
+                      h("p", { className: "text-sm leading-relaxed font-medium" }, c.body)
+                    ),
+                    h("div", { className: "mt-3 pt-2 border-t border-current/10 flex flex-wrap gap-2" },
+                      h(MC.SpeakButton, { text: c.speak, slow: slowAudio, label: "粵語朗讀" }),
+                      showEn ? h(MC.SpeakButton, { text: c.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                    )
+                  );
+                })
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "space-y-5" },
+              h("section", { className: "bg-white/95 rounded-3xl border border-violet-200 shadow-md p-5 sm:p-6 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-violet-900" }, "🧮 直式退位與隔位借位分步實驗室"),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    PRESETS.map(function (p) {
+                      return h("button", {
+                        key: p.label,
+                        type: "button",
+                        onClick: function () { pickPreset(p); },
+                        className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer transition " +
+                          (numA === p.a && numB === p.b
+                            ? "bg-violet-600 text-white border-violet-600"
+                            : "bg-violet-50 text-violet-800 border-violet-200 hover:bg-violet-100")
+                      }, p.label);
+                    })
+                  )
+                ),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                  h("div", { className: "p-3.5 rounded-2xl bg-violet-50 border border-violet-200 space-y-1.5" },
+                    h("label", { htmlFor: "slider-a", className: "text-xs sm:text-sm font-extrabold text-violet-900 block" }, "被減數（上數）：" + numA),
+                    h("input", {
+                      id: "slider-a",
+                      type: "range",
+                      min: "200",
+                      max: "999",
+                      value: String(numA),
+                      onChange: function (e) { handleAChange(parseInt(e.target.value, 10)); },
+                      className: "w-full accent-violet-600 cursor-pointer"
+                    })
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                    h("label", { htmlFor: "slider-b", className: "text-xs sm:text-sm font-extrabold text-indigo-900 block" }, "減數（下數）：" + numB),
+                    h("input", {
+                      id: "slider-b",
+                      type: "range",
+                      min: "100",
+                      max: String(numA - 1),
+                      value: String(numB),
+                      onChange: function (e) { handleBChange(parseInt(e.target.value, 10)); },
+                      className: "w-full accent-indigo-600 cursor-pointer"
+                    })
+                  )
+                ),
+                h("div", { className: "flex flex-wrap items-center justify-center gap-2" },
+                  [
+                    { s: 0, label: "0. 對齊數位" },
+                    { s: 1, label: "1. 個位退位" },
+                    { s: 2, label: "2. 十位退位" },
+                    { s: 3, label: "3. 百位答案" },
+                    { s: 4, label: "4. 加法驗算" }
+                  ].map(function (b) {
+                    return h("button", {
+                      key: b.s,
+                      type: "button",
+                      onClick: function () { setStep(b.s); },
+                      className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                        (step === b.s
+                          ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-transparent shadow"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-violet-400")
+                    }, b.label);
+                  })
+                ),
+                h(ColumnAnimatorSVG, { a: numA, b: numB, step: step, slowAudio: slowAudio })
+              ),
+
+              h("section", { className: "bg-white/95 rounded-3xl border border-rose-200 shadow-md p-5 sm:p-6 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-rose-900" }, "🕵️ 減法小偵探：找出計算陷阱！"),
+                  h("span", { className: "px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-900 text-xs sm:text-sm font-extrabold" },
+                    "已破案：" + bugsOk + " / " + BUG_CASES.length
+                  )
+                ),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                  BUG_CASES.map(function (c) {
+                    var pick = bugPick[c.id];
+                    var ok = pick === c.ans;
+                    return h("div", { key: c.id, className: "p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5" },
+                      h("div", { className: "flex items-center justify-between" },
+                        h("span", { className: "font-black text-base text-slate-900" }, c.expr + " ＝ " + c.wrongAns + " ✗"),
+                        h("span", { className: "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800" }, "正解：" + c.rightAns)
+                      ),
+                      h("div", { className: "space-y-1.5" },
+                        c.options.map(function (opt, idx) {
+                          var active = pick === idx;
+                          return h("button", {
+                            key: idx,
+                            type: "button",
+                            onClick: function () { var n = Object.assign({}, bugPick); n[c.id] = idx; setBugPick(n); },
+                            className: "w-full text-left py-2 px-3 rounded-xl border text-xs font-extrabold cursor-pointer transition " +
+                              (active
+                                ? (idx === c.ans ? "bg-emerald-600 text-white border-emerald-700" : "bg-rose-500 text-white border-rose-600")
+                                : "bg-white text-slate-700 border-slate-200 hover:border-violet-400")
+                          }, opt);
+                        })
+                      ),
+                      pick !== undefined ? h("div", {
+                        className: "p-2.5 rounded-xl text-xs font-bold " + (ok ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900")
+                      }, (ok ? "✓ 破案成功！" : "💡 再看清楚：") + c.reason) : null
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-violet-200 shadow-md p-5 sm:p-7" },
+              qDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆🧮" : "🌟✨"),
+                h("h2", { className: "text-2xl font-extrabold text-violet-900" }, "測驗完成！你答對了 " + qScore + " / " + quiz.length + " 題"),
+                h("p", { className: "text-slate-600 font-medium" },
+                  qScore >= 8 ? "太棒了！你徹底攻克隔位退位減法與加法逆驗算，獲頒「減法神算手」勳章！" : "表現不錯！回到分步實驗室再演練一次 502 − 168，下次必奪滿分！"
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-500 to-purple-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 重新挑戰測驗")
+              ) : (function () {
+                var cur = quiz[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                    h("span", null, "第 " + (qIdx + 1) + " 題 ／ 共 " + quiz.length + " 題"),
+                    h("span", { className: "text-violet-700" }, "目前得分：" + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-violet-100 rounded-full overflow-hidden" },
+                    h("div", { className: "h-full bg-violet-600 transition-all", style: { width: (((qIdx + 1) / quiz.length) * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 pt-1" },
+                    h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, cur.q),
+                    h(MC.SpeakButton, { text: cur.q, slow: slowAudio, label: "讀題" })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.opts.map(function (opt, oi) {
+                      var cls = "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (qAns === null) cls += "bg-white border-slate-200 hover:border-violet-400 hover:bg-violet-50/40 text-slate-800";
+                      else if (opt.isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qAns === oi) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi,
+                        type: "button",
+                        disabled: qAns !== null,
+                        onClick: function () {
+                          setQAns(oi);
+                          if (opt.isAns) setQScore(function (s) { return s + 1; });
+                        },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.text);
+                    })
+                  ),
+                  qAns !== null ? h("div", {
+                    className: "p-4 rounded-2xl border text-sm sm:text-base font-bold " +
+                      (cur.opts[qAns].isAns ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("p", { className: "mb-2" }, (cur.opts[qAns].isAns ? "✓ 答對了！" : "✗ 記住這一點：") + cur.tip),
+                    h("div", { className: "flex items-center justify-between flex-wrap gap-2" },
+                      h(MC.SpeakButton, { text: cur.tip, slow: slowAudio, label: "聽解說" }),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (qIdx + 1 >= quiz.length) setQDone(true);
+                          else { setQIdx(qIdx + 1); setQAns(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-violet-600 text-white font-extrabold hover:bg-violet-700 cursor-pointer"
+                      }, qIdx + 1 >= quiz.length ? "查看成績 →" : "下一題 →")
+                    )
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

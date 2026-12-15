@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 10 · 小數的認識（十分位、百分位與千分位）</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='34' font-family='sans-serif' font-size='20' font-weight='900' fill='%23fde047' text-anchor='middle'%3E0.01%3C/text%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var PLACES = [
+        { id: "tens", zh: "十位", en: "Tens", val: "10", digit: "1", desc: "小數點左邊第二位，每 1 個代表 10。" },
+        { id: "ones", zh: "個位", en: "Ones / Units", val: "1", digit: "2", desc: "緊貼小數點左邊，每 1 個代表 1 個完整百格（1）。" },
+        { id: "tenths", zh: "十分位", en: "Tenths", val: "0.1（1/10）", digit: "3", desc: "小數點右邊第一位！把 1 分成 10 等份，每份是 1/10 ＝ 0.1（即百格圖的 1 整條 10 小格）。" },
+        { id: "hundredths", zh: "百分位", en: "Hundredths", val: "0.01（1/100）", digit: "7", desc: "小數點右邊第二位！把 1 分成 100 等份，每份是 1/100 ＝ 0.01（即百格圖的 1 粒小方格）。" },
+        { id: "thousandths", zh: "千分位", en: "Thousandths", val: "0.001（1/1000）", digit: "5", desc: "小數點右邊第三位！把 1 分成 1,000 等份，每份是 1/1000 ＝ 0.001，常用於精密量度（如 1 毫米 ＝ 0.001 米）。" }
+      ];
+
+      var DIGITS_ZH = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+
+      function readDecimalZh(w, t, hu) {
+        var wholeStr = w === 0 ? "零" : DIGITS_ZH[w];
+        if (t === 0 && hu === 0) return wholeStr + "點零零（即 " + wholeStr + "）";
+        return wholeStr + "點" + DIGITS_ZH[t] + DIGITS_ZH[hu];
+      }
+
+      var QUIZ_POOL = [
+        {
+          q: "在小數 3.47 中，數字「7」處於哪個數位？它代表的數值是多少？",
+          options: ["百分位，數值是 0.07（即 7/100）", "十分位，數值是 0.7（即 7/10）", "千分位，數值是 0.007", "個位，數值是 7"],
+          ans: 0,
+          tip: "小數點右邊第一位是十分位（4），第二位是百分位（7），故 7 代表 7 個 0.01，即 0.07（7/100）。"
+        },
+        {
+          q: "在小數 12.058 中，數字「8」代表的數值是多少？",
+          options: ["0.008（千分位）", "0.08（百分位）", "0.8（十分位）", "8（個位）"],
+          ans: 0,
+          tip: "0 在十分位，5 在百分位，8 在小數點後第三位「千分位」，數值是 0.008（8/1000）。"
+        },
+        {
+          q: "小數「10.08」的正確中文讀法是甚麼？",
+          options: ["十點零八", "十點八", "十點零八十", "一零點零八"],
+          ans: 0,
+          tip: "讀小數時，整數部分按整數讀法（十），小數點讀「點」，小數部分必須「逐個數字」讀出（零八），故讀作「十點零八」。"
+        },
+        {
+          q: "把分數 7/100 寫成小數，正確答案是多少？",
+          options: ["0.07", "0.7", "0.007", "7.00"],
+          ans: 0,
+          tip: "分母是 100 代表百分位（兩位小數），十分位沒有數字須補 0 佔位，故 7/100 ＝ 0.07！"
+        },
+        {
+          q: "把帶分數 2 又 9/100 寫成小數，答案是多少？",
+          options: ["2.09", "2.9", "2.009", "2.90"],
+          ans: 0,
+          tip: "整數部分是 2，9/100 ＝ 0.09，合起來是 2.09（切勿漏寫十分位的 0 而誤寫成 2.9！）。"
+        },
+        {
+          q: "下列哪一組兩個小數的數值「完全相等」？",
+          options: ["0.4 和 0.40", "0.4 和 0.04", "3.05 和 3.5", "1.20 和 1.02"],
+          ans: 0,
+          tip: "在小數最末尾添上或刪去 0，小數的大小不變（0.4 ＝ 4/10 ＝ 40/100 ＝ 0.40）；但中間的 0 絕不能刪去！"
+        },
+        {
+          q: "比較 0.45 和 0.5 的大小，哪一個數較大？",
+          options: ["0.5 較大", "0.45 較大", "兩者一樣大", "無法比較"],
+          ans: 0,
+          tip: "比較小數由高位（左至右）比起：個位同為 0，十分位 5 ＞ 4，故 0.5（即 0.50）＞ 0.45！千萬別以為數位多就較大！"
+        },
+        {
+          q: "小數 0.36 是由多少個 0.01 組成的？",
+          options: ["36 個", "6 個", "3 個", "360 個"],
+          ans: 0,
+          tip: "0.36 ＝ 36/100，在百格圖上剛好填滿 36 個小方格，即由 36 個 0.01 組成。"
+        },
+        {
+          q: "由 4 個 1、0 個 0.1、6 個 0.01 和 3 個 0.001 組成的小數是甚麼？",
+          options: ["4.063", "4.63", "4.603", "40.63"],
+          ans: 0,
+          tip: "按位值填入：個位 4、十分位 0、百分位 6、千分位 3，組成 4.063。"
+        }
+      ];
+
+      function PlaceAndGridSVG(props) {
+        var activePlace = props.activePlace;
+        var onSelect = props.onSelect;
+        /* 百格圖填色示範 0.37 (3條十分位 + 7粒百分位) */
+        var cells = [];
+        for (var c = 0; c < 10; c++) {
+          for (var r = 0; r < 10; r++) {
+            var idx = c * 10 + r;
+            var isTenth = c < 3;
+            var isHund = c === 3 && r < 7;
+            cells.push(h("rect", {
+              key: idx,
+              x: 472 + c * 17,
+              y: 64 + r * 17,
+              width: "15.5",
+              height: "15.5",
+              rx: "2",
+              fill: isTenth ? "#6366f1" : (isHund ? "#d946ef" : "#f8fafc"),
+              stroke: "#cbd5e1",
+              strokeWidth: "0.8"
+            }));
+          }
+        }
+
+        var cols = [
+          { id: "tens", x: 32, w: 68, title: "十位", val: "10", d: "1", col: "#475569" },
+          { id: "ones", x: 108, w: 68, title: "個位", val: "1", d: "2", col: "#312e81" },
+          { id: "tenths", x: 204, w: 72, title: "十分位", val: "0.1", d: "3", col: "#4f46e5" },
+          { id: "hundredths", x: 284, w: 72, title: "百分位", val: "0.01", d: "7", col: "#c026d3" },
+          { id: "thousandths", x: 364, w: 76, title: "千分位", val: "0.001", d: "5", col: "#0284c7" }
+        ];
+
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 264",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "小數位值表與百格圖 0.37 對照圖"
+          },
+          /* 左側：位值表 */
+          h("rect", { x: "14", y: "14", width: "440", height: "236", rx: "18", fill: "#faf5ff", stroke: "#d8b4fe", strokeWidth: "1.6" }),
+          h("text", { x: "234", y: "38", textAnchor: "middle", fontSize: "13.5", fontWeight: "900", fill: "#312e81" }, "🔢 小數位值表（點擊各欄探索：12.375）"),
+
+          cols.map(function (c) {
+            var isAct = activePlace === c.id;
+            return h("g", { key: c.id, onClick: function () { onSelect(c.id); }, style: { cursor: "pointer" } },
+              h("rect", { x: c.x, y: "54", width: c.w, height: "142", rx: "12", fill: isAct ? "#ffffff" : "rgba(255,255,255,0.7)", stroke: isAct ? c.col : "#cbd5e1", strokeWidth: isAct ? "3" : "1.4" }),
+              h("text", { x: c.x + c.w / 2, y: "80", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: c.col }, c.title),
+              h("text", { x: c.x + c.w / 2, y: "100", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#64748b" }, c.val),
+              h("line", { x1: c.x + 8, y1: "112", x2: c.x + c.w - 8, y2: "112", stroke: "#e2e8f0", strokeWidth: "1.5" }),
+              h("text", { x: c.x + c.w / 2, y: "158", textAnchor: "middle", fontSize: "34", fontWeight: "900", fill: c.col }, c.d),
+              h("text", { x: c.x + c.w / 2, y: "184", textAnchor: "middle", fontSize: "10", fontWeight: "800", fill: "#475569" },
+                c.id === "tens" ? "10" : c.id === "ones" ? "2" : c.id === "tenths" ? "3/10" : c.id === "hundredths" ? "7/100" : "5/1000"
+              )
+            );
+          }),
+
+          /* 小數點 */
+          h("circle", { cx: "190", cy: "156", r: "6", fill: "#e11d48" }),
+          h("text", { x: "190", y: "184", textAnchor: "middle", fontSize: "10", fontWeight: "900", fill: "#e11d48" }, "小數點"),
+          h("text", { x: "234", y: "230", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#312e81" }, "讀作：「十二點三七五」（小數部分逐位讀！）"),
+
+          /* 右側：百格圖 */
+          h("rect", { x: "462", y: "14", width: "204", height: "236", rx: "18", fill: "#eef2ff", stroke: "#818cf8", strokeWidth: "1.6" }),
+          h("text", { x: "564", y: "36", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#312e81" }, "💯 百格圖：0.37 ＝ 37/100"),
+          h("text", { x: "564", y: "54", textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: "#4338ca" }, "藍 3 條 (0.3) ＋ 紫 7 格 (0.07)"),
+          cells
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _place = useState("tenths"), activePlace = _place[0], setActivePlace = _place[1];
+
+        /* 百格圖互動實驗室 */
+        var _w = useState(0), wholeVal = _w[0], setWholeVal = _w[1];
+        var _t = useState(3), tenthVal = _t[0], setTenthVal = _t[1];
+        var _hu = useState(7), hundVal = _hu[0], setHundVal = _hu[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curPlace = PLACES.find(function (p) { return p.id === activePlace; }) || PLACES[2];
+        var totalHundredths = tenthVal * 10 + hundVal;
+        var decStr = wholeVal + "." + tenthVal + hundVal;
+        var readStr = readDecimalZh(wholeVal, tenthVal, hundVal);
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "小數的認識（十分位、百分位與千分位）",
+            subtitle: "位值表、百格圖填色與分數 1/10 ＝ 0.1、1/100 ＝ 0.01 完美對照",
+            strand: "分數與小數",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：百格圖與小數造數機" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "💯 位值表 × 百格圖認識小數"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Tenths · Hundredths · Thousandths") : null
+                    ),
+                    h(PlaceAndGridSVG, { activePlace: activePlace, onSelect: setActivePlace }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      PLACES.map(function (p) {
+                        var sel = p.id === activePlace;
+                        return h("button", {
+                          key: p.id,
+                          type: "button",
+                          onClick: function () { setActivePlace(p.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, p.zh + "（" + p.val + "）");
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base sm:text-lg" }, curPlace.zh + "（單位值：" + curPlace.val + "）"),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curPlace.en) : null
+                        ),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curPlace.desc)
+                      ),
+                      h(MC.SpeakButton, { text: curPlace.zh + "。" + curPlace.desc, lang: "zh-HK", slow: slowAudio, label: "朗讀重點" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                    [
+                      { icon: "⚖️", zh: "末尾 0 vs 中間 0", en: "Trailing vs Internal Zero", text: "小數末尾的 0 可以省去而不改大小（0.40 ＝ 0.4）；但中間的 0 負責佔位，絕不可刪去（0.04 ≠ 0.4）！" },
+                      { icon: "🔍", zh: "比較小數大小方法", en: "Comparing Decimals", text: "由最高位向左而右逐位比較！所以 0.5 ＞ 0.49（十分位 5 ＞ 4），絕非數位越多越大！" },
+                      { icon: "🗣️", zh: "正確讀寫規則", en: "Reading Decimals", text: "小數點後必須逐位讀出單一數字，例如 10.08 讀作「十點零八」，7/100 寫作「0.07」。" }
+                    ].map(function (c, i) {
+                      return h("div", { key: i, className: "bg-white/95 rounded-2xl border border-indigo-100 p-4 shadow-sm space-y-1.5" },
+                        h("div", { className: "flex items-center justify-between" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h(MC.SpeakButton, { text: c.zh + "。" + c.text, lang: "zh-HK", slow: slowAudio, className: "px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer" })
+                        ),
+                        h("h3", { className: "font-black text-slate-900" }, c.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-fuchsia-700" }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed" }, c.text)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 互動百格圖與小數造數實驗室"),
+                    h("p", { className: "text-sm text-slate-600" }, "調校個位、十分位（整條 0.1）與百分位（單格 0.01），親眼看看百格圖填色與分數的精準對應，並試試比較 0.40 與 0.04！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    [
+                      { w: 0, t: 4, h: 0, label: "比較：0.40（4 整條）" },
+                      { w: 0, t: 0, h: 4, label: "比較：0.04（4 小格）" },
+                      { w: 0, t: 5, h: 0, label: "0.50（半個百格）" },
+                      { w: 0, t: 4, h: 5, label: "0.45（小於 0.50！）" },
+                      { w: 1, t: 2, h: 5, label: "1.25（1 整塊 ＋ 25 格）" }
+                    ].map(function (p, i) {
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { setWholeVal(p.w); setTenthVal(p.t); setHundVal(p.h); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 cursor-pointer"
+                      }, p.label);
+                    })
+                  ),
+                  h("div", { className: "grid grid-cols-1 lg:grid-cols-2 gap-5 items-center" },
+                    (function () {
+                      var grid = [];
+                      for (var c = 0; c < 10; c++) {
+                        for (var r = 0; r < 10; r++) {
+                          var idx = c * 10 + r;
+                          var isT = c < tenthVal;
+                          var isH = c === tenthVal && r < hundVal;
+                          grid.push(h("rect", {
+                            key: idx,
+                            x: 100 + c * 20,
+                            y: 36 + r * 20,
+                            width: "18",
+                            height: "18",
+                            rx: "2.5",
+                            fill: isT ? "#4f46e5" : (isH ? "#d946ef" : "#f8fafc"),
+                            stroke: "#cbd5e1",
+                            strokeWidth: "1"
+                          }));
+                        }
+                      }
+                      return h("svg", { viewBox: "0 0 400 264", className: "w-full h-auto rounded-2xl border border-indigo-200 bg-white", role: "img", "aria-label": "互動百格圖填色" },
+                        h("text", { x: "200", y: "24", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "小數部分百格圖：填滿 " + totalHundredths + " / 100 格（0." + tenthVal + hundVal + "）"),
+                        grid,
+                        h("text", { x: "200", y: "254", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#4338ca" },
+                          "藍色（十分位）：" + tenthVal + " 條 × 0.1　｜　紫色（百分位）：" + hundVal + " 格 × 0.01"
+                        )
+                      );
+                    })(),
+                    h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4" },
+                      h("div", { className: "text-center bg-white rounded-2xl p-4 border border-indigo-200 space-y-1" },
+                        h("div", { className: "text-4xl font-black text-indigo-900 tracking-wider" }, decStr),
+                        h("div", { className: "text-sm font-black text-fuchsia-700" }, "讀作：" + readStr),
+                        h("div", { className: "text-xs font-bold text-slate-600" },
+                          "展開式：" + wholeVal + " ＋ " + tenthVal + "/10 ＋ " + hundVal + "/100 ＝ " +
+                          (wholeVal > 0 ? wholeVal + " 又 " : "") + totalHundredths + "/100"
+                        )
+                      ),
+                      h("div", { className: "space-y-3" },
+                        h("div", null,
+                          h("div", { className: "flex justify-between text-xs font-black" }, h("span", null, "個位（完整百格數量）"), h("span", { className: "text-slate-800" }, wholeVal)),
+                          h("input", { type: "range", min: 0, max: 3, value: wholeVal, onChange: function (e) { setWholeVal(parseInt(e.target.value, 10)); }, className: "w-full accent-slate-700 cursor-pointer" })
+                        ),
+                        h("div", null,
+                          h("div", { className: "flex justify-between text-xs font-black" }, h("span", { className: "text-indigo-700" }, "十分位（每條 0.1）"), h("span", { className: "text-indigo-700" }, tenthVal + "（＝ 0." + tenthVal + "）")),
+                          h("input", { type: "range", min: 0, max: 9, value: tenthVal, onChange: function (e) { setTenthVal(parseInt(e.target.value, 10)); }, className: "w-full accent-indigo-600 cursor-pointer" })
+                        ),
+                        h("div", null,
+                          h("div", { className: "flex justify-between text-xs font-black" }, h("span", { className: "text-fuchsia-700" }, "百分位（每小格 0.01）"), h("span", { className: "text-fuchsia-700" }, hundVal + "（＝ 0.0" + hundVal + "）")),
+                          h("input", { type: "range", min: 0, max: 9, value: hundVal, onChange: function (e) { setHundVal(parseInt(e.target.value, 10)); }, className: "w-full accent-fuchsia-600 cursor-pointer" })
+                        )
+                      ),
+                      h("div", { className: "flex justify-end" },
+                        h(MC.SpeakButton, { text: "這個小數讀作" + readStr + "，小數部分共有" + totalHundredths + "個百分之一。", lang: "zh-HK", slow: slowAudio, label: "粵語讀出此小數" })
+                      )
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "💯"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

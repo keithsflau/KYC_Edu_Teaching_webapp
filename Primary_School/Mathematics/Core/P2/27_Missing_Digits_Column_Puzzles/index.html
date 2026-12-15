@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>直式蟲食算與數字推理 | 小二數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c3aed'/%3E%3Crect x='14' y='14' width='36' height='36' rx='8' fill='none' stroke='%23fde047' stroke-width='4' stroke-dasharray='6 4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='26' font-weight='900' fill='white'%3E?%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      var PUZZLES = [
+        {
+          id: 1,
+          level: "入門 · 進位加法",
+          op: "+",
+          cols: 2,
+          top: ["2", null],
+          bot: ["3", "4"],
+          res: ["6", "1"],
+          answers: { "top-1": 7 },
+          hint: "看個位：□ + 4 尾數是 1，必定進位成 11！所以 □ = 11 − 4 = 7（並向十位進 1：2 + 3 + 1 = 6）。"
+        },
+        {
+          id: 2,
+          level: "進階 · 雙缺格加法",
+          op: "+",
+          cols: 2,
+          top: [null, "6"],
+          bot: ["2", null],
+          res: ["7", "3"],
+          answers: { "bot-1": 7, "top-0": 4 },
+          hint: "先看個位：6 + ★ 尾數是 3，所以 ★ = 7（6 + 7 = 13，向十位進 1）。再看十位：□ + 2 + 1 = 7，得 □ = 4！"
+        },
+        {
+          id: 3,
+          level: "入門 · 退位減法",
+          op: "−",
+          cols: 2,
+          top: ["7", null],
+          bot: ["2", "9"],
+          res: ["4", "5"],
+          answers: { "top-1": 4 },
+          hint: "看個位：□ − 9 = 5 不夠減，向十位借 1 當 10，10 + □ − 9 = 5，得 □ = 4！驗算十位：7 − 1 − 2 = 4。"
+        },
+        {
+          id: 4,
+          level: "進階 · 雙缺格減法",
+          op: "−",
+          cols: 2,
+          top: [null, "2"],
+          bot: ["3", null],
+          res: ["4", "6"],
+          answers: { "bot-1": 6, "top-0": 8 },
+          hint: "個位 2 減不到得 6，故向十位借 1 成 12：12 − ★ = 6，得 ★ = 6。十位被借去 1 後：□ − 1 − 3 = 4，得 □ = 8！"
+        },
+        {
+          id: 5,
+          level: "奧數 · 三位數連續進位",
+          op: "+",
+          cols: 3,
+          top: ["2", null, "8"],
+          bot: ["1", "4", null],
+          res: ["4", "0", "3"],
+          answers: { "bot-2": 5, "top-1": 5 },
+          hint: "個位：8 + ★ = 13 → ★ = 5（進 1）；十位：□ + 4 + 1 = 10 → □ = 5（進 1）；百位驗算：2 + 1 + 1 = 4！"
+        },
+        {
+          id: 6,
+          level: "奧數 · 三位數連續退位",
+          op: "−",
+          cols: 3,
+          top: ["5", null, "3"],
+          bot: ["2", "6", null],
+          res: ["2", "5", "8"],
+          answers: { "bot-2": 5, "top-1": 2 },
+          hint: "個位：13 − ★ = 8 → ★ = 5（借 1）；十位被借 1 後減 6 得 5，故向百位借 1：(10 + □ − 1) − 6 = 5 → □ = 2！百位：5 − 1 − 2 = 2。"
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "在加法直式「3□ + 47 = 85」中，□ 應該填哪一個數字？",
+          options: ["8", "2", "7", "9"],
+          ans: 0,
+          exp: "個位 □ + 7 尾數是 5，必為 15，所以 □ = 15 − 7 = 8（向十位進 1：3 + 4 + 1 = 8，驗算 38 + 47 = 85）。"
+        },
+        {
+          q: "在加法直式「□5 + 28 = 93」中，□ 應該填哪一個數字？",
+          options: ["6", "7", "5", "8"],
+          ans: 0,
+          exp: "個位 5 + 8 = 13，向十位進 1！十位 □ + 2 + 1 = 9，所以 □ = 6（驗算：65 + 28 = 93）。"
+        },
+        {
+          q: "在減法直式「6□ − 28 = 35」中，□ 應該填哪一個數字？",
+          options: ["3", "2", "4", "1"],
+          ans: 0,
+          exp: "用逆向加法驗算最快：35 + 28 = 63，所以被減數是 63，□ = 3！"
+        },
+        {
+          q: "在減法直式「82 − □6 = 46」中，□ 應該填哪一個數字？",
+          options: ["3", "4", "2", "5"],
+          ans: 0,
+          exp: "個位 12 − 6 = 6（向十位借 1，8 變 7）；十位 7 − □ = 4，得 □ = 3（驗算：82 − 36 = 46）。"
+        },
+        {
+          q: "在直式「4□ + □4 = 88」中（兩個 □ 代表相同的數字），□ 是多少？",
+          options: ["4", "3", "5", "2"],
+          ans: 0,
+          exp: "個位 □ + 4 = 8，得 □ = 4；代入十位：4 + 4 = 8，完全符合（44 + 44 = 88）！"
+        },
+        {
+          q: "在三位數加法直式「1□6 + 237 = 423」中，□ 應該填哪一個數字？",
+          options: ["8", "9", "7", "6"],
+          ans: 0,
+          exp: "個位 6 + 7 = 13（進 1）；百位 1 + 2 = 3 變成 4，說明十位有進位！所以 □ + 3 + 1 = 12，得 □ = 8（186 + 237 = 423）。"
+        },
+        {
+          q: "在三位數減法直式「405 − 1□8 = 237」中，□ 應該填哪一個數字？",
+          options: ["6", "7", "5", "4"],
+          ans: 0,
+          exp: "個位 15 − 8 = 7，十位 0 向百位借 1 變 10 再借 1 給個位剩 9；9 − □ = 3，得 □ = 6（驗算：405 − 168 = 237）。"
+        },
+        {
+          q: "破解加減法直式蟲食算時，以下哪一個方法最容易找到突破口？",
+          options: ["由個位開始逆推，並細心檢查有沒有隱含進位或退位", "每次只靠隨意猜測十位數字", "直接忽略進位與退位記號", "減法題永遠不能用加法驗算"],
+          ans: 0,
+          exp: "由個位開始逐位推理，配合「進位加 1、退位減 1」及減法用加法逆推驗算，就能百發百中！"
+        }
+      ];
+
+      function buildShuffledQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, i) { return { txt: txt, ok: i === item.ans }; });
+          var shuffledOpts = MC.shuffle(tagged);
+          var newAns = 0;
+          for (var k = 0; k < shuffledOpts.length; k++) {
+            if (shuffledOpts[k].ok) { newAns = k; break; }
+          }
+          return {
+            q: item.q,
+            options: shuffledOpts.map(function (o) { return o.txt; }),
+            ans: newAns,
+            exp: item.exp
+          };
+        });
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Learn states */
+        var demoModeS = useState("add");
+        var demoMode = demoModeS[0], setDemoMode = demoModeS[1];
+        var demoStepS = useState(0);
+        var demoStep = demoStepS[0], setDemoStep = demoStepS[1];
+
+        /* Lab states */
+        var pIdxS = useState(0);
+        var pIdx = pIdxS[0], setPIdx = pIdxS[1];
+        var inputsS = useState({});
+        var inputs = inputsS[0], setInputs = inputsS[1];
+        var activeSlotS = useState("top-1");
+        var activeSlot = activeSlotS[0], setActiveSlot = activeSlotS[1];
+        var showHintS = useState(false);
+        var showHint = showHintS[0], setShowHint = showHintS[1];
+        var solvedMapS = useState({});
+        var solvedMap = solvedMapS[0], setSolvedMap = solvedMapS[1];
+
+        /* Quiz states */
+        var quizS = useState(buildShuffledQuiz);
+        var quizList = quizS[0], setQuizList = quizS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var pickS = useState(null);
+        var picked = pickS[0], setPicked = pickS[1];
+        var scoreS = useState(0);
+        var score = scoreS[0], setScore = scoreS[1];
+        var doneS = useState(false);
+        var quizDone = doneS[0], setQuizDone = doneS[1];
+
+        var curP = PUZZLES[pIdx];
+        var ansKeys = Object.keys(curP.answers);
+        var allFilled = ansKeys.every(function (k) { return inputs[k] !== undefined; });
+        var allCorrect = allFilled && ansKeys.every(function (k) { return inputs[k] === curP.answers[k]; });
+
+        function selectPuzzle(idx) {
+          var p = PUZZLES[idx];
+          setPIdx(idx);
+          setInputs({});
+          setShowHint(false);
+          setActiveSlot(Object.keys(p.answers)[0]);
+        }
+
+        function setDigit(digit) {
+          if (!activeSlot) return;
+          setInputs(function (prev) {
+            var next = Object.assign({}, prev);
+            next[activeSlot] = digit;
+            /* Check if solved */
+            var ok = Object.keys(curP.answers).every(function (k) { return next[k] === curP.answers[k]; });
+            if (ok) {
+              setSolvedMap(function (sm) {
+                var nsm = Object.assign({}, sm);
+                nsm[curP.id] = true;
+                return nsm;
+              });
+            }
+            return next;
+          });
+        }
+
+        function restartQuiz() {
+          setQuizList(buildShuffledQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function handlePick(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          if (idx === quizList[qIdx].ans) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) {
+            setQIdx(qIdx + 1);
+            setPicked(null);
+          } else {
+            setQuizDone(true);
+          }
+        }
+
+        var addSteps = [
+          "觀察題目：3□ + 47 = 85。記住「由個位開始」找線索！",
+          "推理個位：□ + 7 的個位數字是 5。因為 5 < 7，所以一定是進位成 15！□ = 15 − 7 = 8。",
+          "驗算十位：個位向十位進了 1，十位 3 + 4 + 1 = 8，與答案完全吻合！38 + 47 = 85！"
+        ];
+        var subSteps = [
+          "觀察題目：6□ − 28 = 35。既可以逐位逆推，也可以用「加法驗算」反推！",
+          "推理個位：□ − 8 = 5 不夠減，向十位借 1 當 10：10 + □ − 8 = 5，得 □ = 3（或 5 + 8 = 13，個位是 3）。",
+          "驗算十位：十位 6 借去 1 剩下 5，5 − 2 = 3，完全吻合！63 − 28 = 35！"
+        ];
+        var curSteps = demoMode === "add" ? addSteps : subSteps;
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P2",
+            title: "直式蟲食算與數字推理",
+            subtitle: "加減直式缺格逆推填數字，找出隱藏的進位與退位密碼",
+            strand: "綜合與奧數思維",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active ? "bg-violet-600 text-white border-violet-600 shadow-md" : "bg-white text-slate-600 border-violet-100 hover:border-violet-300")
+                }, t.label);
+              })
+            ),
+
+            /* Tab 1: Learn */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex gap-2" },
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setDemoMode("add"); setDemoStep(0); },
+                      className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                        (demoMode === "add" ? "bg-violet-600 text-white border-violet-600 shadow" : "bg-violet-50 text-violet-900 border-violet-200")
+                    }, "➕ 加法蟲食算（進位）"),
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setDemoMode("sub"); setDemoStep(0); },
+                      className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                        (demoMode === "sub" ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-indigo-50 text-indigo-900 border-indigo-200")
+                    }, "➖ 減法蟲食算（退位）")
+                  ),
+                  h(MC.SpeakButton, { text: curSteps[demoStep], lang: "zh-HK", slow: slowAudio, label: "粵語解說" })
+                ),
+
+                h("svg", { viewBox: "0 0 680 272", className: "w-full h-auto rounded-2xl bg-gradient-to-br from-violet-50/70 to-indigo-50/50 border border-violet-200" },
+                  /* Left: Vertical column diagram */
+                  h("rect", { x: "34", y: "20", width: "260", height: "232", rx: "20", fill: "#ffffff", stroke: "#c4b5fd", strokeWidth: "2" }),
+                  h("text", { x: "145", y: "48", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#6366f1" }, "十位"),
+                  h("text", { x: "215", y: "48", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#7c3aed" }, "個位"),
+                  /* Carry / Borrow badge */
+                  demoStep >= 1 && h("circle", { cx: "145", cy: "70", r: "12", fill: demoMode === "add" ? "#fde047" : "#fecdd3" }),
+                  demoStep >= 1 && h("text", { x: "145", y: "75", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: demoMode === "add" ? "#92400e" : "#be123c" },
+                    demoMode === "add" ? "+1" : "−1"
+                  ),
+                  /* Top row */
+                  h("text", { x: "145", y: "120", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#1e293b" }, demoMode === "add" ? "3" : "6"),
+                  h("rect", { x: "191", y: "88", width: "48", height: "42", rx: "10", fill: demoStep >= 1 ? "#ecfdf5" : "#fef3c7", stroke: demoStep >= 1 ? "#10b981" : "#f59e0b", strokeWidth: "3" }),
+                  h("text", { x: "215", y: "120", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: demoStep >= 1 ? "#047857" : "#b45309" },
+                    demoStep >= 1 ? (demoMode === "add" ? "8" : "3") : "□"
+                  ),
+                  /* Operator + Bottom row */
+                  h("text", { x: "86", y: "174", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#7c3aed" }, demoMode === "add" ? "+" : "−"),
+                  h("text", { x: "145", y: "174", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#1e293b" }, demoMode === "add" ? "4" : "2"),
+                  h("text", { x: "215", y: "174", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#1e293b" }, demoMode === "add" ? "7" : "8"),
+                  /* Divider */
+                  h("line", { x1: "64", y1: "190", x2: "256", y2: "190", stroke: "#334155", strokeWidth: "3.5", strokeLinecap: "round" }),
+                  /* Result row */
+                  h("text", { x: "145", y: "234", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#4f46e5" }, demoMode === "add" ? "8" : "3"),
+                  h("text", { x: "215", y: "234", textAnchor: "middle", fontSize: "30", fontWeight: "900", fill: "#4f46e5" }, "5"),
+
+                  /* Right: Deduction Steps Box */
+                  h("rect", { x: "320", y: "20", width: "330", height: "232", rx: "20", fill: "#ffffff", stroke: "#c7d2fe", strokeWidth: "2" }),
+                  h("text", { x: "342", y: "54", fontSize: "14", fontWeight: "900", fill: "#4c1d95" }, "🕵️ 偵探推理步驟（第 " + (demoStep + 1) + " / 3 步）"),
+                  h("rect", { x: "340", y: "74", width: "290", height: "46", rx: "10", fill: demoStep === 0 ? "#ede9fe" : "#f8fafc" }),
+                  h("text", { x: "352", y: "102", fontSize: "13", fontWeight: "800", fill: "#1e293b" }, "1. 由個位開始觀察尾數大小"),
+                  h("rect", { x: "340", y: "130", width: "290", height: "46", rx: "10", fill: demoStep === 1 ? "#fef3c7" : "#f8fafc" }),
+                  h("text", { x: "352", y: "158", fontSize: "13", fontWeight: "800", fill: "#1e293b" },
+                    demoMode === "add" ? "2. 個位 □+7=15 → □=8（進 1）" : "2. 個位 10+□−8=5 → □=3（借 1）"
+                  ),
+                  h("rect", { x: "340", y: "186", width: "290", height: "46", rx: "10", fill: demoStep === 2 ? "#ecfdf5" : "#f8fafc" }),
+                  h("text", { x: "352", y: "214", fontSize: "13", fontWeight: "800", fill: "#1e293b" },
+                    demoMode === "add" ? "3. 十位驗算：3+4+1 = 8 ✓" : "3. 十位驗算：6−1−2 = 3 ✓"
+                  )
+                ),
+
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3 bg-amber-50 p-4 rounded-2xl border border-amber-200" },
+                  h("p", { className: "text-sm font-bold text-amber-950 flex-1" }, "💡 " + curSteps[demoStep]),
+                  h("div", { className: "flex gap-2 shrink-0" },
+                    [0, 1, 2].map(function (st) {
+                      return h("button", {
+                        key: st,
+                        type: "button",
+                        onClick: function () { setDemoStep(st); },
+                        className: "px-3.5 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                          (demoStep === st ? "bg-amber-600 text-white border-amber-600" : "bg-white text-amber-900 border-amber-300")
+                      }, "步驟 " + (st + 1));
+                    })
+                  )
+                ),
+
+                showEn && h("div", { className: "p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-indigo-900" },
+                  h("span", null, "📐 中英數學詞彙：直式蟲食算（Column Cryptarithm / Missing Digits） · 進位（Carry） · 退位（Borrow）"),
+                  h(MC.SpeakButton, { text: "Missing digits in column addition and subtraction", lang: "en-GB", slow: slowAudio, label: "English" })
+                )
+              )
+            ),
+
+            /* Tab 2: Lab */
+            tab === "lab" && h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-violet-900" }, "🧩 直式蟲食算解謎工作台（已破解 " + Object.keys(solvedMap).length + " / 6 關）"),
+                    h("p", { className: "text-sm text-slate-600" }, "點選直式中的黃色缺格，再按下方 0–9 數字鍵盤填入正確數字！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    PUZZLES.map(function (pz, idx) {
+                      var ok = !!solvedMap[pz.id];
+                      return h("button", {
+                        key: pz.id,
+                        type: "button",
+                        onClick: function () { selectPuzzle(idx); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                          (pIdx === idx ? "bg-violet-600 text-white border-violet-600 shadow" : ok ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-white text-slate-600 border-slate-200")
+                      }, (ok ? "✓ " : "") + "第 " + pz.id + " 關");
+                    })
+                  )
+                ),
+
+                h("div", { className: "flex flex-col md:flex-row items-center justify-center gap-6" },
+                  /* Vertical Puzzle Board */
+                  h("div", { className: "p-6 rounded-3xl bg-gradient-to-b from-violet-50 to-white border-2 border-violet-200 min-w-[260px]" },
+                    h("div", { className: "text-center text-xs font-black text-violet-700 mb-3" }, curP.level),
+                    /* Column Headers */
+                    h("div", { className: "grid gap-2 mb-2 text-center text-xs font-bold text-slate-500", style: { gridTemplateColumns: "36px repeat(" + curP.cols + ", 54px)" } },
+                      h("div", null),
+                      (curP.cols === 3 ? ["百位", "十位", "個位"] : ["十位", "個位"]).map(function (lbl) {
+                        return h("div", { key: lbl }, lbl);
+                      })
+                    ),
+                    /* Top row */
+                    h("div", { className: "grid gap-2 items-center mb-2", style: { gridTemplateColumns: "36px repeat(" + curP.cols + ", 54px)" } },
+                      h("div", null),
+                      curP.top.map(function (ch, ci) {
+                        var key = "top-" + ci;
+                        if (ch !== null) {
+                          return h("div", { key: ci, className: "h-14 flex items-center justify-center text-3xl font-black text-slate-800" }, ch);
+                        }
+                        var isAct = activeSlot === key;
+                        var val = inputs[key];
+                        var okCell = allFilled && val === curP.answers[key];
+                        return h("button", {
+                          key: ci,
+                          type: "button",
+                          onClick: function () { setActiveSlot(key); },
+                          className: "h-14 rounded-2xl border-3 text-3xl font-black flex items-center justify-center cursor-pointer transition " +
+                            (allCorrect
+                              ? "bg-emerald-100 border-emerald-500 text-emerald-800"
+                              : isAct
+                                ? "bg-amber-100 border-amber-500 text-amber-900 ring-4 ring-amber-200"
+                                : "bg-amber-50 border-amber-300 text-amber-800")
+                        }, val !== undefined ? String(val) : "□");
+                      })
+                    ),
+                    /* Bottom row */
+                    h("div", { className: "grid gap-2 items-center mb-2", style: { gridTemplateColumns: "36px repeat(" + curP.cols + ", 54px)" } },
+                      h("div", { className: "text-3xl font-black text-violet-700 text-center" }, curP.op),
+                      curP.bot.map(function (ch, ci) {
+                        var key = "bot-" + ci;
+                        if (ch !== null) {
+                          return h("div", { key: ci, className: "h-14 flex items-center justify-center text-3xl font-black text-slate-800" }, ch);
+                        }
+                        var isAct = activeSlot === key;
+                        var val = inputs[key];
+                        return h("button", {
+                          key: ci,
+                          type: "button",
+                          onClick: function () { setActiveSlot(key); },
+                          className: "h-14 rounded-2xl border-3 text-3xl font-black flex items-center justify-center cursor-pointer transition " +
+                            (allCorrect
+                              ? "bg-emerald-100 border-emerald-500 text-emerald-800"
+                              : isAct
+                                ? "bg-amber-100 border-amber-500 text-amber-900 ring-4 ring-amber-200"
+                                : "bg-amber-50 border-amber-300 text-amber-800")
+                        }, val !== undefined ? String(val) : "★");
+                      })
+                    ),
+                    /* Divider */
+                    h("div", { className: "h-1 bg-slate-700 rounded-full my-2" }),
+                    /* Result row */
+                    h("div", { className: "grid gap-2 items-center", style: { gridTemplateColumns: "36px repeat(" + curP.cols + ", 54px)" } },
+                      h("div", null),
+                      curP.res.map(function (ch, ci) {
+                        return h("div", { key: ci, className: "h-14 flex items-center justify-center text-3xl font-black text-indigo-700" }, ch);
+                      })
+                    )
+                  ),
+
+                  /* Number pad & feedback */
+                  h("div", { className: "w-full md:w-80 space-y-4" },
+                    h("div", { className: "grid grid-cols-5 gap-2" },
+                      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (d) {
+                        return h("button", {
+                          key: d,
+                          type: "button",
+                          onClick: function () { setDigit(d); },
+                          className: "h-12 rounded-2xl bg-violet-100 hover:bg-violet-600 hover:text-white text-violet-950 font-black text-xl border border-violet-200 transition cursor-pointer"
+                        }, String(d));
+                      })
+                    ),
+
+                    allFilled && h("div", {
+                      className: "p-4 rounded-2xl border-2 text-sm font-bold " +
+                        (allCorrect ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                    }, allCorrect
+                      ? "🎉 破解成功！每一個數位和進退位都完全正確！"
+                      : "✗ 驗算不吻合喔！請重新由個位檢查進位或退位，或按下方提示。"
+                    ),
+
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setShowHint(!showHint); },
+                        className: "flex-1 px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black border border-amber-300 cursor-pointer"
+                      }, showHint ? "隱藏推理提示" : "💡 偵探推理提示"),
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setInputs({}); },
+                        className: "px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer"
+                      }, "🔄 清空")
+                    ),
+
+                    showHint && h("div", { className: "p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-950 leading-relaxed" },
+                      curP.hint
+                    )
+                  )
+                )
+              )
+            ),
+
+            /* Tab 3: Quiz */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl font-black text-violet-900" }, "精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-slate-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-black shadow cursor-pointer"
+                    }, "🔄 重新隨機出題")
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-violet-100" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-black" },
+                        "第 " + (qIdx + 1) + " / " + quizList.length + " 題"
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-xs font-extrabold text-slate-500" }, "目前得分：" + score),
+                        h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                    h("div", { className: "grid sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, idx) {
+                        var chosen = picked === idx;
+                        var isAns = idx === quizList[qIdx].ans;
+                        var cls = "p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (picked === null) cls += "bg-violet-50/50 hover:bg-violet-100 border-violet-200 text-slate-800";
+                        else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (chosen) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          onClick: function () { handlePick(idx); },
+                          className: cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt);
+                      })
+                    ),
+                    picked !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (picked === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950")
+                    },
+                      h("div", { className: "font-black mb-1" }, picked === quizList[qIdx].ans ? "✅ 答對了！" : "💡 解析提示："),
+                      h("p", { className: "text-sm leading-relaxed" }, quizList[qIdx].exp),
+                      h("div", { className: "mt-3 flex justify-end" },
+                        h("button", {
+                          type: "button",
+                          onClick: nextQ,
+                          className: "px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-black cursor-pointer"
+                        }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                      )
+                    )
+                  )
+            )
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

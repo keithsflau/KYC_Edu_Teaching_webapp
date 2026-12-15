@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 塗色正方體切塊奧數</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236d28d9'/%3E%3Crect x='14' y='14' width='11' height='11' rx='2' fill='%23fb7185'/%3E%3Crect x='27' y='14' width='11' height='11' rx='2' fill='%23fbbf24'/%3E%3Crect x='40' y='14' width='11' height='11' rx='2' fill='%23fb7185'/%3E%3Crect x='14' y='27' width='11' height='11' rx='2' fill='%23fbbf24'/%3E%3Crect x='27' y='27' width='11' height='11' rx='2' fill='%2334d399'/%3E%3Crect x='40' y='27' width='11' height='11' rx='2' fill='%23fbbf24'/%3E%3Crect x='14' y='40' width='11' height='11' rx='2' fill='%23fb7185'/%3E%3Crect x='27' y='40' width='11' height='11' rx='2' fill='%23fbbf24'/%3E%3Crect x='40' y='40' width='11' height='11' rx='2' fill='%23fb7185'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #fff1f2 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    const TERMS = [
+      { zh: "三面塗色（頂角）", en: "3 Painted Faces (Corners)", desc: "位於正方體 8 個頂角，數目永遠是 8（n ≥ 2）" },
+      { zh: "兩面塗色（稜中）", en: "2 Painted Faces (Edges)", desc: "位於 12 條稜中間（扣除兩端頂角），共 12(n − 2) 塊" },
+      { zh: "一面塗色（面心）", en: "1 Painted Face (Face Centres)", desc: "位於 6 個面中央區域，共 6(n − 2)² 塊" },
+      { zh: "零面塗色（內核）", en: "0 Painted Faces (Interior Core)", desc: "完全藏於內部剝去外皮後的核心，共 (n − 2)³ 塊" }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "把一個表面全塗上紅漆的 3×3×3 正方體切成 27 粒小正方體，「三面、兩面、一面、零面」塗色的小正方體依次各有多少粒？",
+        options: ["8、12、6、1", "8、6、12、1", "8、12、6、0", "4、12、6、5"],
+        ans: 0,
+        exp: "代入 n = 3：三面 = 8（頂角）、兩面 = 12×(3−2) = 12（稜中）、一面 = 6×(3−2)² = 6（面心）、零面 = (3−2)³ = 1（正中心），總和 8+12+6+1 = 27 ✓"
+      },
+      {
+        q: "一個表面全塗漆的 4×4×4 正方體切成 64 粒小正方體，「兩面塗色」的小正方體有多少粒？",
+        options: ["24 粒", "12 粒", "36 粒", "8 粒"],
+        ans: 0,
+        exp: "每條稜有 4 − 2 = 2 粒兩面塗色，正方體共有 12 條稜，所以 12 × 2 = 24 粒！"
+      },
+      {
+        q: "一個表面全塗漆的 5×5×5 正方體切成 125 粒小正方體，「一面塗色」的小正方體有多少粒？",
+        options: ["54 粒", "36 粒", "27 粒", "24 粒"],
+        ans: 0,
+        exp: "每個面中心有 (5 − 2) × (5 − 2) = 3 × 3 = 9 粒一面塗色，共有 6 個面，故 6 × 9 = 54 粒！"
+      },
+      {
+        q: "承上題 5×5×5 塗色正方體，完全沒有塗到顏料（「零面塗色」的內部核心）有多少粒？",
+        options: ["27 粒", "9 粒", "8 粒", "18 粒"],
+        ans: 0,
+        exp: "剝去前後、左右、上下各 1 層外皮後，內部核心是 (5−2)×(5−2)×(5−2) = 3×3×3 = 27 粒！"
+      },
+      {
+        q: "把一個 10×10×10 的特大塗色正方體切成 1,000 粒小正方體，「三面塗色」的小正方體有多少粒？",
+        options: ["8 粒", "80 粒", "12 粒", "100 粒"],
+        ans: 0,
+        exp: "正方體永遠只有 8 個頂角！不論切得多細（只要 n ≥ 2），三面塗色永遠固定是 8 粒！"
+      },
+      {
+        q: "一個 2×2×2 的塗色正方體切成 8 粒小正方體，其中「零面塗色」和「三面塗色」各有幾粒？",
+        options: ["零面 0 粒，三面 8 粒", "零面 1 粒，三面 7 粒", "零面 2 粒，三面 6 粒", "零面 0 粒，三面 4 粒"],
+        ans: 0,
+        exp: "2×2×2 沒有內核、沒有面心亦沒有稜中，全部 8 粒都剛好是頂角（三面塗色），其餘皆為 0！"
+      },
+      {
+        q: "一個 n×n×n 的塗色正方體切開後，剛好有 36 粒「兩面塗色」的小正方體，原正方體每條邊由多少粒組成（n = ？）？",
+        options: ["5（5×5×5）", "4（4×4×4）", "6（6×6×6）", "3（3×3×3）"],
+        ans: 0,
+        exp: "由 12 × (n − 2) = 36，得 n − 2 = 36 ÷ 12 = 3，故 n = 5（5×5×5 正方體）。"
+      },
+      {
+        q: "一個 n×n×n 的塗色正方體切開後，內部「零面塗色」的小正方體剛好有 8 粒，原正方體一共有多少粒小正方體？",
+        options: ["64 粒（4×4×4）", "27 粒（3×3×3）", "125 粒（5×5×5）", "216 粒（6×6×6）"],
+        ans: 0,
+        exp: "(n − 2)³ = 8 = 2 × 2 × 2，所以 n − 2 = 2 → n = 4；原正方體共有 4 × 4 × 4 = 64 粒！"
+      },
+      {
+        q: "把一個表面全塗漆的 4×4×4 正方體切成 64 粒小正方體，當中會有多少粒「四面塗色」的小正方體？",
+        options: ["0 粒", "8 粒", "4 粒", "1 粒"],
+        ans: 0,
+        exp: "對任何 n ≥ 2 的正方體而言，每粒切塊最多只有 3 個面暴露在最外層（頂角），因此絕不會出現四面塗色（0 粒）！"
+      }
+    ];
+
+    function paintedCount(x, y, z, n) {
+      let c = 0;
+      if (x === 0 || x === n - 1) c++;
+      if (y === 0 || y === n - 1) c++;
+      if (z === 0 || z === n - 1) c++;
+      return c;
+    }
+
+    const PAINT_STYLE = {
+      3: { fill: "#fb7185", stroke: "#881337", top: "#fda4af", left: "#f43f5e", right: "#be123c", name: "三面（頂角）" },
+      2: { fill: "#fbbf24", stroke: "#78350f", top: "#fde68a", left: "#f59e0b", right: "#b45309", name: "兩面（稜中）" },
+      1: { fill: "#34d399", stroke: "#064e3b", top: "#6ee7b7", left: "#10b981", right: "#047857", name: "一面（面心）" },
+      0: { fill: "#94a3b8", stroke: "#334155", top: "#cbd5e1", left: "#64748b", right: "#475569", name: "零面（內核）" }
+    };
+
+    function LearnPaintedSVG() {
+      const n = 3;
+      const ox = 165, oy = 172, dx = 28, dy = 14, dz = 30;
+      const pt = (x, y, z) => [ox + (x - y) * dx, oy + (x + y) * dy - z * dz];
+      const str = (arr) => arr.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+      const cubes = [];
+      for (let z = 0; z < n; z++) {
+        for (let x = 0; x < n; x++) {
+          for (let y = 0; y < n; y++) {
+            const pc = paintedCount(x, y, z, n);
+            const st = PAINT_STYLE[pc];
+            const p001 = pt(x, y, z + 1), p101 = pt(x + 1, y, z + 1), p111 = pt(x + 1, y + 1, z + 1), p011 = pt(x, y + 1, z + 1);
+            const p100 = pt(x + 1, y, z), p110 = pt(x + 1, y + 1, z), p010 = pt(x, y + 1, z);
+            cubes.push(h("g", { key: z + "-" + x + "-" + y },
+              h("polygon", { points: str([p001, p101, p111, p011]), fill: st.top, stroke: "#0f172a", strokeWidth: 1.2 }),
+              h("polygon", { points: str([p011, p111, p110, p010]), fill: st.left, stroke: "#0f172a", strokeWidth: 1.2 }),
+              h("polygon", { points: str([p101, p111, p110, p100]), fill: st.right, stroke: "#0f172a", strokeWidth: 1.2 })
+            ));
+          }
+        }
+      }
+
+      return h("svg", {
+        viewBox: "0 0 680 285",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "塗色正方體四類切塊公式總覽圖"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 285, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#fde047" },
+          "🎨 塗色正方體奧數四口訣：8 頂角 · 12 稜中 · 6 面心 · 內部核心！"
+        ),
+        cubes,
+        h("text", { x: 165, y: 268, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#cbd5e1" }, "3×3×3 示例：紅(3面) · 黃(2面) · 綠(1面) · 灰(0面)"),
+
+        // Right 4-formula board
+        h("rect", { x: 318, y: 46, width: 340, height: 218, rx: 14, fill: "#1e293b", stroke: "#475569", strokeWidth: 1.5 }),
+        h("text", { x: 488, y: 74, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" }, "n × n × n 塗色正方體通式（n ≥ 2）"),
+        [
+          { y: 106, col: "#fb7185", txt: "■ 三面塗色（8 頂角）＝ 8（恆不變！）" },
+          { y: 138, col: "#fbbf24", txt: "■ 兩面塗色（12 條稜）＝ 12 × (n − 2)" },
+          { y: 170, col: "#34d399", txt: "■ 一面塗色（6 個面）＝ 6 × (n − 2)²" },
+          { y: 202, col: "#cbd5e1", txt: "■ 零面塗色（內核）＝ (n − 2)³" }
+        ].map((r) =>
+          h("text", { key: r.y, x: 338, y: r.y, fontSize: 13.5, fontWeight: 900, fill: r.col }, r.txt)
+        ),
+        h("rect", { x: 336, y: 218, width: 304, height: 34, rx: 8, fill: "#312e81" }),
+        h("text", { x: 488, y: 240, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#6ee7b7" }, "核對總和：三面 + 兩面 + 一面 + 零面 ＝ n³ ✓")
+      );
+    }
+
+    function SliceInspectorSVG(props) {
+      const n = props.n;
+      const layer = props.layer; // 0 (bottom) to n-1 (top)
+      const filter = props.filter; // all | 3 | 2 | 1 | 0
+
+      // Left: 2.5D cube up to selected layer (or full cube with selected layer highlighted)
+      const ox = 165;
+      const oy = 175 + (n - 3) * 14;
+      const dx = n === 5 ? 17 : n === 4 ? 21 : 26;
+      const dy = dx * 0.5;
+      const dz = dx * 1.05;
+      const pt = (x, y, z) => [ox + (x - y) * dx, oy + (x + y) * dy - z * dz];
+      const str = (arr) => arr.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+
+      const isoCubes = [];
+      for (let z = 0; z <= layer; z++) {
+        for (let x = 0; x < n; x++) {
+          for (let y = 0; y < n; y++) {
+            const pc = paintedCount(x, y, z, n);
+            const matchFilter = filter === "all" || Number(filter) === pc;
+            const st = PAINT_STYLE[pc];
+            const opacity = matchFilter ? (z === layer ? 1 : 0.42) : 0.1;
+            const p001 = pt(x, y, z + 1), p101 = pt(x + 1, y, z + 1), p111 = pt(x + 1, y + 1, z + 1), p011 = pt(x, y + 1, z + 1);
+            const p100 = pt(x + 1, y, z), p110 = pt(x + 1, y + 1, z), p010 = pt(x, y + 1, z);
+            isoCubes.push(h("g", { key: z + "-" + x + "-" + y, opacity },
+              h("polygon", { points: str([p001, p101, p111, p011]), fill: st.top, stroke: "#0f172a", strokeWidth: 1 }),
+              h("polygon", { points: str([p011, p111, p110, p010]), fill: st.left, stroke: "#0f172a", strokeWidth: 1 }),
+              h("polygon", { points: str([p101, p111, p110, p100]), fill: st.right, stroke: "#0f172a", strokeWidth: 1 })
+            ));
+          }
+        }
+      }
+
+      // Right: Top-down n x n slice grid of current layer
+      const gridSize = 185;
+      const cell = gridSize / n;
+      const gx0 = 408;
+      const gy0 = 72;
+      const layerCounts = [0, 0, 0, 0];
+      const gridCells = [];
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const pc = paintedCount(c, r, layer, n);
+          layerCounts[pc]++;
+          const match = filter === "all" || Number(filter) === pc;
+          const st = PAINT_STYLE[pc];
+          const cx = gx0 + c * cell;
+          const cy = gy0 + r * cell;
+          gridCells.push(h("g", { key: r + "-" + c, opacity: match ? 1 : 0.18 },
+            h("rect", { x: cx + 2, y: cy + 2, width: cell - 4, height: cell - 4, rx: 6, fill: st.fill, stroke: "#0f172a", strokeWidth: 1.5 }),
+            h("text", { x: cx + cell / 2, y: cy + cell / 2 + 5, textAnchor: "middle", fontSize: n === 5 ? 14 : 16, fontWeight: 900, fill: "#0f172a" }, String(pc))
+          ));
+        }
+      }
+
+      const layerTag = layer === 0 ? "第 1 層（最底層）" : layer === n - 1 ? "第 " + n + " 層（最頂層）" : "第 " + (layer + 1) + " 層（中間層）";
+
+      return h("svg", {
+        viewBox: "0 0 680 315",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": n + "乘" + n + "乘" + n + "塗色正方體拆層檢視"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 315, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#fde047" },
+          "🔪 " + n + "×" + n + "×" + n + " 拆層透視：目前切至「" + layerTag + "」（格子數字 = 塗色面數）"
+        ),
+
+        isoCubes,
+
+        h("text", { x: 500, y: 58, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#a5b4fc" }, layerTag + "俯視切片（" + n + "×" + n + "）"),
+        gridCells,
+        h("text", { x: 500, y: 282, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#cbd5e1" },
+          "本層：3面=" + layerCounts[3] + " · 2面=" + layerCounts[2] + " · 1面=" + layerCounts[1] + " · 0面=" + layerCounts[0]
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Lab state
+      const [n, setN] = useState(4);
+      const [layer, setLayer] = useState(1); // middle layer shows 0-face core immediately!
+      const [filter, setFilter] = useState("all");
+
+      const handleNChange = (newN) => {
+        setN(newN);
+        setLayer(Math.min(layer, newN - 1));
+      };
+
+      const c3 = 8;
+      const c2 = 12 * (n - 2);
+      const c1 = 6 * (n - 2) * (n - 2);
+      const c0 = (n - 2) * (n - 2) * (n - 2);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "塗色正方體切塊奧數",
+          subtitle: "3×3×3 / 4×4×4 / 5×5×5 拆層檢視：三面=8、兩面=12(n−2)、一面=6(n−2)²、零面=(n−2)³",
+          strand: "資優增潤 · 圖形與空間",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", { className: "flex justify-end" },
+                h(SpeakButton, {
+                  text: "塗色正方體奧數四條黃金口訣：三面塗色在八個頂角，永遠等於八；兩面塗色在十二條稜中間，等於十二乘 n 減二；一面塗色在六個面中心，等於六乘 n 減二的平方；零面塗色在內部核心，等於 n 減二的三次方！",
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀奧數口訣"
+                })
+              ),
+              h(LearnPaintedSVG),
+              h("div", { className: "overflow-x-auto" },
+                h("table", { className: "w-full text-xs sm:text-sm text-center border-collapse rounded-2xl overflow-hidden" },
+                  h("thead", { className: "bg-indigo-600 text-white font-black" },
+                    h("tr", null,
+                      h("th", { className: "p-2.5" }, "正方體規格"),
+                      h("th", { className: "p-2.5" }, "總粒數 n³"),
+                      h("th", { className: "p-2.5" }, "三面 (頂角)"),
+                      h("th", { className: "p-2.5" }, "兩面 12(n−2)"),
+                      h("th", { className: "p-2.5" }, "一面 6(n−2)²"),
+                      h("th", { className: "p-2.5" }, "零面 (n−2)³")
+                    )
+                  ),
+                  h("tbody", { className: "divide-y divide-indigo-100 font-bold bg-white" },
+                    [2, 3, 4, 5].map((k) =>
+                      h("tr", { key: k },
+                        h("td", { className: "p-2 font-black text-indigo-900" }, k + "×" + k + "×" + k),
+                        h("td", { className: "p-2" }, k * k * k),
+                        h("td", { className: "p-2 text-rose-600 font-black" }, 8),
+                        h("td", { className: "p-2 text-amber-600 font-black" }, 12 * (k - 2)),
+                        h("td", { className: "p-2 text-emerald-600 font-black" }, 6 * (k - 2) * (k - 2)),
+                        h("td", { className: "p-2 text-slate-600 font-black" }, (k - 2) * (k - 2) * (k - 2))
+                      )
+                    )
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🔪 塗色正方體拆層透視實驗室"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "切換 3×3×3 / 4×4×4 / 5×5×5，一層一層切開檢視內部核心，再按顏色篩選每類切塊！")
+              ),
+              h("div", { className: "flex gap-2" },
+                [2, 3, 4, 5].map((k) =>
+                  h("button", {
+                    key: k, type: "button", onClick: () => handleNChange(k),
+                    className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                      (n === k ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, k + "×" + k + "×" + k)
+                )
+              )
+            ),
+
+            h(SliceInspectorSVG, { n, layer, filter }),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200" },
+              h("div", null,
+                h("div", { className: "flex justify-between text-xs sm:text-sm font-black text-slate-700 mb-1" },
+                  h("span", null, "🔪 切換拆層高度（由底至頂）"),
+                  h("span", { className: "text-indigo-700" }, "第 " + (layer + 1) + " / " + n + " 層")
+                ),
+                h("input", {
+                  type: "range", min: 0, max: n - 1, step: 1, value: layer,
+                  onChange: (e) => setLayer(Number(e.target.value)),
+                  className: "w-full accent-indigo-600 cursor-pointer"
+                })
+              ),
+              h("div", { className: "flex flex-wrap items-center gap-1.5" },
+                [
+                  { id: "all", label: "全部 (" + (n * n * n) + ")" },
+                  { id: "3", label: "🔴 三面=" + c3 },
+                  { id: "2", label: "🟡 兩面=" + c2 },
+                  { id: "1", label: "🟢 一面=" + c1 },
+                  { id: "0", label: "⚪ 零面=" + c0 }
+                ].map((f) =>
+                  h("button", {
+                    key: f.id, type: "button", onClick: () => setFilter(f.id),
+                    className: "px-2.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (filter === f.id ? "bg-purple-600 text-white border-purple-600" : "bg-white text-slate-700 border-indigo-200")
+                  }, f.label)
+                )
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-3 text-center" },
+              h("div", { className: "p-3 rounded-2xl bg-rose-50 border border-rose-200" },
+                h("div", { className: "text-xs font-black text-rose-700" }, "三面（頂角）"),
+                h("div", { className: "text-xl font-black text-rose-900" }, c3 + " 塊"),
+                h("div", { className: "text-xs text-slate-500" }, "永遠 = 8")
+              ),
+              h("div", { className: "p-3 rounded-2xl bg-amber-50 border border-amber-200" },
+                h("div", { className: "text-xs font-black text-amber-700" }, "兩面（稜中）"),
+                h("div", { className: "text-xl font-black text-amber-900" }, c2 + " 塊"),
+                h("div", { className: "text-xs text-slate-500" }, "12×(" + n + "−2)")
+              ),
+              h("div", { className: "p-3 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                h("div", { className: "text-xs font-black text-emerald-700" }, "一面（面心）"),
+                h("div", { className: "text-xl font-black text-emerald-900" }, c1 + " 塊"),
+                h("div", { className: "text-xs text-slate-500" }, "6×(" + n + "−2)²")
+              ),
+              h("div", { className: "p-3 rounded-2xl bg-slate-100 border border-slate-300" },
+                h("div", { className: "text-xs font-black text-slate-700" }, "零面（內核）"),
+                h("div", { className: "text-xl font-black text-slate-900" }, c0 + " 塊"),
+                h("div", { className: "text-xs text-slate-500" }, "(" + n + "−2)³")
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🎨"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "奧數空間之星！塗色正方體正反推算全數攻克！" : "記住 8 頂角、12(n−2) 稜、6(n−2)² 面、(n−2)³ 內核，再戰滿分！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再對照四類切塊公式！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

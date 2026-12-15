@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 17 · 軸對稱圖形與對稱軸數目</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='18' y='12' width='28' height='28' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Cline x1='32' y1='8' x2='32' y2='44' stroke='%23fde047' stroke-width='2.2' stroke-dasharray='3 2'/%3E%3Cline x1='14' y1='26' x2='50' y2='26' stroke='%23fde047' stroke-width='2.2' stroke-dasharray='3 2'/%3E%3Ctext x='32' y='56' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var SYM_SHAPES = [
+        { id: "sq", zh: "正方形", en: "Square", axes: "4 條", trap: false, desc: "水平中線、垂直中線及兩條對角線全是對稱軸，合共 4 條！" },
+        { id: "rect", zh: "長方形（非正方形）", en: "Rectangle", axes: "2 條", trap: true, desc: "只有水平中線和垂直中線 2 條！⚠️ 沿對角線對摺時邊角會突出，對角線「不是」長方形的對稱軸！" },
+        { id: "equi", zh: "等邊三角形", en: "Equilateral Triangle", axes: "3 條", trap: false, desc: "三條邊相等，由三個頂點向對邊中點畫出的 3 條高全是對稱軸（正 n 邊形有 n 條對稱軸）。" },
+        { id: "rhomb", zh: "菱形（非正方形）", en: "Rhombus", axes: "2 條", trap: false, desc: "兩條互相垂直的對角線就是它的 2 條對稱軸！" },
+        { id: "para", zh: "一般平行四邊形", en: "General Parallelogram", axes: "0 條！", trap: true, desc: "★ 必考終極陷阱！無論沿水平、垂直還是對角線對摺，一般平行四邊形兩側都「無法完全重合」，所以它有 0 條對稱軸（不是軸對稱圖形）！" },
+        { id: "iso", zh: "等腰三角形／等腰梯形", en: "Isosceles Triangle / Trapezium", axes: "1 條", trap: false, desc: "只有正中央垂直穿過頂點（或上下底中點）的 1 條對稱軸。" },
+        { id: "circle", zh: "圓形", en: "Circle", axes: "無限條", trap: false, desc: "任何穿過圓心的直線（直徑所在直線）都是圓形的對稱軸，因此有無限條！" }
+      ];
+
+      var FOLD_TESTS = [
+        { id: "sq-diag", name: "正方形 · 沿對角線對摺", ok: true, shape: "sq", axis: "diag", note: "✅ 完全重合！正方形的兩條對角線都是對稱軸（正方形共 4 條）。" },
+        { id: "rect-mid", name: "長方形 · 沿垂直中線對摺", ok: true, shape: "rect", axis: "vert", note: "✅ 完全重合！垂直中線與水平中線是長方形的 2 條對稱軸。" },
+        { id: "rect-diag", name: "長方形 · 沿對角線對摺（陷阱！）", ok: false, shape: "rect", axis: "diag", note: "❌ 邊角突出，無法重合！長方形的對角線「不是」對稱軸，故長方形只有 2 條！" },
+        { id: "para-diag", name: "一般平行四邊形 · 沿對角線對摺（陷阱！）", ok: false, shape: "para", axis: "diag", note: "❌ 無法重合！雖然兩半面積一樣，但對摺後方向相反、尖角突了出來！一般平行四邊形有 0 條對稱軸！" },
+        { id: "rhomb-diag", name: "菱形 · 沿對角線對摺", ok: true, shape: "rhomb", axis: "diag", note: "✅ 完全重合！菱形四條邊等長，沿兩條對角線對摺都能嚴絲合縫（共 2 條）！" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "【香港小學數學必考題】一個「一般的平行四邊形」（非長方形亦非菱形）有多少條對稱軸？",
+          options: ["0 條（不是軸對稱圖形）", "2 條", "1 條", "4 條"],
+          ans: 0,
+          tip: "無論沿任何直線對摺，一般平行四邊形的兩半都無法完全重合，故對稱軸數目是 0 條！"
+        },
+        {
+          q: "一個正方形一共有多少條對稱軸？",
+          options: ["4 條", "2 條", "8 條", "1 條"],
+          ans: 0,
+          tip: "正方形有水平中線、垂直中線及兩條對角線，合共 4 條對稱軸。"
+        },
+        {
+          q: "一個長 10 cm、闊 6 cm 的長方形有多少條對稱軸？",
+          options: ["2 條", "4 條", "1 條", "0 條"],
+          ans: 0,
+          tip: "非正方形的長方形只有水平與垂直兩條中線是對稱軸；對角線對摺無法重合！"
+        },
+        {
+          q: "一個等邊三角形有多少條對稱軸？",
+          options: ["3 條", "1 條", "2 條", "6 條"],
+          ans: 0,
+          tip: "等邊三角形三條邊相等、三個角都是 60°，有 3 條對稱軸！"
+        },
+        {
+          q: "一個非正方形的「菱形」有多少條對稱軸？",
+          options: ["2 條", "4 條", "0 條", "1 條"],
+          ans: 0,
+          tip: "一般菱形的兩條對角線都是它的對稱軸，共有 2 條。"
+        },
+        {
+          q: "一個「等腰梯形」有多少條對稱軸？",
+          options: ["1 條", "2 條", "0 條", "4 條"],
+          ans: 0,
+          tip: "等腰梯形只有穿過上底中點與下底中點的 1 條垂直對稱軸。"
+        },
+        {
+          q: "以下哪一種平面圖形擁有「無限條」對稱軸？",
+          options: ["圓形", "正方形", "正六邊形", "等邊三角形"],
+          ans: 0,
+          tip: "任何經過圓心的直線都是圓形的對稱軸，因此圓形有無限條對稱軸！"
+        },
+        {
+          q: "規律探索：正三角形 3 條、正方形 4 條、正五邊形 5 條……那麼一個「正六邊形」有多少條對稱軸？",
+          options: ["6 條", "3 條", "12 條", "4 條"],
+          ans: 0,
+          tip: "正多邊形規律：正 n 邊形恰好有 n 條對稱軸，故正六邊形有 6 條（3 條對頂點連線 ＋ 3 條對邊中點連線）！"
+        },
+        {
+          q: "為甚麼長方形的「對角線」不是它的對稱軸（正方形除外）？",
+          options: ["沿對角線對摺後，長邊與短邊錯開突出，不能完全重合", "因為長方形沒有對角線", "因為對角線沒有穿過中心", "因為兩半面積不相等"],
+          ans: 0,
+          tip: "雖然對角線把長方形分成面積相等的兩半，但對摺（鏡面反射）後鄰邊一長一短無法疊合，故不是對稱軸！"
+        }
+      ];
+
+      function GallerySVG() {
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 232",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": "正方形、長方形、等邊三角形、菱形與一般平行四邊形對稱軸數目對照圖"
+          },
+          /* 1. 正方形 4 條 */
+          h("rect", { x: "12", y: "14", width: "122", height: "204", rx: "14", fill: "#eef2ff", stroke: "#818cf8", strokeWidth: "1.6" }),
+          h("text", { x: "73", y: "38", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#312e81" }, "正方形"),
+          h("rect", { x: "41", y: "66", width: "64", height: "64", fill: "#c7d2fe", stroke: "#312e81", strokeWidth: "2" }),
+          h("line", { x1: "73", y1: "54", x2: "73", y2: "142", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("line", { x1: "29", y1: "98", x2: "117", y2: "98", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("line", { x1: "33", y1: "58", x2: "113", y2: "138", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("line", { x1: "113", y1: "58", x2: "33", y2: "138", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("text", { x: "73", y: "178", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#4f46e5" }, "4 條"),
+          h("text", { x: "73", y: "200", textAnchor: "middle", fontSize: "10", fontWeight: "700", fill: "#475569" }, "中線2 ＋ 對角2"),
+
+          /* 2. 長方形 2 條 */
+          h("rect", { x: "144", y: "14", width: "122", height: "204", rx: "14", fill: "#f0f9ff", stroke: "#38bdf8", strokeWidth: "1.6" }),
+          h("text", { x: "205", y: "38", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#0369a1" }, "長方形"),
+          h("rect", { x: "163", y: "74", width: "84", height: "48", fill: "#bae6fd", stroke: "#0369a1", strokeWidth: "2" }),
+          h("line", { x1: "205", y1: "58", x2: "205", y2: "138", stroke: "#e11d48", strokeWidth: "2", strokeDasharray: "4 3" }),
+          h("line", { x1: "152", y1: "98", x2: "258", y2: "98", stroke: "#e11d48", strokeWidth: "2", strokeDasharray: "4 3" }),
+          h("text", { x: "205", y: "178", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#0284c7" }, "2 條"),
+          h("text", { x: "205", y: "200", textAnchor: "middle", fontSize: "10", fontWeight: "800", fill: "#be123c" }, "對角線不算！"),
+
+          /* 3. 等邊三角形 3 條 */
+          h("rect", { x: "276", y: "14", width: "122", height: "204", rx: "14", fill: "#ecfdf5", stroke: "#34d399", strokeWidth: "1.6" }),
+          h("text", { x: "337", y: "38", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#065f46" }, "等邊三角形"),
+          h("polygon", { points: "337,60 296,130 378,130", fill: "#a7f3d0", stroke: "#065f46", strokeWidth: "2" }),
+          h("line", { x1: "337", y1: "50", x2: "337", y2: "142", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("line", { x1: "290", y1: "134", x2: "364", y2: "89", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("line", { x1: "384", y1: "134", x2: "310", y2: "89", stroke: "#e11d48", strokeWidth: "1.8", strokeDasharray: "4 3" }),
+          h("text", { x: "337", y: "178", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#059669" }, "3 條"),
+          h("text", { x: "337", y: "200", textAnchor: "middle", fontSize: "10", fontWeight: "700", fill: "#475569" }, "三條高皆對稱"),
+
+          /* 4. 菱形 2 條 */
+          h("rect", { x: "408", y: "14", width: "122", height: "204", rx: "14", fill: "#fdf4ff", stroke: "#e879f9", strokeWidth: "1.6" }),
+          h("text", { x: "469", y: "38", textAnchor: "middle", fontSize: "12.5", fontWeight: "900", fill: "#86198f" }, "菱形"),
+          h("polygon", { points: "469,62 509,98 469,134 429,98", fill: "#f5d0fe", stroke: "#86198f", strokeWidth: "2" }),
+          h("line", { x1: "469", y1: "52", x2: "469", y2: "144", stroke: "#e11d48", strokeWidth: "2", strokeDasharray: "4 3" }),
+          h("line", { x1: "418", y1: "98", x2: "520", y2: "98", stroke: "#e11d48", strokeWidth: "2", strokeDasharray: "4 3" }),
+          h("text", { x: "469", y: "178", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#a21caf" }, "2 條"),
+          h("text", { x: "469", y: "200", textAnchor: "middle", fontSize: "10", fontWeight: "700", fill: "#475569" }, "兩條對角線"),
+
+          /* 5. 一般平行四邊形 0 條！ */
+          h("rect", { x: "540", y: "14", width: "128", height: "204", rx: "14", fill: "#fff1f2", stroke: "#f43f5e", strokeWidth: "2.4" }),
+          h("text", { x: "604", y: "38", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#9f1239" }, "一般平行四邊形"),
+          h("polygon", { points: "576,72 648,72 630,124 558,124", fill: "#fecdd3", stroke: "#9f1239", strokeWidth: "2" }),
+          h("text", { x: "604", y: "178", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#e11d48" }, "0 條！"),
+          h("text", { x: "604", y: "200", textAnchor: "middle", fontSize: "10", fontWeight: "900", fill: "#be123c" }, "★ 必考陷阱！")
+        );
+      }
+
+      function FoldLabSVG(props) {
+        var test = props.test;
+        var folded = props.folded;
+
+        /* 針對不同對摺測試，畫出原圖左半 + 摺過去的鏡像半邊，明顯對比重合 vs 錯位突出！ */
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 420 240",
+            className: "w-full h-auto rounded-2xl border border-indigo-200 bg-white",
+            role: "img",
+            "aria-label": test.name + "對摺測試動畫"
+          },
+          h("rect", { x: "8", y: "8", width: "404", height: "224", rx: "16", fill: test.ok ? "#f0fdf4" : "#fff1f2", stroke: test.ok ? "#86efac" : "#fda4af", strokeWidth: "1.6" }),
+          h("text", { x: "210", y: "30", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: test.ok ? "#065f46" : "#9f1239" },
+            folded ? (test.ok ? "✅ 對摺結果：兩邊完全重合！" : "❌ 對摺結果：黃色摺片突出錯位！") : "尚未對摺：觀察紅色虛線摺痕"
+          ),
+
+          test.id === "sq-diag"
+            ? h("g", null,
+                h("polygon", { points: "150,60 270,60 270,180 150,180", fill: "#c7d2fe", stroke: "#312e81", strokeWidth: "2.4" }),
+                folded ? h("polygon", { points: "150,60 270,180 150,180", fill: "rgba(253,224,71,0.75)", stroke: "#059669", strokeWidth: "2.4" }) : null,
+                h("line", { x1: "136", y1: "46", x2: "284", y2: "194", stroke: "#e11d48", strokeWidth: "2.5", strokeDasharray: "6 4" })
+              )
+            : test.id === "rect-mid"
+              ? h("g", null,
+                  h("rect", { x: "115", y: "72", width: "190", height: "96", fill: "#bae6fd", stroke: "#0369a1", strokeWidth: "2.4" }),
+                  folded ? h("rect", { x: "115", y: "72", width: "95", height: "96", fill: "rgba(253,224,71,0.75)", stroke: "#059669", strokeWidth: "2.4" }) : null,
+                  h("line", { x1: "210", y1: "48", x2: "210", y2: "192", stroke: "#e11d48", strokeWidth: "2.5", strokeDasharray: "6 4" })
+                )
+              : test.id === "rect-diag"
+                ? h("g", null,
+                    /* 長方形 (120,76)-(300,76)-(300,166)-(120,166) 寬180高90；對角線 (120,76)-(300,166) */
+                    /* 上三角 (120,76)-(300,76)-(300,166) 關於對角線鏡像：(300,76) 鏡像到 (228, 220) 明顯突出下底！ */
+                    h("rect", { x: "120", y: "76", width: "180", height: "90", fill: "#bae6fd", stroke: "#0369a1", strokeWidth: "2.4" }),
+                    folded ? h("polygon", { points: "120,76 300,166 228,220", fill: "rgba(251,146,60,0.68)", stroke: "#e11d48", strokeWidth: "2.6" }) : null,
+                    h("line", { x1: "105", y1: "68", x2: "315", y2: "174", stroke: "#e11d48", strokeWidth: "2.5", strokeDasharray: "6 4" })
+                  )
+                : test.id === "para-diag"
+                  ? h("g", null,
+                      /* 平行四邊形 (148,76)-(308,76)-(272,166)-(112,166)；對角線 (148,76)-(272,166) */
+                      h("polygon", { points: "148,76 308,76 272,166 112,166", fill: "#fecdd3", stroke: "#9f1239", strokeWidth: "2.4" }),
+                      folded ? h("polygon", { points: "148,76 272,166 198,214", fill: "rgba(251,146,60,0.72)", stroke: "#e11d48", strokeWidth: "2.6" }) : null,
+                      h("line", { x1: "136", y1: "67", x2: "286", y2: "176", stroke: "#e11d48", strokeWidth: "2.5", strokeDasharray: "6 4" })
+                    )
+                  : h("g", null,
+                      h("polygon", { points: "210,56 306,120 210,184 114,120", fill: "#f5d0fe", stroke: "#86198f", strokeWidth: "2.4" }),
+                      folded ? h("polygon", { points: "210,56 210,184 114,120", fill: "rgba(253,224,71,0.75)", stroke: "#059669", strokeWidth: "2.4" }) : null,
+                      h("line", { x1: "210", y1: "44", x2: "210", y2: "196", stroke: "#e11d48", strokeWidth: "2.5", strokeDasharray: "6 4" })
+                    )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _sid = useState("para"), selId = _sid[0], setSelId = _sid[1];
+
+        /* 對摺實驗室狀態 */
+        var _tid = useState("rect-diag"), testId = _tid[0], setTestId = _tid[1];
+        var _fold = useState(true), folded = _fold[0], setFolded = _fold[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curSym = SYM_SHAPES.find(function (s) { return s.id === selId; }) || SYM_SHAPES[0];
+        var curTest = FOLD_TESTS.find(function (t) { return t.id === testId; }) || FOLD_TESTS[0];
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "軸對稱圖形與對稱軸數目",
+            subtitle: "正方形 4、長方形 2、等邊三角形 3、菱形 2、一般平行四邊形 0 條對稱軸！",
+            strand: "周界、面積與圖形",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：對摺重合測試台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "🦋 常見平面圖形對稱軸總覽圖譜"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Line Symmetry & Axes Count") : null
+                    ),
+                    h(GallerySVG),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      SYM_SHAPES.map(function (s) {
+                        var sel = s.id === selId;
+                        return h("button", {
+                          key: s.id,
+                          type: "button",
+                          onClick: function () { setSelId(s.id); },
+                          className: "px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : (s.trap ? "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50"))
+                        }, s.zh + "（" + s.axes + "）");
+                      })
+                    ),
+                    h("div", { className: "p-4 rounded-2xl border flex flex-wrap items-start justify-between gap-3 " + (curSym.trap ? "bg-rose-50 border-rose-200" : "bg-indigo-50/90 border-indigo-200") },
+                      h("div", { className: "space-y-1 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-slate-900 text-base sm:text-lg" }, curSym.zh + " — 對稱軸：" + curSym.axes),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curSym.en) : null
+                        ),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curSym.desc)
+                      ),
+                      h(MC.SpeakButton, { text: curSym.zh + "有" + curSym.axes + "對稱軸。" + curSym.desc, lang: "zh-HK", slow: slowAudio, label: "朗讀重點" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 互動對摺測試台（揭穿長方形對角線與平行四邊形陷阱！）"),
+                    h("p", { className: "text-sm text-slate-600" }, "挑選一個圖形與摺線，點擊「對摺／展開」，親眼檢驗兩邊能否嚴絲合縫地完全重合！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    FOLD_TESTS.map(function (ft) {
+                      return h("button", {
+                        key: ft.id,
+                        type: "button",
+                        onClick: function () { setTestId(ft.id); setFolded(true); },
+                        className: "px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                          (testId === ft.id ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                      }, ft.name);
+                    })
+                  ),
+                  h("div", { className: "grid grid-cols-1 lg:grid-cols-2 gap-5 items-center" },
+                    h(FoldLabSVG, { test: curTest, folded: folded }),
+                    h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { setFolded(!folded); },
+                        className: "w-full py-3 rounded-2xl text-sm font-black bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow cursor-pointer"
+                      }, folded ? "📄 展開回復原圖" : "🦋 沿紅色虛線對摺測試！"),
+                      h("div", { className: "p-4 rounded-xl border text-sm font-bold leading-relaxed " + (curTest.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900") },
+                        curTest.note
+                      ),
+                      h("div", { className: "text-xs font-bold text-slate-600" }, "檢驗鐵律：只有當對摺後的兩半「邊與邊、角與角全部重合」而沒有任何突出部分時，該摺線才算對稱軸！")
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🦋"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>四則混合運算：先乘除後加減與括號優先 | 小三數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='26' font-weight='900' fill='%23fde047'%3E(%C3%97)%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 50%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      /* Interactive Expression Tree Puzzles */
+      var TREE_PUZZLES = [
+        {
+          id: 1,
+          title: "8 + 5 × 4",
+          stages: [
+            {
+              expr: "8 + 5 × 4",
+              choices: [
+                { id: "a", text: "先計 8 + 5", ok: false, msg: "✗ 錯了！沒有括號時必須「先乘除，後加減」，不能先做加法！" },
+                { id: "b", text: "先計 5 × 4", ok: true, msg: "✅ 正確！乘法優先於加法：5 × 4 = 20！" }
+              ]
+            },
+            {
+              expr: "8 + 20",
+              choices: [
+                { id: "c", text: "計出 8 + 20 = 28", ok: true, msg: "🎉 化簡完成！8 + 5 × 4 = 8 + 20 = 28！" }
+              ]
+            }
+          ],
+          finalVal: "28"
+        },
+        {
+          id: 2,
+          title: "(8 + 5) × 4",
+          stages: [
+            {
+              expr: "(8 + 5) × 4",
+              choices: [
+                { id: "a", text: "先計 (8 + 5)", ok: true, msg: "✅ 正確！括號最優先：8 + 5 = 13！" },
+                { id: "b", text: "先計 5 × 4", ok: false, msg: "✗ 錯了！(8 + 5) 有括號保護，必須先計括號內！" }
+              ]
+            },
+            {
+              expr: "13 × 4",
+              choices: [
+                { id: "c", text: "計出 13 × 4 = 52", ok: true, msg: "🎉 化簡完成！(8 + 5) × 4 = 13 × 4 = 52！" }
+              ]
+            }
+          ],
+          finalVal: "52"
+        },
+        {
+          id: 3,
+          title: "30 − 18 ÷ 3",
+          stages: [
+            {
+              expr: "30 − 18 ÷ 3",
+              choices: [
+                { id: "a", text: "先計 30 − 18", ok: false, msg: "✗ 錯了！除法優先於減法，不能先算 30 − 18！" },
+                { id: "b", text: "先計 18 ÷ 3", ok: true, msg: "✅ 正確！先乘除後加減：18 ÷ 3 = 6！" }
+              ]
+            },
+            {
+              expr: "30 − 6",
+              choices: [
+                { id: "c", text: "計出 30 − 6 = 24", ok: true, msg: "🎉 化簡完成！30 − 18 ÷ 3 = 30 − 6 = 24！" }
+              ]
+            }
+          ],
+          finalVal: "24"
+        },
+        {
+          id: 4,
+          title: "(30 − 18) ÷ 3",
+          stages: [
+            {
+              expr: "(30 − 18) ÷ 3",
+              choices: [
+                { id: "a", text: "先計 (30 − 18)", ok: true, msg: "✅ 正確！括號最優先：30 − 18 = 12！" },
+                { id: "b", text: "先計 18 ÷ 3", ok: false, msg: "✗ 錯了！必須先處理括號 (30 − 18)！" }
+              ]
+            },
+            {
+              expr: "12 ÷ 3",
+              choices: [
+                { id: "c", text: "計出 12 ÷ 3 = 4", ok: true, msg: "🎉 化簡完成！(30 − 18) ÷ 3 = 12 ÷ 3 = 4！" }
+              ]
+            }
+          ],
+          finalVal: "4"
+        },
+        {
+          id: 5,
+          title: "24 − 4 × (10 − 6)",
+          stages: [
+            {
+              expr: "24 − 4 × (10 − 6)",
+              choices: [
+                { id: "a", text: "先計 24 − 4", ok: false, msg: "✗ 錯了！括號 (10 − 6) 才是最高優先級！" },
+                { id: "b", text: "先計 (10 − 6)", ok: true, msg: "✅ 正確！括號最優先：10 − 6 = 4！" }
+              ]
+            },
+            {
+              expr: "24 − 4 × 4",
+              choices: [
+                { id: "c", text: "先計 24 − 4", ok: false, msg: "✗ 錯了！現在要遵守「先乘除，後加減」！" },
+                { id: "d", text: "先計 4 × 4", ok: true, msg: "✅ 正確！先乘後減：4 × 4 = 16！" }
+              ]
+            },
+            {
+              expr: "24 − 16",
+              choices: [
+                { id: "e", text: "計出 24 − 16 = 8", ok: true, msg: "🎉 三步全對！24 − 4 × (10 − 6) = 8！" }
+              ]
+            }
+          ],
+          finalVal: "8"
+        },
+        {
+          id: 6,
+          title: "36 ÷ (4 + 2) + 9",
+          stages: [
+            {
+              expr: "36 ÷ (4 + 2) + 9",
+              choices: [
+                { id: "a", text: "先計 (4 + 2)", ok: true, msg: "✅ 正確！括號優先：4 + 2 = 6！" },
+                { id: "b", text: "先計 2 + 9", ok: false, msg: "✗ 錯了！必須先計括號內的 4 + 2！" }
+              ]
+            },
+            {
+              expr: "36 ÷ 6 + 9",
+              choices: [
+                { id: "c", text: "先計 36 ÷ 6", ok: true, msg: "✅ 正確！先除後加：36 ÷ 6 = 6！" },
+                { id: "d", text: "先計 6 + 9", ok: false, msg: "✗ 錯了！除法比加法優先！" }
+              ]
+            },
+            {
+              expr: "6 + 9",
+              choices: [
+                { id: "e", text: "計出 6 + 9 = 15", ok: true, msg: "🎉 太厲害了！36 ÷ (4 + 2) + 9 = 15！" }
+              ]
+            }
+          ],
+          finalVal: "15"
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "計算 3 + 4 × 5，正確答案是多少？",
+          options: ["23", "35", "19", "27"],
+          ans: 0,
+          exp: "先乘除、後加減：先計 4 × 5 = 20，再計 3 + 20 = 23！"
+        },
+        {
+          q: "計算 (3 + 4) × 5，正確答案是多少？",
+          options: ["35", "23", "19", "30"],
+          ans: 0,
+          exp: "括號最優先：先計 3 + 4 = 7，再計 7 × 5 = 35！"
+        },
+        {
+          q: "計算 40 − 24 ÷ 4，正確答案是多少？",
+          options: ["34", "4", "16", "36"],
+          ans: 0,
+          exp: "先除後減：先計 24 ÷ 4 = 6，再計 40 − 6 = 34！"
+        },
+        {
+          q: "計算 (40 − 24) ÷ 4，正確答案是多少？",
+          options: ["4", "34", "6", "8"],
+          ans: 0,
+          exp: "括號優先：先計 40 − 24 = 16，再計 16 ÷ 4 = 4！"
+        },
+        {
+          q: "計算 20 − 8 + 5，正確答案是多少？",
+          options: ["17", "7", "13", "23"],
+          ans: 0,
+          exp: "只有加減（同級運算）必須由左至右計算：20 − 8 = 12，再 12 + 5 = 17（切勿先計 8 + 5）！"
+        },
+        {
+          q: "計算 18 ÷ 3 × 2，正確答案是多少？",
+          options: ["12", "3", "9", "6"],
+          ans: 0,
+          exp: "只有乘除（同級運算）必須由左至右計算：18 ÷ 3 = 6，再 6 × 2 = 12！"
+        },
+        {
+          q: "計算 50 − 6 × (9 − 4)，正確答案是多少？",
+          options: ["20", "220", "30", "16"],
+          ans: 0,
+          exp: "① 先括號：9 − 4 = 5；② 先乘法：6 × 5 = 30；③ 後減法：50 − 30 = 20！"
+        },
+        {
+          q: "媽媽帶了 $100，買了 3 盒每盒 $18 的果汁，找回多少元？正確算式與答案是甚麼？",
+          options: ["100 − 18 × 3 = $46", "(100 − 18) × 3 = $246", "100 − 18 + 3 = $85", "100 − 18 × 3 = $54"],
+          ans: 0,
+          exp: "3 盒果汁共 18 × 3 = $54，找回 100 − 54 = $46。"
+        }
+      ];
+
+      function buildShuffledQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, i) { return { txt: txt, ok: i === item.ans }; });
+          var shuffledOpts = MC.shuffle(tagged);
+          var newAns = 0;
+          for (var k = 0; k < shuffledOpts.length; k++) {
+            if (shuffledOpts[k].ok) { newAns = k; break; }
+          }
+          return {
+            q: item.q,
+            options: shuffledOpts.map(function (o) { return o.txt; }),
+            ans: newAns,
+            exp: item.exp
+          };
+        });
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Lab tree states */
+        var pIdxS = useState(0);
+        var pIdx = pIdxS[0], setPIdx = pIdxS[1];
+        var stageIdxS = useState(0);
+        var stageIdx = stageIdxS[0], setStageIdx = stageIdxS[1];
+        var doneTreeS = useState(false);
+        var doneTree = doneTreeS[0], setDoneTree = doneTreeS[1];
+        var fbS = useState("");
+        var fb = fbS[0], setFb = fbS[1];
+        var fbOkS = useState(true);
+        var fbOk = fbOkS[0], setFbOk = fbOkS[1];
+        var solvedS = useState({});
+        var solved = solvedS[0], setSolved = solvedS[1];
+
+        /* Quiz states */
+        var quizS = useState(buildShuffledQuiz);
+        var quizList = quizS[0], setQuizList = quizS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var pickS = useState(null);
+        var picked = pickS[0], setPicked = pickS[1];
+        var scoreS = useState(0);
+        var score = scoreS[0], setScore = scoreS[1];
+        var doneS = useState(false);
+        var quizDone = doneS[0], setQuizDone = doneS[1];
+
+        var curPz = TREE_PUZZLES[pIdx];
+        var curStage = curPz.stages[stageIdx];
+
+        function pickPuzzle(idx) {
+          setPIdx(idx);
+          setStageIdx(0);
+          setDoneTree(false);
+          setFb("");
+        }
+
+        function clickChoice(ch) {
+          setFb(ch.msg);
+          setFbOk(ch.ok);
+          if (ch.ok) {
+            if (stageIdx + 1 < curPz.stages.length) {
+              setStageIdx(stageIdx + 1);
+            } else {
+              setDoneTree(true);
+              setSolved(function (prev) {
+                var n = Object.assign({}, prev);
+                n[curPz.id] = true;
+                return n;
+              });
+            }
+          }
+        }
+
+        function restartQuiz() {
+          setQuizList(buildShuffledQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function handlePick(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          if (idx === quizList[qIdx].ans) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) {
+            setQIdx(qIdx + 1);
+            setPicked(null);
+          } else {
+            setQuizDone(true);
+          }
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P3",
+            title: "四則混合運算與括號優先",
+            subtitle: "先括號、後乘除、再加減，透過動態運算樹化簡台掌握運算次序",
+            strand: "數範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active ? "bg-blue-600 text-white border-blue-600 shadow-md" : "bg-white text-slate-600 border-blue-100 hover:border-blue-300")
+                }, t.label);
+              })
+            ),
+
+            /* Tab 1: Learn */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-blue-900" }, "🌳 運算樹對比：括號點樣改變計算結果？"),
+                    h("p", { className: "text-sm text-slate-600" }, "同樣係數字 3、4、5，加上括號前後答案完全不同！")
+                  ),
+                  h(MC.SpeakButton, {
+                    text: "四則混合運算三大黃金法則：第一，有括號最優先，先計括號裏面的算式；第二，沒有括號時，先乘除後加減；第三，只有加減或只有乘除時，必須由左至右依序計算！",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語口訣"
+                  })
+                ),
+
+                /* Bespoke Side-by-Side Expression Tree Comparison SVG */
+                h("svg", { viewBox: "0 0 680 264", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-blue-50/70 to-indigo-50/50 border border-blue-200" },
+                  /* Left tree: 3 + 4 x 5 = 23 */
+                  h("rect", { x: "20", y: "16", width: "310", height: "232", rx: "18", fill: "#ffffff", stroke: "#3b82f6", strokeWidth: "2" }),
+                  h("text", { x: "175", y: "42", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#1d4ed8" }, "無括號：3 + 4 × 5"),
+                  h("text", { x: "175", y: "62", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#64748b" }, "先乘除，後加減"),
+                  /* Top nodes */
+                  h("rect", { x: "60", y: "78", width: "44", height: "34", rx: "10", fill: "#f1f5f9", stroke: "#94a3b8", strokeWidth: "2" }),
+                  h("text", { x: "82", y: "101", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#334155" }, "3"),
+                  h("text", { x: "126", y: "101", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#64748b" }, "+"),
+                  h("rect", { x: "148", y: "74", width: "140", height: "42", rx: "12", fill: "#fef3c7", stroke: "#f59e0b", strokeWidth: "2.5" }),
+                  h("text", { x: "218", y: "101", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#92400e" }, "4 × 5  ①先計"),
+                  /* Connectors */
+                  h("line", { x1: "218", y1: "116", x2: "218", y2: "144", stroke: "#f59e0b", strokeWidth: "3" }),
+                  h("line", { x1: "82", y1: "112", x2: "82", y2: "144", stroke: "#94a3b8", strokeWidth: "2", strokeDasharray: "4 3" }),
+                  /* Mid row */
+                  h("rect", { x: "60", y: "144", width: "220", height: "34", rx: "10", fill: "#dbeafe", stroke: "#3b82f6", strokeWidth: "2" }),
+                  h("text", { x: "170", y: "167", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#1e3a8a" }, "3 + 20  ②後加"),
+                  h("line", { x1: "170", y1: "178", x2: "170", y2: "198", stroke: "#2563eb", strokeWidth: "3" }),
+                  h("rect", { x: "118", y: "198", width: "104", height: "36", rx: "18", fill: "#2563eb" }),
+                  h("text", { x: "170", y: "222", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#ffffff" }, "= 23"),
+
+                  /* Right tree: (3 + 4) x 5 = 35 */
+                  h("rect", { x: "350", y: "16", width: "310", height: "232", rx: "18", fill: "#ffffff", stroke: "#7c3aed", strokeWidth: "2" }),
+                  h("text", { x: "505", y: "42", textAnchor: "middle", fontSize: "15", fontWeight: "900", fill: "#6d28d9" }, "有括號：(3 + 4) × 5"),
+                  h("text", { x: "505", y: "62", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#64748b" }, "括號最優先！"),
+                  h("rect", { x: "372", y: "74", width: "156", height: "42", rx: "12", fill: "#ede9fe", stroke: "#7c3aed", strokeWidth: "2.5" }),
+                  h("text", { x: "450", y: "101", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#5b21b6" }, "(3 + 4) ①先計"),
+                  h("text", { x: "550", y: "101", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#64748b" }, "×"),
+                  h("rect", { x: "572", y: "78", width: "44", height: "34", rx: "10", fill: "#f1f5f9", stroke: "#94a3b8", strokeWidth: "2" }),
+                  h("text", { x: "594", y: "101", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#334155" }, "5"),
+                  /* Connectors */
+                  h("line", { x1: "450", y1: "116", x2: "450", y2: "144", stroke: "#7c3aed", strokeWidth: "3" }),
+                  h("line", { x1: "594", y1: "112", x2: "594", y2: "144", stroke: "#94a3b8", strokeWidth: "2", strokeDasharray: "4 3" }),
+                  /* Mid row */
+                  h("rect", { x: "396", y: "144", width: "220", height: "34", rx: "10", fill: "#fce7f3", stroke: "#db2777", strokeWidth: "2" }),
+                  h("text", { x: "506", y: "167", textAnchor: "middle", fontSize: "17", fontWeight: "900", fill: "#9d174d" }, "7 × 5  ②再乘"),
+                  h("line", { x1: "506", y1: "178", x2: "506", y2: "198", stroke: "#7c3aed", strokeWidth: "3" }),
+                  h("rect", { x: "454", y: "198", width: "104", height: "36", rx: "18", fill: "#7c3aed" }),
+                  h("text", { x: "506", y: "222", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#ffffff" }, "= 35")
+                ),
+
+                h("div", { className: "grid sm:grid-cols-3 gap-3" },
+                  [
+                    { rank: "第一優先", zh: "括號內最先計", en: "Brackets ( ) First", color: "bg-violet-50 border-violet-200 text-violet-900", tip: "無論括號內是加、減、乘或除，都要最優先完成！" },
+                    { rank: "第二優先", zh: "先乘除，後加減", en: "Multiply & Divide First", color: "bg-amber-50 border-amber-200 text-amber-950", tip: "乘號（×）與除號（÷）級別高於加號（+）與減號（−）。" },
+                    { rank: "第三規則", zh: "同級由左至右", en: "Left to Right", color: "bg-blue-50 border-blue-200 text-blue-950", tip: "如 20 − 8 + 5 必須先計 20 − 8 = 12，再 + 5 = 17！" }
+                  ].map(function (r, i) {
+                    return h("div", { key: i, className: "p-4 rounded-2xl border space-y-1 " + r.color },
+                      h("span", { className: "text-[11px] font-black uppercase tracking-wider opacity-75" }, r.rank),
+                      h("h3", { className: "font-black text-base" }, r.zh),
+                      showEn && h("p", { className: "text-xs font-bold opacity-80" }, r.en),
+                      h("p", { className: "text-xs leading-relaxed opacity-90" }, r.tip)
+                    );
+                  })
+                )
+              )
+            ),
+
+            /* Tab 2: Lab Expression Tree Simplifier */
+            tab === "lab" && h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100 space-y-5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-blue-900" }, "🌳 逐步運算樹化簡實驗台（已完成 " + Object.keys(solved).length + " / 6 題）"),
+                    h("p", { className: "text-sm text-slate-600" }, "選出下一步「應該最先計算」的部分，把整棵算式樹一步步化簡成最終答案！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-1.5" },
+                    TREE_PUZZLES.map(function (pz, idx) {
+                      var ok = !!solved[pz.id];
+                      return h("button", {
+                        key: pz.id,
+                        type: "button",
+                        onClick: function () { pickPuzzle(idx); },
+                        className: "px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                          (pIdx === idx ? "bg-blue-600 text-white border-blue-600 shadow" : ok ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-white text-slate-700 border-slate-200")
+                      }, (ok ? "✓ " : "") + pz.title);
+                    })
+                  )
+                ),
+
+                /* Dynamic Vertical Reduction Tree SVG */
+                h("svg", { viewBox: "0 0 680 230", className: "w-full h-auto rounded-2xl bg-gradient-to-b from-indigo-50/70 to-white border border-indigo-200" },
+                  curPz.stages.map(function (st, idx) {
+                    var visible = idx <= stageIdx || doneTree;
+                    var isCurrent = idx === stageIdx && !doneTree;
+                    var y = 24 + idx * 54;
+                    return visible ? h("g", { key: idx },
+                      idx > 0 ? h("line", { x1: "340", y1: y - 16, x2: "340", y2: y, stroke: "#4f46e5", strokeWidth: "3" }) : null,
+                      h("rect", {
+                        x: "170",
+                        y: y,
+                        width: "340",
+                        height: "38",
+                        rx: "14",
+                        fill: isCurrent ? "#dbeafe" : "#f8fafc",
+                        stroke: isCurrent ? "#2563eb" : "#94a3b8",
+                        strokeWidth: isCurrent ? "3" : "1.5"
+                      }),
+                      h("text", { x: "340", y: y + 25, textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: isCurrent ? "#1e3a8a" : "#475569" },
+                        (idx > 0 ? "= " : "") + st.expr
+                      )
+                    ) : null;
+                  }),
+                  doneTree && h("g", null,
+                    h("line", { x1: "340", y1: 24 + curPz.stages.length * 54 - 16, x2: "340", y2: 24 + curPz.stages.length * 54, stroke: "#059669", strokeWidth: "3" }),
+                    h("rect", { x: "250", y: 24 + curPz.stages.length * 54, width: "180", height: "38", rx: "19", fill: "#10b981" }),
+                    h("text", { x: "340", y: 24 + curPz.stages.length * 54 + 25, textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: "#ffffff" }, "= " + curPz.finalVal + " 🎉")
+                  )
+                ),
+
+                !doneTree
+                  ? h("div", { className: "p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3" },
+                      h("div", { className: "font-black text-blue-950 text-sm sm:text-base" },
+                        "👇 第 " + (stageIdx + 1) + " 步：在「" + curStage.expr + "」中，應該先計算哪一部分？"
+                      ),
+                      h("div", { className: "flex flex-wrap gap-3" },
+                        curStage.choices.map(function (ch) {
+                          return h("button", {
+                            key: ch.id,
+                            type: "button",
+                            onClick: function () { clickChoice(ch); },
+                            className: "px-5 py-3 rounded-2xl bg-white hover:bg-blue-600 hover:text-white text-blue-900 font-black text-sm border-2 border-blue-300 shadow-sm transition cursor-pointer"
+                          }, ch.text);
+                        })
+                      )
+                    )
+                  : h("div", { className: "flex justify-center" },
+                      h("button", {
+                        type: "button",
+                        onClick: function () { pickPuzzle((pIdx + 1) % TREE_PUZZLES.length); },
+                        className: "px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow cursor-pointer"
+                      }, "挑戰下一道運算樹 →")
+                    ),
+
+                fb && h("div", {
+                  className: "p-4 rounded-2xl border-2 text-sm font-black " +
+                    (fbOk ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-rose-50 border-rose-400 text-rose-900")
+                }, fb)
+              )
+            ),
+
+            /* Tab 3: Quiz */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-blue-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl font-black text-blue-900" }, "精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-slate-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow cursor-pointer"
+                    }, "🔄 重新隨機出題")
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-blue-100" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" },
+                        "第 " + (qIdx + 1) + " / " + quizList.length + " 題"
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-xs font-extrabold text-slate-500" }, "目前得分：" + score),
+                        h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                    h("div", { className: "grid sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, idx) {
+                        var chosen = picked === idx;
+                        var isAns = idx === quizList[qIdx].ans;
+                        var cls = "p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (picked === null) cls += "bg-blue-50/50 hover:bg-blue-100 border-blue-200 text-slate-800";
+                        else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (chosen) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          onClick: function () { handlePick(idx); },
+                          className: cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt);
+                      })
+                    ),
+                    picked !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (picked === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950")
+                    },
+                      h("div", { className: "font-black mb-1" }, picked === quizList[qIdx].ans ? "✅ 答對了！" : "💡 解析提示："),
+                      h("p", { className: "text-sm leading-relaxed" }, quizList[qIdx].exp),
+                      h("div", { className: "mt-3 flex justify-end" },
+                        h("button", {
+                          type: "button",
+                          onClick: nextQ,
+                          className: "px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                        }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                      )
+                    )
+                  )
+            )
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

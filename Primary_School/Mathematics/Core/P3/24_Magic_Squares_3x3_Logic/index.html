@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三數學核心課 · 24 三階幻方（九宮格）與數陣邏輯</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34'%3E%F0%9F%94%A2%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 52%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+      var TopBar = MC.TopBar;
+      var Footer = MC.Footer;
+      var SpeakButton = MC.SpeakButton;
+      var speak = MC.speak;
+      var shuffle = MC.shuffle;
+
+      var CONCEPTS = [
+        {
+          id: "sum",
+          icon: "✨",
+          zh: "核心定理：幻和 = 中心數 × 3",
+          en: "Magic Sum = Centre Number × 3",
+          keyRule: "任何三階幻方（九宮格），橫、直、斜共 8 條線之和皆等於「中心數 × 3」",
+          detail: "把 1 至 9 填入九宮格，九個數總和是 1+2+3+4+5+6+7+8+9 = 45。分成 3 行，每行幻和 = 45 ÷ 3 = 15；正中間的中心數必定是 15 ÷ 3 = 5！",
+          tip: "只要一眼認出正中央的「中心數」，立刻乘以 3 就知道整幅幻方的幻和！"
+        },
+        {
+          id: "pair",
+          icon: "⚖️",
+          zh: "穿過中心的頭尾配對規律",
+          en: "Opposite Pair Sum = Centre × 2",
+          keyRule: "通過中心數的每一條線，頭尾兩格之和都等於「中心數 × 2」",
+          detail: "在 1 至 9 洛書幻方中，中心數是 5，穿過 5 的四對頭尾數字分別是 2+8、4+6、9+1、7+3，全部等於 10（即 5 × 2）！",
+          tip: "解幻方填格題時，只要一條線已知 2 個數，用「幻和 − 已知兩數」即可秒殺第 3 個數！"
+        },
+        {
+          id: "loshu",
+          icon: "📜",
+          zh: "中國古代「洛書」九宮格口訣",
+          en: "Ancient Chinese Lo Shu Square",
+          keyRule: "「戴九履一，左七右三，二四為肩，六八為足，五居中央」",
+          detail: "三階幻方源自中國古代傳說大禹治水時發現的「洛書」，是世界數學史上最早的幻方！將標準幻方旋轉、對稱翻轉或全體加同一個數，依然是完美幻方！",
+          tip: "記住：在 1–9 幻方中，4 個雙數（2, 4, 6, 8）必定坐在四個角位！"
+        }
+      ];
+
+      var PUZZLES = [
+        {
+          name: "🌟 第一關：經典 1–9 洛書（幻和 15）",
+          magicSum: 15,
+          centre: 5,
+          // Solution: [2,9,4, 7,5,3, 6,1,8]
+          init: [2, null, 4, 7, 5, null, null, 1, null],
+          bank: [3, 6, 8, 9]
+        },
+        {
+          name: "🔥 第二關：2–10 進階幻方（幻和 18）",
+          magicSum: 18,
+          centre: 6,
+          // Solution: [3,10,5, 8,6,4, 7,2,9]
+          init: [3, null, 5, null, 6, 4, 7, null, null],
+          bank: [2, 8, 9, 10]
+        },
+        {
+          name: "👑 第三關：奧數雙倍幻方（幻和 30）",
+          magicSum: 30,
+          centre: 10,
+          // Solution: [8,18,4, 6,10,14, 16,2,12]
+          init: [8, null, 4, 6, null, null, null, 2, 12],
+          bank: [10, 14, 16, 18]
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "把 1 至 9 這九個數填入三階幻方（九宮格），使每行、每列與對角線之和相等，這個「幻和」是多少？",
+          options: ["15", "18", "12", "45"],
+          ans: 0,
+          exp: "1 至 9 總和是 45，平均分成 3 行，每行幻和 = 45 ÷ 3 = 15。"
+        },
+        {
+          q: "在 1 至 9 的三階幻方中，最正中央一格（中心數）必定是哪個數字？",
+          options: ["5", "1", "9", "4"],
+          ans: 0,
+          exp: "中心數 = 幻和 ÷ 3 = 15 ÷ 3 = 5（同時亦是 1 至 9 的正中間數）。"
+        },
+        {
+          q: "一個三階幻方的中心數是 8，它每一條橫行、直行及對角線的「幻和」是多少？",
+          options: ["24", "16", "27", "32"],
+          ans: 0,
+          exp: "三階幻方核心公式：幻和 = 中心數 × 3 = 8 × 3 = 24。"
+        },
+        {
+          q: "一個三階幻方的幻和是 27，正中央一格的「中心數」是多少？",
+          options: ["9", "8", "7", "10"],
+          ans: 0,
+          exp: "中心數 = 幻和 ÷ 3 = 27 ÷ 3 = 9。"
+        },
+        {
+          q: "在幻和為 15 的三階幻方中，第一行已填了 4 和 9，第一行餘下一格應填多少？",
+          options: ["2", "3", "6", "1"],
+          ans: 0,
+          exp: "15 − 4 − 9 = 2。"
+        },
+        {
+          q: "在幻和為 15、中心數為 5 的幻方中，左上角填了 2，與它同一條斜線的右下角應該填多少？",
+          options: ["8", "6", "7", "9"],
+          ans: 0,
+          exp: "對角線三個數之和為 15：右下角 = 15 − 2 − 5 = 8。"
+        },
+        {
+          q: "把 1 至 9 幻方中每個數字都「加上 1」（成為 2 至 10 幻方），新的幻和會變成多少？",
+          options: ["18", "16", "24", "30"],
+          ans: 0,
+          exp: "每行有 3 個數，各加 1 共增加 3，故新幻和 = 15 + 3 = 18（新中心數 6 × 3 = 18）。"
+        },
+        {
+          q: "一個三階幻方的中心數是 7，左上角是 4，請問與它相對的右下角是多少？",
+          options: ["10", "11", "9", "14"],
+          ans: 0,
+          exp: "幻和 = 7 × 3 = 21；對角線右下角 = 21 − 4 − 7 = 10（或用 7 × 2 − 4 = 10）。"
+        },
+        {
+          q: "一個完整的三階幻方（九宮格）一共有多少條由 3 個格組成的橫、直、斜相等線？",
+          options: ["8 條", "6 條", "9 條", "4 條"],
+          ans: 0,
+          exp: "3 條橫行 + 3 條直行 + 2 條斜線 = 8 條線，全部總和都相等！"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_RAW).map(function (item) {
+          var mixed = shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: mixed.findIndex(function (x) { return x.ok; }), exp: item.exp };
+        });
+      }
+
+      function LoShuSvg() {
+        var grid = [
+          [2, 9, 4],
+          [7, 5, 3],
+          [6, 1, 8]
+        ];
+        var gx = 54, gy = 48, cell = 50;
+        return h("svg", { viewBox: "0 0 600 248", className: "w-full max-w-3xl mx-auto rounded-2xl border border-indigo-200 bg-gradient-to-b from-white to-indigo-50/70 shadow-sm" },
+          h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" }, "標準三階幻方（洛書九宮格）：橫、直、斜 8 條線全等於 15！"),
+          // 3x3 cells
+          grid.map(function (row, r) {
+            return row.map(function (val, c) {
+              var isMid = r === 1 && c === 1;
+              return h("g", { key: r + "-" + c },
+                h("rect", {
+                  x: gx + c * cell, y: gy + r * cell, width: cell - 3, height: cell - 3, rx: 10,
+                  fill: isMid ? "#fef08a" : "#dbeafe",
+                  stroke: isMid ? "#ca8a04" : "#2563eb",
+                  strokeWidth: isMid ? 3 : 2
+                }),
+                h("text", { x: gx + c * cell + (cell - 3) / 2, y: gy + r * cell + 32, textAnchor: "middle", fontSize: 22, fontWeight: 900, fill: isMid ? "#854d0e" : "#1e3a8a" }, String(val))
+              );
+            });
+          }),
+          // Row sums
+          [0, 1, 2].map(function (r) {
+            return h("text", { key: "rs" + r, x: gx + 3 * cell + 28, y: gy + r * cell + 30, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#059669" }, "= 15");
+          }),
+          // Col sums
+          [0, 1, 2].map(function (c) {
+            return h("text", { key: "cs" + c, x: gx + c * cell + 24, y: gy + 3 * cell + 22, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#059669" }, "= 15");
+          }),
+          // Diagonal sum badge
+          h("text", { x: gx + 3 * cell + 28, y: gy + 3 * cell + 22, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#dc2626" }, "↘ 15"),
+
+          // Right derivation card
+          h("rect", { x: 274, y: 48, width: 302, height: 176, rx: 16, fill: "#ffffff", stroke: "#818cf8", strokeWidth: 2 }),
+          h("text", { x: 425, y: 74, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#312e81" }, "📐 奧數核心公式推導"),
+          h("text", { x: 294, y: 102, textAnchor: "start", fontSize: 12.5, fontWeight: 800, fill: "#334155" }, "① 九數總和：1 + 2 + … + 9 = 45"),
+          h("text", { x: 294, y: 128, textAnchor: "start", fontSize: 12.5, fontWeight: 800, fill: "#1d4ed8" }, "② 每行幻和：45 ÷ 3 = 15"),
+          h("text", { x: 294, y: 154, textAnchor: "start", fontSize: 12.5, fontWeight: 800, fill: "#b45309" }, "③ 中心數 = 幻和 ÷ 3 = 15 ÷ 3 = 5"),
+          h("rect", { x: 292, y: 172, width: 266, height: 36, rx: 10, fill: "#eef2ff", stroke: "#4f46e5", strokeWidth: 1.5 }),
+          h("text", { x: 425, y: 195, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#312e81" }, "必記公式：幻和 = 中心數 × 3")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _selId = useState("sum");
+        var selId = _selId[0], setSelId = _selId[1];
+
+        // Lab interactive 3x3 grid
+        var _pIdx = useState(0);
+        var pIdx = _pIdx[0], setPIdx = _pIdx[1];
+        var _board = useState(PUZZLES[0].init.slice());
+        var board = _board[0], setBoard = _board[1];
+        var _activeCell = useState(1);
+        var activeCell = _activeCell[0], setActiveCell = _activeCell[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var activeC = CONCEPTS.find(function (c) { return c.id === selId; }) || CONCEPTS[0];
+        var curPuz = PUZZLES[pIdx];
+
+        function loadPuzzle(idx) {
+          setPIdx(idx);
+          var copy = PUZZLES[idx].init.slice();
+          setBoard(copy);
+          var firstBlank = copy.findIndex(function (v) { return v === null; });
+          setActiveCell(firstBlank >= 0 ? firstBlank : null);
+        }
+
+        function placeNum(val) {
+          if (activeCell === null || curPuz.init[activeCell] !== null) return;
+          setBoard(function (prev) {
+            var next = prev.slice();
+            for (var i = 0; i < next.length; i++) {
+              if (curPuz.init[i] === null && next[i] === val) next[i] = null;
+            }
+            next[activeCell] = val;
+            return next;
+          });
+        }
+
+        function clearCell(idx) {
+          if (curPuz.init[idx] !== null) return;
+          setBoard(function (prev) {
+            var next = prev.slice();
+            next[idx] = null;
+            return next;
+          });
+          setActiveCell(idx);
+        }
+
+        var LINES = [
+          { name: "橫行一", idx: [0, 1, 2] },
+          { name: "橫行二", idx: [3, 4, 5] },
+          { name: "橫行三", idx: [6, 7, 8] },
+          { name: "直行一", idx: [0, 3, 6] },
+          { name: "直行二", idx: [1, 4, 7] },
+          { name: "直行三", idx: [2, 5, 8] },
+          { name: "主斜線 ↘", idx: [0, 4, 8] },
+          { name: "副斜線 ↙", idx: [2, 4, 6] }
+        ];
+        var lineStats = LINES.map(function (ln) {
+          var vals = ln.idx.map(function (i) { return board[i]; });
+          var full = vals.every(function (v) { return v !== null; });
+          var sum = vals.reduce(function (a, b) { return a + (b || 0); }, 0);
+          return { name: ln.name, full: full, sum: sum, ok: full && sum === curPuz.magicSum };
+        });
+        var allSolved = lineStats.every(function (x) { return x.ok; });
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          if (idx === cur.ans) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "數範疇 · 數陣邏輯",
+            title: "24. 三階幻方（九宮格）與數陣邏輯",
+            subtitle: "推導「幻和 = 中心數 × 3」，親手互動填格驗證橫、直、斜 8 條線全部相等",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-blue-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h(LoShuSvg),
+              h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                CONCEPTS.map(function (c) {
+                  var on = c.id === selId;
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { setSelId(c.id); },
+                    className: "px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (on ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                  }, c.icon + " " + c.zh);
+                })
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-indigo-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, activeC.icon + " " + activeC.zh),
+                    showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200 text-xs font-extrabold" }, activeC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: activeC.zh + "。" + activeC.keyRule + "。" + activeC.detail + activeC.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                    showEn ? h(SpeakButton, { text: activeC.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                  )
+                ),
+                h("div", { className: "inline-block px-3 py-1 rounded-full bg-white text-indigo-800 border border-indigo-200 text-xs sm:text-sm font-black" }, "📌 核心定理：" + activeC.keyRule),
+                h("p", { className: "text-base font-semibold text-slate-700 leading-relaxed" }, activeC.detail),
+                h("div", { className: "p-3 rounded-2xl bg-white border border-amber-200 text-sm font-extrabold text-amber-900" }, "💡 奧數貼士：" + activeC.tip)
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h("div", null,
+                h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "🧩 九宮格互動填格驗證台"),
+                h("p", { className: "text-sm font-semibold text-slate-600" }, "點選虛線空格，再點按數字方塊填入，令橫、直、斜 8 條線全部等於目標幻和！")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                PUZZLES.map(function (pz, i) {
+                  return h("button", {
+                    key: pz.name, type: "button", onClick: function () { loadPuzzle(i); },
+                    className: "px-3.5 py-2 rounded-xl text-xs font-black border-2 cursor-pointer " + (pIdx === i ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-700 border-indigo-200")
+                  }, pz.name);
+                })
+              ),
+              h("div", { className: "grid md:grid-cols-2 gap-6 items-start" },
+                h("div", { className: "space-y-4" },
+                  h("div", { className: "grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto" },
+                    board.map(function (val, idx) {
+                      var locked = curPuz.init[idx] !== null;
+                      var isSel = activeCell === idx;
+                      var isMid = idx === 4;
+                      return h("button", {
+                        key: idx, type: "button",
+                        onClick: function () {
+                          if (!locked) {
+                            if (val !== null && isSel) clearCell(idx);
+                            else setActiveCell(idx);
+                          }
+                        },
+                        className: "h-20 rounded-2xl text-2xl font-black border-2 transition cursor-pointer " +
+                          (locked ? (isMid ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-blue-100 border-blue-300 text-blue-950")
+                          : (isSel ? "bg-indigo-100 border-indigo-600 text-indigo-900 ring-4 ring-indigo-200" : "bg-white border-dashed border-slate-400 text-indigo-700 hover:bg-indigo-50"))
+                      }, val !== null ? String(val) : "?");
+                    })
+                  ),
+                  h("div", { className: "text-center space-y-2" },
+                    h("div", { className: "text-xs font-black text-slate-600" }, "候選數字（先點上方虛線格，再點數字填入）："),
+                    h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                      curPuz.bank.map(function (num) {
+                        var used = board.indexOf(num) >= 0;
+                        return h("button", {
+                          key: num, type: "button", onClick: function () { placeNum(num); },
+                          className: "w-14 h-12 rounded-xl text-lg font-black border-2 cursor-pointer transition " +
+                            (used ? "bg-slate-100 text-slate-400 border-slate-200" : "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow")
+                        }, String(num));
+                      }),
+                      h("button", {
+                        type: "button", onClick: function () { loadPuzzle(pIdx); },
+                        className: "px-3 h-12 rounded-xl text-xs font-black bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer"
+                      }, "🔄 重填")
+                    )
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-slate-50 border border-indigo-200 space-y-3" },
+                  h("div", { className: "flex items-center justify-between" },
+                    h("span", { className: "font-black text-slate-800 text-sm" }, "📊 8 條線即時檢驗儀（目標幻和 = " + curPuz.magicSum + "）"),
+                    h("span", { className: "px-2.5 py-1 rounded-full text-xs font-black " + (allSolved ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-900") },
+                      allSolved ? "🏆 完美通關！" : "填格中…"
+                    )
+                  ),
+                  h("div", { className: "grid grid-cols-2 gap-2" },
+                    lineStats.map(function (ls) {
+                      return h("div", {
+                        key: ls.name,
+                        className: "px-3 py-2 rounded-xl border text-xs font-black flex justify-between " +
+                          (ls.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : (ls.full ? "bg-rose-50 border-rose-300 text-rose-900" : "bg-white border-slate-200 text-slate-600"))
+                      },
+                        h("span", null, ls.name),
+                        h("span", null, ls.full ? (ls.ok ? "✅ " + ls.sum : "✗ " + ls.sum) : "目前 " + ls.sum)
+                      );
+                    })
+                  ),
+                  allSolved ? h("div", { className: "p-3 rounded-xl bg-emerald-100 text-emerald-900 text-sm font-black text-center" },
+                    "🎉 太厲害了！全部橫、直、斜 8 條線之和都等於 " + curPuz.magicSum + "（中心數 " + curPuz.centre + " × 3）！"
+                  ) : null
+                )
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "🔢"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-blue-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (idx === cur.ans) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "p-4 rounded-2xl border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (picked === cur.ans ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

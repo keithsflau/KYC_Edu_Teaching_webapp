@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學 02 · 兩位數除兩／三位數長除直式</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23c026d3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='34' font-family='sans-serif' font-size='26' font-weight='900' fill='%23fde047' text-anchor='middle'%3E÷%3C/text%3E%3Ctext x='32' y='54' font-family='sans-serif' font-size='13' font-weight='900' fill='%23fff' text-anchor='middle'%3EP4%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 48%, #fdf4ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var MC = window.MathCoreCommon;
+
+      var CASES = [
+        {
+          id: "down",
+          zh: "四捨試商法（除數變小 → 商容易偏大，須調小）",
+          en: "Rounding Down Trial Quotient",
+          dividend: 192,
+          divisor: 24,
+          rounded: 20,
+          trialQ: 9,
+          trialProd: 216,
+          finalQ: 8,
+          finalR: 0,
+          explain: "把 24 四捨看作 20：想 20 × 9 ＝ 180 最接近 192。但實際 24 × 9 ＝ 216 ＞ 192（不夠減，商大了！），立刻將商調小 1 改試 8：24 × 8 ＝ 192，剛好整除！"
+        },
+        {
+          id: "up",
+          zh: "五入試商法（除數變大 → 商容易偏小，須調大）",
+          en: "Rounding Up Trial Quotient",
+          dividend: 174,
+          divisor: 29,
+          rounded: 30,
+          trialQ: 5,
+          trialProd: 145,
+          finalQ: 6,
+          finalR: 0,
+          explain: "把 29 五入看作 30：想 30 × 5 ＝ 150。試商 5 得 29 × 5 ＝ 145，餘下 174 − 145 ＝ 29（餘數等於除數 29，商小了！），立刻將商調大 1 改試 6：29 × 6 ＝ 174！"
+        },
+        {
+          id: "twoDigitQ",
+          zh: "商是兩位數：先看前兩位 ＋ 驗算公式",
+          en: "Two-Digit Quotient & Verification",
+          dividend: 348,
+          divisor: 28,
+          rounded: 30,
+          trialQ: 12,
+          trialProd: 336,
+          finalQ: 12,
+          finalR: 12,
+          explain: "348 的前兩位 34 ≥ 28，商由十位寫起！十位上 1 得 28，餘 6 落 8 變 68；68 ÷ 28 商 2 得 56，餘 12（12 ＜ 28）。驗算：12 × 28 ＋ 12 ＝ 336 ＋ 12 ＝ 348！"
+        }
+      ];
+
+      var LAB_PRESETS = [
+        { dividend: 192, divisor: 24, hint: "把 24 四捨看作 20 試商，注意商是否偏大！" },
+        { dividend: 224, divisor: 28, hint: "把 28 五入看作 30 試商，注意餘數是否 ≥ 28！" },
+        { dividend: 256, divisor: 32, hint: "32 看作 30，想想 30 乘幾接近 256？" },
+        { dividend: 345, divisor: 48, hint: "48 看作 50，別忘記最後檢查餘數 ＜ 48！" },
+        { dividend: 263, divisor: 37, hint: "37 五入看作 40 試商，仔細核對乘積與餘數！" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "計算 192 ÷ 24，商是多少？",
+          options: ["8", "7", "9", "6"],
+          ans: 0,
+          tip: "把 24 看作 20 試商 9 得 216 過大，調小 1 改試 8：24 × 8 ＝ 192，故商為 8。"
+        },
+        {
+          q: "計算 348 ÷ 28，商和餘數分別是多少？",
+          options: ["12 …… 12", "11 …… 40", "12 …… 2", "13 …… 16"],
+          ans: 0,
+          tip: "28 × 12 ＝ 336，348 − 336 ＝ 12（餘數 12 ＜ 28），驗算：12 × 28 ＋ 12 ＝ 348。"
+        },
+        {
+          q: "計算 450 ÷ 18，正確答案是多少？",
+          options: ["25", "24", "26", "20 …… 9"],
+          ans: 0,
+          tip: "45 ÷ 18 商 2 餘 9，落 0 成 90；90 ÷ 18 ＝ 5，故 450 ÷ 18 ＝ 25（驗算：18 × 25 ＝ 450）。"
+        },
+        {
+          q: "計算 526 ÷ 34，商和餘數是多少？",
+          options: ["15 …… 16", "14 …… 50", "15 …… 6", "16 …… 18"],
+          ans: 0,
+          tip: "52 ÷ 34 商 1 餘 18，落 6 成 186；34 × 5 ＝ 170，186 − 170 ＝ 16（16 ＜ 34），故為 15 …… 16。"
+        },
+        {
+          q: "試商時，如果用「五入法」把除數 27 看成 30 來估計商，初次試出來的商通常會怎樣？",
+          options: ["容易偏小，若餘數大於或等於除數便要調大 1", "容易偏大，一定不夠減", "永遠剛好準確，毋須調商", "一定會變成零"],
+          ans: 0,
+          tip: "把除數看大了，初商便容易偏小；若發現「餘數 ≥ 除數」，就代表還可以再分多一份，須把商調大 1！"
+        },
+        {
+          q: "在除法算式「□ ÷ 36 ＝ 14 …… ★」中，餘數 ★ 最大是多少？此時被除數 □ 是多少？",
+          options: ["★ 最大是 35，□ 是 539", "★ 最大是 36，□ 是 540", "★ 最大是 13，□ 是 517", "★ 最大是 35，□ 是 504"],
+          ans: 0,
+          tip: "餘數必定小於除數，故 ★ 最大為 36 − 1 ＝ 35；被除數 ＝ 36 × 14 ＋ 35 ＝ 504 ＋ 35 ＝ 539。"
+        },
+        {
+          q: "不用算出完整答案，判斷 648 ÷ 24 的商是幾位數？",
+          options: ["兩位數", "一位數", "三位數", "四位數"],
+          ans: 0,
+          tip: "比較被除數前兩位 64 與除數 24：64 ≥ 24，商的第一位寫在十位上，故商是兩位數（實際為 27）。"
+        },
+        {
+          q: "計算 735 ÷ 35，正確答案是多少？",
+          options: ["21", "20 …… 35", "22", "19"],
+          ans: 0,
+          tip: "73 ÷ 35 商 2 得 70 餘 3，落 5 成 35；35 ÷ 35 ＝ 1，答案是 21（驗算：35 × 21 ＝ 735）。"
+        },
+        {
+          q: "四年級有 280 位同學到大埔海濱公園考察，每輛旅遊巴最多載 45 人，學校最少要租多少輛旅遊巴？",
+          options: ["7 輛", "6 輛", "8 輛", "5 輛"],
+          ans: 0,
+          tip: "280 ÷ 45 ＝ 6 …… 10（45 × 6 ＝ 270）。餘下的 10 位同學也必須乘車，應用「進一法」：6 ＋ 1 ＝ 7 輛。"
+        }
+      ];
+
+      function DivisionLearnSVG(props) {
+        var c = props.curCase;
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 680 288",
+            className: "w-full h-auto rounded-2xl border border-indigo-100 bg-white",
+            role: "img",
+            "aria-label": c.zh + "長除法試商與調商圖解"
+          },
+          /* 左框：初商嘗試 */
+          h("rect", { x: "14", y: "14", width: "312", height: "260", rx: "18", fill: c.id === "twoDigitQ" ? "#eef2ff" : "#fff7ed", stroke: c.id === "twoDigitQ" ? "#818cf8" : "#fb923c", strokeWidth: "1.8" }),
+          h("text", { x: "170", y: "40", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: c.id === "twoDigitQ" ? "#312e81" : "#9a3412" },
+            c.id === "down" ? "① 四捨試商：24 → 20（試商 9）" : c.id === "up" ? "① 五入試商：29 → 30（試商 5）" : "① 判斷商的位數：34 ≥ 28"
+          ),
+          /* 長除符號 */
+          h("text", { x: "78", y: "118", textAnchor: "end", fontSize: "24", fontWeight: "900", fill: "#4338ca" }, String(c.divisor)),
+          h("path", { d: "M90 88 Q98 106 90 124 M90 88 L204 88", fill: "none", stroke: "#1e293b", strokeWidth: "2.8", strokeLinecap: "round" }),
+          h("text", { x: "148", y: "118", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#0f172a", letterSpacing: "4" }, String(c.dividend)),
+          h("text", { x: c.id === "twoDigitQ" ? "148" : "172", y: "78", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: c.id === "twoDigitQ" ? "#4f46e5" : "#dc2626" }, c.id === "twoDigitQ" ? "1 2" : String(c.trialQ)),
+          h("text", { x: "148", y: "152", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: c.id === "twoDigitQ" ? "#4338ca" : "#b91c1c", letterSpacing: "4" }, c.id === "twoDigitQ" ? "28 " : String(c.trialProd)),
+          h("line", { x1: "92", y1: "162", x2: "204", y2: "162", stroke: "#334155", strokeWidth: "2.2" }),
+          h("text", { x: "148", y: "190", textAnchor: "middle", fontSize: "20", fontWeight: "900", fill: c.id === "twoDigitQ" ? "#0f766e" : "#dc2626" },
+            c.id === "down" ? "216 ＞ 192！" : c.id === "up" ? "餘數 29 ＝ 除數！" : "餘 68 → 56 → 餘 12"
+          ),
+          h("rect", { x: "30", y: "212", width: "280", height: "46", rx: "12", fill: "#ffffff", stroke: c.id === "twoDigitQ" ? "#a5b4fc" : "#fdba74", strokeWidth: "1.4" }),
+          h("text", { x: "170", y: "232", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#334155" },
+            c.id === "down" ? "乘積超過被除數 → 商大了！" : c.id === "up" ? "餘數 ≥ 除數 29 → 商小了！" : "先除十位（34÷28＝1 餘 6）"
+          ),
+          h("text", { x: "170", y: "249", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: c.id === "twoDigitQ" ? "#4338ca" : "#c2410c" },
+            c.id === "down" ? "調商法則：商 9 減 1 改試 8" : c.id === "up" ? "調商法則：商 5 加 1 改試 6" : "落個位 8 成 68，再除得個位 2"
+          ),
+
+          /* 箭頭 */
+          h("path", { d: "M330 144 L352 144 M345 137 L353 144 L345 151", fill: "none", stroke: "#4f46e5", strokeWidth: "3", strokeLinecap: "round", strokeLinejoin: "round" }),
+
+          /* 右框：調商正解與驗算 */
+          h("rect", { x: "358", y: "14", width: "308", height: "260", rx: "18", fill: "#ecfdf5", stroke: "#34d399", strokeWidth: "1.8" }),
+          h("text", { x: "512", y: "40", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#065f46" }, "② 正確長除與驗算鐵律"),
+          h("text", { x: "426", y: "118", textAnchor: "end", fontSize: "24", fontWeight: "900", fill: "#047857" }, String(c.divisor)),
+          h("path", { d: "M438 88 Q446 106 438 124 M438 88 L552 88", fill: "none", stroke: "#064e3b", strokeWidth: "2.8", strokeLinecap: "round" }),
+          h("text", { x: "496", y: "118", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#0f172a", letterSpacing: "4" }, String(c.dividend)),
+          h("text", { x: c.id === "twoDigitQ" ? "498" : "520", y: "78", textAnchor: "middle", fontSize: "25", fontWeight: "900", fill: "#059669" }, String(c.finalQ)),
+          h("text", { x: "496", y: "152", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#047857", letterSpacing: "4" }, String(c.finalQ * c.divisor)),
+          h("line", { x1: "440", y1: "162", x2: "552", y2: "162", stroke: "#064e3b", strokeWidth: "2.2" }),
+          h("text", { x: "520", y: "190", textAnchor: "middle", fontSize: "22", fontWeight: "900", fill: "#059669" }, String(c.finalR)),
+          h("text", { x: "604", y: "188", textAnchor: "middle", fontSize: "11.5", fontWeight: "800", fill: "#047857" }, c.finalR + " ＜ " + c.divisor + " ✓"),
+
+          h("rect", { x: "374", y: "208", width: "276", height: "52", rx: "12", fill: "#ffffff", stroke: "#6ee7b7", strokeWidth: "1.4" }),
+          h("text", { x: "512", y: "229", textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#065f46" }, "✓ 商 × 除數 ＋ 餘數 ＝ 被除數"),
+          h("text", { x: "512", y: "249", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#0f172a" },
+            c.finalQ + " × " + c.divisor + " ＋ " + c.finalR + " ＝ " + c.dividend
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true), showEn = _en[0], setShowEn = _en[1];
+        var _cid = useState("down"), caseId = _cid[0], setCaseId = _cid[1];
+
+        /* 試商實驗室 */
+        var _pIdx = useState(0), presetIdx = _pIdx[0], setPresetIdx = _pIdx[1];
+        var _guess = useState(9), guessQ = _guess[0], setGuessQ = _guess[1];
+
+        /* 測驗狀態 */
+        var _qs = useState(function () { return MC.shuffle(QUIZ_POOL); }), questions = _qs[0], setQuestions = _qs[1];
+        var _qi = useState(0), qIdx = _qi[0], setQIdx = _qi[1];
+        var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _done = useState(false), quizDone = _done[0], setQuizDone = _done[1];
+        var _missed = useState([]), missed = _missed[0], setMissed = _missed[1];
+
+        var curCase = CASES.find(function (c) { return c.id === caseId; }) || CASES[0];
+        var labItem = LAB_PRESETS[presetIdx];
+        var prod = guessQ * labItem.divisor;
+        var diff = labItem.dividend - prod;
+        var roundedDiv = Math.round(labItem.divisor / 10) * 10;
+        var status = diff < 0 ? "big" : (diff >= labItem.divisor ? "small" : "ok");
+
+        var curQ = questions[qIdx];
+        var shuffledOpts = useMemo(function () {
+          if (!curQ) return [];
+          return MC.shuffle(curQ.options.map(function (txt, idx) { return { txt: txt, isAns: idx === curQ.ans }; }));
+        }, [qIdx, questions]);
+
+        function resetQuiz() {
+          setQuestions(MC.shuffle(QUIZ_POOL));
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+          setMissed([]);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P4",
+            title: "兩位數除兩／三位數長除直式",
+            subtitle: "四捨五入試商法、調商判斷與「餘數必小於除數」驗算台",
+            strand: "數與四則運算",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-indigo-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室：試商與調商驗算台" },
+                { id: "quiz", label: "🏆 精通測驗（" + QUIZ_POOL.length + " 題）" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                    (act ? "bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "section",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-900" }, "➗ 長除法四捨五入試商與調商法"),
+                      showEn ? h("span", { className: "px-3 py-1 rounded-full text-xs font-extrabold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200" }, "Long Division & Trial Quotient") : null
+                    ),
+                    h(DivisionLearnSVG, { curCase: curCase }),
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2 justify-center" },
+                      CASES.map(function (c) {
+                        var sel = c.id === caseId;
+                        return h("button", {
+                          key: c.id,
+                          type: "button",
+                          onClick: function () { setCaseId(c.id); },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer " +
+                            (sel ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                        }, c.id === "down" ? "192 ÷ 24（四捨調小）" : c.id === "up" ? "174 ÷ 29（五入調大）" : "348 ÷ 28（兩位商驗算）");
+                      })
+                    ),
+                    h(
+                      "div",
+                      { className: "p-4 rounded-2xl bg-indigo-50/90 border border-indigo-200 flex flex-wrap items-start justify-between gap-3" },
+                      h("div", { className: "space-y-1.5 flex-1 min-w-[240px]" },
+                        h("div", { className: "flex flex-wrap items-center gap-2" },
+                          h("span", { className: "font-black text-indigo-950 text-base sm:text-lg" }, curCase.zh),
+                          showEn ? h("span", { className: "text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-fuchsia-800 border border-fuchsia-200" }, curCase.en) : null
+                        ),
+                        h("p", { className: "text-sm text-slate-700 leading-relaxed" }, curCase.explain)
+                      ),
+                      h(MC.SpeakButton, { text: curCase.zh + "。" + curCase.explain, lang: "zh-HK", slow: slowAudio, label: "朗讀口訣" })
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                    [
+                      { icon: "🔽", zh: "四捨試商易偏大", en: "Rounding Down → Adjust Down", text: "除數個位是 1–4（如 24 看作 20），除數估小了，初商可能過大；若「乘積 ＞ 被除數」須把商減 1。" },
+                      { icon: "🔼", zh: "五入試商易偏小", en: "Rounding Up → Adjust Up", text: "除數個位是 5–9（如 29 看作 30），除數估大了，初商可能過小；若「餘數 ≥ 除數」須把商加 1。" },
+                      { icon: "🛡️", zh: "兩條必勝驗算鐵律", en: "Double Check Rules", text: "① 每次相減後的「餘數必須小於除數」；② 用「商 × 除數 ＋ 餘數 ＝ 被除數」反算確認百分百正確！" }
+                    ].map(function (c, i) {
+                      return h("div", { key: i, className: "bg-white/95 rounded-2xl border border-indigo-100 p-4 shadow-sm space-y-1.5" },
+                        h("div", { className: "flex items-center justify-between" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h(MC.SpeakButton, { text: c.zh + "。" + c.text, lang: "zh-HK", slow: slowAudio, className: "px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer" })
+                        ),
+                        h("h3", { className: "font-black text-slate-900" }, c.zh),
+                        showEn ? h("div", { className: "text-xs font-bold text-fuchsia-700" }, c.en) : null,
+                        h("p", { className: "text-xs sm:text-sm text-slate-600 leading-relaxed" }, c.text)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-5 sm:p-6 space-y-5" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 互動試商、調商與驗算台"),
+                    h("p", { className: "text-sm text-slate-600" }, "挑選一道除法題，利用「− / ＋」親手調校試商數值，即時體驗商太大（不夠減）與商太小（餘數大於等於除數）的調商過程！")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    LAB_PRESETS.map(function (item, idx) {
+                      var act = idx === presetIdx;
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        onClick: function () {
+                          setPresetIdx(idx);
+                          var r = Math.round(item.divisor / 10) * 10;
+                          setGuessQ(Math.max(1, Math.min(9, Math.floor(item.dividend / r))));
+                        },
+                        className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                          (act ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100")
+                      }, item.dividend + " ÷ " + item.divisor);
+                    })
+                  ),
+                  h("div", { className: "grid grid-cols-1 lg:grid-cols-2 gap-5 items-center" },
+                    h("svg", {
+                      viewBox: "0 0 380 245",
+                      className: "w-full h-auto rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white",
+                      role: "img",
+                      "aria-label": "互動長除直式試商台"
+                    },
+                      h("text", { x: "190", y: "28", textAnchor: "middle", fontSize: "13", fontWeight: "900", fill: "#312e81" }, "把除數 " + labItem.divisor + " 看作整十 " + roundedDiv + " 試商"),
+                      h("text", { x: "120", y: "108", textAnchor: "end", fontSize: "28", fontWeight: "900", fill: "#4f46e5" }, String(labItem.divisor)),
+                      h("path", { d: "M134 74 Q143 96 134 116 M134 74 L256 74", fill: "none", stroke: "#1e293b", strokeWidth: "3", strokeLinecap: "round" }),
+                      h("text", { x: "196", y: "108", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: "#0f172a", letterSpacing: "5" }, String(labItem.dividend)),
+                      h("text", { x: "222", y: "64", textAnchor: "middle", fontSize: "28", fontWeight: "900", fill: status === "ok" ? "#059669" : "#dc2626" }, String(guessQ)),
+                      h("text", { x: "196", y: "148", textAnchor: "middle", fontSize: "26", fontWeight: "900", fill: status === "big" ? "#dc2626" : "#4338ca", letterSpacing: "5" }, String(prod)),
+                      h("line", { x1: "136", y1: "160", x2: "256", y2: "160", stroke: "#334155", strokeWidth: "2.5" }),
+                      h("text", { x: "196", y: "194", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: status === "ok" ? "#059669" : "#dc2626" },
+                        status === "big" ? "不夠減（差 " + Math.abs(diff) + "）" : "餘數：" + diff
+                      ),
+                      h("text", { x: "190", y: "228", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: status === "ok" ? "#047857" : "#b91c1c" },
+                        status === "ok"
+                          ? "✅ 餘數 " + diff + " ＜ 除數 " + labItem.divisor + "，試商完全正確！"
+                          : status === "big"
+                            ? "❌ 乘積 " + prod + " ＞ " + labItem.dividend + "，商太大了，請減 1！"
+                            : "❌ 餘數 " + diff + " ≥ 除數 " + labItem.divisor + "，商太小了，請加 1！"
+                      )
+                    ),
+                    h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4" },
+                      h("div", { className: "text-xs font-extrabold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200" }, "💡 提示：" + labItem.hint),
+                      h("div", { className: "flex items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200" },
+                        h("span", { className: "font-black text-slate-800" }, "調整你的試商："),
+                        h("div", { className: "flex items-center gap-3" },
+                          h("button", {
+                            type: "button",
+                            onClick: function () { setGuessQ(Math.max(1, guessQ - 1)); },
+                            className: "w-10 h-10 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-black text-xl cursor-pointer"
+                          }, "−"),
+                          h("span", { className: "w-10 text-center text-2xl font-black text-indigo-700" }, guessQ),
+                          h("button", {
+                            type: "button",
+                            onClick: function () { setGuessQ(Math.min(12, guessQ + 1)); },
+                            className: "w-10 h-10 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-xl cursor-pointer"
+                          }, "＋")
+                        )
+                      ),
+                      h("div", { className: "p-4 rounded-xl border text-sm font-bold leading-relaxed " + (status === "ok" ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-950") },
+                        status === "ok"
+                          ? h("div", { className: "space-y-1" },
+                              h("div", { className: "font-black" }, "🎉 成功找到正確商！"),
+                              h("div", null, "完整答案：" + labItem.dividend + " ÷ " + labItem.divisor + " ＝ " + guessQ + (diff > 0 ? " …… " + diff : "（整除）")),
+                              h("div", { className: "text-xs text-emerald-800" }, "自動驗算：" + guessQ + " × " + labItem.divisor + " ＋ " + diff + " ＝ " + (guessQ * labItem.divisor + diff) + "，且餘數 " + diff + " ＜ " + labItem.divisor + " ✓")
+                            )
+                          : status === "big"
+                            ? "⚠️ 商大了！實際乘積 " + labItem.divisor + " × " + guessQ + " ＝ " + prod + "，超過了被除數 " + labItem.dividend + "，按「−」把商調小 1 試試！"
+                            : "⚠️ 商小了！相減後餘數是 " + diff + "，仍然大於或等於除數 " + labItem.divisor + "，代表可以再多分一份，按「＋」把商調大 1 試試！"
+                      )
+                    )
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "section",
+                  { className: "bg-white/95 rounded-3xl border border-indigo-100 shadow-sm p-6 space-y-5" },
+                  quizDone
+                    ? h(
+                        "div",
+                        { className: "text-center space-y-4 py-4" },
+                        h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "➗"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！得分：" + score + " / " + questions.length),
+                        missed.length > 0
+                          ? h(
+                              "div",
+                              { className: "text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2 max-w-2xl mx-auto" },
+                              h("div", { className: "font-black text-amber-900 text-sm" }, "📝 錯題重溫"),
+                              missed.map(function (m, i) {
+                                return h("div", { key: i, className: "text-xs sm:text-sm text-slate-700 border-t border-amber-200/70 pt-2" },
+                                  h("div", { className: "font-bold text-slate-900" }, "• " + m.q),
+                                  h("div", { className: "text-emerald-800 mt-0.5" }, "正解：" + m.options[m.ans] + " — " + m.tip)
+                                );
+                              })
+                            )
+                          : null,
+                        h("button", { type: "button", onClick: resetQuiz, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 再挑戰一次")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-bold text-slate-500" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + questions.length + " 題"),
+                          h("span", { className: "text-indigo-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-indigo-500 to-fuchsia-600 transition-all", style: { width: (((qIdx + 1) / questions.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3" },
+                          h("h3", { className: "text-lg sm:text-xl font-extrabold text-slate-900 leading-snug" }, curQ.q),
+                          h(MC.SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "讀題" })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 gap-2.5" },
+                          shuffledOpts.map(function (opt, oi) {
+                            var cls = "border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-800";
+                            if (picked !== null) {
+                              if (opt.isAns) cls = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (oi === picked) cls = "border-rose-400 bg-rose-50 text-rose-900";
+                              else cls = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: picked !== null,
+                              onClick: function () {
+                                if (picked !== null) return;
+                                setPicked(oi);
+                                if (opt.isAns) setScore(score + 1);
+                                else setMissed(missed.concat([curQ]));
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        picked !== null
+                          ? h(
+                              "div",
+                              { className: "p-4 rounded-2xl border " + (shuffledOpts[picked].isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                              h("div", { className: "font-black mb-1" }, shuffledOpts[picked].isAns ? "✅ 答對了！" : "💡 解析提示"),
+                              h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= questions.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setPicked(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                              }, qIdx + 1 >= questions.length ? "查看最終成績 →" : "下一題 →")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

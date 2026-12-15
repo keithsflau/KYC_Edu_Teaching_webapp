@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三數學核心課 · 18 跨中午與跨小時時間推算</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34'%3E%F0%9F%95%92%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 52%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+      var TopBar = MC.TopBar;
+      var Footer = MC.Footer;
+      var SpeakButton = MC.SpeakButton;
+      var speak = MC.speak;
+      var shuffle = MC.shuffle;
+
+      function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+      function fmt24(mins) { return pad2(Math.floor(mins / 60)) + ":" + pad2(mins % 60); }
+      function fmt12(mins) {
+        var hr = Math.floor(mins / 60), m = mins % 60;
+        var p = hr < 12 ? "上午" : (hr === 12 ? "中午" : (hr < 18 ? "下午" : "晚上"));
+        var h12 = hr % 12; if (h12 === 0) h12 = 12;
+        return p + " " + h12 + ":" + pad2(m);
+      }
+      function fmtDur(diff) {
+        var hrs = Math.floor(diff / 60), m = diff % 60;
+        if (hrs === 0) return m + " 分鐘";
+        if (m === 0) return hrs + " 小時";
+        return hrs + " 小時 " + m + " 分鐘";
+      }
+
+      var CONCEPTS = [
+        {
+          id: "jump",
+          icon: "🦘",
+          zh: "時間軸三步分段法",
+          en: "Timeline Jumping Method",
+          keyRule: "① 先湊到下一個整點 → ② 跳整小時 → ③ 加餘下分鐘",
+          detail: "計算由 10:40 到 14:15 經過了多久，千萬不要硬用直式減法借位！畫一條時間軸：10:40 到 11:00 是 20 分鐘，11:00 到 14:00 是 3 小時，14:00 到 14:15 是 15 分鐘，合共 3 小時 35 分鐘！",
+          tip: "時間是「60 進位」而不是 100 進位！借 1 小時等於 60 分鐘，用時間軸分段最不易出錯。"
+        },
+        {
+          id: "noon",
+          icon: "☀️",
+          zh: "跨中午推算必勝技巧",
+          en: "Crossing 12:00 Noon",
+          keyRule: "先轉成「24 小時制」，或以中午 12:00 作中轉站分兩段加起來",
+          detail: "例如香港文化博物館由上午 10:00 開放至下午 6:00：先把下午 6:00 轉成 18:00，18 − 10 = 8 小時；或分兩段「10:00→12:00（2 小時）＋ 12:00→18:00（6 小時）= 8 小時」。",
+          tip: "千萬不要直接拿 10 − 6 = 4！遇到上午跨下午，立刻轉 24 小時制就萬無一失。"
+        },
+        {
+          id: "end",
+          icon: "🏁",
+          zh: "求結束時間（滿 60 進 1 小時）",
+          en: "Finding End Time (Carry 60 Minutes)",
+          keyRule: "分鐘相加若滿 60，要減去 60 並向小時進 1",
+          detail: "例如巴士於 11:45 開出，車程 35 分鐘：45 + 35 = 80 分鐘 = 1 小時 20 分鐘，所以抵達時間是 11 + 1 = 12 時 20 分（12:20）。",
+          tip: "也可以先補滿整點：11:45 加 15 分鐘到 12:00，還餘 35 − 15 = 20 分鐘，立刻得出 12:20！"
+        }
+      ];
+
+      var HK_PRESETS = [
+        { name: "🏛️ 香港文化博物館（沙田）", s: 600, e: 1080 },
+        { name: "🔭 香港科學館（星期六）", s: 600, e: 1260 },
+        { name: "🎬 跨中午兒童電影", s: 700, e: 805 },
+        { name: "🚌 馬鞍山往尖沙咀車程", s: 695, e: 740 },
+        { name: "⛴️ 中環往長洲渡輪", s: 715, e: 770 }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "香港科學館星期六由上午 10:00 開放至晚上 9:00（21:00），全日共開放多少小時？",
+          options: ["11 小時", "9 小時", "10 小時", "12 小時"],
+          ans: 0,
+          exp: "轉成 24 小時制：10:00 至 21:00，21 − 10 = 11 小時。"
+        },
+        {
+          q: "一場兒童音樂劇由上午 11:40 開始，至下午 1:15（13:15）結束，一共歷時多久？",
+          options: ["1 小時 35 分鐘", "1 小時 25 分鐘", "2 小時 35 分鐘", "1 小時 55 分鐘"],
+          ans: 0,
+          exp: "分段法：11:40 → 12:00（20 分）→ 13:00（1 小時）→ 13:15（15 分）；合共 1 小時 35 分鐘。"
+        },
+        {
+          q: "巴士於 11:45 由馬鞍山開出，車程需時 35 分鐘，巴士將於甚麼時間抵達？",
+          options: ["12:20", "12:10", "12:30", "11:80"],
+          ans: 0,
+          exp: "11:45 加 15 分鐘到達 12:00，再加餘下的 20 分鐘，故於 12:20 抵達。"
+        },
+        {
+          q: "沙田香港文化博物館由上午 10:00 開放至下午 6:00（18:00），共開放多少小時？",
+          options: ["8 小時", "4 小時", "6 小時", "9 小時"],
+          ans: 0,
+          exp: "下午 6:00 即 18:00，18 − 10 = 8 小時。"
+        },
+        {
+          q: "小明由上午 9:50 開始溫習數學，至上午 10:35 完成，他共溫習了多少分鐘？",
+          options: ["45 分鐘", "55 分鐘", "35 分鐘", "85 分鐘"],
+          ans: 0,
+          exp: "9:50 → 10:00 是 10 分鐘，10:00 → 10:35 是 35 分鐘，合共 10 + 35 = 45 分鐘。"
+        },
+        {
+          q: "電影於下午 2:50（14:50）放映，片長 1 小時 40 分鐘，散場時間是幾時幾分？",
+          options: ["16:30（下午 4:30）", "15:90", "16:10（下午 4:10）", "16:20（下午 4:20）"],
+          ans: 0,
+          exp: "14:50 加 1 小時是 15:50；再加 40 分鐘（先加 10 分到 16:00，再加 30 分）得 16:30。"
+        },
+        {
+          q: "小玲在中央圖書館看了 1 小時 25 分鐘書，於下午 1:10（13:10）離開，她是何時到達的？",
+          options: ["11:45（上午 11:45）", "11:35（上午 11:35）", "11:55（上午 11:55）", "12:15（中午 12:15）"],
+          ans: 0,
+          exp: "倒推計算：13:10 減 1 小時是 12:10；再減 25 分鐘（減 10 分到 12:00，再減 15 分）得 11:45。"
+        },
+        {
+          q: "渡輪由中環碼頭於 11:55 開出前往長洲，航程 55 分鐘，到達長洲的時間是？",
+          options: ["12:50", "12:45", "12:55", "13:00"],
+          ans: 0,
+          exp: "11:55 加 5 分鐘是 12:00，再加餘下 50 分鐘，即 12:50 抵達。"
+        },
+        {
+          q: "學校秋季旅行由上午 8:45 出發，至下午 3:30（15:30）回到學校，全程共歷時多久？",
+          options: ["6 小時 45 分鐘", "7 小時 15 分鐘", "5 小時 45 分鐘", "6 小時 15 分鐘"],
+          ans: 0,
+          exp: "8:45 → 9:00（15 分）→ 15:00（6 小時）→ 15:30（30 分）；合共 6 小時 45 分鐘。"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_RAW).map(function (item) {
+          var mixed = shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: mixed.findIndex(function (x) { return x.ok; }), exp: item.exp };
+        });
+      }
+
+      function TimelineSvg(props) {
+        var s = props.startMins;
+        var e = props.endMins;
+        var diff = e - s;
+        // Build clean jump hops
+        var hops = [];
+        var cur = s;
+        var nextHr = Math.ceil(s / 60) * 60;
+        if (s % 60 !== 0 && nextHr < e) {
+          hops.push({ from: cur, to: nextHr, label: "+" + (nextHr - cur) + " 分" });
+          cur = nextHr;
+        }
+        var endHr = Math.floor(e / 60) * 60;
+        if (endHr > cur) {
+          var hCount = (endHr - cur) / 60;
+          hops.push({ from: cur, to: endHr, label: "+" + hCount + " 小時" });
+          cur = endHr;
+        }
+        if (cur < e) {
+          hops.push({ from: cur, to: e, label: "+" + (e - cur) + " 分" });
+        }
+
+        var leftX = 64, rightX = 536, lineY = 140;
+        var n = hops.length;
+        var stepW = (rightX - leftX) / Math.max(1, n);
+        var pts = [];
+        for (var i = 0; i <= n; i++) {
+          var tVal = i === 0 ? s : hops[i - 1].to;
+          pts.push({ x: leftX + i * stepW, t: tVal });
+        }
+
+        return h("svg", { viewBox: "0 0 600 226", className: "w-full max-w-3xl mx-auto rounded-2xl border border-blue-200 bg-gradient-to-b from-white to-blue-50/70 shadow-sm" },
+          h("text", { x: 300, y: 24, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#1e3a8a" },
+            "時間軸分段跳躍圖：" + fmt24(s) + " → " + fmt24(e) + "（共 " + fmtDur(diff) + "）"
+          ),
+          h("line", { x1: leftX - 16, y1: lineY, x2: rightX + 16, y2: lineY, stroke: "#94a3b8", strokeWidth: 3.5, strokeLinecap: "round" }),
+          hops.map(function (hp, idx) {
+            var x1 = pts[idx].x, x2 = pts[idx + 1].x, mx = (x1 + x2) / 2;
+            var isHr = hp.label.indexOf("小時") >= 0;
+            return h("g", { key: idx },
+              h("path", {
+                d: "M " + x1 + " " + lineY + " Q " + mx + " " + (lineY - 76) + " " + x2 + " " + lineY,
+                fill: "none",
+                stroke: isHr ? "#2563eb" : "#059669",
+                strokeWidth: 3.2
+              }),
+              h("rect", { x: mx - 40, y: 54, width: 80, height: 24, rx: 12, fill: isHr ? "#dbeafe" : "#d1fae5", stroke: isHr ? "#2563eb" : "#059669", strokeWidth: 1.5 }),
+              h("text", { x: mx, y: 70, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: isHr ? "#1e3a8a" : "#065f46" }, hp.label)
+            );
+          }),
+          pts.map(function (pt, idx) {
+            var isEnd = idx === 0 || idx === pts.length - 1;
+            return h("g", { key: "p" + idx },
+              h("circle", { cx: pt.x, cy: lineY, r: isEnd ? 7 : 5.5, fill: isEnd ? "#2563eb" : "#ffffff", stroke: "#1d4ed8", strokeWidth: 2.5 }),
+              h("text", { x: pt.x, y: lineY + 24, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#0f172a" }, fmt24(pt.t)),
+              h("text", { x: pt.x, y: lineY + 41, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#475569" }, fmt12(pt.t))
+            );
+          }),
+          h("rect", { x: 105, y: 192, width: 390, height: 24, rx: 10, fill: (s < 720 && e > 720) ? "#fef3c7" : "#eff6ff" }),
+          h("text", { x: 300, y: 208, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: (s < 720 && e > 720) ? "#92400e" : "#1d4ed8" },
+            (s < 720 && e > 720) ? "☀️ 跨越中午 12:00！已轉成 24 小時制分段相加，共 " + fmtDur(diff) : "⏱️ 分段相加總時間：" + fmtDur(diff)
+          )
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _selId = useState("jump");
+        var selId = _selId[0], setSelId = _selId[1];
+
+        // Lab
+        var _start = useState(640); // 10:40
+        var startM = _start[0], setStartM = _start[1];
+        var _end = useState(855); // 14:15
+        var endM = _end[0], setEndM = _end[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var activeC = CONCEPTS.find(function (c) { return c.id === selId; }) || CONCEPTS[0];
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          if (idx === cur.ans) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "度量範疇 · 時間推算",
+            title: "18. 跨中午與跨小時時間推算",
+            subtitle: "掌握時間軸分段法，準確計算香港博物館開放時數、巴士車程與活動經過時間",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-blue-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h(TimelineSvg, { startMins: 640, endMins: 855 }),
+              h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                CONCEPTS.map(function (c) {
+                  var on = c.id === selId;
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { setSelId(c.id); },
+                    className: "px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (on ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100")
+                  }, c.icon + " " + c.zh);
+                })
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, activeC.icon + " " + activeC.zh),
+                    showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-blue-800 border border-blue-200 text-xs font-extrabold" }, activeC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: activeC.zh + "。" + activeC.keyRule + "。" + activeC.detail + activeC.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                    showEn ? h(SpeakButton, { text: activeC.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                  )
+                ),
+                h("div", { className: "inline-block px-3 py-1 rounded-full bg-white text-blue-800 border border-blue-200 text-xs sm:text-sm font-black" }, "📌 核心重點：" + activeC.keyRule),
+                h("p", { className: "text-base font-semibold text-slate-700 leading-relaxed" }, activeC.detail),
+                h("div", { className: "p-3 rounded-2xl bg-white border border-amber-200 text-sm font-extrabold text-amber-900" }, "💡 考試貼士：" + activeC.tip)
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h("div", null,
+                h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "🏛️ 香港博物館與行程時間軸推算器"),
+                h("p", { className: "text-sm font-semibold text-slate-600" }, "點選香港真實場景或拖動滑桿，即時以時間軸分段跳躍算出經過時間！")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                HK_PRESETS.map(function (p) {
+                  return h("button", {
+                    key: p.name,
+                    type: "button",
+                    onClick: function () { setStartM(p.s); setEndM(p.e); },
+                    className: "px-3 py-1.5 rounded-full text-xs font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 cursor-pointer"
+                  }, p.name);
+                })
+              ),
+              h(TimelineSvg, { startMins: startM, endMins: endM }),
+              h("div", { className: "grid sm:grid-cols-2 gap-4" },
+                h("div", { className: "p-4 rounded-2xl bg-blue-50/70 border border-blue-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold mb-1" },
+                    h("span", null, "開始時間"),
+                    h("span", { className: "text-blue-700" }, fmt24(startM) + "（" + fmt12(startM) + "）")
+                  ),
+                  h("input", {
+                    type: "range", min: 480, max: 1140, step: 5, value: startM,
+                    onChange: function (e) {
+                      var v = Number(e.target.value);
+                      setStartM(v);
+                      if (endM <= v) setEndM(Math.min(1320, v + 30));
+                    },
+                    className: "w-full accent-blue-600"
+                  })
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200" },
+                  h("div", { className: "flex justify-between text-xs font-extrabold mb-1" },
+                    h("span", null, "結束時間"),
+                    h("span", { className: "text-emerald-700" }, fmt24(endM) + "（" + fmt12(endM) + "）")
+                  ),
+                  h("input", {
+                    type: "range", min: Math.min(1315, startM + 5), max: 1320, step: 5, value: endM,
+                    onChange: function (e) { setEndM(Number(e.target.value)); },
+                    className: "w-full accent-emerald-600"
+                  })
+                )
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "text-base font-black text-indigo-950" },
+                  "⏱️ 由 " + fmt24(startM) + " 到 " + fmt24(endM) + "，一共經過 " + fmtDur(endM - startM) + "（共 " + (endM - startM) + " 分鐘）"
+                ),
+                h(SpeakButton, { text: "由" + fmt12(startM) + "到" + fmt12(endM) + "，一共經過" + fmtDur(endM - startM), lang: "zh-HK", slow: slowAudio, label: "朗讀推算" })
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "🕒"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-blue-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (idx === cur.ans) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "p-4 rounded-2xl border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (picked === cur.ans ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

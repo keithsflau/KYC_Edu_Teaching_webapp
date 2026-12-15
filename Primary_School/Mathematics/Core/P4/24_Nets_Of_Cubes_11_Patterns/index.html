@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四數學核心課 · 正方體的 11 種展開圖與相對面推理 | 11 Nets of a Cube</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236366f1'/%3E%3Crect x='24' y='12' width='14' height='14' fill='%23fde047'/%3E%3Crect x='10' y='26' width='14' height='14' fill='%23ffffff'/%3E%3Crect x='24' y='26' width='14' height='14' fill='%23c7d2fe'/%3E%3Crect x='38' y='26' width='14' height='14' fill='%23ffffff'/%3E%3Crect x='24' y='40' width='14' height='14' fill='%23fde047'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #eef2ff 0%, #f5f3ff 52%, #ecfdf5 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, shuffle } = MC;
+
+    /* 精準三維摺疊幾何引擎：嚴格計算 6 格聯通性、三維法向量覆蓋與相對面配對 */
+    function foldCubeNet(cells) {
+      if (!cells || cells.length !== 6) {
+        return { valid: false, reason: "正方體必須剛好由 6 個正方形面組成（目前有 " + (cells ? cells.length : 0) + " 個）。", pairs: {}, faces: [] };
+      }
+      const keyOf = (r, c) => r + "," + c;
+      const idxMap = {};
+      cells.forEach((p, idx) => { idxMap[keyOf(p[0], p[1])] = idx; });
+
+      const visited = {};
+      const queue = [{ idx: 0, n: [0, 0, -1], rx: [1, 0, 0], dy: [0, 1, 0] }];
+      visited[0] = queue[0];
+      const neg = (v) => [-v[0], -v[1], -v[2]];
+
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        const r = cells[cur.idx][0];
+        const c = cells[cur.idx][1];
+        const moves = [
+          { nr: r, nc: c + 1, n: cur.rx, rx: neg(cur.n), dy: cur.dy },
+          { nr: r, nc: c - 1, n: neg(cur.rx), rx: cur.n, dy: cur.dy },
+          { nr: r + 1, nc: c, n: cur.dy, rx: cur.rx, dy: neg(cur.n) },
+          { nr: r - 1, nc: c, n: neg(cur.dy), rx: cur.rx, dy: cur.n }
+        ];
+        moves.forEach((m) => {
+          const k = keyOf(m.nr, m.nc);
+          if (k in idxMap) {
+            const ni = idxMap[k];
+            if (!(ni in visited)) {
+              visited[ni] = { idx: ni, n: m.n, rx: m.rx, dy: m.dy };
+              queue.push(visited[ni]);
+            }
+          }
+        });
+      }
+
+      if (Object.keys(visited).length !== 6) {
+        return { valid: false, reason: "這 6 個正方形沒有完全邊連邊相接，會散開無法摺成正方體！", pairs: {}, faces: [] };
+      }
+
+      const normalMap = {};
+      let overlap = false;
+      const faces = [];
+      for (let i = 0; i < 6; i++) {
+        const st = visited[i];
+        const nk = st.n.join(",");
+        if (nk in normalMap) overlap = true;
+        normalMap[nk] = i;
+        faces.push({ idx: i, n: st.n, nk });
+      }
+      if (overlap || Object.keys(normalMap).length !== 6) {
+        return { valid: false, reason: "摺疊後出現「面與面重疊」且有面漏空，因此不能摺成正方體！", pairs: {}, faces };
+      }
+
+      const pairs = {};
+      const axisGroup = {};
+      faces.forEach((f) => {
+        const oppKey = [-f.n[0], -f.n[1], -f.n[2]].join(",");
+        pairs[f.idx] = normalMap[oppKey];
+        const ax = f.n[0] !== 0 ? 0 : (f.n[1] !== 0 ? 1 : 2);
+        axisGroup[f.idx] = ax;
+      });
+      return { valid: true, reason: "100% 精準摺疊驗證：6 個面覆蓋上下左右前後，無重疊無缺口！", pairs, axisGroup, faces };
+    }
+
+    const NET_PATTERNS = [
+      // 1-4-1 (6 種)
+      { id: "141a", group: "1-4-1 型（6 種）", name: "1-4-1（一）左端對齊", valid: true, cells: [[0,0],[1,0],[1,1],[1,2],[1,3],[2,0]] },
+      { id: "141b", group: "1-4-1 型（6 種）", name: "1-4-1（二）左一中二", valid: true, cells: [[0,0],[1,0],[1,1],[1,2],[1,3],[2,1]] },
+      { id: "141c", group: "1-4-1 型（6 種）", name: "1-4-1（三）左一右二", valid: true, cells: [[0,0],[1,0],[1,1],[1,2],[1,3],[2,2]] },
+      { id: "141d", group: "1-4-1 型（6 種）", name: "1-4-1（四）對角兩端", valid: true, cells: [[0,0],[1,0],[1,1],[1,2],[1,3],[2,3]] },
+      { id: "141e", group: "1-4-1 型（6 種）", name: "1-4-1（五）經典十字形", valid: true, cells: [[0,1],[1,0],[1,1],[1,2],[1,3],[2,1]] },
+      { id: "141f", group: "1-4-1 型（6 種）", name: "1-4-1（六）中間錯位", valid: true, cells: [[0,1],[1,0],[1,1],[1,2],[1,3],[2,2]] },
+      // 2-3-1 (3 種)
+      { id: "231a", group: "2-3-1 型（3 種）", name: "2-3-1（一）下配左格", valid: true, cells: [[0,0],[0,1],[1,1],[1,2],[1,3],[2,1]] },
+      { id: "231b", group: "2-3-1 型（3 種）", name: "2-3-1（二）下配中格", valid: true, cells: [[0,0],[0,1],[1,1],[1,2],[1,3],[2,2]] },
+      { id: "231c", group: "2-3-1 型（3 種）", name: "2-3-1（三）下配右格", valid: true, cells: [[0,0],[0,1],[1,1],[1,2],[1,3],[2,3]] },
+      // 2-2-2 (1 種)
+      { id: "222", group: "2-2-2 型（1 種）", name: "2-2-2 階梯形", valid: true, cells: [[0,0],[0,1],[1,1],[1,2],[2,2],[2,3]] },
+      // 3-3 (1 種)
+      { id: "33", group: "3-3 型（1 種）", name: "3-3 雙三錯位", valid: true, cells: [[0,0],[0,1],[0,2],[1,2],[1,3],[1,4]] },
+      // 陷阱 (3 種)
+      { id: "bad_tian", group: "經典陷阱（不能摺成！）", name: "✗ 陷阱：含「田」字格", valid: false, cells: [[0,0],[0,1],[1,0],[1,1],[1,2],[2,2]] },
+      { id: "bad_same", group: "經典陷阱（不能摺成！）", name: "✗ 陷阱：兩翼在同側（凹字）", valid: false, cells: [[0,0],[0,2],[1,0],[1,1],[1,2],[1,3]] },
+      { id: "bad_five", group: "經典陷阱（不能摺成！）", name: "✗ 陷阱：一線連五格", valid: false, cells: [[0,1],[1,0],[1,1],[1,2],[1,3],[1,4]] }
+    ];
+
+    const CONCEPTS = [
+      {
+        id: "eleven",
+        tag: "秘訣一 · 四大類口訣",
+        title: "正方體共有 11 種展開圖：「一四一、二三一、二二二、三三」",
+        en: "The 11 Distinct Nets of a Cube (6 + 3 + 1 + 1 = 11)",
+        summary: "把旋轉與翻轉後相同的形狀視為同一種，正方體不多不少正好有 11 種展開圖！用經典分組口訣「1-4-1 有 6 種、2-3-1 有 3 種、2-2-2 有 1 種、3-3 有 1 種」，一秒全數記熟！",
+        points: [
+          "1-4-1 型（6 種）：中間一排 4 個正方形，上下兩側各有 1 個正方形。",
+          "2-3-1 型（3 種）：上排 2 個、中排 3 個、下排 1 個（注意上排與中排只能重疊一格連接）。",
+          "2-2-2 型（1 種，像階梯）與 3-3 型（1 種，上下各三格錯開連接）。總計 6 + 3 + 1 + 1 = 11 種！"
+        ],
+        audio: "正方體共有十一種不同的展開圖，記住四大類口訣：一四一型有六種，二三一型有三種，二二二階梯型有一種，三三型有一種，六加三加一加一等於十一種！"
+      },
+      {
+        id: "opposite",
+        tag: "秘訣二 · 找相對面",
+        title: "「隔一格」與「Z 字兩端」必為相對面！",
+        en: "Finding Opposite Faces (Skip-One & Z-Shape Rules)",
+        summary: "考試最常在 6 個面標上數字 1 至 6 或字母 A 至 F，問「哪一個面與面 A 相對？」。記住兩個超快口訣：同一直線「隔一格」必相對；沒有隔一格時就找「Z 字形」的頭和尾！",
+        points: [
+          "隔一格法則（I 字形）：同一行或同一列連續 3 格（例如 A-B-C），頭尾 A 與 C 必定互為相對面！",
+          "Z 字兩端法則：跨行成「Z」字形（中間只隔一排）的兩個端點面，必定互為相對面！",
+          "刪去法：正方體有 3 對相對面，找出其中 2 對後，剩下的最後 2 個面自動互為相對面！"
+        ],
+        audio: "找正方體展開圖的相對面有兩大秘訣：同一排隔一格的兩個面一定相對；Z 字形頭尾兩個面亦一定相對！"
+      },
+      {
+        id: "traps",
+        tag: "秘訣三 · 秒殺陷阱",
+        title: "三大禁區一眼識破：「田字格、凹字形、五連格」必錯！",
+        en: "Instant Rejection Rules (2×2 Square, Same-Side Flaps, 5-in-a-Row)",
+        summary: "不需要在腦中辛苦摺疊，只要發現展開圖藏有以下三大「不可能結構」，便能一秒判定它絕對不能摺成正方體！",
+        points: [
+          "禁區一：「田」字格（2 × 2 四個正方形聚成一塊）→ 摺疊時四條邊無法圍成立體角，必重疊！",
+          "禁區二：一線五格或六格（同排超過 4 個正方形）→ 繞一圈只需 4 個面，第 5 個面必定撞回第 1 面！",
+          "禁區三：「凹」字形或同側雙蓋（例如中排 4 格，其餘 2 格都在同一邊）→ 上蓋重複、下底漏空！"
+        ],
+        audio: "識別不能摺成正方體的三大陷阱：見到田字格、一排連五格、或者兩隻翼都在同一邊的凹字形，都可以立刻淘汰！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "旋轉與翻轉後相同的形狀只算一種，正方體總共有多少種不同的展開圖？",
+        options: ["11 種", "10 種", "12 種", "6 種"],
+        ans: 0,
+        tip: "四大類型合計：1-4-1（6 種）+ 2-3-1（3 種）+ 2-2-2（1 種）+ 3-3（1 種）= 11 種。"
+      },
+      {
+        q: "下列哪一類展開圖的組合方式「最多」？",
+        options: ["1-4-1 型（6 種）", "2-3-1 型（3 種）", "2-2-2 型（1 種）", "3-3 型（1 種）"],
+        ans: 0,
+        tip: "1-4-1 型共有 6 種，佔了全部 11 種展開圖的一半以上！"
+      },
+      {
+        q: "只要展開圖中出現哪一種結構，就「一定不能」摺成正方體？",
+        options: ["由 4 個正方形組成的「田」字格", "「十字形」（1-4-1 型）", "「2-2-2」階梯形", "「3-3」雙三錯位形"],
+        ans: 0,
+        tip: "含有 2×2「田」字格的圖形摺起來必定重疊，永遠不能摺成正方體。"
+      },
+      {
+        q: "在一個 1-4-1 經典十字形展開圖中，中間一排由左至右為 A、B、C、D，B 的上方是 E，B 的下方是 F。與「A」相對的是哪個面？",
+        options: ["C", "D", "E", "F"],
+        ans: 0,
+        tip: "A、B、C、D 排成一直線，按「隔一格」法則，A 與 C 相對，B 與 D 相對，E 與 F 相對！"
+      },
+      {
+        q: "承上題（中間排 A-B-C-D，B 上方 E、B 下方 F），與「E」相對的是哪一個面？",
+        options: ["F", "B", "D", "C"],
+        ans: 0,
+        tip: "E、B、F 垂直排成一列，按「隔一格」法則，E 與 F 互為相對面！"
+      },
+      {
+        q: "為甚麼「5 個正方形排成一直線，旁邊再接 1 個」不能摺成正方體？",
+        options: [
+          "繞正方體一圈只需 4 個面，第 5 個面會與第 1 個面重疊",
+          "因為正方形總數不足 6 個",
+          "因為沒有包含田字格",
+          "其實可以摺成正方體"
+        ],
+        ans: 0,
+        tip: "正方體橫截面為正方形（4 條邊），連續 4 格已圍滿一圈，第 5 格必定重疊！"
+      },
+      {
+        q: "在一個 2-2-2 階梯形展開圖中（第一排 1、2；第二排接在 2 下方為 3、4；第三排接在 4 下方為 5、6），與「1」相對的是哪一個面？",
+        options: ["4", "3", "5", "6"],
+        ans: 0,
+        tip: "觀察 Z 字形：1-2-3-4 形成標準 Z 字，兩端的 1 與 4 互為相對面（其餘兩對：2 對 5，3 對 6）！"
+      },
+      {
+        q: "一個標準骰子是正方體，每一組相對面的點數之和都是 7。如果展開圖中點數「2」與某面成隔一格相對，該面的點數是多少？",
+        options: ["5", "4", "6", "3"],
+        ans: 0,
+        tip: "相對面點數和為 7，所以 7 − 2 = 5（三組相對面：1 對 6、2 對 5、3 對 4）。"
+      },
+      {
+        q: "若中排有 4 個正方形排成一列，另外 2 個正方形同時接在中排的「上方」（同側），這張圖能否摺成正方體？",
+        options: [
+          "不能，因為上方兩個蓋會重疊，而底部會少了一個面",
+          "可以，它屬於 2-4 型",
+          "只要它們不相鄰就可以",
+          "可以，摺起來完全沒問題"
+        ],
+        ans: 0,
+        tip: "中排 4 格圍成四個側面後，上下兩端各需要 1 個蓋；若兩格都在同一側，該側會雙重重疊，另一側則漏空！"
+      }
+    ];
+
+    function FourGroupsHeroSVG({ showEn }) {
+      const miniNets = [
+        { title: "1-4-1 型（6種）", color: "#4f46e5", ox: 34, oy: 66, cells: [[0,1],[1,0],[1,1],[1,2],[1,3],[2,1]] },
+        { title: "2-3-1 型（3種）", color: "#7c3aed", ox: 194, oy: 66, cells: [[0,0],[0,1],[1,1],[1,2],[1,3],[2,2]] },
+        { title: "2-2-2 型（1種）", color: "#059669", ox: 354, oy: 66, cells: [[0,0],[0,1],[1,1],[1,2],[2,2],[2,3]] },
+        { title: "3-3 型（1種）", color: "#d97706", ox: 498, oy: 78, cells: [[0,0],[0,1],[0,2],[1,2],[1,3],[1,4]] }
+      ];
+      const u = 22;
+      return h("svg", {
+        viewBox: "0 0 640 205",
+        className: "w-full h-auto rounded-2xl bg-white border border-indigo-100 shadow-inner",
+        role: "img",
+        "aria-label": "正方體四大類共 11 種展開圖總覽圖"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 205, rx: 16, fill: "#fafaff" }),
+        h("text", { x: 320, y: 27, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#312e81" },
+          showEn ? "正方體 11 種展開圖四大分類 · 4 Families of Cube Nets" : "正方體 11 種展開圖四大分類（6 + 3 + 1 + 1 = 11）"
+        ),
+        miniNets.map((mn) =>
+          h("g", { key: mn.title },
+            h("rect", { x: mn.ox - 14, y: 42, width: mn.title.includes("3-3") ? 136 : 132, height: 142, rx: 14, fill: "#ffffff", stroke: mn.color, strokeWidth: 1.8 }),
+            mn.cells.map((rc, i) =>
+              h("rect", {
+                key: i, x: mn.ox + rc[1] * u, y: mn.oy + rc[0] * u, width: u - 2, height: u - 2, rx: 4,
+                fill: mn.color, fillOpacity: 0.85, stroke: "#ffffff", strokeWidth: 1.5
+              })
+            ),
+            h("text", { x: mn.ox + (mn.title.includes("3-3") ? 54 : 52), y: 168, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: mn.color }, mn.title)
+          )
+        )
+      );
+    }
+
+    const PAIR_COLORS = [
+      { fill: "#4f46e5", light: "#c7d2fe", label: "對面組 A" },
+      { fill: "#059669", light: "#a7f3d0", label: "對面組 B" },
+      { fill: "#d97706", light: "#fde68a", label: "對面組 C" }
+    ];
+
+    function NetExplorerSVG({ pattern, foldRes, selectedFace, onSelectFace }) {
+      const u = 52;
+      const maxC = Math.max(...pattern.cells.map((p) => p[1])) + 1;
+      const maxR = Math.max(...pattern.cells.map((p) => p[0])) + 1;
+      const ox = Math.round((360 - maxC * u) / 2) + 16;
+      const oy = Math.round((215 - maxR * u) / 2) + 22;
+      const labels = ["A", "B", "C", "D", "E", "F"];
+      const oppIdx = foldRes.valid && selectedFace !== null ? foldRes.pairs[selectedFace] : null;
+
+      return h("svg", {
+        viewBox: "0 0 640 245",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "正方體展開圖互動驗證與相對面視覺化"
+      },
+        h("rect", { x: 0, y: 0, width: 640, height: 245, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 24, y: 26, fontSize: 13, fontWeight: 900, fill: foldRes.valid ? "#34d399" : "#f87171" },
+          (foldRes.valid ? "✓ 可以摺成正方體：" : "✗ 不能摺成正方體：") + pattern.name
+        ),
+        // Cells
+        pattern.cells.map((rc, idx) => {
+          const x = ox + rc[1] * u;
+          const y = oy + rc[0] * u;
+          const isSel = idx === selectedFace;
+          const isOpp = idx === oppIdx;
+          const grp = foldRes.valid ? foldRes.axisGroup[idx] : -1;
+          const fillCol = !foldRes.valid
+            ? "#991b1b"
+            : (isSel || isOpp ? "#fde047" : PAIR_COLORS[grp].fill);
+          const textCol = (isSel || isOpp) ? "#0f172a" : "#ffffff";
+
+          return h("g", {
+            key: idx, style: { cursor: "pointer" },
+            onClick: () => onSelectFace(idx)
+          },
+            h("rect", {
+              x, y, width: u - 4, height: u - 4, rx: 8,
+              fill: fillCol, stroke: (isSel || isOpp) ? "#ffffff" : "#94a3b8",
+              strokeWidth: (isSel || isOpp) ? 3.5 : 1.5
+            }),
+            h("text", { x: x + (u - 4) / 2, y: y + (u - 4) / 2 + 7, textAnchor: "middle", fontSize: 20, fontWeight: 900, fill: textCol }, labels[idx])
+          );
+        }),
+
+        // Right info panel
+        h("rect", { x: 392, y: 40, width: 228, height: 185, rx: 14, fill: "#1e293b", stroke: foldRes.valid ? "#34d399" : "#ef4444", strokeWidth: 2 }),
+        h("text", { x: 506, y: 66, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#ffffff" },
+          foldRes.valid ? "三組相對面配對（同色相對）" : "三維幾何摺疊診斷"
+        ),
+        foldRes.valid
+          ? [0, 1, 2].map((ax) => {
+              const pairIds = [];
+              for (let i = 0; i < 6; i++) if (foldRes.axisGroup[i] === ax) pairIds.push(labels[i]);
+              return h("g", { key: ax },
+                h("rect", { x: 412, y: 80 + ax * 36, width: 188, height: 28, rx: 8, fill: PAIR_COLORS[ax].fill }),
+                h("text", { x: 506, y: 99 + ax * 36, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" },
+                  "面 " + pairIds[0] + "  ↔  面 " + pairIds[1] + "（相對）"
+                )
+              );
+            })
+          : h("g", null,
+              h("text", { x: 506, y: 112, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#fca5a5" }, "摺疊後出現面重疊！"),
+              h("text", { x: 506, y: 140, textAnchor: "middle", fontSize: 11.5, fontWeight: 700, fill: "#cbd5e1" }, "6 個面無法剛好覆蓋"),
+              h("text", { x: 506, y: 162, textAnchor: "middle", fontSize: 11.5, fontWeight: 700, fill: "#cbd5e1" }, "上下、左右、前後六方。")
+            ),
+        foldRes.valid && h("text", { x: 506, y: 208, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#fde047" },
+          selectedFace !== null
+            ? ("已選面 " + labels[selectedFace] + " → 相對面是「" + labels[oppIdx] + "」！")
+            : "點選左側任何正方形查看相對面！"
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showEn, setShowEn] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      const [cId, setCId] = useState(CONCEPTS[0].id);
+      const curC = CONCEPTS.find((c) => c.id === cId) || CONCEPTS[0];
+
+      // Lab 1: 11 Nets + 3 Traps Explorer
+      const [netId, setNetId] = useState("141e");
+      const [selectedFace, setSelectedFace] = useState(0);
+      const curNet = NET_PATTERNS.find((n) => n.id === netId) || NET_PATTERNS[0];
+      const foldRes = useMemo(() => foldCubeNet(curNet.cells), [curNet]);
+
+      // Lab 2: Custom 5x4 Cube Net Builder
+      const [customCells, setCustomCells] = useState([[0,1],[1,0],[1,1],[1,2],[1,3],[2,2]]);
+      const customFold = useMemo(() => foldCubeNet(customCells), [customCells]);
+      const toggleCustomCell = (r, c) => {
+        const exists = customCells.some((p) => p[0] === r && p[1] === c);
+        if (exists) {
+          setCustomCells(customCells.filter((p) => !(p[0] === r && p[1] === c)));
+        } else if (customCells.length < 6) {
+          setCustomCells(customCells.concat([[r, c]]));
+        }
+      };
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+      const curQ = quizItems[qIdx];
+
+      const groups = ["1-4-1 型（6 種）", "2-3-1 型（3 種）", "2-2-2 型（1 種）", "3-3 型（1 種）", "經典陷阱（不能摺成！）"];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "正方體的 11 種展開圖與相對面推理",
+          subtitle: "互動驗證 1-4-1 / 2-3-1 / 2-2-2 / 3-3 全部 11 種展開圖與三維摺疊相對面",
+          strand: "圖形與空間範疇 · 立體展開圖",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio: slowAudio,
+          onToggleSlow: () => setSlowAudio((v) => !v),
+          showEn: showEn,
+          onToggleEn: () => setShowEn((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習", en: "11 Cube Nets" },
+              { id: "lab", label: "🎮 互動實驗室", en: "3D Fold Verifier" },
+              { id: "quiz", label: "🏆 精通測驗", en: "Quiz (" + QUIZ_BANK.length + ")" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label, showEn ? h("span", { className: "ml-1.5 text-xs opacity-85 font-semibold" }, t.en) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h(FourGroupsHeroSVG, { showEn: showEn }),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5" },
+                CONCEPTS.map((c) =>
+                  h("button", {
+                    key: c.id, type: "button", onClick: () => setCId(c.id),
+                    className: "text-left p-3.5 rounded-2xl border-2 transition cursor-pointer " +
+                      (cId === c.id
+                        ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300")
+                  },
+                    h("div", { className: "text-[11px] font-bold opacity-80" }, c.tag),
+                    h("div", { className: "text-sm font-extrabold mt-0.5" }, c.title),
+                    showEn ? h("div", { className: "text-[11px] mt-1 opacity-85" }, c.en) : null
+                  )
+                )
+              ),
+              h("div", { className: "rounded-2xl p-5 bg-indigo-50/75 border border-indigo-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-extrabold text-slate-800" }, curC.title),
+                    showEn ? h("p", { className: "text-xs font-bold text-indigo-800" }, curC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: curC.audio, lang: "zh-HK", slow: slowAudio, label: "粵語講解" }),
+                    showEn ? h(SpeakButton, { text: curC.en, lang: "en-GB", slow: slowAudio, label: "EN" }) : null
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base text-slate-700 leading-relaxed font-medium" }, curC.summary),
+                h("div", { className: "space-y-2" },
+                  curC.points.map((pt, i) =>
+                    h("div", { key: i, className: "bg-white/95 rounded-xl px-4 py-2.5 text-sm text-slate-700 border border-indigo-100 flex gap-2" },
+                      h("span", { className: "text-indigo-600 font-black" }, "🧊"),
+                      h("span", null, pt)
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h("div", null,
+                h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🧊 互動一：11 種展開圖與陷阱即時三維摺疊驗證器"),
+                h("p", { className: "text-sm text-slate-600 mt-0.5" }, "點選下方任何展開圖，並點擊圖上 A–F 的正方形，即時高亮顯示它的相對面！")
+              ),
+              h("div", { className: "space-y-2" },
+                groups.map((grp) =>
+                  h("div", { key: grp, className: "flex flex-wrap items-center gap-1.5" },
+                    h("span", { className: "text-xs font-black text-slate-500 min-w-[130px]" }, grp),
+                    NET_PATTERNS.filter((n) => n.group === grp).map((n) =>
+                      h("button", {
+                        key: n.id, type: "button",
+                        onClick: () => { setNetId(n.id); setSelectedFace(0); },
+                        className: "px-2.5 py-1 rounded-xl text-xs font-extrabold border cursor-pointer transition " +
+                          (netId === n.id
+                            ? (n.valid ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-rose-600 text-white border-rose-600 shadow")
+                            : (n.valid ? "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50" : "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100"))
+                      }, n.name)
+                    )
+                  )
+                )
+              ),
+              h(NetExplorerSVG, { pattern: curNet, foldRes: foldRes, selectedFace: selectedFace, onSelectFace: setSelectedFace })
+            ),
+
+            // Lab 2: Custom Builder
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-emerald-100 space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-extrabold text-slate-800" }, "🎨 互動二：自由設計你的 6 格展開圖（即時摺疊檢測）"),
+                  h("p", { className: "text-sm text-slate-600 mt-0.5" }, "在 4 × 5 方格紙上點選剛好 6 格（目前已選 " + customCells.length + " / 6 格），讓三維引擎幫你驗證能否摺成正方體！")
+                ),
+                h("button", {
+                  type: "button", onClick: () => setCustomCells([]),
+                  className: "px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer"
+                }, "清空重畫")
+              ),
+              h("div", { className: "grid grid-cols-5 gap-2 max-w-xs mx-auto" },
+                [0, 1, 2, 3].map((r) =>
+                  [0, 1, 2, 3, 4].map((c) => {
+                    const idx = customCells.findIndex((p) => p[0] === r && p[1] === c);
+                    const active = idx !== -1;
+                    const bgCls = !active
+                      ? "bg-slate-50 border-slate-200 text-slate-300 hover:border-indigo-400"
+                      : (customFold.valid
+                          ? (customFold.axisGroup[idx] === 0 ? "bg-indigo-600 border-indigo-700 text-white"
+                              : (customFold.axisGroup[idx] === 1 ? "bg-emerald-600 border-emerald-700 text-white"
+                                  : "bg-amber-500 border-amber-600 text-white"))
+                          : "bg-rose-500 border-rose-600 text-white");
+                    return h("button", {
+                      key: r + "-" + c, type: "button",
+                      onClick: () => toggleCustomCell(r, c),
+                      className: "h-12 rounded-xl border-2 font-black text-sm cursor-pointer transition " + bgCls
+                    }, active ? ["A", "B", "C", "D", "E", "F"][idx] : "+");
+                  })
+                )
+              ),
+              h("div", {
+                className: "p-4 rounded-2xl border text-sm font-bold text-center " +
+                  (customFold.valid ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+              }, customFold.valid ? "🎉 成功！" + customFold.reason + "（相同顏色代表相對面！）" : "🔍 " + customFold.reason)
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-6 space-y-4" },
+                  h("div", { className: "text-5xl" }, qScore >= 8 ? "🏆" : "🧊"),
+                  h("h2", { className: "text-2xl font-black text-slate-800" }, "正方體展開圖測驗完成！"),
+                  h("p", { className: "text-lg font-extrabold text-indigo-700" }, "成績：" + qScore + " / " + quizItems.length + " 題正確"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 重新挑戰")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-extrabold" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-800 leading-snug" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-2.5" },
+                    curQ.shuffledOpts.map((opt, idx) => {
+                      let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-400";
+                      if (qPicked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900 font-extrabold";
+                        else if (qPicked === idx) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx, type: "button", disabled: qPicked !== null,
+                        onClick: () => { setQPicked(idx); if (opt.ok) setQScore((s) => s + 1); },
+                        className: "text-left px-4 py-3.5 rounded-2xl border-2 text-sm sm:text-base font-bold transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "rounded-2xl p-4 border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-extrabold mb-1" }, curQ.shuffledOpts[qPicked].ok ? "✓ 答對了！" : "✗ 再想一想！"),
+                    h("p", { className: "text-sm leading-relaxed" }, curQ.tip),
+                    h("div", { className: "mt-3 flex justify-end" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => {
+                          if (qIdx + 1 >= quizItems.length) setQDone(true);
+                          else { setQIdx((i) => i + 1); setQPicked(null); }
+                        },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 →" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

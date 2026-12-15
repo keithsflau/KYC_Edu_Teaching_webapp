@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三數學核心課 · 22 香港社區路線距離計算</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='34'%3E%F0%9F%97%BA%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 52%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+      var TopBar = MC.TopBar;
+      var Footer = MC.Footer;
+      var SpeakButton = MC.SpeakButton;
+      var speak = MC.speak;
+      var shuffle = MC.shuffle;
+
+      function fmtDist(m) {
+        var km = Math.floor(m / 1000);
+        var rem = m % 1000;
+        if (km === 0) return rem + " m";
+        if (rem === 0) return km + " km（" + m + " m）";
+        return km + " km " + rem + " m（" + m + " m）";
+      }
+
+      var ROUTES = [
+        {
+          id: "A",
+          name: "路線 A：沙田 → 城門河 → 馬鞍山",
+          segs: [1400, 2800],
+          total: 4200,
+          edges: ["SC", "CM"],
+          desc: "沿城門河直去馬鞍山海濱，只有兩段路，全程 1400 + 2800 = 4200 m。"
+        },
+        {
+          id: "B",
+          name: "路線 B：沙田 → 第一城 → 大水坑 → 馬鞍山",
+          segs: [1200, 1950, 1350],
+          total: 4500,
+          edges: ["SF", "FD", "DM"],
+          desc: "經過第一城及大水坑，全程 1200 + 1950 + 1350 = 4500 m，是三條路線中最長的。"
+        },
+        {
+          id: "C",
+          name: "路線 C：沙田 → 城門河 → 大水坑 → 馬鞍山",
+          segs: [1400, 1150, 1350],
+          total: 3900,
+          edges: ["SC", "CD", "DM"],
+          desc: "雖然經過兩個中途點，但總長度 1400 + 1150 + 1350 = 3900 m，竟然是三條中最短的！"
+        }
+      ];
+
+      var CONCEPTS = [
+        {
+          id: "shortest",
+          icon: "🗺️",
+          zh: "逐段相加比較最短路線",
+          en: "Comparing Total Route Distances",
+          keyRule: "不要只看圖上線段長短或經過站數，必須把每段米數準確相加再比較！",
+          detail: "由沙田去馬鞍山，路線 C 經過 2 個中轉點（1400 + 1150 + 1350 = 3900 m），反而比只經 1 個中轉點的路線 A（4200 m）短了 300 m！",
+          tip: "先列出每條路線的加法算式，求出總米數後再比大小及求相差。"
+        },
+        {
+          id: "round",
+          icon: "🔄",
+          zh: "往返／來回距離 = 單程 × 2",
+          en: "Round-Trip Distance (× 2)",
+          keyRule: "看到「來回」、「往返」或「去程和回程」，必須把單程距離乘以 2！",
+          detail: "例如從家到圖書館單程是 850 m，去一趟再回家就是往返 1 次，總路程 = 850 × 2 = 1700 m = 1 km 700 m。",
+          tip: "記得留意題目有沒有寫「往返」兩個字，這是考試極常見的隱藏陷阱！"
+        },
+        {
+          id: "back",
+          icon: "🎒",
+          zh: "中途折返問題",
+          en: "Returning Midway Problem",
+          keyRule: "走了 x 米折返回家拿東西，會「多走 2 個 x 米」！",
+          detail: "小美去 700 m 外的港鐵站，走了 200 m 忘記帶水樽，回頭 200 m 回家再重新走 700 m，共走 200 + 200 + 700 = 1100 m！",
+          tip: "畫一條來回折線草圖，把走過的每一段都標上米數再相加，絕不會漏算回頭那段！"
+        }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "把「3 km 250 m」換算成米（m），答案是多少？",
+          options: ["3250 m", "325 m", "3025 m", "3520 m"],
+          ans: 0,
+          exp: "1 km = 1000 m，所以 3 km 250 m = 3000 + 250 = 3250 m。"
+        },
+        {
+          q: "由沙田往馬鞍山，經城門河路線兩段分別長 1400 m 和 2800 m，全程共長多少？",
+          options: ["4 km 200 m（4200 m）", "3 km 200 m（3200 m）", "4 km 400 m（4400 m）", "5 km 200 m（5200 m）"],
+          ans: 0,
+          exp: "1400 + 2800 = 4200 m = 4 km 200 m。"
+        },
+        {
+          q: "由沙田去馬鞍山，路線 A 長 4200 m，路線 C 長 3900 m，哪條路線較短？短了多少米？",
+          options: ["路線 C 較短，短了 300 m", "路線 A 較短，短了 300 m", "路線 C 較短，短了 400 m", "兩條路線一樣長"],
+          ans: 0,
+          exp: "3900 m < 4200 m，相差 4200 − 3900 = 300 m。"
+        },
+        {
+          q: "小明家距離圖書館 850 m，他步行去圖書館借書再步行回家（往返一次），一共走了多少米？",
+          options: ["1700 m", "850 m", "1600 m", "1800 m"],
+          ans: 0,
+          exp: "往返包括去程與回程：850 × 2 = 1700 m（即 1 km 700 m）。"
+        },
+        {
+          q: "由學校到體育館有兩條路：經公園長 480 m + 650 m；經街市長 720 m + 360 m。哪條路較短？",
+          options: ["經街市較短（1080 m）", "經公園較短（1130 m）", "兩條路一樣長", "經公園較短（1030 m）"],
+          ans: 0,
+          exp: "經公園 = 480 + 650 = 1130 m；經街市 = 720 + 360 = 1080 m；故經街市較短。"
+        },
+        {
+          q: "承上題：經公園長 1130 m，經街市長 1080 m，兩條路線相差多少米？",
+          options: ["50 m", "150 m", "60 m", "40 m"],
+          ans: 0,
+          exp: "1130 − 1080 = 50 m。"
+        },
+        {
+          q: "爸爸沿馬鞍山海濱長廊踏單車，單程長 3 km 200 m，來回踏一趟合共踏了多少公里多少米？",
+          options: ["6 km 400 m", "6 km 200 m", "3 km 400 m", "7 km 400 m"],
+          ans: 0,
+          exp: "單程 3200 m，來回 = 3200 × 2 = 6400 m = 6 km 400 m。"
+        },
+        {
+          q: "小美由家出發去 700 m 外的港鐵站，走了 200 m 發現忘記帶水樽，立刻回家取水樽再走到港鐵站，她全程共走了多少米？",
+          options: ["1100 m", "900 m", "700 m", "1300 m"],
+          ans: 0,
+          exp: "先走 200 m + 回頭 200 m + 重新出發走 700 m = 1100 m。"
+        },
+        {
+          q: "比較三條跑道長度：「2 km 80 m」、「2800 m」、「2008 m」，哪一條最長？",
+          options: ["2800 m", "2 km 80 m", "2008 m", "三條一樣長"],
+          ans: 0,
+          exp: "統一化成米：2 km 80 m = 2080 m；比較 2800 > 2080 > 2008，故 2800 m 最長。"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_RAW).map(function (item) {
+          var mixed = shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          return { q: item.q, options: mixed.map(function (x) { return x.txt; }), ans: mixed.findIndex(function (x) { return x.ok; }), exp: item.exp };
+        });
+      }
+
+      function RouteMapSvg(props) {
+        var activeRoute = ROUTES.find(function (r) { return r.id === props.routeId; }) || ROUTES[2];
+        var edges = [
+          { id: "SC", x1: 78, y1: 132, x2: 268, y2: 64, lx: 162, ly: 82, dist: "1400 m" },
+          { id: "CM", x1: 268, y1: 64, x2: 522, y2: 132, lx: 410, ly: 82, dist: "2800 m" },
+          { id: "SF", x1: 78, y1: 132, x2: 268, y2: 204, lx: 162, ly: 186, dist: "1200 m" },
+          { id: "FD", x1: 268, y1: 204, x2: 392, y2: 132, lx: 354, ly: 186, dist: "1950 m" },
+          { id: "CD", x1: 268, y1: 64, x2: 392, y2: 132, lx: 306, ly: 118, dist: "1150 m" },
+          { id: "DM", x1: 392, y1: 132, x2: 522, y2: 132, lx: 458, ly: 156, dist: "1350 m" }
+        ];
+        var nodes = [
+          { x: 78, y: 132, name: "沙田公園", ty: 164 },
+          { x: 268, y: 64, name: "城門河", ty: 44 },
+          { x: 268, y: 204, name: "第一城", ty: 230 },
+          { x: 392, y: 132, name: "大水坑", ty: 114 },
+          { x: 522, y: 132, name: "馬鞍山海濱", ty: 164 }
+        ];
+
+        return h("svg", { viewBox: "0 0 600 248", className: "w-full max-w-3xl mx-auto rounded-2xl border border-blue-200 bg-gradient-to-b from-sky-50/70 to-emerald-50/50 shadow-sm" },
+          h("text", { x: 300, y: 22, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#1e3a8a" }, "沙田至馬鞍山社區路線距離圖（目前顯示：" + activeRoute.id + " 線）"),
+          edges.map(function (ed) {
+            var on = activeRoute.edges.indexOf(ed.id) >= 0;
+            return h("g", { key: ed.id },
+              h("line", {
+                x1: ed.x1, y1: ed.y1, x2: ed.x2, y2: ed.y2,
+                stroke: on ? "#2563eb" : "#cbd5e1",
+                strokeWidth: on ? 6 : 3,
+                strokeLinecap: "round"
+              }),
+              h("rect", { x: ed.lx - 30, y: ed.ly - 11, width: 60, height: 18, rx: 7, fill: on ? "#dbeafe" : "#ffffff", stroke: on ? "#2563eb" : "#cbd5e1", strokeWidth: 1.5 }),
+              h("text", { x: ed.lx, y: ed.ly + 2, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: on ? "#1d4ed8" : "#64748b" }, ed.dist)
+            );
+          }),
+          nodes.map(function (nd) {
+            return h("g", { key: nd.name },
+              h("circle", { cx: nd.x, cy: nd.y, r: 9, fill: "#ffffff", stroke: "#0f172a", strokeWidth: 3 }),
+              h("text", { x: nd.x, y: nd.ty, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#0f172a" }, nd.name)
+            );
+          })
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _selId = useState("shortest");
+        var selId = _selId[0], setSelId = _selId[1];
+
+        // Lab
+        var _routeId = useState("C");
+        var routeId = _routeId[0], setRouteId = _routeId[1];
+        var _roundTrip = useState(false);
+        var roundTrip = _roundTrip[0], setRoundTrip = _roundTrip[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var activeC = CONCEPTS.find(function (c) { return c.id === selId; }) || CONCEPTS[0];
+        var activeR = ROUTES.find(function (r) { return r.id === routeId; }) || ROUTES[2];
+        var shownDist = roundTrip ? activeR.total * 2 : activeR.total;
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          if (idx === cur.ans) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "度量範疇 · 路線距離",
+            title: "22. 香港社區路線距離計算",
+            subtitle: "探索沙田至馬鞍山互動路線圖，比較最短路徑米數與計算往返總距離",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-blue-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-blue-50")
+                }, t.label);
+              })
+            ),
+
+            tab === "learn" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h(RouteMapSvg, { routeId: "C" }),
+              h("div", { className: "flex flex-wrap gap-2 justify-center" },
+                CONCEPTS.map(function (c) {
+                  var on = c.id === selId;
+                  return h("button", {
+                    key: c.id,
+                    type: "button",
+                    onClick: function () { setSelId(c.id); },
+                    className: "px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold border transition cursor-pointer " +
+                      (on ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100")
+                  }, c.icon + " " + c.zh);
+                })
+              ),
+              h("div", { className: "p-5 rounded-3xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, activeC.icon + " " + activeC.zh),
+                    showEn ? h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-blue-800 border border-blue-200 text-xs font-extrabold" }, activeC.en) : null
+                  ),
+                  h("div", { className: "flex gap-2" },
+                    h(SpeakButton, { text: activeC.zh + "。" + activeC.keyRule + "。" + activeC.detail + activeC.tip, lang: "zh-HK", slow: slowAudio, label: "粵語解說" }),
+                    showEn ? h(SpeakButton, { text: activeC.en, lang: "en-GB", slow: slowAudio, label: "English" }) : null
+                  )
+                ),
+                h("div", { className: "inline-block px-3 py-1 rounded-full bg-white text-blue-800 border border-blue-200 text-xs sm:text-sm font-black" }, "📌 核心重點：" + activeC.keyRule),
+                h("p", { className: "text-base font-semibold text-slate-700 leading-relaxed" }, activeC.detail),
+                h("div", { className: "p-3 rounded-2xl bg-white border border-amber-200 text-sm font-extrabold text-amber-900" }, "💡 考試貼士：" + activeC.tip)
+              )
+            ) : null,
+
+            tab === "lab" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "🚴 沙田至馬鞍山互動路線比較台"),
+                  h("p", { className: "text-sm font-semibold text-slate-600" }, "點選三條不同路線並切換「單程／往返」，即時比較哪條路線最短及相差多少米！")
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setRoundTrip(!roundTrip); },
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 cursor-pointer " + (roundTrip ? "bg-amber-500 text-white border-amber-500 shadow" : "bg-white text-slate-700 border-blue-200")
+                }, roundTrip ? "🔄 模式：往返來回（× 2）" : "➡️ 模式：單程（× 1）")
+              ),
+              h(RouteMapSvg, { routeId: routeId }),
+              h("div", { className: "grid sm:grid-cols-3 gap-3" },
+                ROUTES.map(function (r) {
+                  var on = r.id === routeId;
+                  return h("button", {
+                    key: r.id, type: "button", onClick: function () { setRouteId(r.id); },
+                    className: "p-4 rounded-2xl border-2 text-left transition cursor-pointer " + (on ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-blue-50/70 text-slate-800 border-blue-200 hover:bg-blue-100")
+                  },
+                    h("div", { className: "text-xs font-black opacity-90" }, r.id === "C" ? "🏆 最短路線！" : "路線選項"),
+                    h("div", { className: "text-sm font-black mt-0.5" }, r.name),
+                    h("div", { className: "text-xs font-bold mt-1 opacity-90" }, r.segs.join(" + ") + " = " + r.total + " m")
+                  );
+                })
+              ),
+              h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "text-base sm:text-lg font-black text-emerald-950" },
+                    (roundTrip ? "🔄 往返總距離：" : "➡️ 單程總距離：") + fmtDist(shownDist)
+                  ),
+                  h(SpeakButton, { text: activeR.name + "，單程" + activeR.total + "米，" + (roundTrip ? "往返共" + shownDist + "米。" : activeR.desc), lang: "zh-HK", slow: slowAudio, label: "粵語解說" })
+                ),
+                h("p", { className: "text-sm font-bold text-emerald-900" },
+                  activeR.desc + (activeR.total > 3900 ? "（比最短路線 C 單程多走 " + (activeR.total - 3900) + " m！）" : "（比路線 A 短 300 m，比路線 B 短 600 m！）")
+                )
+              )
+            ) : null,
+
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-blue-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "🗺️"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-blue-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-blue-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (idx === cur.ans) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "p-4 rounded-2xl border " + (picked === cur.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (picked === cur.ans ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

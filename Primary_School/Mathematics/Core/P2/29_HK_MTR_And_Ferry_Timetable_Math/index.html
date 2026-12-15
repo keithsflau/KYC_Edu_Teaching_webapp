@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>香港港鐵與渡輪班次數學 | 小二數學核心課</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237c3aed'/%3E%3Cpath d='M12 38 L22 24 L44 24 L52 38 Z' fill='white'/%3E%3Cpath d='M8 44 Q20 38 32 44 T56 44' fill='none' stroke='%23a5f3fc' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var MC = window.MathCoreCommon;
+
+      /* Central Pier 5 -> Cheung Chau Educational Sample Timetable (whole HKD fares for P2 math clarity) */
+      var SAILINGS = [
+        { id: "f1", depMin: 540, depStr: "09:00", type: "普通渡輪", en: "Ordinary Ferry", dur: 55, arrStr: "09:55", adult: 15, child: 7, color: "#0ea5e9" },
+        { id: "f2", depMin: 570, depStr: "09:30", type: "高速船", en: "Fast Ferry", dur: 35, arrStr: "10:05", adult: 29, child: 15, color: "#7c3aed" },
+        { id: "f3", depMin: 600, depStr: "10:00", type: "普通渡輪", en: "Ordinary Ferry", dur: 55, arrStr: "10:55", adult: 15, child: 7, color: "#0ea5e9" },
+        { id: "f4", depMin: 645, depStr: "10:45", type: "高速船", en: "Fast Ferry", dur: 35, arrStr: "11:20", adult: 29, child: 15, color: "#7c3aed" },
+        { id: "f5", depMin: 675, depStr: "11:15", type: "普通渡輪", en: "Ordinary Ferry", dur: 55, arrStr: "12:10", adult: 15, child: 7, color: "#0ea5e9" }
+      ];
+
+      var ARRIVE_PRESETS = [
+        { min: 525, str: "08:45" },
+        { min: 552, str: "09:12" },
+        { min: 578, str: "09:38" },
+        { min: 620, str: "10:20" },
+        { min: 655, str: "10:55" }
+      ];
+
+      var QUIZ_RAW = [
+        {
+          q: "中環 5 號碼頭往長洲的船期表顯示 09:00 及 09:30 有船開出。小美在 09:12 到達碼頭，她最少要等候多少分鐘？",
+          options: ["18 分鐘", "12 分鐘", "22 分鐘", "30 分鐘"],
+          ans: 0,
+          exp: "09:00 的班次已開走，下一班是 09:30。候船時間 = 09:30 − 09:12 = 18 分鐘。"
+        },
+        {
+          q: "一班高速船在 09:30 由中環開出，航程需 35 分鐘，預計何時抵達長洲碼頭？",
+          options: ["10:05", "10:15", "09:55", "10:00"],
+          ans: 0,
+          exp: "09:30 過 30 分鐘是 10:00，再過 5 分鐘便是 10:05。"
+        },
+        {
+          q: "一班普通渡輪在 10:00 開出，航程需 55 分鐘，預計何時抵達長洲？",
+          options: ["10:55", "11:05", "10:45", "10:50"],
+          ans: 0,
+          exp: "10:00 加上 55 分鐘正好是 10:55。"
+        },
+        {
+          q: "高速船航程 35 分鐘，普通渡輪航程 55 分鐘，乘搭高速船比普通渡輪快多少分鐘？",
+          options: ["20 分鐘", "15 分鐘", "25 分鐘", "30 分鐘"],
+          ans: 0,
+          exp: "相差時間 = 55 − 35 = 20 分鐘。"
+        },
+        {
+          q: "港鐵屯馬綫在繁忙時間每 4 分鐘一班車。剛有一班列車在 08:16 開出，下一班列車何時開出？",
+          options: ["08:20", "08:19", "08:24", "08:22"],
+          ans: 0,
+          exp: "08:16 加 4 分鐘 = 08:20。"
+        },
+        {
+          q: "示例票價：高速船成人 $29、小童 $15。爸爸帶小輝（1 位成人和 1 位小童）拍八達通上船，合共車船費是多少？",
+          options: ["$44", "$34", "$43", "$54"],
+          ans: 0,
+          exp: "29 + 15 = $44（驗算：29 + 10 = 39，39 + 5 = 44）。"
+        },
+        {
+          q: "小晴的小童八達通原本有 $50，乘港鐵用去 $6，再乘普通渡輪用去 $7，八達通還剩餘多少元？",
+          options: ["$37", "$43", "$38", "$36"],
+          ans: 0,
+          exp: "一共用去 6 + 7 = $13；餘額 = 50 − 13 = $37。"
+        },
+        {
+          q: "如果渡輪每 30 分鐘開一班，第 1 班於 09:00 開出，第 4 班會在何時開出？",
+          options: ["10:30", "11:00", "10:00", "10:45"],
+          ans: 0,
+          exp: "由第 1 班到第 4 班有 4 − 1 = 3 個 30 分鐘間隔（共 90 分鐘 = 1 小時 30 分），09:00 + 1 小時 30 分 = 10:30！"
+        }
+      ];
+
+      function buildShuffledQuiz() {
+        return MC.shuffle(QUIZ_RAW).map(function (item) {
+          var tagged = item.options.map(function (txt, i) { return { txt: txt, ok: i === item.ans }; });
+          var shuffledOpts = MC.shuffle(tagged);
+          var newAns = 0;
+          for (var k = 0; k < shuffledOpts.length; k++) {
+            if (shuffledOpts[k].ok) { newAns = k; break; }
+          }
+          return {
+            q: item.q,
+            options: shuffledOpts.map(function (o) { return o.txt; }),
+            ans: newAns,
+            exp: item.exp
+          };
+        });
+      }
+
+      function App() {
+        var tabS = useState("learn");
+        var tab = tabS[0], setTab = tabS[1];
+        var slowS = useState(false);
+        var slowAudio = slowS[0], setSlowAudio = slowS[1];
+        var enS = useState(true);
+        var showEn = enS[0], setShowEn = enS[1];
+
+        /* Learn states */
+        var selBoatS = useState(1);
+        var selBoat = selBoatS[0], setSelBoat = selBoatS[1];
+
+        /* Lab states */
+        var arrIdxS = useState(1); /* 09:12 */
+        var arrIdx = arrIdxS[0], setArrIdx = arrIdxS[1];
+        var adultsS = useState(1);
+        var adults = adultsS[0], setAdults = adultsS[1];
+        var kidsS = useState(1);
+        var kids = kidsS[0], setKids = kidsS[1];
+        var includeMtrS = useState(true);
+        var includeMtr = includeMtrS[0], setIncludeMtr = includeMtrS[1];
+
+        /* Quiz states */
+        var quizS = useState(buildShuffledQuiz);
+        var quizList = quizS[0], setQuizList = quizS[1];
+        var qIdxS = useState(0);
+        var qIdx = qIdxS[0], setQIdx = qIdxS[1];
+        var pickS = useState(null);
+        var picked = pickS[0], setPicked = pickS[1];
+        var scoreS = useState(0);
+        var score = scoreS[0], setScore = scoreS[1];
+        var doneS = useState(false);
+        var quizDone = doneS[0], setQuizDone = doneS[1];
+
+        var curBoat = SAILINGS[selBoat];
+        var curArr = ARRIVE_PRESETS[arrIdx];
+        var nextBoat = SAILINGS.find(function (s) { return s.depMin >= curArr.min; }) || SAILINGS[SAILINGS.length - 1];
+        var waitMin = nextBoat.depMin - curArr.min;
+        var totalTripMin = waitMin + nextBoat.dur;
+        var ferryFare = adults * nextBoat.adult + kids * nextBoat.child;
+        var mtrFare = includeMtr ? (adults * 8 + kids * 4) : 0;
+        var totalCost = ferryFare + mtrFare;
+        var octopusStart = 100;
+        var octopusLeft = octopusStart - totalCost;
+
+        function restartQuiz() {
+          setQuizList(buildShuffledQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function handlePick(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          if (idx === quizList[qIdx].ans) setScore(score + 1);
+        }
+
+        function nextQ() {
+          if (qIdx + 1 < quizList.length) {
+            setQIdx(qIdx + 1);
+            setPicked(null);
+          } else {
+            setQuizDone(true);
+          }
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(MC.TopBar, {
+            grade: "P2",
+            title: "香港港鐵與渡輪班次數學",
+            subtitle: "中環往長洲渡輪船期表候船時間、航程到達時刻與八達通車資計算",
+            strand: "度量範疇",
+            backHref: "../index.html",
+            hubHref: "../../../index.html",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(!showEn); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap justify-center gap-2 sm:gap-3 mb-6" },
+              [
+                { id: "learn", label: "📖 重點學習" },
+                { id: "lab", label: "🎮 互動實驗室" },
+                { id: "quiz", label: "🏆 精通測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer border-2 " +
+                    (active ? "bg-violet-600 text-white border-violet-600 shadow-md" : "bg-white text-slate-600 border-violet-100 hover:border-violet-300")
+                }, t.label);
+              })
+            ),
+
+            /* Tab 1: Learn */
+            tab === "learn" && h("div", { className: "space-y-6" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-violet-900" }, "⛴️ 中環 5 號碼頭 → 長洲渡輪船期表（點擊班次檢視詳情）"),
+                    h("p", { className: "text-sm text-slate-600" }, "學會看懂船期表與港鐵班次：計算「候船時間」「預計到達時間」及「八達通車船費」！")
+                  ),
+                  h(MC.SpeakButton, {
+                    text: "中環五號碼頭往長洲的船期表有普通渡輪和高速船。普通渡輪航程五十五分鐘，高速船航程三十五分鐘，快了二十分鐘！計算候船時間要用開船時間減去到達碼頭時間。",
+                    lang: "zh-HK",
+                    slow: slowAudio,
+                    label: "粵語解說"
+                  })
+                ),
+
+                /* Bespoke SVG Timetable Board */
+                h("svg", { viewBox: "0 0 680 278", className: "w-full h-auto rounded-2xl bg-slate-900 border-2 border-indigo-400" },
+                  h("rect", { x: "14", y: "12", width: "652", height: "38", rx: "10", fill: "#1e1b4b" }),
+                  h("text", { x: "30", y: "36", fontSize: "14", fontWeight: "900", fill: "#fde047" }, "⛴️ 中環 5 號碼頭 → 長洲（教學示例船期與整元票價）"),
+                  showEn && h("text", { x: "652", y: "35", textAnchor: "end", fontSize: "11", fontWeight: "700", fill: "#a5b4fc" }, "Central Pier 5 to Cheung Chau"),
+                  /* Table header */
+                  h("text", { x: "64", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#94a3b8" }, "開出時間"),
+                  h("text", { x: "184", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#94a3b8" }, "船種"),
+                  h("text", { x: "308", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#94a3b8" }, "航程"),
+                  h("text", { x: "422", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#94a3b8" }, "抵達長洲"),
+                  h("text", { x: "574", y: "72", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#94a3b8" }, "八達通（成人／小童）"),
+                  h("line", { x1: "20", y1: "82", x2: "660", y2: "82", stroke: "#334155", strokeWidth: "1.5" }),
+                  SAILINGS.map(function (s, idx) {
+                    var y = 88 + idx * 36;
+                    var isSel = selBoat === idx;
+                    return h("g", {
+                      key: s.id,
+                      onClick: function () { setSelBoat(idx); },
+                      style: { cursor: "pointer" }
+                    },
+                      h("rect", {
+                        x: "20",
+                        y: y,
+                        width: "640",
+                        height: "32",
+                        rx: "8",
+                        fill: isSel ? "#4f46e5" : (idx % 2 === 0 ? "#1e293b" : "#0f172a")
+                      }),
+                      h("text", { x: "64", y: y + 21, textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#fde047" }, s.depStr),
+                      h("text", { x: "184", y: y + 21, textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#ffffff" }, s.type),
+                      h("text", { x: "308", y: y + 21, textAnchor: "middle", fontSize: "13", fontWeight: "700", fill: "#bae6fd" }, s.dur + " 分鐘"),
+                      h("text", { x: "422", y: y + 21, textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#6ee7b7" }, s.arrStr),
+                      h("text", { x: "574", y: y + 21, textAnchor: "middle", fontSize: "13", fontWeight: "800", fill: "#fef08a" }, "$" + s.adult + " ／ $" + s.child)
+                    );
+                  })
+                ),
+
+                h("div", { className: "p-4 rounded-2xl bg-violet-50 border border-violet-200 flex flex-wrap items-center justify-between gap-3" },
+                  h("div", { className: "space-y-1" },
+                    h("div", { className: "font-black text-violet-950 text-base" },
+                      "🔍 選中班次：" + curBoat.depStr + " " + curBoat.type + (showEn ? " (" + curBoat.en + ")" : "")
+                    ),
+                    h("p", { className: "text-sm text-slate-700" },
+                      "由 " + curBoat.depStr + " 開出，經過 " + curBoat.dur + " 分鐘航程，於 " + curBoat.arrStr + " 抵達長洲！八達通票價：成人 $" + curBoat.adult + "、小童 $" + curBoat.child + "。"
+                    )
+                  ),
+                  showEn && h(MC.SpeakButton, { text: curBoat.en + ", departing at " + curBoat.depStr, lang: "en-GB", slow: slowAudio, label: "English" })
+                ),
+
+                h("div", { className: "grid sm:grid-cols-3 gap-3" },
+                  h("div", { className: "p-3.5 rounded-2xl bg-sky-50 border border-sky-200" },
+                    h("div", { className: "font-black text-sky-900 text-sm" }, "⏳ 候船時間公式"),
+                    h("p", { className: "text-xs text-slate-600 mt-1" }, "候船時間 = 下一班開出時間 − 到達碼頭時間")
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-violet-50 border border-violet-200" },
+                    h("div", { className: "font-black text-violet-900 text-sm" }, "🚇 港鐵班次間隔"),
+                    h("p", { className: "text-xs text-slate-600 mt-1" }, "港鐵繁忙時段約每 3 至 4 分鐘一班，用連加即可推算下幾班！")
+                  ),
+                  h("div", { className: "p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200" },
+                    h("div", { className: "font-black text-emerald-900 text-sm" }, "💳 八達通餘額計算"),
+                    h("p", { className: "text-xs text-slate-600 mt-1" }, "餘額 = 原有儲值 − 港鐵車費 − 渡輪船費")
+                  )
+                )
+              )
+            ),
+
+            /* Tab 2: Lab */
+            tab === "lab" && h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100 space-y-5" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-violet-900" }, "🧭 長洲一日遊：候船時間與八達通車資規劃台"),
+                  h("p", { className: "text-sm text-slate-600" }, "揀選到達中環碼頭的時刻及同行人數，系統自動配對最近班次、畫出時間線並核對八達通餘額！")
+                ),
+
+                h("div", { className: "space-y-2" },
+                  h("div", { className: "text-sm font-black text-slate-800" }, "1️⃣ 選擇你到達中環 5 號碼頭的時間："),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    ARRIVE_PRESETS.map(function (ap, idx) {
+                      return h("button", {
+                        key: ap.str,
+                        type: "button",
+                        onClick: function () { setArrIdx(idx); },
+                        className: "px-4 py-2 rounded-xl font-black text-sm border cursor-pointer " +
+                          (arrIdx === idx ? "bg-violet-600 text-white border-violet-600 shadow" : "bg-violet-50 text-violet-900 border-violet-200")
+                      }, "到達 " + ap.str);
+                    })
+                  )
+                ),
+
+                /* Visual Journey Timeline SVG */
+                h("svg", { viewBox: "0 0 680 156", className: "w-full h-auto rounded-2xl bg-gradient-to-r from-sky-50 via-violet-50 to-emerald-50 border border-indigo-200" },
+                  h("text", { x: "340", y: "26", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#312e81" },
+                    "最近可乘班次：" + nextBoat.depStr + " " + nextBoat.type + "（候船 " + waitMin + " 分 + 航程 " + nextBoat.dur + " 分 = 共 " + totalTripMin + " 分鐘）"
+                  ),
+                  /* Track line */
+                  h("line", { x1: "76", y1: "84", x2: "604", y2: "84", stroke: "#cbd5e1", strokeWidth: "8", strokeLinecap: "round" }),
+                  /* Wait segment */
+                  h("line", { x1: "76", y1: "84", x2: "260", y2: "84", stroke: "#f59e0b", strokeWidth: "8", strokeLinecap: "round" }),
+                  /* Sailing segment */
+                  h("line", { x1: "260", y1: "84", x2: "604", y2: "84", stroke: "#0ea5e9", strokeWidth: "8", strokeLinecap: "round" }),
+                  /* Node 1: Arrive pier */
+                  h("circle", { cx: "76", cy: "84", r: "16", fill: "#f59e0b", stroke: "#ffffff", strokeWidth: "3" }),
+                  h("text", { x: "76", y: "58", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#92400e" }, "到達碼頭"),
+                  h("text", { x: "76", y: "122", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#0f172a" }, curArr.str),
+                  /* Wait label */
+                  h("rect", { x: "118", y: "98", width: "100", height: "24", rx: "12", fill: "#fef3c7", stroke: "#f59e0b", strokeWidth: "1.5" }),
+                  h("text", { x: "168", y: "114", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#92400e" }, "候船 " + waitMin + " 分"),
+                  /* Node 2: Depart */
+                  h("circle", { cx: "260", cy: "84", r: "16", fill: "#7c3aed", stroke: "#ffffff", strokeWidth: "3" }),
+                  h("text", { x: "260", y: "58", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#5b21b6" }, "開船出發"),
+                  h("text", { x: "260", y: "122", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#4c1d95" }, nextBoat.depStr),
+                  /* Sail label */
+                  h("rect", { x: "372", y: "98", width: "122", height: "24", rx: "12", fill: "#e0f2fe", stroke: "#0284c7", strokeWidth: "1.5" }),
+                  h("text", { x: "433", y: "114", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#0369a1" }, nextBoat.type + " " + nextBoat.dur + " 分"),
+                  /* Node 3: Arrive Cheung Chau */
+                  h("circle", { cx: "604", cy: "84", r: "16", fill: "#10b981", stroke: "#ffffff", strokeWidth: "3" }),
+                  h("text", { x: "604", y: "58", textAnchor: "middle", fontSize: "12", fontWeight: "900", fill: "#065f46" }, "抵達長洲"),
+                  h("text", { x: "604", y: "122", textAnchor: "middle", fontSize: "14", fontWeight: "900", fill: "#065f46" }, nextBoat.arrStr)
+                ),
+
+                /* Octopus Fare Calculator */
+                h("div", { className: "grid sm:grid-cols-2 gap-4 pt-2" },
+                  h("div", { className: "p-4 rounded-2xl bg-violet-50/70 border border-violet-200 space-y-3" },
+                    h("div", { className: "font-black text-violet-900 text-sm" }, "2️⃣ 選擇同行家人與交通（八達通原存 $100）："),
+                    h("div", { className: "flex items-center justify-between" },
+                      h("span", { className: "text-sm font-bold text-slate-700" }, "成人人數（船 $" + nextBoat.adult + "／港鐵 $8）"),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("button", { type: "button", onClick: function () { setAdults(Math.max(0, adults - 1)); }, className: "w-8 h-8 rounded-full bg-white border border-violet-300 font-black cursor-pointer" }, "−"),
+                        h("span", { className: "w-5 text-center font-black" }, adults),
+                        h("button", { type: "button", onClick: function () { setAdults(Math.min(3, adults + 1)); }, className: "w-8 h-8 rounded-full bg-violet-600 text-white font-black cursor-pointer" }, "+")
+                      )
+                    ),
+                    h("div", { className: "flex items-center justify-between" },
+                      h("span", { className: "text-sm font-bold text-slate-700" }, "小童人數（船 $" + nextBoat.child + "／港鐵 $4）"),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("button", { type: "button", onClick: function () { setKids(Math.max(0, kids - 1)); }, className: "w-8 h-8 rounded-full bg-white border border-violet-300 font-black cursor-pointer" }, "−"),
+                        h("span", { className: "w-5 text-center font-black" }, kids),
+                        h("button", { type: "button", onClick: function () { setKids(Math.min(3, kids + 1)); }, className: "w-8 h-8 rounded-full bg-violet-600 text-white font-black cursor-pointer" }, "+")
+                      )
+                    ),
+                    h("label", { className: "flex items-center gap-2 text-xs sm:text-sm font-bold text-indigo-900 cursor-pointer" },
+                      h("input", {
+                        type: "checkbox",
+                        checked: includeMtr,
+                        onChange: function (e) { setIncludeMtr(e.target.checked); },
+                        className: "w-4 h-4 accent-indigo-600"
+                      }),
+                      "連同轉乘港鐵到中環站車費（成人 $8 ／ 小童 $4）"
+                    )
+                  ),
+
+                  h("div", { className: "p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col justify-between space-y-2" },
+                    h("div", { className: "font-black text-emerald-900 text-sm" }, "💳 八達通扣費明細"),
+                    h("div", { className: "space-y-1 text-sm font-bold text-slate-700" },
+                      h("div", null, "渡輪船費：" + adults + " × $" + nextBoat.adult + " + " + kids + " × $" + nextBoat.child + " = $" + ferryFare),
+                      includeMtr && h("div", null, "港鐵車費：" + adults + " × $8 + " + kids + " × $4 = $" + mtrFare),
+                      h("div", { className: "text-base font-black text-violet-800 pt-1 border-t border-emerald-200" }, "總車船費：$" + totalCost)
+                    ),
+                    h("div", {
+                      className: "px-3.5 py-2 rounded-xl font-black text-sm " +
+                        (octopusLeft >= 0 ? "bg-emerald-600 text-white" : "bg-rose-600 text-white")
+                    }, octopusLeft >= 0
+                      ? "原有 $100 − $" + totalCost + " = 尚餘 $" + octopusLeft
+                      : "原有 $100 不足夠，需要增值 $" + Math.abs(octopusLeft) + "！"
+                    )
+                  )
+                )
+              )
+            ),
+
+            /* Tab 3: Quiz */
+            tab === "quiz" && h("div", { className: "bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-violet-100" },
+              quizDone
+                ? h("div", { className: "text-center py-6 space-y-4" },
+                    h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                    h("h2", { className: "text-2xl font-black text-violet-900" }, "精通測驗完成！"),
+                    h("p", { className: "text-lg font-extrabold text-slate-700" }, "你的成績：" + score + " / " + quizList.length + " 題"),
+                    h("button", {
+                      type: "button",
+                      onClick: restartQuiz,
+                      className: "px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-black shadow cursor-pointer"
+                    }, "🔄 重新隨機出題")
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-violet-100" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-black" },
+                        "第 " + (qIdx + 1) + " / " + quizList.length + " 題"
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-xs font-extrabold text-slate-500" }, "目前得分：" + score),
+                        h(MC.SpeakButton, { text: quizList[qIdx].q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                      )
+                    ),
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" }, quizList[qIdx].q),
+                    h("div", { className: "grid sm:grid-cols-2 gap-3" },
+                      quizList[qIdx].options.map(function (opt, idx) {
+                        var chosen = picked === idx;
+                        var isAns = idx === quizList[qIdx].ans;
+                        var cls = "p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer ";
+                        if (picked === null) cls += "bg-violet-50/50 hover:bg-violet-100 border-violet-200 text-slate-800";
+                        else if (isAns) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (chosen) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                        return h("button", {
+                          key: idx,
+                          type: "button",
+                          onClick: function () { handlePick(idx); },
+                          className: cls
+                        }, String.fromCharCode(65 + idx) + ". " + opt);
+                      })
+                    ),
+                    picked !== null && h("div", {
+                      className: "p-4 rounded-2xl border " +
+                        (picked === quizList[qIdx].ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950")
+                    },
+                      h("div", { className: "font-black mb-1" }, picked === quizList[qIdx].ans ? "✅ 答對了！" : "💡 解析提示："),
+                      h("p", { className: "text-sm leading-relaxed" }, quizList[qIdx].exp),
+                      h("div", { className: "mt-3 flex justify-end" },
+                        h("button", {
+                          type: "button",
+                          onClick: nextQ,
+                          className: "px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-black cursor-pointer"
+                        }, qIdx + 1 < quizList.length ? "下一題 →" : "查看成績 🏆")
+                      )
+                    )
+                  )
+            )
+          ),
+          h(MC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

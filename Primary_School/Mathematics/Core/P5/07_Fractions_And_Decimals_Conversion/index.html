@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小五數學 · 分數與小數互化</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-weight='900' fill='%23ffffff'%3E%C2%BD%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../../common/math-core-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(155deg, #f5f3ff 0%, #eef2ff 50%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+    .wheel-node { cursor: pointer; transition: opacity 0.2s ease; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const MC = window.MathCoreCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = MC;
+
+    const BENCHMARKS = [
+      { id: "1/2", frac: "1/2", num: 1, den: 2, dec: 0.5, decStr: "0.5", expand: "×5 → 5/10", tip: "一半就是 0.5，是最常用的黃金基準值！", color: "#4f46e5" },
+      { id: "1/4", frac: "1/4", num: 1, den: 4, dec: 0.25, decStr: "0.25", expand: "×25 → 25/100", tip: "記住 4 × 25 = 100，所以 1/4 = 25/100 = 0.25。", color: "#7c3aed" },
+      { id: "3/4", frac: "3/4", num: 3, den: 4, dec: 0.75, decStr: "0.75", expand: "×25 → 75/100", tip: "3 個 0.25 相加就是 0.75！", color: "#9333ea" },
+      { id: "1/5", frac: "1/5", num: 1, den: 5, dec: 0.2, decStr: "0.2", expand: "×2 → 2/10", tip: "記住 5 × 2 = 10，分母 5 化小數時分子乘 2 即可。", color: "#0284c7" },
+      { id: "3/5", frac: "3/5", num: 3, den: 5, dec: 0.6, decStr: "0.6", expand: "×2 → 6/10", tip: "3/5 = 6/10 = 0.6，非常快捷！", color: "#0891b2" },
+      { id: "1/8", frac: "1/8", num: 1, den: 8, dec: 0.125, decStr: "0.125", expand: "×125 → 125/1000", tip: "記住黃金乘法 8 × 125 = 1000，所以 1/8 = 0.125！", color: "#059669" },
+      { id: "3/8", frac: "3/8", num: 3, den: 8, dec: 0.375, decStr: "0.375", expand: "×125 → 375/1000", tip: "3 × 0.125 = 0.375，高年級考試極常出現！", color: "#d97706" },
+      { id: "5/8", frac: "5/8", num: 5, den: 8, dec: 0.625, decStr: "0.625", expand: "×125 → 625/1000", tip: "5 × 0.125 = 0.625（比 0.6 剛好大 0.025）。", color: "#e11d48" }
+    ];
+
+    const TERMS = [
+      { zh: "分數", en: "Fraction", desc: "以分子及分母表示整體的一部分" },
+      { zh: "小數", en: "Decimal", desc: "以十進位值與小數點表示的數" },
+      { zh: "等值數", en: "Equivalent Value", desc: "寫法不同但數值完全相同的分數與小數（如 3/4 = 0.75）" },
+      { zh: "最簡分數", en: "Fraction in Lowest Terms", desc: "分子與分母的最大公因數（HCF）為 1 的分數" },
+      { zh: "由小至大排列", en: "Ascending Order", desc: "先把所有分數統一化為小數，再從高位逐位比較" }
+    ];
+
+    const CONVERTER_PRESETS = [
+      { label: "1/2", num: 1, den: 2 },
+      { label: "1/4", num: 1, den: 4 },
+      { label: "3/4", num: 3, den: 4 },
+      { label: "2/5", num: 2, den: 5 },
+      { label: "4/5", num: 4, den: 5 },
+      { label: "1/8", num: 1, den: 8 },
+      { label: "3/8", num: 3, den: 8 },
+      { label: "7/8", num: 7, den: 8 },
+      { label: "7/20", num: 7, den: 20 },
+      { label: "9/25", num: 9, den: 25 },
+      { label: "5/4", num: 5, den: 4 },
+      { label: "2/3 (循環)", num: 2, den: 3 }
+    ];
+
+    const ORDER_ROUNDS = [
+      {
+        id: 1,
+        mode: "asc",
+        title: "由小至大排列（進階基準值）",
+        items: [
+          { id: "a", label: "3/8", val: 0.375, dec: "0.375" },
+          { id: "b", label: "0.35", val: 0.35, dec: "0.350" },
+          { id: "c", label: "2/5", val: 0.4, dec: "0.400" },
+          { id: "d", label: "0.38", val: 0.38, dec: "0.380" }
+        ]
+      },
+      {
+        id: 2,
+        mode: "asc",
+        title: "由小至大排列（1/2 至 3/4 區間）",
+        items: [
+          { id: "a", label: "3/5", val: 0.6, dec: "0.600" },
+          { id: "b", label: "0.58", val: 0.58, dec: "0.580" },
+          { id: "c", label: "5/8", val: 0.625, dec: "0.625" },
+          { id: "d", label: "0.65", val: 0.65, dec: "0.650" }
+        ]
+      },
+      {
+        id: 3,
+        mode: "desc",
+        title: "由大至小排列（帶分數與小數）",
+        items: [
+          { id: "a", label: "1 3/4", val: 1.75, dec: "1.750" },
+          { id: "b", label: "1.72", val: 1.72, dec: "1.720" },
+          { id: "c", label: "1 4/5", val: 1.8, dec: "1.800" },
+          { id: "d", label: "1 7/8", val: 1.875, dec: "1.875" }
+        ]
+      },
+      {
+        id: 4,
+        mode: "asc",
+        title: "由小至大排列（十分位與千分位陷阱）",
+        items: [
+          { id: "a", label: "1/8", val: 0.125, dec: "0.125" },
+          { id: "b", label: "0.2", val: 0.2, dec: "0.200" },
+          { id: "c", label: "1/4", val: 0.25, dec: "0.250" },
+          { id: "d", label: "0.13", val: 0.13, dec: "0.130" }
+        ]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "把分數 3/8 化為小數，正確答案是多少？",
+        options: ["0.375", "0.38", "0.125", "0.35"],
+        ans: 0,
+        exp: "方法一：3 ÷ 8 = 0.375；方法二：記住 1/8 = 0.125，故 3/8 = 3 × 0.125 = 0.375。"
+      },
+      {
+        q: "把小數 0.625 化為最簡分數，答案是多少？",
+        options: ["5/8", "625/1000", "3/5", "7/8"],
+        ans: 0,
+        exp: "0.625 = 625/1000，分子分母同除以最大公因數 125，得最簡分數 5/8（注意 625/1000 尚未約至最簡！）。"
+      },
+      {
+        q: "把帶分數 2 又 3/4 化為小數，答案是多少？",
+        options: ["2.75", "2.34", "2.25", "2.43"],
+        ans: 0,
+        exp: "整數部分保持 2，分數部分 3/4 = 75/100 = 0.75，合起來是 2.75。切勿誤把 3/4 寫作 .34！"
+      },
+      {
+        q: "把小數 1.4 化為最簡帶分數，正確答案是多少？",
+        options: ["1 又 2/5", "1 又 4/10", "1 又 1/4", "1 又 3/5"],
+        ans: 0,
+        exp: "1.4 = 1 又 4/10，把 4/10 上下同除以 2 約至最簡，得 1 又 2/5。"
+      },
+      {
+        q: "把 3/5、0.58、5/8、0.65 由小至大排列，哪一項完全正確？",
+        options: ["0.58 < 3/5 < 5/8 < 0.65", "3/5 < 0.58 < 5/8 < 0.65", "0.58 < 5/8 < 3/5 < 0.65", "0.58 < 3/5 < 0.65 < 5/8"],
+        ans: 0,
+        exp: "統一化為小數：3/5 = 0.600、0.58 = 0.580、5/8 = 0.625、0.65 = 0.650，故由小至大為 0.58 < 3/5 < 5/8 < 0.65。"
+      },
+      {
+        q: "下列哪一個分數與小數 0.125 相等？",
+        options: ["1/8", "1/4", "1/5", "1/125"],
+        ans: 0,
+        exp: "因為 8 × 125 = 1000，所以 1/8 = 125/1000 = 0.125。"
+      },
+      {
+        q: "把 2/3 化為小數，取近似值至小數點後兩個位（百分位），答案是多少？",
+        options: ["0.67", "0.66", "0.6", "0.70"],
+        ans: 0,
+        exp: "2 ÷ 3 = 0.6666……，千分位數字是 6（滿 5 須進一），所以四捨五入至百分位是 0.67。"
+      },
+      {
+        q: "不用長除法，把分數 7/25 快速化為小數時，分子和分母應同時乘以哪個數？",
+        options: ["4", "2", "5", "25"],
+        ans: 0,
+        exp: "25 × 4 = 100，分子分母同乘以 4 得 28/100 = 0.28，心算又快又準！"
+      },
+      {
+        q: "小晴買了 1 又 1/5 公斤車厘子，小朗買了 1.25 公斤。誰買的較重？相差多少公斤？",
+        options: ["小朗較重，相差 0.05 公斤", "小晴較重，相差 0.05 公斤", "小朗較重，相差 0.1 公斤", "兩人一樣重"],
+        ans: 0,
+        exp: "先把 1 又 1/5 化為小數：1 + 0.2 = 1.2 公斤。比較 1.25 > 1.2，所以小朗較重，相差 1.25 − 1.2 = 0.05 公斤。"
+      }
+    ];
+
+    function gcd(a, b) {
+      a = Math.abs(a);
+      b = Math.abs(b);
+      while (b) {
+        const t = a % b;
+        a = b;
+        b = t;
+      }
+      return a || 1;
+    }
+
+    function BenchmarkWheelSVG(props) {
+      const activeIdx = props.activeIdx;
+      const onSelect = props.onSelect;
+      const cur = BENCHMARKS[activeIdx];
+      const cx = 190;
+      const cy = 165;
+      const rOuter = 118;
+      const rInner = 48;
+
+      const sectors = BENCHMARKS.map((b, i) => {
+        const startDeg = -90 + i * 45;
+        const endDeg = startDeg + 45;
+        const midDeg = startDeg + 22.5;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const x1 = cx + rOuter * Math.cos(toRad(startDeg));
+        const y1 = cy + rOuter * Math.sin(toRad(startDeg));
+        const x2 = cx + rOuter * Math.cos(toRad(endDeg));
+        const y2 = cy + rOuter * Math.sin(toRad(endDeg));
+        const ix1 = cx + rInner * Math.cos(toRad(endDeg));
+        const iy1 = cy + rInner * Math.sin(toRad(endDeg));
+        const ix2 = cx + rInner * Math.cos(toRad(startDeg));
+        const iy2 = cy + rInner * Math.sin(toRad(startDeg));
+        const d = [
+          "M", x1.toFixed(1), y1.toFixed(1),
+          "A", rOuter, rOuter, 0, 0, 1, x2.toFixed(1), y2.toFixed(1),
+          "L", ix1.toFixed(1), iy1.toFixed(1),
+          "A", rInner, rInner, 0, 0, 0, ix2.toFixed(1), iy2.toFixed(1),
+          "Z"
+        ].join(" ");
+        const lx = cx + 84 * Math.cos(toRad(midDeg));
+        const ly = cy + 84 * Math.sin(toRad(midDeg));
+        return { b, i, d, lx, ly };
+      });
+
+      const lineX0 = 365;
+      const lineX1 = 635;
+      const lineY = 232;
+      const markerX = lineX0 + cur.dec * (lineX1 - lineX0);
+
+      return h("svg", {
+        viewBox: "0 0 680 320",
+        className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner",
+        role: "img",
+        "aria-label": "常用分數與小數基準值互動轉盤"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 320, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 340, y: 26, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#e0e7ff" },
+          "🎡 常用分數與小數基準值互動轉盤（點擊任意扇形切換）"
+        ),
+
+        // Wheel sectors
+        sectors.map((s) => {
+          const isAct = s.i === activeIdx;
+          return h("g", { key: s.b.id, className: "wheel-node", onClick: () => onSelect(s.i) },
+            h("path", {
+              d: s.d,
+              fill: isAct ? s.b.color : "#1e293b",
+              stroke: isAct ? "#fde047" : "#475569",
+              strokeWidth: isAct ? 3 : 1.5
+            }),
+            h("text", {
+              x: s.lx, y: s.ly - 4,
+              textAnchor: "middle", fontSize: 13, fontWeight: 900,
+              fill: "#ffffff"
+            }, s.b.frac),
+            h("text", {
+              x: s.lx, y: s.ly + 12,
+              textAnchor: "middle", fontSize: 10, fontWeight: 800,
+              fill: isAct ? "#fef08a" : "#94a3b8"
+            }, s.b.decStr)
+          );
+        }),
+
+        // Wheel center hub
+        h("circle", { cx, cy, r: rInner - 2, fill: "#1e1b4b", stroke: "#fde047", strokeWidth: 2.5 }),
+        h("text", { x: cx, y: cy - 5, textAnchor: "middle", fontSize: 17, fontWeight: 900, fill: "#ffffff" }, cur.frac),
+        h("text", { x: cx, y: cy + 16, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#fde047" }, "= " + cur.decStr),
+
+        // Right detail panel
+        h("rect", { x: 345, y: 48, width: 312, height: 245, rx: 14, fill: "#1e293b", stroke: "#334155", strokeWidth: 1.5 }),
+        h("text", { x: 501, y: 74, textAnchor: "middle", fontSize: 14, fontWeight: 900, fill: "#a5b4fc" }, "目前基準值透視"),
+        h("text", { x: 501, y: 112, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: "#ffffff" }, cur.frac + "  =  " + cur.decStr),
+        h("rect", { x: 368, y: 128, width: 266, height: 32, rx: 10, fill: "#312e81" }),
+        h("text", { x: 501, y: 149, textAnchor: "middle", fontSize: 12.5, fontWeight: 800, fill: "#fde68a" },
+          "快算擴分：" + cur.frac + " " + cur.expand + " = " + cur.decStr
+        ),
+
+        // Proportion bar (divided into cur.den parts)
+        h("text", { x: 368, y: 181, fontSize: 11, fontWeight: 800, fill: "#cbd5e1" }, "等分圖示（共 " + cur.den + " 份，佔 " + cur.num + " 份）："),
+        Array.from({ length: cur.den }).map((_, idx) => {
+          const w = 266 / cur.den;
+          return h("rect", {
+            key: idx,
+            x: 368 + idx * w,
+            y: 188,
+            width: w - 1.5,
+            height: 20,
+            rx: 3,
+            fill: idx < cur.num ? cur.color : "#334155",
+            stroke: "#0f172a",
+            strokeWidth: 1
+          });
+        }),
+
+        // 0 to 1 Number Line
+        h("line", { x1: lineX0, y1: lineY, x2: lineX1, y2: lineY, stroke: "#94a3b8", strokeWidth: 2.5 }),
+        [0, 0.25, 0.5, 0.75, 1].map((v) => {
+          const tx = lineX0 + v * (lineX1 - lineX0);
+          return h("g", { key: v },
+            h("line", { x1: tx, y1: lineY - 6, x2: tx, y2: lineY + 6, stroke: "#cbd5e1", strokeWidth: 2 }),
+            h("text", { x: tx, y: lineY + 21, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#94a3b8" }, String(v))
+          );
+        }),
+        h("circle", { cx: markerX, cy: lineY, r: 7, fill: "#fde047", stroke: "#0f172a", strokeWidth: 2 }),
+        h("text", { x: markerX, y: lineY + 42, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#fde047" }, cur.decStr)
+      );
+    }
+
+    function ConverterVisualSVG(props) {
+      const val = props.val;
+      const fracText = props.fracText;
+      const decText = props.decText;
+      const clamped = Math.max(0, Math.min(2, val));
+      const x0 = 55;
+      const x1 = 625;
+      const px = x0 + (clamped / 2) * (x1 - x0);
+      return h("svg", {
+        viewBox: "0 0 680 120",
+        className: "w-full h-auto rounded-2xl bg-indigo-950",
+        role: "img",
+        "aria-label": "數線位置標示"
+      },
+        h("rect", { x: 0, y: 0, width: 680, height: 120, rx: 14, fill: "#1e1b4b" }),
+        h("text", { x: 340, y: 24, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#c7d2fe" },
+          "數線精準定位：" + fracText + " = " + decText
+        ),
+        h("line", { x1: x0, y1: 70, x2: x1, y2: 70, stroke: "#818cf8", strokeWidth: 3 }),
+        [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((t) => {
+          const tx = x0 + (t / 2) * (x1 - x0);
+          const isInt = t % 1 === 0;
+          return h("g", { key: t },
+            h("line", { x1: tx, y1: isInt ? 58 : 63, x2: tx, y2: isInt ? 82 : 77, stroke: isInt ? "#ffffff" : "#a5b4fc", strokeWidth: isInt ? 2.5 : 1.5 }),
+            h("text", { x: tx, y: 99, textAnchor: "middle", fontSize: isInt ? 12 : 10, fontWeight: isInt ? 900 : 700, fill: isInt ? "#ffffff" : "#a5b4fc" }, String(t))
+          );
+        }),
+        h("polygon", { points: (px - 7) + ",46 " + (px + 7) + ",46 " + px + ",62", fill: "#fde047" }),
+        h("circle", { cx: px, cy: 70, r: 6, fill: "#fde047", stroke: "#1e1b4b", strokeWidth: 2 })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [showEn, setShowEn] = useState(true);
+
+      // Learn state
+      const [bIdx, setBIdx] = useState(0);
+
+      // Lab state
+      const [labMode, setLabMode] = useState("convert");
+      const [convDir, setConvDir] = useState("f2d"); // f2d | d2f
+      const [presetIdx, setPresetIdx] = useState(6); // 3/8
+      const [decInput, setDecInput] = useState("0.375");
+
+      // Ordering game state
+      const [roundIdx, setRoundIdx] = useState(0);
+      const [pickedIds, setPickedIds] = useState([]);
+      const [orderChecked, setOrderChecked] = useState(false);
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPick, setQPick] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curBench = BENCHMARKS[bIdx];
+      const curPreset = CONVERTER_PRESETS[presetIdx];
+      const curRound = ORDER_ROUNDS[roundIdx];
+
+      // Decimal -> Fraction calculation
+      const decCalc = useMemo(() => {
+        const cleaned = String(decInput).trim();
+        const n = Number(cleaned);
+        if (!cleaned || !isFinite(n) || n < 0 || n > 20) {
+          return { valid: false };
+        }
+        const parts = cleaned.split(".");
+        const decPlaces = parts[1] ? Math.min(3, parts[1].length) : 0;
+        const factor = Math.pow(10, decPlaces);
+        const rawNum = Math.round(n * factor);
+        const g = gcd(rawNum, factor);
+        const simpNum = rawNum / g;
+        const simpDen = factor / g;
+        const whole = Math.floor(simpNum / simpDen);
+        const rem = simpNum % simpDen;
+        let mixedStr = "";
+        if (rem === 0) mixedStr = String(whole);
+        else if (whole === 0) mixedStr = simpNum + "/" + simpDen;
+        else mixedStr = whole + " 又 " + rem + "/" + simpDen;
+        return {
+          valid: true,
+          n: rawNum / factor,
+          rawNum,
+          factor,
+          g,
+          simpNum,
+          simpDen,
+          mixedStr
+        };
+      }, [decInput]);
+
+      const expectedOrder = useMemo(() => {
+        const arr = curRound.items.slice();
+        arr.sort((a, b) => curRound.mode === "asc" ? a.val - b.val : b.val - a.val);
+        return arr;
+      }, [curRound]);
+
+      const isOrderCorrect = orderChecked &&
+        pickedIds.length === expectedOrder.length &&
+        pickedIds.every((id, i) => id === expectedOrder[i].id);
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "分數與小數互化",
+          subtitle: "常用黃金基準值轉盤 · 擴分約分秘訣 · 混合大小排序實戰",
+          strand: "數範疇",
+          backHref: "../index.html",
+          hubHref: "../../../index.html",
+          slowAudio, onToggleSlow: () => setSlowAudio((s) => !s),
+          showEn, onToggleEn: () => setShowEn((e) => !e)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-purple-600 to-indigo-700 text-white border-indigo-700 shadow-md"
+                    : "bg-white/90 text-slate-700 border-indigo-200 hover:bg-indigo-50")
+              }, t.label)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-4" },
+              h(BenchmarkWheelSVG, {
+                activeIdx: bIdx,
+                onSelect: (i) => {
+                  setBIdx(i);
+                  const b = BENCHMARKS[i];
+                  speak(b.frac + " 等於 " + b.decStr + "。" + b.tip, { lang: "zh-HK", slow: slowAudio });
+                }
+              }),
+              h("div", { className: "p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-purple-50 border-2 border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                h("div", { className: "space-y-1" },
+                  h("div", { className: "text-base sm:text-lg font-black text-indigo-900" },
+                    "⭐ 選中基準值：" + curBench.frac + " = " + curBench.decStr + "（" + curBench.expand + "）"
+                  ),
+                  h("p", { className: "text-sm font-bold text-slate-700" }, curBench.tip)
+                ),
+                h(SpeakButton, {
+                  text: curBench.frac + " 等於 " + curBench.decStr + "。" + curBench.tip,
+                  lang: "zh-HK", slow: slowAudio, label: "朗讀口訣"
+                })
+              ),
+
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3.5" },
+                h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1.5" },
+                  h("div", { className: "font-black text-indigo-900 text-sm sm:text-base" }, "① 分數化小數"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "通用法則：用「分子 ÷ 分母」。快捷法：把分母擴分為 10、100 或 1000（牢記 2×5=10、4×25=100、8×125=1000）。除不盡時按題目要求四捨五入。"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-1.5" },
+                  h("div", { className: "font-black text-purple-900 text-sm sm:text-base" }, "② 小數化分數"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "一位小數寫成十分之幾，兩位寫成百分之幾，三位寫成千分之幾，最後必須「約至最簡分數」（如 0.25 = 25/100 = 1/4）！"
+                  )
+                ),
+                h("div", { className: "p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1.5" },
+                  h("div", { className: "font-black text-rose-900 text-sm sm:text-base" }, "⚠️ 混合比較與易錯陷阱"),
+                  h("p", { className: "text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed" },
+                    "比較分數與小數大小時，一律「先化為小數」，補 0 對齊小數位再比較！切勿把 3/4 誤寫為 0.34，亦不可漏記帶分數的整數部分。"
+                  )
+                )
+              )
+            ),
+
+            showEn && h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-indigo-100 space-y-3" },
+              h("h2", { className: "text-lg font-black text-indigo-900" }, "📐 中英數學詞彙對照（點擊英式英語發音）"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" },
+                TERMS.map((tm) =>
+                  h("div", { key: tm.en, className: "p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start justify-between gap-2" },
+                    h("div", null,
+                      h("div", { className: "font-black text-sm text-slate-800" }, tm.zh),
+                      h("div", { className: "text-xs font-extrabold text-indigo-700" }, tm.en),
+                      h("div", { className: "text-xs text-slate-600 mt-0.5" }, tm.desc)
+                    ),
+                    h(SpeakButton, { text: tm.en, lang: "en-GB", slow: slowAudio })
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🎮 分數小數互化與混合排序實驗室"),
+                h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-800" }, "透視雙向轉換步驟，再挑戰混合大小排序關卡！")
+              ),
+              h("div", { className: "flex gap-2" },
+                h("button", {
+                  type: "button",
+                  onClick: () => setLabMode("convert"),
+                  className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                    (labMode === "convert" ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "🔄 雙向互化計算器"),
+                h("button", {
+                  type: "button",
+                  onClick: () => setLabMode("order"),
+                  className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                    (labMode === "order" ? "bg-purple-600 text-white border-purple-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, "📊 混合大小排序挑戰")
+              )
+            ),
+
+            labMode === "convert" && h("div", { className: "space-y-4" },
+              h("div", { className: "flex flex-wrap gap-2" },
+                h("button", {
+                  type: "button", onClick: () => setConvDir("f2d"),
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                    (convDir === "f2d" ? "bg-indigo-100 text-indigo-900 border-indigo-400" : "bg-white text-slate-600 border-slate-200")
+                }, "分數 → 小數"),
+                h("button", {
+                  type: "button", onClick: () => setConvDir("d2f"),
+                  className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-black border cursor-pointer " +
+                    (convDir === "d2f" ? "bg-purple-100 text-purple-900 border-purple-400" : "bg-white text-slate-600 border-slate-200")
+                }, "小數 → 最簡分數")
+              ),
+
+              convDir === "f2d"
+                ? h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      CONVERTER_PRESETS.map((p, idx) =>
+                        h("button", {
+                          key: p.label, type: "button", onClick: () => setPresetIdx(idx),
+                          className: "px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                            (presetIdx === idx ? "bg-indigo-600 text-white border-indigo-600" : "bg-indigo-50/70 text-indigo-900 border-indigo-200 hover:bg-indigo-100")
+                        }, p.label)
+                      )
+                    ),
+                    (() => {
+                      const exactVal = curPreset.num / curPreset.den;
+                      const isRepeating = curPreset.den === 3;
+                      const decShown = isRepeating ? "0.666… ≈ 0.67（取兩位小數）" : String(Number(exactVal.toFixed(4)));
+                      return h("div", { className: "space-y-3" },
+                        h(ConverterVisualSVG, { val: exactVal, fracText: curPreset.num + "/" + curPreset.den, decText: isRepeating ? "≈ 0.67" : decShown }),
+                        h("div", { className: "p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2" },
+                          h("div", { className: "text-base font-black text-indigo-950" },
+                            "步驟示範：" + curPreset.num + "/" + curPreset.den + " = " + curPreset.num + " ÷ " + curPreset.den + " = " + decShown
+                          ),
+                          h("p", { className: "text-xs sm:text-sm font-bold text-slate-700" },
+                            isRepeating
+                              ? "分母 3 不能擴分為 10、100 或 1000，故用分子除以分母：2 ÷ 3 = 0.6666……，四捨五入至小數點後兩位得 0.67。"
+                              : (curPreset.num > curPreset.den
+                                  ? "這是一個假分數（大於 1），" + curPreset.num + "/" + curPreset.den + " = 1 又 " + (curPreset.num - curPreset.den) + "/" + curPreset.den + " = " + decShown + "。"
+                                  : "可用長除法計算 " + curPreset.num + " ÷ " + curPreset.den + "，或把分母 " + curPreset.den + " 擴分為 10/100/1000 迅速求值！")
+                          )
+                        )
+                      );
+                    })()
+                  )
+                : h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center gap-2" },
+                      ["0.5", "0.25", "0.75", "0.125", "0.375", "0.625", "0.8", "1.25", "1.6", "0.45"].map((d) =>
+                        h("button", {
+                          key: d, type: "button", onClick: () => setDecInput(d),
+                          className: "px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border cursor-pointer " +
+                            (decInput === d ? "bg-purple-600 text-white border-purple-600" : "bg-purple-50 text-purple-900 border-purple-200")
+                        }, d)
+                      )
+                    ),
+                    h("div", { className: "flex flex-wrap items-center gap-3" },
+                      h("label", { className: "text-sm font-black text-slate-700" }, "輸入一位至三位小數（0 至 20）："),
+                      h("input", {
+                        type: "text",
+                        value: decInput,
+                        onChange: (e) => setDecInput(e.target.value),
+                        className: "px-3 py-2 rounded-xl border-2 border-purple-300 font-black text-base w-36 focus:outline-none focus:border-purple-600"
+                      })
+                    ),
+                    decCalc.valid
+                      ? h("div", { className: "space-y-3" },
+                          decCalc.n <= 2 && h(ConverterVisualSVG, { val: decCalc.n, fracText: decCalc.mixedStr, decText: String(decCalc.n) }),
+                          h("div", { className: "p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-2" },
+                            h("div", { className: "text-sm sm:text-base font-black text-purple-950" },
+                              "① 寫成分數：" + decCalc.n + " = " + decCalc.rawNum + "/" + decCalc.factor
+                            ),
+                            h("div", { className: "text-sm sm:text-base font-black text-indigo-900" },
+                              "② 分子分母同除以最大公因數 " + decCalc.g + "：得最簡分數 " + decCalc.simpNum + "/" + decCalc.simpDen +
+                              (decCalc.simpNum > decCalc.simpDen && decCalc.simpDen > 1 ? " ＝ 帶分數 " + decCalc.mixedStr : "")
+                            )
+                          )
+                        )
+                      : h("div", { className: "p-3 rounded-xl bg-rose-50 text-rose-800 text-sm font-bold" }, "請輸入介乎 0 至 20 的有效小數（例如 0.375 或 1.4）。")
+                  )
+            ),
+
+            labMode === "order" && h("div", { className: "space-y-4" },
+              h("div", { className: "flex flex-wrap gap-2" },
+                ORDER_ROUNDS.map((r, idx) =>
+                  h("button", {
+                    key: r.id, type: "button",
+                    onClick: () => { setRoundIdx(idx); setPickedIds([]); setOrderChecked(false); },
+                    className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                      (roundIdx === idx ? "bg-purple-600 text-white border-purple-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, "關卡 " + r.id)
+                )
+              ),
+              h("div", { className: "p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-purple-50 via-white to-indigo-50 border-2 border-purple-200 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h3", { className: "text-base sm:text-lg font-black text-purple-950" }, "🎯 " + curRound.title),
+                  h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" },
+                    curRound.mode === "asc" ? "順次點擊：最細 → 最大" : "順次點擊：最大 → 最細"
+                  )
+                ),
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-3" },
+                  curRound.items.map((it) => {
+                    const pos = pickedIds.indexOf(it.id);
+                    const picked = pos !== -1;
+                    return h("button", {
+                      key: it.id, type: "button",
+                      onClick: () => {
+                        if (orderChecked) return;
+                        if (picked) setPickedIds((arr) => arr.filter((x) => x !== it.id));
+                        else setPickedIds((arr) => arr.concat([it.id]));
+                      },
+                      className: "p-4 rounded-2xl border-2 text-center transition cursor-pointer " +
+                        (picked ? "bg-purple-600 text-white border-purple-700 shadow" : "bg-white text-slate-800 border-slate-200 hover:border-purple-400")
+                    },
+                      h("div", { className: "text-xl font-black" }, it.label),
+                      h("div", { className: "text-xs font-bold mt-1 " + (picked ? "text-purple-100" : "text-slate-400") },
+                        picked ? "已選第 " + (pos + 1) + " 位" : "點擊選取"
+                      )
+                    );
+                  })
+                ),
+                h("div", { className: "p-3 rounded-xl bg-white border border-purple-200 flex flex-wrap items-center gap-2 min-h-[52px]" },
+                  h("span", { className: "text-xs font-black text-slate-500" }, "你的排序："),
+                  pickedIds.length === 0
+                    ? h("span", { className: "text-xs font-semibold text-slate-400" }, "請按順序點擊上方 4 張數字卡……")
+                    : pickedIds.map((id, i) => {
+                        const obj = curRound.items.find((x) => x.id === id);
+                        return h("span", { key: id, className: "inline-flex items-center gap-1.5" },
+                          i > 0 ? h("span", { className: "font-black text-purple-600" }, curRound.mode === "asc" ? "<" : ">") : null,
+                          h("span", { className: "px-3 py-1 rounded-lg bg-purple-100 text-purple-900 font-black text-sm" }, obj.label)
+                        );
+                      })
+                ),
+                h("div", { className: "flex flex-wrap gap-2" },
+                  h("button", {
+                    type: "button",
+                    disabled: pickedIds.length !== curRound.items.length,
+                    onClick: () => setOrderChecked(true),
+                    className: "px-5 py-2.5 rounded-xl font-black text-sm text-white transition " +
+                      (pickedIds.length === curRound.items.length ? "bg-emerald-600 hover:bg-emerald-700 cursor-pointer" : "bg-slate-300 cursor-not-allowed")
+                  }, "✓ 核對排序"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setPickedIds([]); setOrderChecked(false); },
+                    className: "px-4 py-2.5 rounded-xl font-bold text-sm bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  }, "↺ 重設")
+                ),
+                orderChecked && h("div", {
+                  className: "p-4 rounded-2xl border " + (isOrderCorrect ? "bg-emerald-50 border-emerald-300 text-emerald-950" : "bg-rose-50 border-rose-300 text-rose-950")
+                },
+                  h("div", { className: "font-black mb-2" }, isOrderCorrect ? "🎉 完全正確！小數位對齊比較非常精準！" : "✗ 順序有誤，一起把所有數統一化為三位小數核對："),
+                  h("div", { className: "flex flex-wrap gap-2 text-xs sm:text-sm font-extrabold" },
+                    expectedOrder.map((it, idx) =>
+                      h("span", { key: it.id, className: "px-3 py-1.5 rounded-xl bg-white border border-slate-200" },
+                        (idx + 1) + ". " + it.label + " = " + it.dec
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🎯"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "精通測驗成績：" + qScore + " / " + quizItems.length),
+                  h("p", { className: "text-sm font-bold text-slate-600" }, qScore >= 8 ? "太出色了！你已完全掌握分數與小數互化及大小比較！" : "重溫常用基準值轉盤（1/4、1/5、1/8 系列），再挑戰滿分！"),
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 重新洗牌再測驗")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "第 " + (qIdx + 1) + " / " + quizItems.length + " 題"),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "得分：" + qScore),
+                      h(SpeakButton, { text: curQ.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-base sm:text-lg font-extrabold text-slate-800 leading-relaxed" }, curQ.q),
+                  h("div", { className: "space-y-2.5" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "w-full p-4 rounded-2xl text-left font-bold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPick === null) cls += "bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPick === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPick !== null) return; setQPick(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + "．" + opt.txt);
+                    })
+                  ),
+                  qPick !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPick].ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, curQ.shuffledOpts[qPick].ok ? "✓ 答對了！" : "✗ 再仔細核對！"),
+                    h("p", { className: "text-xs sm:text-sm font-semibold leading-relaxed" }, curQ.exp),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPick(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "查看成績 🏆" : "下一題 →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>
