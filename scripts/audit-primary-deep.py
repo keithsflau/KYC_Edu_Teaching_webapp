@@ -129,6 +129,62 @@ def check_catalogs() -> dict:
             if not (math_dir / g / d / "index.html").exists():
                 issues.append({"area": f"Mathematics/{g}", "type": "missing_index_html", "folder": d})
 
+    # English
+    en_dir = PRIMARY / "English"
+    en_idx_path = en_dir / "index.html"
+    if not en_idx_path.exists():
+        issues.append({"area": "English", "type": "missing_index_html", "file": "Primary_School/English/index.html"})
+    else:
+        en_idx = en_idx_path.read_text(encoding="utf-8", errors="replace")
+        for req_link, issue_type in [
+            ("../index.html", "missing_back_link"),
+            ("./English_Vocabulary/dist/index.html", "missing_studio_link"),
+            ("./English Oral Tutor/index.html", "missing_studio_link"),
+        ]:
+            if req_link not in en_idx:
+                issues.append({"area": "English", "type": issue_type, "link": req_link, "file": "Primary_School/English/index.html"})
+        for g in ["P1", "P2", "P3", "P4", "P5", "P6"]:
+            if f"./{g}/index.html" not in en_idx and f"{g}/index.html" not in en_idx:
+                issues.append({"area": "English", "type": "missing_grade_link", "grade": g, "file": "Primary_School/English/index.html"})
+
+    for g in ["P1", "P2", "P3", "P4", "P5", "P6"]:
+        g_dir = en_dir / g
+        if not g_dir.is_dir():
+            issues.append({"area": f"English/{g}", "type": "missing_grade_dir", "folder": g})
+            continue
+        dirs = sorted(p.name for p in g_dir.iterdir() if p.is_dir() and p.name not in SKIP)
+        g_idx_path = g_dir / "index.html"
+        if not g_idx_path.exists():
+            issues.append({"area": f"English/{g}", "type": "missing_index_html", "file": f"Primary_School/English/{g}/index.html"})
+            continue
+        g_idx = g_idx_path.read_text(encoding="utf-8", errors="replace")
+        if "../index.html" not in g_idx:
+            issues.append({"area": f"English/{g}", "type": "missing_back_link", "file": f"Primary_School/English/{g}/index.html"})
+        linked_folders = set()
+        for p_match in re.findall(r'(?:path|folder)\s*:\s*["\']([^"\']+)["\']', g_idx):
+            seg = p_match.strip().lstrip("./").split("/")[0]
+            if seg and seg not in {"..", ".", "index.html"} and not seg.startswith(("http:", "https:")):
+                linked_folders.add(seg)
+        for h_match in re.findall(r'href\s*[:=]\s*["\']([^"\']+)["\']', g_idx, re.I):
+            raw_h = unquote(h_match.strip()).split("#", 1)[0].split("?", 1)[0]
+            if not raw_h or raw_h.startswith(("#", "http:", "https:", "//", "data:", "mailto:", "javascript:", "..")):
+                continue
+            clean_h = raw_h[2:] if raw_h.startswith("./") else raw_h
+            parts = [pt for pt in clean_h.split("/") if pt]
+            if len(parts) >= 2 and parts[-1].lower() == "index.html" and parts[0] not in {"common", "dist"}:
+                linked_folders.add(parts[0])
+            elif len(parts) == 1 and re.match(r"^\d+_", parts[0]):
+                linked_folders.add(parts[0])
+        if len(dirs) != 30:
+            issues.append({"area": f"English/{g}", "type": "unexpected_app_count", "expected": 30, "actual": len(dirs)})
+        for d in sorted(set(dirs) - linked_folders):
+            issues.append({"area": f"English/{g}", "type": "unlinked_app", "folder": d})
+        for d in sorted(linked_folders - set(dirs)):
+            issues.append({"area": f"English/{g}", "type": "missing_folder", "folder": d})
+        for d in dirs:
+            if not (g_dir / d / "index.html").exists():
+                issues.append({"area": f"English/{g}", "type": "missing_index_html", "folder": d})
+
     return {"catalog_issue_count": len(issues), "issues": issues}
 
 
@@ -241,10 +297,11 @@ def audit_html_files() -> dict:
             if re.search(pat, txt, rx_flags):
                 flags.append({"type": tag, "detail": pat})
 
-        # Hardcoded English strings
-        for pat, tag in HARDCODED_EN_PATTERNS:
-            if re.search(pat, txt):
-                flags.append({"type": tag, "detail": pat})
+        # Hardcoded English strings (skip English subject apps where English UI is intended)
+        if not rel.startswith("Primary_School/English/"):
+            for pat, tag in HARDCODED_EN_PATTERNS:
+                if re.search(pat, txt):
+                    flags.append({"type": tag, "detail": pat})
 
         # Simplified Chinese in zh strings
         zh_strs = extract_zh_strings(txt)

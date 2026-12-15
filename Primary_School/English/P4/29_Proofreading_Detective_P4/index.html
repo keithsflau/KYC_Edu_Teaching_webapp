@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P4 English · Proofreading Surgeon | 小四考試改錯特攻隊</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fff1f2 0%, #f5f3ff 50%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const EC = window.EnglishCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = EC;
+
+    const ERROR_TYPES = [
+      {
+        id: "tense",
+        name: "1. Tenses & Auxiliaries",
+        zh: "時態與助動詞",
+        bad: "Did you went to Ocean Park yesterday?",
+        good: "Did you go to Ocean Park yesterday?",
+        rule: "Check time markers (yesterday, since 2020, now) and ALWAYS use the base verb after 'did / does / can / will'!",
+        zhRule: "檢查時間標記，並謹記 did / does / will / should 後必接動詞原形！"
+      },
+      {
+        id: "prep",
+        name: "2. Prepositions",
+        zh: "介詞配搭",
+        bad: "Ken goes to school by foot every morning.",
+        good: "Ken goes to school on foot every morning.",
+        rule: "Watch fixed phrases: 'on foot', 'at night', 'good at', 'interested in', 'listen to music'.",
+        zhRule: "緊記固定介詞：on foot、at night、good at、listen to music。"
+      },
+      {
+        id: "article",
+        name: "3. Articles (a / an / the)",
+        zh: "冠詞用法",
+        bad: "Amy plays the football, and Ben plays piano.",
+        good: "Amy plays football, and Ben plays the piano.",
+        rule: "Use 'an' before vowel sounds (an umbrella / an hour); NO 'the' before sports; USE 'the' before musical instruments!",
+        zhRule: "球類運動前不加 the，樂器前必加 the；元音發音前用 an。"
+      },
+      {
+        id: "sva",
+        name: "4. Subject-Verb Agreement",
+        zh: "主謂一致",
+        bad: "Everyone in Class 4A are excited today.",
+        good: "Everyone in Class 4A is excited today.",
+        rule: "Indefinite pronouns ('everyone, everybody, someone, nobody') ALWAYS take a SINGULAR verb ('is / has / enjoys')!",
+        zhRule: "everyone / everybody / someone 作主語時永遠配單數動詞（is / has）！"
+      },
+      {
+        id: "conn",
+        name: "5. Double Connectives",
+        zh: "重複連接詞（中式英文大忌）",
+        bad: "Although it was raining heavily, but we enjoyed the trip.",
+        good: "Although it was raining heavily, we enjoyed the trip.",
+        rule: "NEVER put 'Although + but' or 'Because + so' in the same sentence — delete ONE of them!",
+        zhRule: "英文絕不可在同一句並用 Although...but 或 Because...so，必須刪去其中一個！"
+      }
+    ];
+
+    const SURGERY_CASES = [
+      {
+        id: 1,
+        cat: "Tenses",
+        tokens: ["Did", "you", "bought", "any", "souvenirs", "at", "Ngong", "Ping", "yesterday?"],
+        errIdx: 2,
+        fixes: ["buy", "buys", "buying"],
+        ansFix: "buy",
+        clean: "Did you buy any souvenirs at Ngong Ping yesterday?",
+        en: "After the past auxiliary 'Did', use the base verb 'buy' (never 'bought')!",
+        zh: "助動詞 Did 後面必須用動詞原形 buy！"
+      },
+      {
+        id: 2,
+        cat: "Prepositions",
+        tokens: ["My", "cousin", "always", "walks", "to", "school", "by", "foot."],
+        errIdx: 6,
+        fixes: ["on", "in", "at"],
+        ansFix: "on",
+        clean: "My cousin always walks to school on foot.",
+        en: "Walking is always 'on foot' — never 'by foot'!",
+        zh: "「步行」固定配搭介詞 on foot！"
+      },
+      {
+        id: 3,
+        cat: "Connectives",
+        tokens: ["Although", "the", "hike", "was", "tiring,", "but", "we", "had", "fun."],
+        errIdx: 5,
+        fixes: ["(delete 'but')", "so", "and"],
+        ansFix: "(delete 'but')",
+        clean: "Although the hike was tiring, we had fun.",
+        en: "Never use 'although' and 'but' together in one sentence — delete 'but'!",
+        zh: "Although 與 but 不可同用，應直接刪去多餘的 but！"
+      },
+      {
+        id: 4,
+        cat: "Agreement",
+        tokens: ["Everyone", "in", "our", "choir", "sing", "beautifully", "on", "stage."],
+        errIdx: 4,
+        fixes: ["sings", "are singing", "singing"],
+        ansFix: "sings",
+        clean: "Everyone in our choir sings beautifully on stage.",
+        en: "'Everyone' is singular, so Present Simple takes '-s' → 'sings'!",
+        zh: "Everyone 為單數主語，一般現在式動詞必須加 s 變成 sings。"
+      },
+      {
+        id: 5,
+        cat: "Articles",
+        tokens: ["Please", "remember", "to", "bring", "a", "umbrella", "this", "afternoon."],
+        errIdx: 4,
+        fixes: ["an", "the", "(delete 'a')"],
+        ansFix: "an",
+        clean: "Please remember to bring an umbrella this afternoon.",
+        en: "'umbrella' starts with a vowel sound /ʌ/, so use 'an umbrella'!",
+        zh: "umbrella 以元音發音開頭，前面必須用不定冠詞 an。"
+      },
+      {
+        id: 6,
+        cat: "Tenses",
+        tokens: ["If", "it", "will", "rain", "tomorrow,", "we", "will", "stay", "indoors."],
+        errIdx: 2,
+        fixes: ["rains (delete 'will')", "rained", "is"],
+        ansFix: "rains (delete 'will')",
+        clean: "If it rains tomorrow, we will stay indoors.",
+        en: "In Type 1 Conditional, NEVER put 'will' inside the 'If'-clause! Use Simple Present ('If it rains').",
+        zh: "第一類條件句的 if 從句不可用 will，須用一般現在式 If it rains！"
+      },
+      {
+        id: 7,
+        cat: "Prepositions",
+        tokens: ["Leo", "is", "very", "good", "in", "playing", "table", "tennis."],
+        errIdx: 4,
+        fixes: ["at", "on", "for"],
+        ansFix: "at",
+        clean: "Leo is very good at playing table tennis.",
+        en: "The fixed adjective + preposition collocation is 'good at + -ing / noun'!",
+        zh: "「擅長……」固定介詞配搭為 good at，切忌用 good in！"
+      },
+      {
+        id: 8,
+        cat: "Tenses",
+        tokens: ["Miss", "Ho", "taught", "English", "at", "our", "school", "since", "2020."],
+        errIdx: 2,
+        fixes: ["has taught", "teaches", "is teaching"],
+        ansFix: "has taught",
+        clean: "Miss Ho has taught English at our school since 2020.",
+        en: "'since 2020' shows an action continuing from the past to the present → Present Perfect ('has taught')!",
+        zh: "since 2020 表示從過去持續至今，應用現在完成式 has taught。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "Spot and fix the mistake: 'Because Ben had a fever, so he stayed in bed.'",
+        options: [
+          "Delete 'so'",
+          "Change 'had' to 'has'",
+          "Change 'in' to 'on'",
+          "Change 'stayed' to 'stay'"
+        ],
+        ans: 0,
+        en: "Never pair 'Because' and 'so' in the same sentence! Delete 'so' (or delete 'Because').",
+        zh: "不可在同一句並用 Because 與 so，刪去 so 即成正確句子！"
+      },
+      {
+        q: "Spot and fix the mistake: 'I look forward to see you at the Christmas party.'",
+        options: [
+          "Change 'see' to 'seeing'",
+          "Change 'to' to 'for'",
+          "Change 'at' to 'in'",
+          "Change 'look' to 'looks'"
+        ],
+        ans: 0,
+        en: "'look forward to' ends with a preposition, so it MUST take a gerund (-ing): 'seeing'!",
+        zh: "look forward to 後須接動名詞 seeing！"
+      },
+      {
+        q: "Spot and fix the mistake: 'My mum and I is making savoury dumplings.'",
+        options: [
+          "Change 'is' to 'are'",
+          "Change 'I' to 'me'",
+          "Change 'making' to 'doing'",
+          "Change 'dumplings' to 'dumpling'"
+        ],
+        ans: 0,
+        en: "'My mum and I' = two people (plural 'we') → 'are making'!",
+        zh: "My mum and I 是兩個人（複數主語），應配 are。"
+      },
+      {
+        q: "Spot and fix the mistake: 'There are many usefull informations in this encyclopaedia.'",
+        options: [
+          "Change 'informations' to 'information' (and 'are many' → 'is much / a lot of')",
+          "Change 'this' to 'these'",
+          "Change 'in' to 'at'",
+          "Change 'are' to 'were'"
+        ],
+        ans: 0,
+        en: "'information' is an UNCOUNTABLE noun (no '-s'!), and 'useful' has only one 'l'.",
+        zh: "information 是不可數名詞不可加 s，而且 useful 只有一個 l！"
+      },
+      {
+        q: "Spot and fix the mistake: 'Tom plays the basketball every Saturday morning.'",
+        options: [
+          "Delete 'the'",
+          "Change 'plays' to 'does'",
+          "Change 'every' to 'on'",
+          "Change 'basketball' to 'basketballs'"
+        ],
+        ans: 0,
+        en: "Do NOT use 'the' before sports ('play basketball'); only use 'the' before musical instruments ('play the violin').",
+        zh: "球類運動名稱前不加冠詞 the，應寫 play basketball。"
+      },
+      {
+        q: "Spot and fix the mistake: 'The owls hunt for food in night.'",
+        options: [
+          "Change 'in' to 'at'",
+          "Change 'for' to 'to'",
+          "Change 'hunt' to 'hunts'",
+          "Change 'food' to 'foods'"
+        ],
+        ans: 0,
+        en: "We say 'in the morning / in the afternoon / in the evening', but ALWAYS 'at night'!",
+        zh: "早上／下午／傍晚用 in the...，但「在晚上」永遠固定用 at night！"
+      },
+      {
+        q: "Spot and fix the mistake: 'Chloe enjoys listening music while drawing.'",
+        options: [
+          "Insert 'to' between 'listening' and 'music'",
+          "Change 'listening' to 'listen'",
+          "Change 'enjoys' to 'enjoy'",
+          "Delete 'while'"
+        ],
+        ans: 0,
+        en: "'listen' always needs the preposition 'to' before an object: 'listening to music'!",
+        zh: "listen 後接賓語時不可遺漏介詞 to，須寫成 listening to music。"
+      },
+      {
+        q: "Spot and fix the mistake: 'We waited for a hour at the ferry pier.'",
+        options: [
+          "Change 'a' to 'an'",
+          "Change 'for' to 'to'",
+          "Change 'waited' to 'wait'",
+          "Change 'at' to 'on'"
+        ],
+        ans: 0,
+        en: "The 'h' in 'hour' is silent (/aʊə/), so it starts with a vowel sound → 'an hour'!",
+        zh: "hour 的 h 不發音，讀音以元音開頭，故必須用 an hour！"
+      },
+      {
+        q: "Spot and fix the mistake: 'Everybody in the hall were clapping loudly.'",
+        options: [
+          "Change 'were' to 'was'",
+          "Change 'clapping' to 'claping'",
+          "Change 'loudly' to 'loud'",
+          "Change 'in' to 'at'"
+        ],
+        ans: 0,
+        en: "'Everybody' is grammatically singular, so it takes 'was'!",
+        zh: "Everybody 屬單數代名詞，過去進行式必須配單數動詞 was。"
+      },
+      {
+        q: "Spot and fix the mistake: 'Did Sam ate his medicine after lunch?'",
+        options: [
+          "Change 'ate' to 'take'",
+          "Change 'Did' to 'Was'",
+          "Change 'after' to 'on'",
+          "Change 'his' to 'him'"
+        ],
+        ans: 0,
+        en: "Two errors fixed in one word: after 'Did' use a base verb, AND we always 'take medicine' (never 'eat medicine')!",
+        zh: "雙重修正：Did 後要用原形動詞，而且「服藥」配搭為 take medicine！"
+      }
+    ];
+
+    function SurgeonChartSVG({ activeCat, onPickCat, showZh }) {
+      const items = [
+        { id: "tense", lbl: "Tenses", sym: "V1 / V2", col: "#e11d48", x: 18 },
+        { id: "prep", lbl: "Prepositions", sym: "on / at", col: "#ea580c", x: 132 },
+        { id: "article", lbl: "Articles", sym: "a / an / ∅", col: "#0284c7", x: 246 },
+        { id: "sva", lbl: "Agreement", sym: "is / are", col: "#7c3aed", x: 360 },
+        { id: "conn", lbl: "Connectives", sym: "✂ but/so", col: "#059669", x: 474 }
+      ];
+      return h("svg", { viewBox: "0 0 600 185", className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner", role: "img", "aria-label": "HK P4 Proofreading 5-Point Diagnostic Board" },
+        h("rect", { x: 0, y: 0, width: 600, height: 185, rx: 16, fill: "#0f172a" }),
+        h("text", { x: 300, y: 28, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#f8fafc" },
+          "🩺 HK EXAM PROOFREADING 5-POINT CHECKLIST · Tap a category!"
+        ),
+        h("text", { x: 300, y: 46, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#94a3b8" },
+          showZh ? "標準改錯符號：畫底線寫正確詞 · 漏字加 ^ · 多餘詞畫刪除線" : "HK Symbols: Underline to replace · Caret (^) to insert · Strikethrough to delete"
+        ),
+        items.map((it) => {
+          const active = activeCat === it.id;
+          return h("g", {
+            key: it.id, style: { cursor: "pointer" },
+            onClick: () => { onPickCat(it.id); speak(it.lbl); }
+          },
+            h("rect", {
+              x: it.x, y: 64, width: 108, height: 102, rx: 14,
+              fill: active ? it.col : "#1e293b",
+              stroke: active ? "#ffffff" : it.col,
+              strokeWidth: active ? 3 : 2
+            }),
+            h("text", { x: it.x + 54, y: 98, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#fde047" }, it.sym),
+            h("text", { x: it.x + 54, y: 126, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" }, it.lbl),
+            h("text", { x: it.x + 54, y: 148, textAnchor: "middle", fontSize: 9.5, fontWeight: 700, fill: active ? "#fff" : "#cbd5e1" }, "Inspect Trap")
+          );
+        })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [catId, setCatId] = useState("tense");
+
+      // Surgeon Lab state
+      const [sIdx, setSIdx] = useState(0);
+      const [tappedWord, setTappedWord] = useState(null);
+      const [wrongTapMsg, setWrongTapMsg] = useState("");
+      const [fixChoice, setFixChoice] = useState(null);
+      const [fixedCount, setFixedCount] = useState(0);
+      const [solvedIds, setSolvedIds] = useState({});
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curCat = ERROR_TYPES.find((e) => e.id === catId) || ERROR_TYPES[0];
+      const curCase = SURGERY_CASES[sIdx];
+      const curQ = quizItems[qIdx];
+
+      function tapToken(idx) {
+        if (fixChoice !== null) return;
+        if (idx === curCase.errIdx) {
+          setTappedWord(idx);
+          setWrongTapMsg("");
+        } else {
+          setWrongTapMsg("'" + curCase.tokens[idx] + "' is grammatically fine! Check the " + curCase.cat + " carefully.");
+        }
+      }
+
+      function pickFix(fx) {
+        if (fixChoice !== null) return;
+        setFixChoice(fx);
+        if (fx === curCase.ansFix && !solvedIds[curCase.id]) {
+          setFixedCount((c) => c + 1);
+          setSolvedIds((m) => Object.assign({}, m, { [curCase.id]: true }));
+        }
+        speak(curCase.clean, { slow: slowAudio });
+      }
+
+      function nextCase() {
+        setSIdx((i) => (i + 1) % SURGERY_CASES.length);
+        setTappedWord(null);
+        setWrongTapMsg("");
+        setFixChoice(null);
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "P4 Exam Proofreading Surgeon",
+          zhTitle: "小四考試改錯特攻隊（點擊病字＋精準修正）",
+          strand: "Proofreading & Grammar",
+          showZh, onToggleZh: () => setShowZh((v) => !v),
+          slowAudio, onToggleSlow: () => setSlowAudio((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "五大考試病症" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "點擊改錯手術台" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "改錯測驗 (10)" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-rose-600 to-violet-600 text-white border-rose-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-slate-200 hover:bg-rose-50")
+              }, t.label, showZh ? h("span", { className: "ml-1.5 text-xs opacity-85" }, t.zh) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h(SurgeonChartSVG, { activeCat: catId, onPickCat: setCatId, showZh }),
+            h("div", { className: "p-5 rounded-2xl bg-violet-50 border border-violet-200 space-y-3" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("div", null,
+                  h("h3", { className: "text-xl font-black text-violet-950" }, curCat.name),
+                  showZh && h("div", { className: "text-sm font-bold text-indigo-700" }, curCat.zh)
+                ),
+                h(SpeakButton, { text: curCat.good, slow: slowAudio, label: "Hear Fix" })
+              ),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                h("div", { className: "p-3.5 rounded-xl bg-rose-50 border border-rose-200" },
+                  h("div", { className: "text-xs font-black text-rose-700 uppercase" }, "✗ Common Exam Mistake"),
+                  h("p", { className: "text-sm sm:text-base font-extrabold text-rose-900 line-through mt-1" }, curCat.bad)
+                ),
+                h("div", { className: "p-3.5 rounded-xl bg-emerald-50 border border-emerald-200" },
+                  h("div", { className: "text-xs font-black text-emerald-700 uppercase" }, "✓ Corrected Sentence"),
+                  h("p", { className: "text-sm sm:text-base font-extrabold text-emerald-900 mt-1" }, curCat.good)
+                )
+              ),
+              h("div", { className: "p-3 rounded-xl bg-white border border-violet-100 text-sm font-bold text-slate-800" },
+                "💡 Rule: " + curCat.rule,
+                showZh && h("div", { className: "text-xs text-indigo-700 mt-1" }, curCat.zhRule)
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "🩺 Word-Tap Proofreading Operating Table"),
+                showZh && h("p", { className: "text-sm font-semibold text-rose-700" }, "第一步：點擊句子中有錯的單字！第二步：選出精準修正方案！")
+              ),
+              h("div", { className: "flex items-center gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                  "Cured: " + fixedCount + " / " + SURGERY_CASES.length
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: () => { setSIdx(0); setTappedWord(null); setWrongTapMsg(""); setFixChoice(null); setFixedCount(0); setSolvedIds({}); },
+                  className: "px-3 py-1 rounded-full bg-slate-100 text-xs font-bold cursor-pointer"
+                }, "↺ Reset")
+              )
+            ),
+
+            h("div", { className: "p-6 rounded-3xl bg-gradient-to-br from-rose-50 via-white to-violet-50 border-2 border-rose-200 space-y-5" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("span", { className: "px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black" },
+                  "Patient #" + curCase.id + " · Clue: " + curCase.cat
+                ),
+                h("span", { className: "text-xs font-extrabold text-slate-500" },
+                  tappedWord === null ? "Step 1: Tap the erroneous word below!" : "Step 2: Choose the surgical fix!"
+                )
+              ),
+
+              // Clickable word pills
+              h("div", { className: "flex flex-wrap gap-2 justify-center py-2" },
+                curCase.tokens.map((tok, ti) => {
+                  const found = tappedWord === ti;
+                  return h("button", {
+                    key: ti, type: "button", onClick: () => tapToken(ti),
+                    className: "px-3.5 py-2 rounded-2xl text-base sm:text-xl font-black border-2 transition cursor-pointer " +
+                      (found
+                        ? "bg-rose-600 text-white border-rose-700 ring-4 ring-rose-200"
+                        : "bg-white text-slate-800 border-slate-200 hover:border-rose-400 hover:bg-rose-50")
+                  }, tok);
+                })
+              ),
+
+              wrongTapMsg && h("div", { className: "p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-bold text-center" },
+                "🔎 " + wrongTapMsg
+              ),
+
+              tappedWord !== null && h("div", { className: "space-y-3 pt-2 border-t border-rose-200" },
+                h("div", { className: "text-center text-sm font-black text-rose-900" },
+                  "You spotted the bug (‘" + curCase.tokens[curCase.errIdx] + "’)! Pick the exact correction:"
+                ),
+                h("div", { className: "flex flex-wrap justify-center gap-3" },
+                  curCase.fixes.map((fx) => {
+                    let cls = "px-5 py-2.5 rounded-2xl font-black text-sm sm:text-base border-2 cursor-pointer transition ";
+                    if (fixChoice === null) cls += "bg-white border-violet-300 text-violet-900 hover:bg-violet-600 hover:text-white";
+                    else if (fx === curCase.ansFix) cls += "bg-emerald-500 text-white border-emerald-600";
+                    else if (fixChoice === fx) cls += "bg-rose-500 text-white border-rose-600";
+                    else cls += "bg-slate-100 text-slate-400 border-slate-200";
+                    return h("button", { key: fx, type: "button", onClick: () => pickFix(fx), className: cls }, fx);
+                  })
+                )
+              ),
+
+              fixChoice !== null && h("div", {
+                className: "p-4 rounded-2xl border " + (fixChoice === curCase.ansFix ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "flex items-center justify-between gap-2" },
+                  h("strong", null, fixChoice === curCase.ansFix ? "✓ Surgery Successful!" : "✗ Correct Fix: " + curCase.ansFix),
+                  h(SpeakButton, { text: curCase.clean, slow: slowAudio, label: "Hear Fixed Sentence" })
+                ),
+                h("p", { className: "text-sm font-black text-emerald-950 bg-white p-2.5 rounded-xl border border-emerald-200 mt-2" }, "✓ “" + curCase.clean + "”"),
+                h("p", { className: "text-xs sm:text-sm font-semibold mt-1.5" }, curCase.en),
+                showZh && h("p", { className: "text-xs mt-0.5 opacity-90" }, curCase.zh),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button", onClick: nextCase,
+                    className: "px-5 py-2 rounded-xl bg-rose-600 text-white font-extrabold text-sm cursor-pointer"
+                  }, "Next Patient →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🩺🏆" : "📋"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "Chief Surgeon Score: " + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button", onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-violet-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 Play Again")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "Score: " + qScore),
+                      h(SpeakButton, { text: curQ.q, slow: slowAudio, label: "Listen" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-rose-500 hover:bg-rose-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ Precision fix!" : "✗ Check the grammar rule!"),
+                    h("p", { className: "text-sm font-semibold mt-1" }, curQ.en),
+                    showZh && h("p", { className: "text-xs sm:text-sm mt-1" }, curQ.zh),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-rose-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "Finish 🏆" : "Next →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

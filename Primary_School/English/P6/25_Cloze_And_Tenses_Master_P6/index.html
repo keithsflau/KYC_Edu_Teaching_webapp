@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%98%3C/text%3E%3C/svg%3E" />
+  <title>P6 English · HKAT Mixed-Tense &amp; Passive Cloze Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body { font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif; }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-slide { animation: fadeSlide .25s ease-out; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 via-rose-50/70 to-amber-50 min-h-screen text-slate-800">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo, useEffect } = React;
+    const EC = window.EnglishCommon;
+
+    const TENSE_ATLAS = [
+      { id: "sp", name: "1. Simple Present", zh: "一般現在式", form: "V / V-s", signals: "always, usually, every day, facts", ex: "The Hong Kong Observatory monitors tropical cyclones around the clock.", col: "bg-sky-50 border-sky-200" },
+      { id: "pc", name: "2. Present Continuous", zh: "現在進行式", form: "am/is/are + V-ing", signals: "now, at the moment, Look!, Listen!", ex: "Listen! The reporter is broadcasting a live update from Victoria Harbour.", col: "bg-cyan-50 border-cyan-200" },
+      { id: "past", name: "3. Simple Past", zh: "一般過去式", form: "V-ed / Irregular", signals: "yesterday, last week, in 2018, ago", ex: "Yesterday evening, strong gusts rattled the classroom windows.", col: "bg-amber-50 border-amber-200" },
+      { id: "pastc", name: "4. Past Continuous", zh: "過去進行式", form: "was/were + V-ing", signals: "while, when (background action), at 8 p.m. last night", ex: "While we were taping the windows, the wind suddenly roared.", col: "bg-orange-50 border-orange-200" },
+      { id: "pp", name: "5. Present Perfect", zh: "現在完成式", form: "has/have + p.p.", signals: "since, for, already, yet, just, ever, never", ex: "Our school has prepared emergency kits since early September.", col: "bg-emerald-50 border-emerald-200" },
+      { id: "fut", name: "6. Simple Future", zh: "一般將來式", form: "will + base V", signals: "tomorrow, next week, soon, in 2030", ex: "Classes will resume tomorrow once the storm moves away.", col: "bg-violet-50 border-violet-200" },
+      { id: "pastp", name: "7. Past Perfect", zh: "過去完成式", form: "had + p.p.", signals: "before, by the time, after (earlier of 2 past events)", ex: "By the time Signal No. 8 was hoisted, all ferries had returned to the pier.", col: "bg-rose-50 border-rose-200" },
+      { id: "pass", name: "8. Passive Voice (Present / Past / Future)", zh: "被動語態（現在／過去／將來）", form: "be (is/was/will be) + p.p.", signals: "by + agent, focus on receiver of action", ex: "Hundreds of fallen branches were cleared by dedicated workers at dawn.", col: "bg-indigo-50 border-indigo-200" }
+    ];
+
+    /* 10-blank Authentic HKAT Mixed-Tense Narrative Cloze */
+    const CLOZE_BLANKS = [
+      {
+        num: 1,
+        before: "Every summer, Hong Kong ",
+        after: " (experience) several tropical cyclones from the South China Sea.",
+        signal: "Every summer (habit / general fact)",
+        tense: "Simple Present",
+        options: ["experiences", "experienced", "is experiencing", "has experienced"],
+        ans: 0,
+        why: "'Every summer' signals a regular general truth + singular subject 'Hong Kong' → Simple Present 'experiences'."
+      },
+      {
+        num: 2,
+        before: "Since 1883, the Hong Kong Observatory ",
+        after: " (provide) accurate storm warnings to protect citizens.",
+        signal: "Since 1883 (from past up to now)",
+        tense: "Present Perfect",
+        options: ["has provided", "provided", "provides", "was providing"],
+        ans: 0,
+        why: "'Since + starting year (1883)' requires Present Perfect: 'has provided'."
+      },
+      {
+        num: 3,
+        before: "Last Friday afternoon, Typhoon Signal No. 8 ",
+        after: " (hoist) at 2:20 p.m.",
+        signal: "Last Friday afternoon + Passive receiver ('Signal No. 8')",
+        tense: "Past Passive",
+        options: ["was hoisted", "hoisted", "is hoisted", "were hoisted"],
+        ans: 0,
+        why: "A typhoon signal cannot hoist itself (Passive!) + specific past time 'Last Friday' + singular subject → 'was hoisted'."
+      },
+      {
+        num: 4,
+        before: "Before the rainstorm struck our district, my parents ",
+        after: " (already / fasten) all the balcony windows tightly.",
+        signal: "Before [past event] + already (earlier of 2 past events)",
+        tense: "Past Perfect",
+        options: ["had already fastened", "already fastened", "have already fastened", "were already fastening"],
+        ans: 0,
+        why: "Fastening windows happened BEFORE the storm struck (earlier of two past events) → Past Perfect 'had already fastened'."
+      },
+      {
+        num: 5,
+        before: "At 6 p.m. that evening, while Mum ",
+        after: " (cook) hot ginger soup in the kitchen, the corridor lights flickered briefly.",
+        signal: "At 6 p.m. that evening + while (ongoing past background action)",
+        tense: "Past Continuous",
+        options: ["was cooking", "cooked", "is cooking", "has cooked"],
+        ans: 0,
+        why: "'While' introduces a longer background action interrupted by 'flickered' → Past Continuous 'was cooking'."
+      },
+      {
+        num: 6,
+        before: "Luckily, the electricity ",
+        after: " (not / fail), so our flat stayed bright and warm.",
+        signal: "Connected past narrative (negative)",
+        tense: "Simple Past (Negative)",
+        options: ["did not fail", "was not fail", "does not fail", "had not failing"],
+        ans: 0,
+        why: "Simple Past negative uses 'did not + base verb' → 'did not fail'."
+      },
+      {
+        num: 7,
+        before: "Right now, look out of the window! Bright sunshine ",
+        after: " (stream) across the harbour once more.",
+        signal: "Right now, look out! (happening at this instant)",
+        tense: "Present Continuous",
+        options: ["is streaming", "streams", "streamed", "has streamed"],
+        ans: 0,
+        why: "'Right now' and 'look!' signal Present Continuous → 'is streaming'."
+      },
+      {
+        num: 8,
+        before: "Tomorrow morning, all fallen leaves in our playground ",
+        after: " (sweep) away by our school's eco-volunteers.",
+        signal: "Tomorrow morning + 'by our eco-volunteers' (Future Passive)",
+        tense: "Future Passive",
+        options: ["will be swept", "will sweep", "are swept", "were swept"],
+        ans: 0,
+        why: "'Tomorrow morning' (Future) + 'by our eco-volunteers' (Passive) → 'will be swept' (past participle of sweep = swept!)."
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "By the time we reached Central Pier, the last ferry to Cheung Chau ___ already.",
+        options: ["had departed", "departed", "has departed", "was departing"],
+        ans: 0,
+        enTip: "'By the time + Simple Past (reached)' signals an earlier completed past action → Past Perfect ('had departed').",
+        zhTip: "By the time + 過去式，表示另一事件更早已完成，須用過去完成式 had departed。"
+      },
+      {
+        q: "While the P6 pupils ___ their robotics models, the fire alarm suddenly rang.",
+        options: ["were assembling", "assembled", "are assembling", "assemble"],
+        ans: 0,
+        enTip: "Ongoing past background action ('While...') interrupted by a sudden Simple Past event ('rang') → Past Continuous ('were assembling').",
+        zhTip: "While 引導的過去背景動作被突發事件（rang）打斷，應用過去進行式 were assembling。"
+      },
+      {
+        q: "The historic Tai Kwun heritage compound ___ carefully in 2018 and now welcomes thousands of visitors.",
+        options: ["was restored", "restored", "is restored", "has restored"],
+        ans: 0,
+        enTip: "Specific past year ('in 2018') + singular passive subject ('compound') → Past Passive ('was restored').",
+        zhTip: "明確過去年份 in 2018 加上被動語意（建築被復修），應用過去被動式 was restored。"
+      },
+      {
+        q: "Miss Yeung ___ English at our primary school since 2017.",
+        options: ["has taught", "taught", "teaches", "was teaching"],
+        ans: 0,
+        enTip: "'Since 2017' connects the past continuously to the present → Present Perfect ('has taught').",
+        zhTip: "since 2017 表示由過去持續至今，必須用現在完成式 has taught。"
+      },
+      {
+        q: "Next Friday, the prize trophies ___ to the winning debate team by our Principal.",
+        options: ["will be presented", "will present", "were presented", "are presenting"],
+        ans: 0,
+        enTip: "'Next Friday' (Future) + 'by our Principal' (Passive) → Future Passive ('will be presented').",
+        zhTip: "Next Friday（將來）加上 by our Principal（被動），應用將來被動語態 will be presented。"
+      },
+      {
+        q: "Look! Two black-faced spoonbills ___ gracefully above the Mai Po wetland right now!",
+        options: ["are gliding", "glide", "glided", "have glided"],
+        ans: 0,
+        enTip: "'Look!' + 'right now' + plural subject ('two black-faced spoonbills') → Present Continuous ('are gliding').",
+        zhTip: "Look! 與 right now 提示現在進行式，複數主語配 are gliding。"
+      },
+      {
+        q: "Every autumn, thousands of migratory birds ___ southwards to escape freezing winters.",
+        options: ["fly", "flew", "are flying", "will be flown"],
+        ans: 0,
+        enTip: "'Every autumn' describes a timeless natural fact + plural subject ('thousands of birds') → Simple Present ('fly').",
+        zhTip: "Every autumn 表示自然規律與習慣，複數主語配一般現在式 fly。"
+      },
+      {
+        q: "Choose the sentence that uses Past Perfect AND Simple Past in the CORRECT logical order:",
+        options: [
+          "After she had checked every spelling carefully, she handed in her composition.",
+          "After she handed in her composition, she had checked every spelling.",
+          "Before she had finished breakfast, she left home yesterday.",
+          "She had won the medal next week."
+        ],
+        ans: 0,
+        enTip: "Checking spelling happened FIRST ('had checked' = Past Perfect); handing it in happened SECOND ('handed in' = Simple Past).",
+        zhTip: "過去完成式（had checked）必須標示兩個過去動作中「較先發生」的那一個！"
+      }
+    ];
+
+    function TimelineRadarSvg() {
+      return h("svg", { viewBox: "0 0 640 185", className: "w-full h-auto rounded-2xl border border-indigo-200 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900" },
+        h("text", { x: "320", y: "24", textAnchor: "middle", fill: "#fef08a", fontSize: "12.5", fontWeight: "900" }, "P6 HKAT 7-TENSE TIMELINE + PASSIVE VOICE RADAR"),
+        /* Main Timeline Axis */
+        h("line", { x1: "40", y1: "92", x2: "600", y2: "92", stroke: "#38bdf8", strokeWidth: "3.5" }),
+        h("polygon", { points: "596,85 612,92 596,99", fill: "#38bdf8" }),
+        /* Nodes along timeline */
+        [
+          { x: 86, lbl: "Past Perfect", sub: "had + p.p.", col: "#f43f5e", top: true },
+          { x: 192, lbl: "Simple Past", sub: "V-ed / irregular", col: "#f59e0b", top: false },
+          { x: 282, lbl: "Past Cont.", sub: "was/were + ing", col: "#fb923c", top: true },
+          { x: 374, lbl: "Pres. Perfect", sub: "has/have + p.p.", col: "#10b981", top: false },
+          { x: 458, lbl: "NOW (Pres.)", sub: "V-s / is + ing", col: "#38bdf8", top: true },
+          { x: 548, lbl: "Future", sub: "will + V", col: "#a855f7", top: false }
+        ].map(function (n, idx) {
+          return h("g", { key: idx },
+            h("circle", { cx: n.x, cy: "92", r: "8", fill: n.col, stroke: "#ffffff", strokeWidth: "2" }),
+            h("line", { x1: n.x, y1: n.top ? 84 : 100, x2: n.x, y2: n.top ? 64 : 122, stroke: n.col, strokeWidth: "2" }),
+            h("text", { x: n.x, y: n.top ? 48 : 138, textAnchor: "middle", fill: "#ffffff", fontSize: "10", fontWeight: "900" }, n.lbl),
+            h("text", { x: n.x, y: n.top ? 60 : 151, textAnchor: "middle", fill: "#cbd5e1", fontSize: "9", fontWeight: "700" }, n.sub)
+          );
+        }),
+        /* Passive Voice banner at bottom */
+        h("rect", { x: "110", y: "160", width: "420", height: "19", rx: "9", fill: "#4f46e5" }),
+        h("text", { x: "320", y: "173", textAnchor: "middle", fill: "#ffffff", fontSize: "10", fontWeight: "900" }, "+ PASSIVE VOICE: is/are + p.p. · was/were + p.p. · will be + p.p. (Action Receiver First!)")
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      /* Interactive Cloze Lab */
+      const [clozePicks, setClozePicks] = useState({});
+      const [activeBlank, setActiveBlank] = useState(1);
+      const clozeData = useMemo(function () {
+        return CLOZE_BLANKS.map(function (b) {
+          const mapped = b.options.map(function (txt, idx) { return { txt: txt, ok: idx === b.ans }; });
+          return Object.assign({}, b, { shuffledOpts: EC.shuffle(mapped) });
+        });
+      }, []);
+
+      const clozeCorrect = clozeData.filter(function (b) {
+        const p = clozePicks[b.num];
+        return p !== undefined && b.shuffledOpts[p].ok;
+      }).length;
+
+      /* Quiz */
+      const [quizSeed, setQuizSeed] = useState(0);
+      const [qIdx, setQIdx] = useState(0);
+      const [picked, setPicked] = useState(null);
+      const [score, setScore] = useState(0);
+      const [done, setDone] = useState(false);
+
+      const quizItems = useMemo(function () {
+        return EC.shuffle(QUIZ_BANK).map(function (item) {
+          const mapped = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return Object.assign({}, item, { shuffledOpts: EC.shuffle(mapped) });
+        });
+      }, [quizSeed]);
+
+      useEffect(function () { return function () { EC.stopSpeech(); }; }, []);
+
+      const currentBlankObj = clozeData.find(function (b) { return b.num === activeBlank; }) || clozeData[0];
+
+      function restartQuiz() {
+        setQuizSeed(function (s) { return s + 1; });
+        setQIdx(0);
+        setPicked(null);
+        setScore(0);
+        setDone(false);
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(EC.TopBar, {
+          grade: "P6",
+          title: "HKAT Mixed-Tense & Passive Cloze Studio",
+          zhTitle: "Pre-S1／HKAT 七大時態與被動語態綜合填充室",
+          strand: "HKAT Grammar · Tenses & Voice",
+          showZh: showZh,
+          onToggleZh: function () { setShowZh(function (v) { return !v; }); },
+          slowAudio: slowAudio,
+          onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); }
+        }),
+
+        h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 backdrop-blur p-2 rounded-2xl border border-indigo-200 shadow-sm" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "七大時態與被動圖譜" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "香港颱風篇混合時態填充" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "HKAT 時態精熟測驗" }
+            ].map(function (t) {
+              const active = tab === t.id;
+              return h("button", {
+                key: t.id,
+                type: "button",
+                onClick: function () { EC.stopSpeech(); setTab(t.id); },
+                className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl font-extrabold text-sm transition cursor-pointer " +
+                  (active ? "bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-md" : "text-slate-600 hover:bg-indigo-50")
+              },
+                h("div", null, t.label),
+                showZh ? h("div", { className: "text-[11px] font-semibold " + (active ? "text-amber-100" : "text-slate-400") }, t.zh) : null
+              );
+            })
+          ),
+
+          /* TAB 1 */
+          tab === "learn" ? h("div", { className: "space-y-5 fade-slide" },
+            h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+              h(TimelineRadarSvg, null)
+            ),
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+              TENSE_ATLAS.map(function (t) {
+                return h("article", { key: t.id, className: "p-4 sm:p-5 rounded-3xl border-2 " + t.col },
+                  h("div", { className: "flex items-center justify-between gap-2 mb-1" },
+                    h("h3", { className: "font-black text-base text-slate-900" }, t.name),
+                    h(EC.SpeakButton, { text: t.ex, slow: slowAudio })
+                  ),
+                  showZh ? h("div", { className: "text-xs font-bold text-indigo-700 mb-1.5" }, t.zh) : null,
+                  h("div", { className: "flex flex-wrap gap-1.5 mb-2" },
+                    h("span", { className: "px-2.5 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200 text-xs font-black" }, "Form: " + t.form),
+                    h("span", { className: "px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold" }, "Clues: " + t.signals)
+                  ),
+                  h("p", { className: "text-xs sm:text-sm italic text-slate-700 bg-white/90 p-3 rounded-xl border border-slate-200" }, "“" + t.ex + "”")
+                );
+              })
+            )
+          ) : null,
+
+          /* TAB 2: INTERACTIVE CONNECTED CLOZE PASSAGE */
+          tab === "lab" ? h("div", { className: "space-y-5 fade-slide" },
+            h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 HKAT Narrative Cloze: The Night of Typhoon Signal No. 8"),
+                  showZh ? h("p", { className: "text-sm text-indigo-700 font-semibold" }, "點擊文章中每個編號空格（1–8），細看時間線索並選出正確時態或被動語態！") : null
+                ),
+                h("span", { className: "px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold" },
+                  "Mastered: " + clozeCorrect + " / " + clozeData.length
+                )
+              ),
+
+              /* Connected Story Box */
+              h("div", { className: "p-5 rounded-2xl bg-amber-50/50 border-2 border-amber-200 leading-loose text-sm sm:text-base font-semibold text-slate-800" },
+                clozeData.map(function (b) {
+                  const pick = clozePicks[b.num];
+                  const answered = pick !== undefined;
+                  const isOk = answered && b.shuffledOpts[pick].ok;
+                  const isCurr = activeBlank === b.num;
+                  return h("span", { key: b.num },
+                    b.before,
+                    h("button", {
+                      type: "button",
+                      onClick: function () { setActiveBlank(b.num); },
+                      className: "inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-lg font-black text-sm border-2 transition cursor-pointer " +
+                        (isCurr
+                          ? "bg-indigo-600 text-white border-indigo-700 shadow"
+                          : answered
+                            ? (isOk ? "bg-emerald-100 text-emerald-900 border-emerald-400" : "bg-rose-100 text-rose-900 border-rose-400")
+                            : "bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50")
+                    }, "(" + b.num + ") " + (answered ? b.shuffledOpts[pick].txt : "______")),
+                    b.after + " "
+                  );
+                })
+              ),
+
+              /* Active Blank Workbench */
+              h("div", { className: "p-5 rounded-2xl bg-indigo-50/80 border-2 border-indigo-200 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex flex-wrap items-center gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-black" }, "Editing Blank (" + currentBlankObj.num + ")"),
+                    h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold" }, "🔍 Signal Clue: " + currentBlankObj.signal)
+                  ),
+                  h("div", { className: "flex gap-1.5" },
+                    h("button", {
+                      type: "button",
+                      disabled: activeBlank <= 1,
+                      onClick: function () { setActiveBlank(Math.max(1, activeBlank - 1)); },
+                      className: "px-3 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    }, "← Prev"),
+                    h("button", {
+                      type: "button",
+                      disabled: activeBlank >= clozeData.length,
+                      onClick: function () { setActiveBlank(Math.min(clozeData.length, activeBlank + 1)); },
+                      className: "px-3 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold disabled:opacity-40 cursor-pointer"
+                    }, "Next →")
+                  )
+                ),
+                h("p", { className: "text-sm sm:text-base font-extrabold text-slate-900" },
+                  currentBlankObj.before + " [ ___ ] " + currentBlankObj.after
+                ),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                  currentBlankObj.shuffledOpts.map(function (opt, oi) {
+                    const pick = clozePicks[currentBlankObj.num];
+                    const chosen = pick === oi;
+                    let cls = "bg-white border-slate-200 hover:border-indigo-400 text-slate-800";
+                    if (pick !== undefined) {
+                      if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-950";
+                      else if (chosen) cls = "bg-rose-50 border-rose-500 text-rose-950";
+                      else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                    }
+                    return h("button", {
+                      key: oi,
+                      type: "button",
+                      onClick: function () {
+                        setClozePicks(function (prev) { const n = Object.assign({}, prev); n[currentBlankObj.num] = oi; return n; });
+                      },
+                      className: "text-left p-3.5 rounded-xl border-2 font-extrabold text-sm cursor-pointer transition " + cls
+                    }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                  })
+                ),
+                clozePicks[currentBlankObj.num] !== undefined ? h("div", {
+                  className: "p-3.5 rounded-xl border text-xs sm:text-sm font-bold " +
+                    (currentBlankObj.shuffledOpts[clozePicks[currentBlankObj.num]].ok
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                      : "bg-rose-50 border-rose-300 text-rose-900")
+                },
+                  (currentBlankObj.shuffledOpts[clozePicks[currentBlankObj.num]].ok ? "✅ Correct (" + currentBlankObj.tense + ")! " : "❌ Watch the tense clue (" + currentBlankObj.tense + "): ") + currentBlankObj.why
+                ) : null
+              )
+            )
+          ) : null,
+
+          /* TAB 3 */
+          tab === "quiz" ? h("div", { className: "fade-slide" },
+            done
+              ? h("section", { className: "bg-white/95 rounded-3xl p-8 text-center shadow-md border border-white max-w-2xl mx-auto" },
+                  h("div", { className: "text-5xl mb-3" }, score >= 7 ? "🏆" : "⏱️"),
+                  h("h2", { className: "text-2xl font-black text-slate-900 mb-1" }, "Mixed-Tense Mastery Complete!"),
+                  h("p", { className: "text-lg font-extrabold text-indigo-600 mb-4" }, "Score: " + score + " / " + quizItems.length),
+                  h("button", {
+                    type: "button",
+                    onClick: restartQuiz,
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 Replay Shuffled Quiz")
+                )
+              : h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white max-w-3xl mx-auto" },
+                  h("div", { className: "flex items-center justify-between mb-3" },
+                    h("span", { className: "text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-100 text-indigo-800" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("span", { className: "text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700" }, "Score: " + score)
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-2 mb-4" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-900" }, quizItems[qIdx].q),
+                    h(EC.SpeakButton, { text: quizItems[qIdx].q, slow: slowAudio, label: "Listen" })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    quizItems[qIdx].shuffledOpts.map(function (opt, oi) {
+                      let cls = "bg-slate-50 border-slate-200 hover:border-indigo-400 text-slate-800";
+                      if (picked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (picked === oi) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: oi,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { setPicked(oi); if (opt.ok) setScore(function (s) { return s + 1; }); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition " + (picked === null ? "cursor-pointer " : "") + cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "mt-4 p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                    h("p", { className: "text-sm font-bold text-slate-800" }, (quizItems[qIdx].shuffledOpts[picked].ok ? "✅ " : "❌ ") + quizItems[qIdx].enTip),
+                    showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold mt-1" }, quizItems[qIdx].zhTip) : null,
+                    h("button", {
+                      type: "button",
+                      onClick: function () { if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); } else setDone(true); },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 < quizItems.length ? "Next Question →" : "See Final Results 🏆")
+                  ) : null
+                )
+          ) : null
+        ),
+        h(EC.Footer, null)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

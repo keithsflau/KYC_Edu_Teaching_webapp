@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P2 English · 27 Capital Letters &amp; Punctuation Doctor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: "Nunito", "Noto Sans TC", system-ui, sans-serif;
+      background: linear-gradient(155deg, #f0fdfa 0%, #f0f9ff 50%, #eef2ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var EC = window.EnglishCommon;
+      var TopBar = EC.TopBar;
+      var Footer = EC.Footer;
+      var SpeakButton = EC.SpeakButton;
+      var speak = EC.speak;
+      var shuffle = EC.shuffle;
+
+      var PUNCT_MARKS = [
+        {
+          id: "fullstop",
+          symbol: ".",
+          name: "Full Stop",
+          zh: "句號（香港英式英文稱 full stop）",
+          use: "Ends a normal statement or telling sentence.",
+          ex: "I live in Sha Tin.",
+          color: "bg-sky-50 border-sky-300 text-sky-900",
+          fill: "#0284c7"
+        },
+        {
+          id: "question",
+          symbol: "?",
+          name: "Question Mark",
+          zh: "問號",
+          use: "Ends an asking sentence (Who, What, Where, When, Do, Can, Is, Are...).",
+          ex: "Where is Kowloon Park?",
+          color: "bg-indigo-50 border-indigo-300 text-indigo-900",
+          fill: "#4f46e5"
+        },
+        {
+          id: "exclamation",
+          symbol: "!",
+          name: "Exclamation Mark",
+          zh: "感嘆號",
+          use: "Shows strong feeling, excitement, surprise, or a loud warning!",
+          ex: "Watch out! What a lovely cake!",
+          color: "bg-rose-50 border-rose-300 text-rose-900",
+          fill: "#e11d48"
+        },
+        {
+          id: "comma",
+          symbol: ",",
+          name: "Comma",
+          zh: "逗號",
+          use: "Separates items in a list or follows greetings like 'Dear Amy,'.",
+          ex: "I bought apples, bananas and pears.",
+          color: "bg-amber-50 border-amber-300 text-amber-900",
+          fill: "#d97706"
+        }
+      ];
+
+      var MINTS = [
+        { letter: "M", title: "Months & Days", ex: "Monday, Sunday, January, May", zh: "星期和月份" },
+        { letter: "I", title: "The pronoun 'I'", ex: "Tom and I are good friends.", zh: "代名詞 I（任何位置均須大寫！）" },
+        { letter: "N", title: "Names & HK Places", ex: "Mary, Hong Kong, Kowloon, Ocean Park, Sha Tin", zh: "人名、學校及香港地名" },
+        { letter: "T", title: "Titles & Festivals", ex: "Miss Chan, Mr Lee, Lunar New Year, Christmas", zh: "稱謂及節日名稱" },
+        { letter: "S", title: "Start of a sentence", ex: "The cat is sleeping.", zh: "每個句子的第一個字母" }
+      ];
+
+      // Doctor cases: user toggles capital on each token + chooses ending punctuation
+      var DOCTOR_CASES = [
+        {
+          tokens: ["on", "sunday,", "tom", "and", "i", "go", "to", "ocean", "park"],
+          capIndices: [0, 1, 2, 4, 7, 8],
+          endMark: ".",
+          zhHint: "句首 On、星期 Sunday、人名 Tom、代名詞 I、香港地名 Ocean Park 均須大寫，並以句號結尾。",
+          fullCorrect: "On Sunday, Tom and I go to Ocean Park."
+        },
+        {
+          tokens: ["where", "does", "miss", "wong", "live"],
+          capIndices: [0, 2, 3],
+          endMark: "?",
+          zhHint: "句首 Where、稱謂 Miss Wong 須大寫；這是疑問句，應用問號！",
+          fullCorrect: "Where does Miss Wong live?"
+        },
+        {
+          tokens: ["hooray!", "my", "birthday", "is", "in", "may"],
+          capIndices: [0, 1, 5],
+          endMark: "!",
+          zhHint: "感嘆詞 Hooray!、新句開頭 My 和月份 May 須大寫，表興奮可用感嘆號！",
+          fullCorrect: "Hooray! My birthday is in May!"
+        },
+        {
+          tokens: ["ben", "and", "i", "live", "in", "hong", "kong"],
+          capIndices: [0, 2, 5, 6],
+          endMark: ".",
+          zhHint: "人名 Ben、代名詞 I 和地名 Hong Kong 均須大寫，陳述句以句號作結。",
+          fullCorrect: "Ben and I live in Hong Kong."
+        },
+        {
+          tokens: ["can", "amy", "play", "football", "on", "friday"],
+          capIndices: [0, 1, 5],
+          endMark: "?",
+          zhHint: "句首 Can、人名 Amy 和星期 Friday 須大寫；Can 開頭的問句用問號。",
+          fullCorrect: "Can Amy play football on Friday?"
+        },
+        {
+          tokens: ["watch", "out", "for", "the", "bus"],
+          capIndices: [0],
+          endMark: "!",
+          zhHint: "句首 Watch 大寫；緊急提醒語氣用感嘆號！",
+          fullCorrect: "Watch out for the bus!"
+        }
+      ];
+
+      function capWord(w, isCap) {
+        if (!isCap) return w;
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      }
+
+      function ClinicSVG(props) {
+        var selId = props.selId;
+        return h("svg", { viewBox: "0 0 500 175", className: "w-full h-44 rounded-3xl bg-gradient-to-r from-teal-50 via-sky-50 to-indigo-50 border border-sky-200" },
+          h("rect", { x: 18, y: 18, width: 464, height: 138, rx: 22, fill: "#ffffff", stroke: "#bae6fd", strokeWidth: 2.5 }),
+          // Medical cross badge
+          h("rect", { x: 36, y: 34, width: 42, height: 42, rx: 10, fill: "#e11d48" }),
+          h("rect", { x: 52, y: 42, width: 10, height: 26, rx: 2, fill: "#ffffff" }),
+          h("rect", { x: 44, y: 50, width: 26, height: 10, rx: 2, fill: "#ffffff" }),
+          h("text", { x: 92, y: 53, fontSize: 16, fontWeight: 900, fill: "#0f172a" }, "Punctuation & Capital Clinic"),
+          h("text", { x: 92, y: 71, fontSize: 11, fontWeight: 700, fill: "#64748b" }, "Tap any tool below to inspect its job!"),
+          PUNCT_MARKS.map(function (pm, idx) {
+            var x = 74 + idx * 116;
+            var active = selId === pm.id;
+            return h("g", { key: pm.id },
+              h("rect", {
+                x: x - 38, y: 88, width: 76, height: 56, rx: 14,
+                fill: active ? pm.fill : "#f8fafc",
+                stroke: pm.fill,
+                strokeWidth: active ? 3 : 2
+              }),
+              h("text", { x: x, y: 122, textAnchor: "middle", fontSize: 28, fontWeight: 900, fill: active ? "#ffffff" : pm.fill }, pm.symbol),
+              h("text", { x: x, y: 138, textAnchor: "middle", fontSize: 9, fontWeight: 800, fill: active ? "#f8fafc" : "#475569" }, pm.name)
+            );
+          })
+        );
+      }
+
+      var QUIZ_BANK = [
+        {
+          q: "Choose the sentence with ZERO capital letter or punctuation mistakes:",
+          options: [
+            "On Saturday, Amy and I went to Victoria Park.",
+            "on Saturday, Amy and i went to Victoria Park.",
+            "On saturday, amy and I went to victoria park.",
+            "On Saturday, Amy and I went to Victoria Park?"
+          ],
+          answer: "On Saturday, Amy and I went to Victoria Park.",
+          enTip: "Capitalise sentence start (On), day (Saturday), names (Amy), pronoun 'I', and HK place (Victoria Park); end with a full stop.",
+          zhTip: "句首、星期、人名、代名詞 I 和香港公園名稱（Victoria Park）都要大寫，陳述句配句號。"
+        },
+        {
+          q: "What punctuation mark goes at the end?  'Where is the MTR station___'",
+          options: ["?", ".", ",", "!"],
+          answer: "?",
+          enTip: "'Where is...?' asks a question, so it needs a question mark (?).",
+          zhTip: "以 Where 開頭的疑問句必須加上問號（?）。"
+        },
+        {
+          q: "Which sentence uses commas in a list correctly?",
+          options: [
+            "I have a ruler, a rubber and two pencils.",
+            "I have a ruler a rubber, and two pencils.",
+            "I have, a ruler, a rubber, and, two pencils.",
+            "I have a ruler. a rubber and two pencils."
+          ],
+          answer: "I have a ruler, a rubber and two pencils.",
+          enTip: "Use a comma (,) between earlier items in a list and 'and' before the last item!",
+          zhTip: "列舉多項物品時，前面各項之間用逗號分隔，最後一項前用 and。"
+        },
+        {
+          q: "Which sentence shows strong excitement or a warning?",
+          options: [
+            "Watch out! A bicycle is coming!",
+            "Watch out. A bicycle is coming?",
+            "watch out! a bicycle is coming.",
+            "Watch out, a bicycle is coming?"
+          ],
+          answer: "Watch out! A bicycle is coming!",
+          enTip: "Exclamation marks (!) express strong feelings or urgent warnings, and the next sentence starts with a capital letter ('A').",
+          zhTip: "表達緊急警告或強烈情緒要用感嘆號（!），感嘆號後新一句開頭亦須大寫。"
+        },
+        {
+          q: "Spot the capital-letter mistake in: 'My friend and i live in Kowloon.'",
+          options: [
+            "Change 'i' to 'I'.",
+            "Change 'Kowloon' to 'kowloon'.",
+            "Change 'My' to 'my'.",
+            "There is no mistake."
+          ],
+          answer: "Change 'i' to 'I'.",
+          enTip: "The pronoun 'I' is ALWAYS a capital letter, even in the middle of a sentence!",
+          zhTip: "代名詞 I 無論出現在句子的任何位置都必須大寫！"
+        },
+        {
+          q: "Which word MUST start with a capital letter?",
+          options: ["Wednesday", "pencil", "football", "morning"],
+          answer: "Wednesday",
+          enTip: "Days of the week (Monday–Sunday) and months (January–December) ALWAYS start with a capital letter.",
+          zhTip: "星期（如 Wednesday）和月份永遠以大寫字母開頭。"
+        },
+        {
+          q: "In Hong Kong British English, what do we call the dot '.' at the end of a sentence?",
+          options: ["a full stop", "a comma", "a question mark", "an exclamation mark"],
+          answer: "a full stop",
+          enTip: "In HK British English, '.' is called a 'full stop'!",
+          zhTip: "香港英式英文中，句號「.」稱為 full stop。"
+        },
+        {
+          q: "Choose the correctly written Hong Kong place name:",
+          options: ["Sha Tin", "sha tin", "Sha tin", "sha Tin"],
+          answer: "Sha Tin",
+          enTip: "Every main word in a proper place name (Sha Tin, Hong Kong, Tsim Sha Tsui) starts with a capital letter.",
+          zhTip: "專有地名的每個字首均須大寫：Sha Tin、Hong Kong。"
+        },
+        {
+          q: "Choose the correct greeting at the top of a card:",
+          options: ["Dear Miss Chan,", "dear miss chan.", "Dear miss chan?", "Dear Miss Chan!"],
+          answer: "Dear Miss Chan,",
+          enTip: "Capitalise 'Dear', title 'Miss', and surname 'Chan', followed by a comma (,).",
+          zhTip: "信件或賀卡開頭的稱謂首字母須大寫（Dear Miss Chan），後面加逗號。"
+        },
+        {
+          q: "Which sentence is 100% correct?",
+          options: [
+            "Do you like Lunar New Year in February?",
+            "do you like lunar new year in february?",
+            "Do you like Lunar New Year in february.",
+            "Do you like lunar New Year in February?"
+          ],
+          answer: "Do you like Lunar New Year in February?",
+          enTip: "Capitalise sentence start (Do), festival name (Lunar New Year), and month (February), and end the question with '?'.",
+          zhTip: "句首（Do）、節日名稱（Lunar New Year）和月份（February）都要大寫，問句配問號。"
+        }
+      ];
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _showZh = useState(true);
+        var showZh = _showZh[0], setShowZh = _showZh[1];
+        var _slow = useState(false);
+        var slow = _slow[0], setSlow = _slow[1];
+        var _selPm = useState("fullstop");
+        var selPm = _selPm[0], setSelPm = _selPm[1];
+
+        // Doctor lab states
+        var _dIdx = useState(0);
+        var dIdx = _dIdx[0], setDIdx = _dIdx[1];
+        var _caps = useState({});
+        var caps = _caps[0], setCaps = _caps[1];
+        var _endP = useState("");
+        var endP = _endP[0], setEndP = _endP[1];
+        var _dFb = useState(null);
+        var dFb = _dFb[0], setDFb = _dFb[1];
+        var _dCured = useState(0);
+        var dCured = _dCured[0], setDCured = _dCured[1];
+        var _dDone = useState(false);
+        var dDone = _dDone[0], setDDone = _dDone[1];
+
+        // Quiz states
+        var _qList = useState(function () {
+          return shuffle(QUIZ_BANK).map(function (q) { return Object.assign({}, q, { shuffledOpts: shuffle(q.options) }); });
+        });
+        var qList = _qList[0], setQList = _qList[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _qPicked = useState(null);
+        var qPicked = _qPicked[0], setQPicked = _qPicked[1];
+        var _qScore = useState(0);
+        var qScore = _qScore[0], setQScore = _qScore[1];
+        var _qDone = useState(false);
+        var qDone = _qDone[0], setQDone = _qDone[1];
+
+        var curPm = PUNCT_MARKS.find(function (p) { return p.id === selPm; }) || PUNCT_MARKS[0];
+
+        function toggleCap(i) {
+          if (dFb && dFb.ok) return;
+          setDFb(null);
+          setCaps(function (prev) {
+            var next = Object.assign({}, prev);
+            next[i] = !next[i];
+            return next;
+          });
+        }
+
+        function checkPatient() {
+          var c = DOCTOR_CASES[dIdx];
+          var missingCaps = [];
+          var extraCaps = [];
+          c.tokens.forEach(function (tok, i) {
+            var should = c.capIndices.indexOf(i) !== -1;
+            var got = Boolean(caps[i]);
+            if (should && !got) missingCaps.push(capWord(tok, true));
+            if (!should && got) extraCaps.push(tok);
+          });
+          var markOk = endP === c.endMark;
+          if (missingCaps.length === 0 && extraCaps.length === 0 && markOk) {
+            setDCured(function (n) { return n + 1; });
+            speak(c.fullCorrect, { slow: slow });
+            setDFb({ ok: true, msg: "Patient Cured! " + c.fullCorrect, zh: "診斷完美！大小寫與標點完全正確！" });
+          } else {
+            var tips = [];
+            if (missingCaps.length) tips.push("Need capital letter: " + missingCaps.join(", "));
+            if (extraCaps.length) tips.push("Should stay lowercase: " + extraCaps.join(", "));
+            if (!markOk) tips.push("Check the ending mark (needs '" + c.endMark + "').");
+            setDFb({ ok: false, msg: tips.join(" · "), zh: c.zhHint });
+          }
+        }
+
+        function nextPatient() {
+          if (dIdx + 1 >= DOCTOR_CASES.length) {
+            setDDone(true);
+          } else {
+            setDIdx(dIdx + 1);
+            setCaps({});
+            setEndP("");
+            setDFb(null);
+          }
+        }
+
+        function resetClinic() {
+          setDIdx(0); setCaps({}); setEndP(""); setDFb(null); setDCured(0); setDDone(false);
+        }
+
+        function restartQuiz() {
+          setQList(shuffle(QUIZ_BANK).map(function (q) { return Object.assign({}, q, { shuffledOpts: shuffle(q.options) }); }));
+          setQIdx(0); setQPicked(null); setQScore(0); setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P2",
+            title: "Capital Letters & Punctuation Doctor",
+            zhTitle: "大寫字母與標點符號醫生：. ? ! , 與 MINTS 大寫法則",
+            strand: "Writing Mechanics",
+            showZh: showZh,
+            onToggleZh: function () { setShowZh(function (v) { return !v; }); },
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(function (v) { return !v; }); }
+          }),
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap gap-2 mb-6 bg-white/85 p-2 rounded-2xl shadow-sm border border-sky-200" },
+              [
+                { id: "learn", label: "📖 Learn & Explore", zh: "標點工具與 MINTS 法則" },
+                { id: "lab", label: "🎮 Interactive Lab", zh: "句子門診室" },
+                { id: "quiz", label: "🏆 Mastery Quiz", zh: "滿分測驗" }
+              ].map(function (t) {
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl font-extrabold text-sm transition cursor-pointer " +
+                    (tab === t.id ? "bg-gradient-to-r from-teal-500 to-sky-600 text-white shadow-md" : "text-slate-600 hover:bg-sky-50")
+                }, t.label, showZh ? h("span", { className: "block text-[11px] font-semibold opacity-90" }, t.zh) : null);
+              })
+            ),
+
+            // TAB 1
+            tab === "learn" ? h("div", { className: "space-y-5" },
+              h("div", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border-2 border-sky-100 space-y-4" },
+                h(ClinicSVG, { selId: selPm }),
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5" },
+                  PUNCT_MARKS.map(function (pm) {
+                    return h("button", {
+                      key: pm.id,
+                      type: "button",
+                      onClick: function () { setSelPm(pm.id); speak(pm.name + ". " + pm.ex, { slow: slow }); },
+                      className: "p-3 rounded-2xl border-2 text-center transition cursor-pointer " +
+                        (selPm === pm.id ? pm.color + " shadow-md scale-[1.02]" : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-sky-50")
+                    },
+                      h("div", { className: "text-2xl font-black" }, pm.symbol),
+                      h("div", { className: "text-xs font-extrabold mt-0.5" }, pm.name)
+                    );
+                  })
+                ),
+                h("div", { className: "p-4 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3 " + curPm.color },
+                  h("div", null,
+                    h("div", { className: "text-lg font-black" }, curPm.name + " (" + curPm.symbol + ")"),
+                    showZh ? h("div", { className: "text-xs font-bold opacity-85" }, curPm.zh) : null,
+                    h("p", { className: "text-sm font-bold mt-1" }, curPm.use),
+                    h("p", { className: "text-base font-black mt-1 bg-white/80 inline-block px-3 py-1 rounded-xl" }, "Example: " + curPm.ex)
+                  ),
+                  h(SpeakButton, { text: curPm.ex, slow: slow, label: "Listen Example" })
+                )
+              ),
+
+              // MINTS Capital Letters chart
+              h("div", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border-2 border-indigo-100" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-4" },
+                  h("div", null,
+                    h("span", { className: "inline-block px-3 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-black" }, "SUPER MEMORY TRICK"),
+                    h("h2", { className: "text-xl font-black text-slate-800 mt-1" }, "M-I-N-T-S Capital Letter Checklist")
+                  ),
+                  showZh ? h("span", { className: "text-xs font-bold text-indigo-700" }, "牢記 M-I-N-T-S 五大必須大寫規則！") : null
+                ),
+                h("div", { className: "grid grid-cols-1 sm:grid-cols-5 gap-3" },
+                  MINTS.map(function (m) {
+                    return h("div", {
+                      key: m.letter,
+                      onClick: function () { speak(m.title + ". " + m.ex, { slow: slow }); },
+                      className: "p-3.5 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+                    },
+                      h("div", { className: "w-9 h-9 rounded-xl bg-indigo-600 text-white font-black text-lg flex items-center justify-center mb-2" }, m.letter),
+                      h("div", { className: "text-sm font-black text-slate-800" }, m.title),
+                      showZh ? h("div", { className: "text-[11px] font-bold text-indigo-700 mt-0.5" }, m.zh) : null,
+                      h("div", { className: "text-xs font-semibold text-slate-600 mt-1.5" }, m.ex)
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            // TAB 2: DOCTOR LAB
+            tab === "lab" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-teal-200 max-w-3xl mx-auto" },
+              !dDone ? (function () {
+                var c = DOCTOR_CASES[dIdx];
+                return h("div", { className: "space-y-5" },
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500" },
+                    h("span", null, "Patient #" + (dIdx + 1) + " of " + DOCTOR_CASES.length),
+                    h("span", { className: "px-3 py-1 rounded-full bg-teal-100 text-teal-800" }, "Cured: " + dCured)
+                  ),
+                  h("div", null,
+                    h("h3", { className: "text-xl font-black text-slate-800" }, "🩺 Operate on the Sick Sentence!"),
+                    h("p", { className: "text-sm font-bold text-slate-600 mt-0.5" }, "Step 1: Click words that need a CAPITAL letter. Step 2: Choose the ending mark (. ? !)."),
+                    showZh ? h("p", { className: "text-xs font-semibold text-teal-700 mt-0.5" }, "第一步：點擊需要大寫的字詞；第二步：選擇正確的句尾標點（. ? !）。") : null
+                  ),
+                  // Word buttons
+                  h("div", { className: "p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 flex flex-wrap items-center gap-2" },
+                    c.tokens.map(function (tok, i) {
+                      var isCap = Boolean(caps[i]);
+                      return h("button", {
+                        key: i,
+                        type: "button",
+                        onClick: function () { toggleCap(i); },
+                        className: "px-3.5 py-2 rounded-xl text-base sm:text-lg font-black border-2 transition cursor-pointer " +
+                          (isCap ? "bg-indigo-600 text-white border-indigo-700 shadow" : "bg-white text-slate-700 border-slate-300 hover:border-indigo-400")
+                      }, capWord(tok, isCap));
+                    }),
+                    h("span", { className: "px-3.5 py-2 rounded-xl text-lg font-black border-2 border-dashed border-rose-400 bg-rose-50 text-rose-700 min-w-[44px] text-center" }, endP || "?")
+                  ),
+                  // Punctuation picker
+                  h("div", { className: "flex flex-wrap items-center gap-3" },
+                    h("span", { className: "text-xs font-black uppercase text-slate-500" }, "Ending Mark:"),
+                    [
+                      { m: ".", label: ". Full Stop" },
+                      { m: "?", label: "? Question Mark" },
+                      { m: "!", label: "! Exclamation Mark" }
+                    ].map(function (item) {
+                      return h("button", {
+                        key: item.m,
+                        type: "button",
+                        onClick: function () { setEndP(item.m); setDFb(null); },
+                        className: "px-4 py-2 rounded-xl font-extrabold text-sm border-2 transition cursor-pointer " +
+                          (endP === item.m ? "bg-rose-500 text-white border-rose-600 shadow" : "bg-white text-slate-700 border-slate-200 hover:bg-rose-50")
+                      }, item.label);
+                    })
+                  ),
+                  h("div", { className: "flex flex-wrap gap-3" },
+                    h("button", {
+                      type: "button",
+                      onClick: checkPatient,
+                      className: "px-6 py-2.5 rounded-2xl bg-gradient-to-r from-teal-500 to-sky-600 text-white font-extrabold text-sm shadow cursor-pointer"
+                    }, "🩺 Check Patient"),
+                    dFb && dFb.ok ? h("button", {
+                      type: "button",
+                      onClick: nextPatient,
+                      className: "px-6 py-2.5 rounded-2xl bg-indigo-600 text-white font-extrabold text-sm shadow cursor-pointer"
+                    }, dIdx + 1 >= DOCTOR_CASES.length ? "Finish Shift →" : "Next Patient →") : null
+                  ),
+                  dFb ? h("div", {
+                    className: "p-4 rounded-2xl border-2 " + (dFb.ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black text-sm" }, dFb.ok ? "✓ " + dFb.msg : "🔍 Doctor's Note: " + dFb.msg),
+                    showZh ? h("div", { className: "text-xs font-semibold mt-1" }, dFb.zh) : null
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-8" },
+                h("div", { className: "text-6xl mb-3" }, "🏥"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "Chief Punctuation Doctor!"),
+                h("p", { className: "text-lg font-extrabold text-teal-700 mt-1" }, "You cured all " + DOCTOR_CASES.length + " sentences!"),
+                h("button", { type: "button", onClick: resetClinic, className: "mt-5 px-6 py-2.5 rounded-2xl bg-teal-600 text-white font-extrabold cursor-pointer" }, "🔄 Start New Shift")
+              )
+            ) : null,
+
+            // TAB 3: QUIZ
+            tab === "quiz" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-sky-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "Question " + (qIdx + 1) + " of " + qList.length),
+                    h("span", { className: "px-3 py-1 rounded-full bg-teal-100 text-teal-800" }, "Score: " + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-teal-500 to-sky-600 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800" }, cur.q),
+                    h(SpeakButton, { text: cur.q.replace(/___/g, "blank"), slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.shuffledOpts.map(function (opt) {
+                      var picked = qPicked !== null;
+                      var isRight = opt === cur.answer;
+                      var isSelected = qPicked === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!picked) cls += "bg-slate-50 border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-slate-800";
+                      else if (isRight) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSelected) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt,
+                        type: "button",
+                        disabled: picked,
+                        onClick: function () {
+                          setQPicked(opt);
+                          if (opt === cur.answer) {
+                            setQScore(function (s) { return s + 1; });
+                            speak(opt, { slow: slow });
+                          }
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPicked !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPicked === cur.answer ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPicked === cur.answer ? "✓ Spotless!" : "✗ Correct answer: " + cur.answer),
+                    h("p", { className: "text-sm font-semibold" }, cur.enTip),
+                    showZh ? h("p", { className: "text-xs mt-1 font-medium" }, cur.zhTip) : null,
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPicked(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "Finish Quiz 🏆" : "Next Question →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🏆"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "Punctuation Doctor Ace!"),
+                h("p", { className: "text-xl font-extrabold text-teal-700 mt-2" }, "Score: " + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button",
+                  onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-teal-500 to-sky-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 Play Again")
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en-HK">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>P3 English · Giving Directions (Ma On Shan Map)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='30' font-family='sans-serif' font-weight='900' fill='white'%3EP3%3C/text%3E%3C/svg%3E" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="../../common/english-common.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Nunito", "Noto Sans TC", system-ui, sans-serif;
+        background: linear-gradient(135deg, #eff6ff 0%, #eef2ff 50%, #ecfeff 100%);
+        min-height: 100vh;
+        color: #0f172a;
+      }
+      @keyframes dashMove {
+        to { stroke-dashoffset: -28; }
+      }
+      .route-dash {
+        stroke-dasharray: 8 6;
+        animation: dashMove 1.1s linear infinite;
+      }
+      @keyframes pulseRing {
+        0%, 100% { transform: scale(1); opacity: 0.9; }
+        50% { transform: scale(1.22); opacity: 0.45; }
+      }
+      .marker-pulse {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: pulseRing 1.5s ease-in-out infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function () {
+        "use strict";
+        const h = React.createElement;
+        const { useState, useEffect, useMemo } = React;
+        const { speak, shuffle, SpeakButton, TopBar, Footer } = window.EnglishCommon;
+
+        /* -------------------- Ma On Shan Landmarks Data -------------------- */
+        const LANDMARKS = [
+          {
+            id: "sports",
+            name: "Ma On Shan Sports Ground",
+            shortName: "Sports Ground",
+            zh: "馬鞍山運動場",
+            x: 22, y: 92, w: 140, h: 92,
+            cx: 92, cy: 138,
+            entry: [92, 208],
+            colour: "#fef3c7",
+            stroke: "#d97706",
+            accent: "#b45309",
+            enDesc: "Ma On Shan Sports Ground is on On Chun Street, opposite the Public Library.",
+            zhDesc: "馬鞍山運動場位於鞍駿街，在公共圖書館對面。",
+            tip: "We hold our annual School Sports Day on this running track!"
+          },
+          {
+            id: "park",
+            name: "Ma On Shan Park",
+            shortName: "Ma On Shan Park",
+            zh: "馬鞍山公園",
+            x: 206, y: 92, w: 124, h: 92,
+            cx: 268, cy: 138,
+            entry: [268, 208],
+            colour: "#dcfce7",
+            stroke: "#16a34a",
+            accent: "#15803d",
+            enDesc: "Ma On Shan Park is next to the Swimming Pool and opposite Sunshine City.",
+            zhDesc: "馬鞍山公園在游泳池旁邊，亦在新港城中心對面。",
+            tip: "Families love walking by Tolo Harbour and watching the sunset here."
+          },
+          {
+            id: "pool",
+            name: "Ma On Shan Swimming Pool",
+            shortName: "Swimming Pool",
+            zh: "馬鞍山游泳池",
+            x: 338, y: 92, w: 124, h: 92,
+            cx: 400, cy: 138,
+            entry: [400, 208],
+            colour: "#e0f2fe",
+            stroke: "#0284c7",
+            accent: "#0369a1",
+            enDesc: "Ma On Shan Swimming Pool is next to Ma On Shan Park and opposite MTR Ma On Shan Station.",
+            zhDesc: "馬鞍山游泳池在馬鞍山公園旁邊，並在港鐵馬鞍山站對面。",
+            tip: "Our Swimming Gala takes place here in summer!"
+          },
+          {
+            id: "pier",
+            name: "Wu Kai Sha Pier",
+            shortName: "Wu Kai Sha Pier",
+            zh: "烏溪沙碼頭",
+            x: 506, y: 24, w: 112, h: 122,
+            cx: 562, cy: 85,
+            entry: [484, 96],
+            colour: "#ede9fe",
+            stroke: "#7c3aed",
+            accent: "#6d28d9",
+            enDesc: "Wu Kai Sha Pier is at the north end of On Luk Street, right beside Tolo Harbour.",
+            zhDesc: "烏溪沙碼頭位於鞍祿街北端，緊鄰吐露港海濱。",
+            tip: "You can see the famous 'Heart of Stones' at low tide!"
+          },
+          {
+            id: "library",
+            name: "Ma On Shan Public Library",
+            shortName: "Public Library",
+            zh: "馬鞍山公共圖書館",
+            x: 22, y: 232, w: 140, h: 92,
+            cx: 92, cy: 278,
+            entry: [92, 349],
+            colour: "#fce7f3",
+            stroke: "#db2777",
+            accent: "#be185d",
+            enDesc: "Ma On Shan Public Library is on Sai Sha Road, opposite the Sports Ground.",
+            zhDesc: "馬鞍山公共圖書館在西沙路旁，位於運動場對面。",
+            tip: "Remember to read quietly when you borrow English storybooks here."
+          },
+          {
+            id: "mostown",
+            name: "Sunshine City (MOSTown)",
+            shortName: "Sunshine City",
+            zh: "新港城中心",
+            x: 206, y: 232, w: 124, h: 92,
+            cx: 268, cy: 278,
+            entry: [268, 349],
+            colour: "#ffedd5",
+            stroke: "#ea580c",
+            accent: "#c2410c",
+            enDesc: "Sunshine City (MOSTown) is next to MTR Ma On Shan Station and opposite Ma On Shan Park.",
+            zhDesc: "新港城中心在港鐵馬鞍山站旁邊，並在馬鞍山公園對面。",
+            tip: "You can find bookshops, cafés and a cinema inside this shopping centre."
+          },
+          {
+            id: "mtr",
+            name: "MTR Ma On Shan Station",
+            shortName: "MTR Station",
+            zh: "港鐵馬鞍山站",
+            x: 338, y: 232, w: 124, h: 92,
+            cx: 400, cy: 278,
+            entry: [400, 349],
+            colour: "#fee2e2",
+            stroke: "#dc2626",
+            accent: "#b91c1c",
+            enDesc: "MTR Ma On Shan Station is on Sai Sha Road, next to Sunshine City.",
+            zhDesc: "港鐵馬鞍山站位於西沙路，就在新港城中心旁邊。",
+            tip: "The Tuen Ma Line connects Ma On Shan to Sha Tin and Kowloon!"
+          },
+          {
+            id: "bus",
+            name: "Ma On Shan Bus Terminus",
+            shortName: "Bus Terminus",
+            zh: "馬鞍山巴士總站",
+            x: 506, y: 232, w: 112, h: 92,
+            cx: 562, cy: 278,
+            entry: [562, 349],
+            colour: "#f1f5f9",
+            stroke: "#475569",
+            accent: "#334155",
+            enDesc: "The Bus Terminus is at the corner of Sai Sha Road and On Luk Street.",
+            zhDesc: "巴士總站在西沙路與鞍祿街的交界處。",
+            tip: "Wait patiently in the queue before getting on the double-decker bus."
+          }
+        ];
+
+        const PHRASES = [
+          {
+            en: "Excuse me, how do I get to Ma On Shan Park?",
+            zh: "請問怎樣去馬鞍山公園？",
+            tag: "Asking Politely",
+            icon: "🙋"
+          },
+          {
+            en: "Go straight ahead along Sai Sha Road.",
+            zh: "沿西沙路一直向前走。",
+            tag: "Go Straight",
+            icon: "⬆️"
+          },
+          {
+            en: "Turn left into On Luk Street.",
+            zh: "左轉入鞍祿街。",
+            tag: "Turn Left",
+            icon: "⬅️"
+          },
+          {
+            en: "Turn right into Ning Tai Road.",
+            zh: "右轉入寧泰路。",
+            tag: "Turn Right",
+            icon: "➡️"
+          },
+          {
+            en: "Walk past the Swimming Pool.",
+            zh: "經過游泳池。",
+            tag: "Walk Past",
+            icon: "🚶"
+          },
+          {
+            en: "The Swimming Pool is next to Ma On Shan Park.",
+            zh: "游泳池在馬鞍山公園旁邊。",
+            tag: "Next to",
+            icon: "🤝"
+          },
+          {
+            en: "The Public Library is opposite the Sports Ground.",
+            zh: "公共圖書館在運動場對面。",
+            tag: "Opposite",
+            icon: "↔️"
+          },
+          {
+            en: "It is on your left / on your right.",
+            zh: "它就在你的左邊／右邊。",
+            tag: "Left / Right",
+            icon: "📍"
+          }
+        ];
+
+        /* -------------------- Geometrically Verified Routes -------------------- */
+        const ROUTES = [
+          {
+            id: "r1",
+            title: "Route 1: From MTR Station to ???",
+            startId: "mtr",
+            targetId: "park",
+            startPoint: [400, 349],
+            facing: "West (←)",
+            path: [[400, 349], [184, 349], [184, 208], [268, 208]],
+            steps: [
+              "Start at MTR Ma On Shan Station and walk west along Sai Sha Road, passing Sunshine City on your right.",
+              "Turn right into Ning Tai Road and walk straight ahead.",
+              "Turn right into On Chun Street.",
+              "Your destination is on your left, opposite Sunshine City!"
+            ],
+            zhSteps: [
+              "從港鐵馬鞍山站出發，沿西沙路向西行，經過右邊的新港城中心。",
+              "右轉入寧泰路並直行。",
+              "右轉入鞍駿街。",
+              "目的地就在你的左邊，在新港城中心對面！"
+            ],
+            builderClues: [
+              { prompt: "Step 1 (along Sai Sha Road, west):", correct: "Go straight ahead along Sai Sha Road.", options: ["Go straight ahead along Sai Sha Road.", "Turn left into On Luk Street.", "Cross Tolo Harbour."] },
+              { prompt: "Step 2 (at Ning Tai Road, facing west → going north):", correct: "Turn right into Ning Tai Road.", options: ["Turn right into Ning Tai Road.", "Turn left into Ning Tai Road.", "Walk backwards."] },
+              { prompt: "Step 3 (at On Chun Street, facing north → going east):", correct: "Turn right into On Chun Street. It is on your left.", options: ["Turn right into On Chun Street. It is on your left.", "Turn left into On Chun Street. It is on your right.", "Stop at the Bus Terminus."] }
+            ]
+          },
+          {
+            id: "r2",
+            title: "Route 2: From MTR Station to ???",
+            startId: "mtr",
+            targetId: "pool",
+            startPoint: [400, 349],
+            facing: "East (→)",
+            path: [[400, 349], [484, 349], [484, 208], [400, 208]],
+            steps: [
+              "Leave MTR Ma On Shan Station and walk east along Sai Sha Road.",
+              "Turn left into On Luk Street.",
+              "Turn left into On Chun Street.",
+              "Your destination is on your right, next to Ma On Shan Park!"
+            ],
+            zhSteps: [
+              "離開港鐵馬鞍山站，沿西沙路向東走。",
+              "左轉入鞍祿街。",
+              "左轉入鞍駿街。",
+              "目的地就在你的右邊，在馬鞍山公園旁邊！"
+            ],
+            builderClues: [
+              { prompt: "Step 1 (walking east along Sai Sha Road to On Luk Street):", correct: "Turn left into On Luk Street.", options: ["Turn left into On Luk Street.", "Turn right into On Luk Street.", "Turn left into Ning Tai Road."] },
+              { prompt: "Step 2 (facing north at On Chun Street → going west):", correct: "Turn left into On Chun Street.", options: ["Turn left into On Chun Street.", "Turn right into On Chun Street.", "Go straight to the Pier."] },
+              { prompt: "Step 3 (arriving on On Chun Street, facing west):", correct: "The Swimming Pool is on your right, next to the Park.", options: ["The Swimming Pool is on your right, next to the Park.", "The Swimming Pool is on your left, opposite the Pier.", "The Swimming Pool is behind the Bus Terminus."] }
+            ]
+          },
+          {
+            id: "r3",
+            title: "Route 3: From MTR Station to ???",
+            startId: "mtr",
+            targetId: "pier",
+            startPoint: [400, 349],
+            facing: "East (→)",
+            path: [[400, 349], [484, 349], [484, 208], [484, 96]],
+            steps: [
+              "Start at MTR Ma On Shan Station and walk east along Sai Sha Road.",
+              "Turn left into On Luk Street.",
+              "Go straight ahead and walk past Ma On Shan Swimming Pool on your left.",
+              "When you reach Tolo Harbour, your destination is on your right!"
+            ],
+            zhSteps: [
+              "從港鐵馬鞍山站出發，沿西沙路向東走。",
+              "左轉入鞍祿街。",
+              "一直向前走，經過左邊的馬鞍山游泳池。",
+              "到達吐露港海濱時，目的地就在你的右邊！"
+            ],
+            builderClues: [
+              { prompt: "Step 1 (at the junction of Sai Sha Road & On Luk Street):", correct: "Turn left into On Luk Street.", options: ["Turn left into On Luk Street.", "Turn right into On Luk Street.", "Go straight into Sunshine City."] },
+              { prompt: "Step 2 (passing the Swimming Pool heading north):", correct: "Go straight ahead and walk past the Swimming Pool.", options: ["Go straight ahead and walk past the Swimming Pool.", "Turn left into On Chun Street.", "Walk past the Sports Ground."] },
+              { prompt: "Step 3 (at the north waterfront):", correct: "Wu Kai Sha Pier is on your right, beside Tolo Harbour.", options: ["Wu Kai Sha Pier is on your right, beside Tolo Harbour.", "Wu Kai Sha Pier is opposite the Public Library.", "Wu Kai Sha Pier is next to the MTR Station."] }
+            ]
+          },
+          {
+            id: "r4",
+            title: "Route 4: From Public Library to ???",
+            startId: "library",
+            targetId: "sports",
+            startPoint: [92, 349],
+            facing: "East (→)",
+            path: [[92, 349], [184, 349], [184, 208], [92, 208]],
+            steps: [
+              "Come out of Ma On Shan Public Library and walk east along Sai Sha Road.",
+              "Turn left into Ning Tai Road.",
+              "At On Chun Street, turn left again.",
+              "Your destination is on your right, opposite the Public Library!"
+            ],
+            zhSteps: [
+              "離開馬鞍山公共圖書館，沿西沙路向東走。",
+              "左轉入寧泰路。",
+              "到達鞍駿街時再次左轉。",
+              "目的地就在你的右邊，在公共圖書館對面！"
+            ],
+            builderClues: [
+              { prompt: "Step 1 (leaving Library, walking east to Ning Tai Road):", correct: "Turn left into Ning Tai Road.", options: ["Turn left into Ning Tai Road.", "Turn right into Ning Tai Road.", "Turn left into On Luk Street."] },
+              { prompt: "Step 2 (facing north at On Chun Street → heading west):", correct: "Turn left into On Chun Street.", options: ["Turn left into On Chun Street.", "Turn right into On Chun Street.", "Go straight to Tolo Harbour."] },
+              { prompt: "Step 3 (arriving on On Chun Street, facing west):", correct: "The Sports Ground is on your right, opposite the Library.", options: ["The Sports Ground is on your right, opposite the Library.", "The Sports Ground is on your left.", "The Sports Ground is next to the Pier."] }
+            ]
+          },
+          {
+            id: "r5",
+            title: "Route 5: From Sports Ground to ???",
+            startId: "sports",
+            targetId: "mostown",
+            startPoint: [92, 208],
+            facing: "East (→)",
+            path: [[92, 208], [184, 208], [268, 208]],
+            steps: [
+              "Start at Ma On Shan Sports Ground and walk east along On Chun Street.",
+              "Go straight ahead across Ning Tai Road.",
+              "Walk past Ma On Shan Park on your left.",
+              "Your destination is on your right, opposite Ma On Shan Park and next to the MTR Station!"
+            ],
+            zhSteps: [
+              "從馬鞍山運動場出發，沿鞍駿街向東走。",
+              "直行並橫過寧泰路。",
+              "經過左邊的馬鞍山公園。",
+              "目的地就在你的右邊，在馬鞍山公園對面、港鐵站旁邊！"
+            ],
+            builderClues: [
+              { prompt: "Step 1 (leaving Sports Ground along On Chun Street):", correct: "Go straight ahead along On Chun Street.", options: ["Go straight ahead along On Chun Street.", "Turn right into Ning Tai Road.", "Turn left into Tolo Harbour."] },
+              { prompt: "Step 2 (after crossing Ning Tai Road):", correct: "Walk past Ma On Shan Park on your left.", options: ["Walk past Ma On Shan Park on your left.", "Walk past the Bus Terminus.", "Turn left into On Luk Street."] },
+              { prompt: "Step 3 (describing Sunshine City's location):", correct: "It is on your right, opposite Ma On Shan Park.", options: ["It is on your right, opposite Ma On Shan Park.", "It is on your left, opposite the Pier.", "It is behind the Sports Ground."] }
+            ]
+          }
+        ];
+
+        const QUIZ_BANK = [
+          {
+            q: "Look at the Ma On Shan Map. Ma On Shan Park is ___ Ma On Shan Swimming Pool.",
+            options: ["next to", "opposite", "behind", "under"],
+            ans: 0,
+            enTip: "They sit side by side on the north side of On Chun Street, so we use 'next to'.",
+            zhTip: "馬鞍山公園與游泳池在鞍駿街北面並排相鄰，所以用 next to（在旁邊）。"
+          },
+          {
+            q: "Look at the map. Ma On Shan Public Library is ___ Ma On Shan Sports Ground.",
+            options: ["opposite", "next to", "between", "inside"],
+            ans: 0,
+            enTip: "They face each other directly across On Chun Street, so we use 'opposite'.",
+            zhTip: "公共圖書館與運動場隔着鞍駿街正面相對，所以用 opposite（在對面）。"
+          },
+          {
+            q: "How do you ask a stranger politely for directions in Hong Kong?",
+            options: [
+              "Excuse me, how do I get to Wu Kai Sha Pier?",
+              "Tell me where is Wu Kai Sha Pier now!",
+              "How I go to Wu Kai Sha Pier?",
+              "Excuse me, where I getting Wu Kai Sha Pier?"
+            ],
+            ans: 0,
+            enTip: "Always begin politely with 'Excuse me, how do I get to …?'",
+            zhTip: "禮貌問路應說：Excuse me, how do I get to …?"
+          },
+          {
+            q: "You are at MTR Ma On Shan Station, facing EAST along Sai Sha Road. To go north into On Luk Street, you should ___.",
+            options: [
+              "turn left into On Luk Street",
+              "turn right into On Luk Street",
+              "turn left into Ning Tai Road",
+              "go straight past the Public Library"
+            ],
+            ans: 0,
+            enTip: "When facing east (→), north (↑) is to your LEFT — so turn left into On Luk Street!",
+            zhTip: "面向東面（右方）時，北面（上方）在你的左邊，所以要左轉入鞍祿街（turn left into On Luk Street）。"
+          },
+          {
+            q: "Which building is NEXT TO MTR Ma On Shan Station on Sai Sha Road?",
+            options: ["Sunshine City (MOSTown)", "Ma On Shan Sports Ground", "Wu Kai Sha Pier", "Ma On Shan Park"],
+            ans: 0,
+            enTip: "Sunshine City (MOSTown) and MTR Ma On Shan Station are right next to each other on Sai Sha Road.",
+            zhTip: "在西沙路上，新港城中心（Sunshine City）就在港鐵馬鞍山站旁邊。"
+          },
+          {
+            q: "Walk north along On Luk Street from Sai Sha Road to Wu Kai Sha Pier. You will walk ___ the Swimming Pool on your left.",
+            options: ["past", "passed", "opposite", "into"],
+            ans: 0,
+            enTip: "Use the preposition 'past' after 'walk' (walk past = 經過). 'Passed' is a past-tense verb!",
+            zhTip: "「經過」應寫成 walk past（past 是介詞，不是動詞過去式 passed）。"
+          },
+          {
+            q: "Choose the correct preposition: 'Turn right ___ On Chun Street.'",
+            options: ["into", "at", "under", "between"],
+            ans: 0,
+            enTip: "When turning from one road onto another road, we say 'turn left/right into [street name]'.",
+            zhTip: "轉入某條街道的固定配搭是 turn left / right into + 街名。"
+          },
+          {
+            q: "You walk EAST from Ma On Shan Sports Ground along On Chun Street. Ma On Shan Park is on your ___, and Sunshine City is on your ___.",
+            options: ["left / right", "right / left", "front / back", "north / west"],
+            ans: 0,
+            enTip: "Facing east (→), north (Ma On Shan Park) is on your left, and south (Sunshine City) is on your right!",
+            zhTip: "向東走時，北面的馬鞍山公園在左邊（on your left），南面的新港城中心在右邊（on your right）。"
+          },
+          {
+            q: "According to the compass on the map, Tolo Harbour is to the ___ of Ma On Shan Park.",
+            options: ["north", "south", "west", "east"],
+            ans: 0,
+            enTip: "Look at the compass rose: N (North) points up towards Tolo Harbour.",
+            zhTip: "看地圖指南針：N（北）指向上方，吐露港位於馬鞍山公園的北面。"
+          },
+          {
+            q: "Complete the reply: 'Go ___ ahead along Sai Sha Road for two minutes.'",
+            options: ["straight", "rightly", "stright", "crossing"],
+            ans: 0,
+            enTip: "'Go straight ahead' means keep walking forward without turning. Watch the spelling: s-t-r-a-i-g-h-t!",
+            zhTip: "一直向前走是 Go straight ahead，注意拼寫 straight。"
+          }
+        ];
+
+        /* -------------------- Bespoke Ma On Shan Map SVG -------------------- */
+        function MaOnShanMapSvg(props) {
+          const selectedId = props.selectedId;
+          const onSelectLandmark = props.onSelectLandmark;
+          const activeRoute = props.activeRoute;
+          const revealRoute = props.revealRoute;
+          const guessedId = props.guessedId;
+          const compact = Boolean(props.compact);
+
+          const pathStr = activeRoute && activeRoute.path
+            ? activeRoute.path.map(function (pt, idx) {
+                return (idx === 0 ? "M " : "L ") + pt[0] + " " + pt[1];
+              }).join(" ")
+            : "";
+
+          const startPt = activeRoute ? activeRoute.startPoint : null;
+          const endPt = activeRoute ? activeRoute.path[activeRoute.path.length - 1] : null;
+
+          function renderBuildingArt(lm) {
+            if (lm.id === "sports") {
+              return h("g", null,
+                h("rect", { x: lm.x + 18, y: lm.y + 12, width: 104, height: 42, rx: 21, fill: "#ea580c", stroke: "#fff", strokeWidth: 2 }),
+                h("rect", { x: lm.x + 28, y: lm.y + 20, width: 84, height: 26, rx: 13, fill: "#22c55e" }),
+                h("line", { x1: lm.x + 70, y1: lm.y + 20, x2: lm.x + 70, y2: lm.y + 46, stroke: "#fff", strokeWidth: 1.5 })
+              );
+            }
+            if (lm.id === "park") {
+              return h("g", null,
+                h("ellipse", { cx: lm.x + 88, cy: lm.y + 34, rx: 22, ry: 12, fill: "#38bdf8", opacity: 0.75 }),
+                h("circle", { cx: lm.x + 28, cy: lm.y + 26, r: 12, fill: "#16a34a" }),
+                h("circle", { cx: lm.x + 48, cy: lm.y + 22, r: 11, fill: "#22c55e" }),
+                h("circle", { cx: lm.x + 36, cy: lm.y + 40, r: 10, fill: "#15803d" }),
+                h("path", { d: "M " + (lm.x + 16) + " " + (lm.y + 52) + " Q " + (lm.x + 62) + " " + (lm.y + 38) + " " + (lm.x + 112) + " " + (lm.y + 52), fill: "none", stroke: "#fde68a", strokeWidth: 4, strokeLinecap: "round" })
+              );
+            }
+            if (lm.id === "pool") {
+              return h("g", null,
+                h("rect", { x: lm.x + 14, y: lm.y + 12, width: 96, height: 40, rx: 8, fill: "#0ea5e9", stroke: "#fff", strokeWidth: 2 }),
+                h("line", { x1: lm.x + 18, y1: lm.y + 24, x2: lm.x + 106, y2: lm.y + 24, stroke: "#bae6fd", strokeWidth: 1.8, strokeDasharray: "6 4" }),
+                h("line", { x1: lm.x + 18, y1: lm.y + 34, x2: lm.x + 106, y2: lm.y + 34, stroke: "#bae6fd", strokeWidth: 1.8, strokeDasharray: "6 4" }),
+                h("line", { x1: lm.x + 18, y1: lm.y + 44, x2: lm.x + 106, y2: lm.y + 44, stroke: "#bae6fd", strokeWidth: 1.8, strokeDasharray: "6 4" })
+              );
+            }
+            if (lm.id === "pier") {
+              return h("g", null,
+                h("rect", { x: lm.x + 44, y: lm.y + 8, width: 24, height: 68, rx: 4, fill: "#b45309", stroke: "#78350f", strokeWidth: 1.5 }),
+                h("line", { x1: lm.x + 44, y1: lm.y + 22, x2: lm.x + 68, y2: lm.y + 22, stroke: "#fef3c7", strokeWidth: 1.5 }),
+                h("line", { x1: lm.x + 44, y1: lm.y + 36, x2: lm.x + 68, y2: lm.y + 36, stroke: "#fef3c7", strokeWidth: 1.5 }),
+                h("line", { x1: lm.x + 44, y1: lm.y + 50, x2: lm.x + 68, y2: lm.y + 50, stroke: "#fef3c7", strokeWidth: 1.5 }),
+                h("path", { d: "M " + (lm.x + 86) + " " + (lm.y + 32) + " c -4 -6 -12 -2 -10 5 c 2 5 10 9 10 9 s 8 -4 10 -9 c 2 -7 -6 -11 -10 -5 z", fill: "#f43f5e", opacity: 0.85 })
+              );
+            }
+            if (lm.id === "library") {
+              return h("g", null,
+                h("rect", { x: lm.x + 36, y: lm.y + 14, width: 68, height: 38, rx: 6, fill: "#f472b6", stroke: "#be185d", strokeWidth: 2 }),
+                h("rect", { x: lm.x + 44, y: lm.y + 20, width: 24, height: 26, rx: 2, fill: "#fff" }),
+                h("rect", { x: lm.x + 72, y: lm.y + 20, width: 24, height: 26, rx: 2, fill: "#fff" }),
+                h("line", { x1: lm.x + 49, y1: lm.y + 28, x2: lm.x + 63, y2: lm.y + 28, stroke: "#db2777", strokeWidth: 2 }),
+                h("line", { x1: lm.x + 49, y1: lm.y + 35, x2: lm.x + 63, y2: lm.y + 35, stroke: "#db2777", strokeWidth: 2 }),
+                h("line", { x1: lm.x + 77, y1: lm.y + 28, x2: lm.x + 91, y2: lm.y + 28, stroke: "#db2777", strokeWidth: 2 }),
+                h("line", { x1: lm.x + 77, y1: lm.y + 35, x2: lm.x + 91, y2: lm.y + 35, stroke: "#db2777", strokeWidth: 2 })
+              );
+            }
+            if (lm.id === "mostown") {
+              return h("g", null,
+                h("rect", { x: lm.x + 20, y: lm.y + 14, width: 84, height: 38, rx: 6, fill: "#fb923c", stroke: "#c2410c", strokeWidth: 2 }),
+                h("rect", { x: lm.x + 28, y: lm.y + 21, width: 18, height: 14, rx: 2, fill: "#fef3c7" }),
+                h("rect", { x: lm.x + 53, y: lm.y + 21, width: 18, height: 14, rx: 2, fill: "#fef3c7" }),
+                h("rect", { x: lm.x + 78, y: lm.y + 21, width: 18, height: 14, rx: 2, fill: "#fef3c7" }),
+                h("rect", { x: lm.x + 52, y: lm.y + 39, width: 20, height: 13, fill: "#7c2d12" })
+              );
+            }
+            if (lm.id === "mtr") {
+              return h("g", null,
+                h("rect", { x: lm.x + 20, y: lm.y + 14, width: 84, height: 38, rx: 8, fill: "#dc2626", stroke: "#991b1b", strokeWidth: 2 }),
+                h("circle", { cx: lm.x + 62, cy: lm.y + 33, r: 14, fill: "#fff" }),
+                h("path", { d: "M " + (lm.x + 53) + " " + (lm.y + 27) + " Q " + (lm.x + 62) + " " + (lm.y + 33) + " " + (lm.x + 71) + " " + (lm.y + 27) + " M " + (lm.x + 53) + " " + (lm.y + 39) + " Q " + (lm.x + 62) + " " + (lm.y + 33) + " " + (lm.x + 71) + " " + (lm.y + 39) + " M " + (lm.x + 62) + " " + (lm.y + 24) + " L " + (lm.x + 62) + " " + (lm.y + 42), fill: "none", stroke: "#dc2626", strokeWidth: 2.8, strokeLinecap: "round" })
+              );
+            }
+            return h("g", null,
+              h("rect", { x: lm.x + 24, y: lm.y + 18, width: 64, height: 32, rx: 6, fill: "#e11d48", stroke: "#881337", strokeWidth: 2 }),
+              h("rect", { x: lm.x + 30, y: lm.y + 23, width: 22, height: 10, rx: 2, fill: "#e0f2fe" }),
+              h("rect", { x: lm.x + 58, y: lm.y + 23, width: 22, height: 10, rx: 2, fill: "#e0f2fe" }),
+              h("circle", { cx: lm.x + 38, cy: lm.y + 50, r: 5, fill: "#1e293b" }),
+              h("circle", { cx: lm.x + 74, cy: lm.y + 50, r: 5, fill: "#1e293b" })
+            );
+          }
+
+          return h(
+            "svg",
+            {
+              viewBox: "0 0 640 420",
+              className: "w-full h-auto rounded-2xl border-2 border-sky-200 shadow-inner bg-emerald-50/40 select-none",
+              role: "img",
+              "aria-label": "Ma On Shan Neighbourhood Directions Map"
+            },
+            /* Tolo Harbour Waterfront (North) */
+            h("rect", { x: 0, y: 0, width: 640, height: 66, fill: "#38bdf8" }),
+            h("path", { d: "M 0 58 Q 80 48 160 58 T 320 58 T 480 58 T 640 58 L 640 70 L 0 70 Z", fill: "#7dd3fc" }),
+            h("path", { d: "M 95 26 Q 115 20 135 26 T 175 26", fill: "none", stroke: "#e0f2fe", strokeWidth: 2, strokeLinecap: "round" }),
+            h("path", { d: "M 285 20 Q 305 14 325 20 T 365 20", fill: "none", stroke: "#e0f2fe", strokeWidth: 2, strokeLinecap: "round" }),
+            h("text", { x: 258, y: 42, fill: "#0c4a6e", fontSize: 13, fontWeight: 900, letterSpacing: "0.06em" }, "TOLO HARBOUR · 吐露港"),
+
+            /* Promenade Path */
+            h("rect", { x: 0, y: 66, width: 640, height: 18, fill: "#fef9c3" }),
+            h("line", { x1: 0, y1: 75, x2: 640, y2: 75, stroke: "#f59e0b", strokeWidth: 1.5, strokeDasharray: "6 6" }),
+            h("text", { x: 220, y: 79, fill: "#92400e", fontSize: 9.5, fontWeight: 800 }, "Ma On Shan Promenade · 馬鞍山海濱長廊"),
+
+            /* Compass Rose (Top-Left) */
+            h("g", { transform: "translate(38, 34)" },
+              h("circle", { cx: 0, cy: 0, r: 24, fill: "#ffffff", fillOpacity: 0.94, stroke: "#0284c7", strokeWidth: 2 }),
+              h("polygon", { points: "0,-15 4,-2 0,-5 -4,-2", fill: "#dc2626" }),
+              h("polygon", { points: "0,15 4,2 0,5 -4,2", fill: "#475569" }),
+              h("polygon", { points: "15,0 2,4 5,0 2,-4", fill: "#0284c7" }),
+              h("polygon", { points: "-15,0 -2,4 -5,0 -2,-4", fill: "#0284c7" }),
+              h("text", { x: 0, y: -15, textAnchor: "middle", dy: "-1", fontSize: 9, fontWeight: 900, fill: "#dc2626" }, "N"),
+              h("text", { x: 0, y: 22, textAnchor: "middle", fontSize: 8.5, fontWeight: 800, fill: "#334155" }, "S"),
+              h("text", { x: 18, y: 3, textAnchor: "middle", fontSize: 8.5, fontWeight: 800, fill: "#0284c7" }, "E"),
+              h("text", { x: -18, y: 3, textAnchor: "middle", fontSize: 8.5, fontWeight: 800, fill: "#0284c7" }, "W")
+            ),
+
+            /* Land Background */
+            h("rect", { x: 0, y: 84, width: 640, height: 336, fill: "#f0fdf4" }),
+
+            /* Horizontal Roads: On Chun Street (y=196..220) & Sai Sha Road (y=336..362) */
+            h("rect", { x: 0, y: 196, width: 640, height: 24, fill: "#475569" }),
+            h("line", { x1: 0, y1: 208, x2: 640, y2: 208, stroke: "#f8fafc", strokeWidth: 2, strokeDasharray: "10 8" }),
+
+            h("rect", { x: 0, y: 336, width: 640, height: 26, fill: "#334155" }),
+            h("line", { x1: 0, y1: 349, x2: 640, y2: 349, stroke: "#fde047", strokeWidth: 2.2, strokeDasharray: "12 8" }),
+
+            /* Vertical Roads: Ning Tai Road (x=172..196) & On Luk Street (x=472..496) */
+            h("rect", { x: 172, y: 84, width: 24, height: 336, fill: "#475569" }),
+            h("line", { x1: 184, y1: 86, x2: 184, y2: 418, stroke: "#f8fafc", strokeWidth: 2, strokeDasharray: "10 8" }),
+
+            h("rect", { x: 472, y: 84, width: 24, height: 336, fill: "#475569" }),
+            h("line", { x1: 484, y1: 86, x2: 484, y2: 418, stroke: "#f8fafc", strokeWidth: 2, strokeDasharray: "10 8" }),
+
+            /* Junction Patches */
+            h("rect", { x: 172, y: 196, width: 24, height: 24, fill: "#475569" }),
+            h("rect", { x: 472, y: 196, width: 24, height: 24, fill: "#475569" }),
+            h("rect", { x: 172, y: 336, width: 24, height: 26, fill: "#334155" }),
+            h("rect", { x: 472, y: 336, width: 24, height: 26, fill: "#334155" }),
+
+            /* Street Name Labels */
+            h("rect", { x: 256, y: 200, width: 150, height: 16, rx: 4, fill: "#1e293b", fillOpacity: 0.9 }),
+            h("text", { x: 331, y: 211, textAnchor: "middle", fill: "#ffffff", fontSize: 10, fontWeight: 800 }, "On Chun Street · 鞍駿街"),
+
+            h("rect", { x: 256, y: 341, width: 150, height: 16, rx: 4, fill: "#0f172a", fillOpacity: 0.92 }),
+            h("text", { x: 331, y: 352, textAnchor: "middle", fill: "#fde047", fontSize: 10.5, fontWeight: 900 }, "Sai Sha Road · 西沙路"),
+
+            h("g", { transform: "translate(184, 300) rotate(-90)" },
+              h("rect", { x: -46, y: -8, width: 92, height: 16, rx: 4, fill: "#1e293b", fillOpacity: 0.9 }),
+              h("text", { x: 0, y: 3, textAnchor: "middle", fill: "#ffffff", fontSize: 9.5, fontWeight: 800 }, "Ning Tai Road")
+            ),
+            h("g", { transform: "translate(484, 290) rotate(-90)" },
+              h("rect", { x: -44, y: -8, width: 88, height: 16, rx: 4, fill: "#1e293b", fillOpacity: 0.9 }),
+              h("text", { x: 0, y: 3, textAnchor: "middle", fill: "#ffffff", fontSize: 9.5, fontWeight: 800 }, "On Luk Street")
+            ),
+
+            /* South Green Footer Strip */
+            h("text", { x: 320, y: 396, textAnchor: "middle", fill: "#475569", fontSize: 11, fontWeight: 800 }, "Ma On Shan Town Centre · 馬鞍山市中心（點擊建築物聆聽英語介紹）"),
+
+            /* Clickable Landmarks */
+            LANDMARKS.map(function (lm) {
+              const isSelected = selectedId === lm.id;
+              const isGuessed = guessedId === lm.id;
+              const isStart = activeRoute && activeRoute.startId === lm.id;
+              const isTargetRevealed = revealRoute && activeRoute && activeRoute.targetId === lm.id;
+              const borderStroke = isTargetRevealed
+                ? "#16a34a"
+                : isSelected || isGuessed
+                ? "#4f46e5"
+                : isStart
+                ? "#dc2626"
+                : lm.stroke;
+              const strokeW = isTargetRevealed || isSelected || isGuessed || isStart ? 3.5 : 2;
+
+              return h(
+                "g",
+                {
+                  key: lm.id,
+                  onClick: function () {
+                    if (typeof onSelectLandmark === "function") onSelectLandmark(lm);
+                  },
+                  style: { cursor: onSelectLandmark ? "pointer" : "default" }
+                },
+                h("rect", {
+                  x: lm.x,
+                  y: lm.y,
+                  width: lm.w,
+                  height: lm.h,
+                  rx: 12,
+                  fill: lm.colour,
+                  stroke: borderStroke,
+                  strokeWidth: strokeW
+                }),
+                renderBuildingArt(lm),
+                h(
+                  "text",
+                  {
+                    x: lm.cx,
+                    y: lm.y + lm.h - (compact ? 16 : 20),
+                    textAnchor: "middle",
+                    fill: "#0f172a",
+                    fontSize: lm.id === "pier" ? 10 : 10.5,
+                    fontWeight: 900
+                  },
+                  lm.shortName
+                ),
+                h(
+                  "text",
+                  {
+                    x: lm.cx,
+                    y: lm.y + lm.h - 6,
+                    textAnchor: "middle",
+                    fill: lm.accent,
+                    fontSize: 9.5,
+                    fontWeight: 700
+                  },
+                  lm.zh
+                ),
+                isStart
+                  ? h("g", null,
+                      h("rect", { x: lm.x + 6, y: lm.y + 4, width: 46, height: 15, rx: 7, fill: "#dc2626" }),
+                      h("text", { x: lm.x + 29, y: lm.y + 14.5, textAnchor: "middle", fill: "#fff", fontSize: 8.5, fontWeight: 900 }, "START")
+                    )
+                  : null,
+                isTargetRevealed
+                  ? h("g", null,
+                      h("rect", { x: lm.x + lm.w - 50, y: lm.y + 4, width: 44, height: 15, rx: 7, fill: "#16a34a" }),
+                      h("text", { x: lm.x + lm.w - 28, y: lm.y + 14.5, textAnchor: "middle", fill: "#fff", fontSize: 8.5, fontWeight: 900 }, "GOAL")
+                    )
+                  : null
+              );
+            }),
+
+            /* Animated Route Path (when revealed) */
+            revealRoute && pathStr
+              ? h("g", null,
+                  h("path", {
+                    d: pathStr,
+                    fill: "none",
+                    stroke: "#ffffff",
+                    strokeWidth: 9,
+                    strokeLinecap: "round",
+                    strokeLinejoin: "round",
+                    opacity: 0.9
+                  }),
+                  h("path", {
+                    d: pathStr,
+                    fill: "none",
+                    stroke: "#4f46e5",
+                    strokeWidth: 5,
+                    strokeLinecap: "round",
+                    strokeLinejoin: "round",
+                    className: "route-dash"
+                  })
+                )
+              : null,
+
+            /* Start Pin */
+            startPt
+              ? h("g", null,
+                  h("circle", { cx: startPt[0], cy: startPt[1], r: 10, fill: "#ef4444", opacity: 0.35, className: "marker-pulse" }),
+                  h("circle", { cx: startPt[0], cy: startPt[1], r: 6.5, fill: "#dc2626", stroke: "#fff", strokeWidth: 2 }),
+                  h("text", { x: startPt[0], y: startPt[1] + 2.8, textAnchor: "middle", fill: "#fff", fontSize: 7.5, fontWeight: 900 }, "S")
+                )
+              : null,
+
+            /* End Pin (when revealed) */
+            revealRoute && endPt
+              ? h("g", null,
+                  h("circle", { cx: endPt[0], cy: endPt[1], r: 10, fill: "#22c55e", opacity: 0.35, className: "marker-pulse" }),
+                  h("circle", { cx: endPt[0], cy: endPt[1], r: 7, fill: "#16a34a", stroke: "#fff", strokeWidth: 2 }),
+                  h("text", { x: endPt[0], y: endPt[1] + 3, textAnchor: "middle", fill: "#fff", fontSize: 8, fontWeight: 900 }, "★")
+                )
+              : null
+          );
+        }
+
+        function App() {
+          const [tab, setTab] = useState("learn");
+          const [showZh, setShowZh] = useState(true);
+          const [slowAudio, setSlowAudio] = useState(false);
+
+          /* Learn state */
+          const [selectedLm, setSelectedLm] = useState(LANDMARKS[6]);
+
+          /* Lab state */
+          const [labMode, setLabMode] = useState("follow");
+          const [routeIdx, setRouteIdx] = useState(0);
+          const [guessId, setGuessId] = useState(null);
+          const [followResult, setFollowResult] = useState(null);
+          const [solvedRoutes, setSolvedRoutes] = useState({});
+          const [builderAnswers, setBuilderAnswers] = useState({});
+
+          /* Quiz state */
+          const [quizItems, setQuizItems] = useState(function () { return shuffle(QUIZ_BANK); });
+          const [qIdx, setQIdx] = useState(0);
+          const [picked, setPicked] = useState(null);
+          const [score, setScore] = useState(0);
+          const [quizDone, setQuizDone] = useState(false);
+
+          const currentRoute = ROUTES[routeIdx];
+          const currentQuiz = quizItems[qIdx];
+
+          const quizOptions = useMemo(function () {
+            if (!currentQuiz) return [];
+            return shuffle(currentQuiz.options.map(function (txt, idx) {
+              return { txt: txt, isAns: idx === currentQuiz.ans };
+            }));
+          }, [qIdx, quizItems]);
+
+          function handleSelectLearnLm(lm) {
+            setSelectedLm(lm);
+            speak(lm.name + ". " + lm.enDesc, { slow: slowAudio });
+          }
+
+          function handleFollowGuess(lm) {
+            if (followResult === "correct") return;
+            setGuessId(lm.id);
+            if (lm.id === currentRoute.targetId) {
+              setFollowResult("correct");
+              setSolvedRoutes(function (prev) {
+                const next = Object.assign({}, prev);
+                next[currentRoute.id] = true;
+                return next;
+              });
+              speak("Well done! You reached " + lm.name + "!", { slow: slowAudio });
+            } else {
+              setFollowResult("wrong");
+              speak("Not " + lm.name + ". Read the directions again carefully!", { slow: slowAudio });
+            }
+          }
+
+          function switchRoute(idx) {
+            setRouteIdx(idx);
+            setGuessId(null);
+            setFollowResult(null);
+            setBuilderAnswers({});
+          }
+
+          function resetQuiz() {
+            setQuizItems(shuffle(QUIZ_BANK));
+            setQIdx(0);
+            setPicked(null);
+            setScore(0);
+            setQuizDone(false);
+          }
+
+          const allBuilderCorrect = currentRoute.builderClues.every(function (c, i) {
+            return builderAnswers[i] === c.correct;
+          });
+
+          return h("div", { className: "min-h-screen flex flex-col" },
+            h(TopBar, {
+              grade: "P3",
+              title: "Giving Directions: Ma On Shan Map",
+              zhTitle: "問路與指路 · 馬鞍山社區地圖導航",
+              strand: "Functional English & Map Reading",
+              showZh: showZh,
+              onToggleZh: function () { setShowZh(!showZh); },
+              slowAudio: slowAudio,
+              onToggleSlow: function () { setSlowAudio(!slowAudio); }
+            }),
+
+            h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+              /* 3-Tab Navigation */
+              h("div", { className: "grid grid-cols-3 gap-2 sm:gap-3 mb-5" },
+                [
+                  { id: "learn", icon: "📖", label: "Learn & Explore", zh: "探索馬鞍山地圖" },
+                  { id: "lab", icon: "🎮", label: "Interactive Lab", zh: "實景問路導航" },
+                  { id: "quiz", icon: "🏆", label: "Mastery Quiz", zh: "終極測驗 (10題)" }
+                ].map(function (t) {
+                  const active = tab === t.id;
+                  return h("button", {
+                    key: t.id,
+                    type: "button",
+                    onClick: function () { setTab(t.id); },
+                    className:
+                      "rounded-2xl px-3 py-3 text-center font-extrabold transition border-2 cursor-pointer " +
+                      (active
+                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-indigo-600 shadow-lg"
+                        : "bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-white")
+                  },
+                    h("div", { className: "text-sm sm:text-base" }, t.icon + " " + t.label),
+                    showZh ? h("div", { className: "text-[11px] sm:text-xs font-bold mt-0.5 " + (active ? "text-blue-100" : "text-slate-500") }, t.zh) : null
+                  );
+                })
+              ),
+
+              /* ==================== TAB 1: LEARN & EXPLORE ==================== */
+              tab === "learn"
+                ? h("div", { className: "space-y-5" },
+                    h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-sky-100" },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                        h("div", null,
+                          h("h2", { className: "text-lg sm:text-xl font-black text-slate-800" }, "🗺️ Interactive Ma On Shan Neighbourhood Map"),
+                          showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold" }, "點擊地圖上任何一個馬鞍山地標，查看並聆聽準確的英文位置描述！") : null
+                        ),
+                        h(SpeakButton, { text: selectedLm.name + ". " + selectedLm.enDesc, slow: slowAudio, label: "Listen Landmark" })
+                      ),
+                      h(MaOnShanMapSvg, {
+                        selectedId: selectedLm.id,
+                        onSelectLandmark: handleSelectLearnLm
+                      }),
+                      /* Selected Landmark Spotlight */
+                      h("div", { className: "mt-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-indigo-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                        h("div", null,
+                          h("div", { className: "flex flex-wrap items-center gap-2" },
+                            h("span", { className: "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-extrabold" }, "Selected Place"),
+                            h("span", { className: "text-base sm:text-lg font-black text-slate-900" }, selectedLm.name),
+                            showZh ? h("span", { className: "text-sm font-bold text-indigo-700" }, "(" + selectedLm.zh + ")") : null
+                          ),
+                          h("p", { className: "text-sm sm:text-base font-bold text-slate-800 mt-1.5" }, selectedLm.enDesc),
+                          showZh ? h("p", { className: "text-xs sm:text-sm text-slate-600 mt-0.5" }, selectedLm.zhDesc) : null,
+                          h("p", { className: "text-xs text-sky-700 font-bold mt-1" }, "💡 HK Fun Fact: " + selectedLm.tip)
+                        ),
+                        h(SpeakButton, { text: selectedLm.enDesc, slow: slowAudio, label: "Read Sentence" })
+                      )
+                    ),
+
+                    /* Essential Direction Phrases */
+                    h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-indigo-100" },
+                      h("div", { className: "mb-4" },
+                        h("h2", { className: "text-lg sm:text-xl font-black text-slate-800" }, "🧭 Essential Direction Expressions"),
+                        showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold" }, "必須掌握的 8 句問路與指路黃金句型（點擊 🔊 跟讀英式發音）：") : null
+                      ),
+                      h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                        PHRASES.map(function (p, i) {
+                          return h("div", {
+                            key: i,
+                            className: "rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/60 hover:border-indigo-300 transition p-3.5 flex items-start justify-between gap-3"
+                          },
+                            h("div", null,
+                              h("span", { className: "inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 mb-1" }, p.icon + " " + p.tag),
+                              h("div", { className: "text-sm sm:text-base font-extrabold text-slate-800" }, p.en),
+                              showZh ? h("div", { className: "text-xs text-slate-600 font-semibold mt-0.5" }, p.zh) : null
+                            ),
+                            h(SpeakButton, { text: p.en, slow: slowAudio })
+                          );
+                        })
+                      ),
+                      /* Grammar Spotlight Box */
+                      h("div", { className: "mt-4 rounded-2xl bg-amber-50 border-2 border-amber-200 p-4" },
+                        h("div", { className: "font-black text-amber-900 text-sm sm:text-base mb-1" }, "⭐ P3 Exam Tip · 小三考試必記重點"),
+                        h("ul", { className: "text-xs sm:text-sm text-amber-950 space-y-1 font-semibold list-disc pl-5" },
+                          h("li", null, "Use 'turn left / right INTO + street name' (e.g. Turn left into On Luk Street)."),
+                          h("li", null, "Use 'walk PAST' (preposition), NEVER 'walk passed'."),
+                          h("li", null, "'Next to' = beside on the same side; 'Opposite' = directly across the road.")
+                        )
+                      )
+                    )
+                  )
+                : null,
+
+              /* ==================== TAB 2: INTERACTIVE LAB ==================== */
+              tab === "lab"
+                ? h("div", { className: "space-y-5" },
+                    /* Lab Mode Switcher + Route Selector */
+                    h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-indigo-100" },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-3 mb-4" },
+                        h("div", { className: "flex flex-wrap gap-2" },
+                          h("button", {
+                            type: "button",
+                            onClick: function () { setLabMode("follow"); },
+                            className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " + (labMode === "follow" ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                          }, "🚶 Mode 1: Follow Directions (" + Object.keys(solvedRoutes).length + "/" + ROUTES.length + ")"),
+                          h("button", {
+                            type: "button",
+                            onClick: function () { setLabMode("build"); },
+                            className: "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " + (labMode === "build" ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50")
+                          }, "🧭 Mode 2: Give Directions Builder")
+                        ),
+                        h("div", { className: "flex flex-wrap gap-1.5" },
+                          ROUTES.map(function (r, idx) {
+                            const done = Boolean(solvedRoutes[r.id]);
+                            return h("button", {
+                              key: r.id,
+                              type: "button",
+                              onClick: function () { switchRoute(idx); },
+                              className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer transition " +
+                                (idx === routeIdx
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : done
+                                  ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50")
+                            }, "Route " + (idx + 1) + (done ? " ✓" : ""));
+                          })
+                        )
+                      ),
+
+                      /* Interactive Map */
+                      h(MaOnShanMapSvg, {
+                        activeRoute: currentRoute,
+                        revealRoute: labMode === "follow" ? followResult === "correct" : allBuilderCorrect,
+                        guessedId: labMode === "follow" ? guessId : null,
+                        onSelectLandmark: labMode === "follow" ? handleFollowGuess : null
+                      }),
+
+                      /* Mode 1: Follow Directions */
+                      labMode === "follow"
+                        ? h("div", { className: "mt-4 rounded-2xl bg-sky-50 border border-sky-200 p-4" },
+                            h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2" },
+                              h("h3", { className: "text-base sm:text-lg font-black text-slate-800" },
+                                "🎯 Tap the destination building on the map! (Facing " + currentRoute.facing + ")"
+                              ),
+                              h(SpeakButton, {
+                                text: currentRoute.steps.join(" "),
+                                slow: slowAudio,
+                                label: "Listen to Directions"
+                              })
+                            ),
+                            h("ol", { className: "space-y-1.5 text-sm font-bold text-slate-800 list-decimal pl-5" },
+                              currentRoute.steps.map(function (st, idx) {
+                                return h("li", { key: idx },
+                                  st,
+                                  showZh ? h("div", { className: "text-xs font-semibold text-indigo-700" }, currentRoute.zhSteps[idx]) : null
+                                );
+                              })
+                            ),
+                            followResult === "correct"
+                              ? h("div", { className: "mt-3 p-3 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 font-extrabold text-sm flex flex-wrap items-center justify-between gap-2" },
+                                  h("span", null, "🎉 Brilliant navigation! You followed every turn accurately and arrived at " + LANDMARKS.find(function (l) { return l.id === currentRoute.targetId; }).name + "!"),
+                                  routeIdx < ROUTES.length - 1
+                                    ? h("button", {
+                                        type: "button",
+                                        onClick: function () { switchRoute(routeIdx + 1); },
+                                        className: "px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer hover:bg-emerald-700"
+                                      }, "Next Route →")
+                                    : null
+                                )
+                              : null,
+                            followResult === "wrong"
+                              ? h("div", { className: "mt-3 p-3 rounded-xl bg-rose-100 border border-rose-300 text-rose-900 font-bold text-sm" },
+                                  "✗ Not quite! Check which way you are facing (", currentRoute.facing, ") before turning left or right, then tap another building on the map."
+                                )
+                              : null
+                          )
+                        : /* Mode 2: Give Directions Builder */
+                          h("div", { className: "mt-4 rounded-2xl bg-indigo-50 border border-indigo-200 p-4 space-y-3" },
+                            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                              h("h3", { className: "text-base sm:text-lg font-black text-slate-800" },
+                                "🗣️ Guide a Tourist: From " +
+                                LANDMARKS.find(function (l) { return l.id === currentRoute.startId; }).shortName +
+                                " → " +
+                                LANDMARKS.find(function (l) { return l.id === currentRoute.targetId; }).shortName
+                              ),
+                              showZh ? h("span", { className: "text-xs font-bold text-indigo-700" }, "選出正確的指路步驟，完成後地圖會亮起完整路線！") : null
+                            ),
+                            currentRoute.builderClues.map(function (clue, cIdx) {
+                              const chosen = builderAnswers[cIdx];
+                              return h("div", { key: cIdx, className: "bg-white rounded-xl p-3 border border-indigo-100" },
+                                h("div", { className: "text-xs sm:text-sm font-extrabold text-slate-700 mb-2" }, clue.prompt),
+                                h("div", { className: "flex flex-wrap gap-2" },
+                                  clue.options.map(function (opt) {
+                                    const isSel = chosen === opt;
+                                    const isGood = isSel && opt === clue.correct;
+                                    const isBad = isSel && opt !== clue.correct;
+                                    return h("button", {
+                                      key: opt,
+                                      type: "button",
+                                      onClick: function () {
+                                        setBuilderAnswers(function (prev) {
+                                          const n = Object.assign({}, prev);
+                                          n[cIdx] = opt;
+                                          return n;
+                                        });
+                                        if (opt === clue.correct) speak(opt, { slow: slowAudio });
+                                      },
+                                      className: "px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border-2 text-left cursor-pointer transition " +
+                                        (isGood
+                                          ? "bg-emerald-50 border-emerald-500 text-emerald-900"
+                                          : isBad
+                                          ? "bg-rose-50 border-rose-400 text-rose-800"
+                                          : "bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400")
+                                    }, (isGood ? "✓ " : isBad ? "✗ " : "") + opt);
+                                  })
+                                )
+                              );
+                            }),
+                            allBuilderCorrect
+                              ? h("div", { className: "p-3 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 font-extrabold text-sm flex flex-wrap items-center justify-between gap-2" },
+                                  h("span", null, "🌟 Excellent! Look at the animated blue path on the Ma On Shan map above!"),
+                                  h(SpeakButton, { text: currentRoute.builderClues.map(function (c) { return c.correct; }).join(" "), slow: slowAudio, label: "Read Full Route" })
+                                )
+                              : null
+                          )
+                    )
+                  )
+                : null,
+
+              /* ==================== TAB 3: MASTERY QUIZ ==================== */
+              tab === "quiz"
+                ? h("div", { className: "space-y-4" },
+                    !quizDone
+                      ? h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-indigo-100" },
+                          h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                            h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold" },
+                              "Question " + (qIdx + 1) + " of " + quizItems.length
+                            ),
+                            h("span", { className: "text-sm font-black text-emerald-700" }, "Score: " + score + " / " + quizItems.length)
+                          ),
+                          /* Compact Reference Map so map-reading questions are 100% verifiable */
+                          h("div", { className: "max-w-2xl mx-auto mb-4" },
+                            h(MaOnShanMapSvg, { compact: true })
+                          ),
+                          h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                            h("h2", { className: "text-base sm:text-lg font-black text-slate-900" }, currentQuiz.q),
+                            h(SpeakButton, { text: currentQuiz.q.replace(/___/g, "blank"), slow: slowAudio })
+                          ),
+                          h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                            quizOptions.map(function (opt, oi) {
+                              const isPicked = picked === opt.txt;
+                              let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/50";
+                              if (picked !== null) {
+                                if (opt.isAns) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                                else if (isPicked) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                                else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                              }
+                              return h("button", {
+                                key: oi,
+                                type: "button",
+                                disabled: picked !== null,
+                                onClick: function () {
+                                  setPicked(opt.txt);
+                                  if (opt.isAns) {
+                                    setScore(function (s) { return s + 1; });
+                                    speak("Correct! " + opt.txt, { slow: slowAudio });
+                                  } else {
+                                    speak("Try to remember this rule.", { slow: slowAudio });
+                                  }
+                                },
+                                className: "p-3.5 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                              }, opt.txt);
+                            })
+                          ),
+                          picked !== null
+                            ? h("div", { className: "mt-4 p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                                h("div", { className: "font-black text-sm text-indigo-900" },
+                                  quizOptions.find(function (o) { return o.txt === picked && o.isAns; })
+                                    ? "✅ Well done!"
+                                    : "💡 Good try! Here is the key point:"
+                                ),
+                                h("p", { className: "text-sm font-bold text-slate-800 mt-1" }, currentQuiz.enTip),
+                                showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold mt-1" }, currentQuiz.zhTip) : null,
+                                h("button", {
+                                  type: "button",
+                                  onClick: function () {
+                                    if (qIdx + 1 < quizItems.length) {
+                                      setQIdx(qIdx + 1);
+                                      setPicked(null);
+                                    } else {
+                                      setQuizDone(true);
+                                    }
+                                  },
+                                  className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold cursor-pointer shadow"
+                                }, qIdx + 1 < quizItems.length ? "Next Question →" : "See My Result 🏆")
+                              )
+                            : null
+                        )
+                      : h("section", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 text-center shadow-md border border-indigo-100" },
+                          h("div", { className: "text-5xl mb-3" }, score >= 8 ? "🏆" : score >= 5 ? "🌟" : "🧭"),
+                          h("h2", { className: "text-2xl font-black text-slate-900" }, "Ma On Shan Navigator Result"),
+                          h("p", { className: "text-3xl font-black text-indigo-600 my-3" }, score + " / " + quizItems.length),
+                          h("p", { className: "text-sm sm:text-base font-bold text-slate-700 max-w-md mx-auto" },
+                            score >= 9
+                              ? "Outstanding! You can guide any visitor around Ma On Shan in fluent British English!"
+                              : score >= 6
+                              ? "Great job! Practise left/right turns and 'next to / opposite' once more for full marks."
+                              : "Keep going! Explore the Ma On Shan Map again and watch the compass directions."
+                          ),
+                          showZh
+                            ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold mt-1" },
+                                score >= 9 ? "太出色了！你能用準確流利的英文在馬鞍山社區為人指路！" : "做得好！再重溫地圖上「左轉／右轉」及「旁邊／對面」的用法，定能拿滿分！"
+                              )
+                            : null,
+                          h("button", {
+                            type: "button",
+                            onClick: resetQuiz,
+                            className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold cursor-pointer shadow-lg hover:opacity-95"
+                          }, "🔄 Play Again (Shuffled Questions)")
+                        )
+                  )
+                : null
+            ),
+            h(Footer)
+          );
+        }
+
+        ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+      })();
+    </script>
+  </body>
+</html>

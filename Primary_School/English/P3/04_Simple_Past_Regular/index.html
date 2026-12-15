@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P3 English · 04 Regular -ed Verb Machine &amp; Pronunciation Sorter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: "Nunito", "Noto Sans TC", system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #eef2ff 50%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var EC = window.EnglishCommon;
+      var TopBar = EC.TopBar;
+      var Footer = EC.Footer;
+      var SpeakButton = EC.SpeakButton;
+      var speak = EC.speak;
+      var shuffle = EC.shuffle;
+
+      var SPELL_RULES = [
+        {
+          id: "plus_ed",
+          tag: "Rule 1: +ed",
+          title: "Most Regular Verbs → add -ed",
+          zh: "一般規則動詞：直接加 -ed（留意元音＋y 如 play 亦只加 -ed！）",
+          color: "#2563eb",
+          bg: "bg-blue-50 border-blue-200",
+          demoBase: "walk",
+          demoPast: "walked",
+          pairs: [
+            ["walk", "walked"], ["play", "played"], ["wash", "washed"],
+            ["watch", "watched"], ["clean", "cleaned"], ["visit", "visited"]
+          ]
+        },
+        {
+          id: "plus_d",
+          tag: "Rule 2: +d",
+          title: "Verbs Ending in '-e' → add -d only",
+          zh: "字尾已有 e 的動詞：只需加 -d（不要寫兩個 e！）",
+          color: "#059669",
+          bg: "bg-emerald-50 border-emerald-200",
+          demoBase: "dance",
+          demoPast: "danced",
+          pairs: [
+            ["dance", "danced"], ["bake", "baked"], ["smile", "smiled"],
+            ["live", "lived"], ["close", "closed"], ["use", "used"]
+          ]
+        },
+        {
+          id: "y_ied",
+          tag: "Rule 3: y → ied",
+          title: "Consonant + 'y' → drop 'y', add -ied",
+          zh: "輔音＋y 結尾：去 y 加 -ied（對比：play 是元音＋y，保持 played！）",
+          color: "#7c3aed",
+          bg: "bg-violet-50 border-violet-200",
+          demoBase: "study",
+          demoPast: "studied",
+          pairs: [
+            ["study", "studied"], ["cry", "cried"], ["carry", "carried"],
+            ["tidy", "tidied"], ["try", "tried"], ["hurry", "hurried"]
+          ]
+        },
+        {
+          id: "double_ed",
+          tag: "Rule 4: Double + ed",
+          title: "Short 1-Syllable CVC → double last letter + ed",
+          zh: "單音節「輔音＋短元音＋單輔音」：雙寫尾輔音再加 -ed（如 stopped）",
+          color: "#e11d48",
+          bg: "bg-rose-50 border-rose-200",
+          demoBase: "stop",
+          demoPast: "stopped",
+          pairs: [
+            ["stop", "stopped"], ["clap", "clapped"], ["hop", "hopped"],
+            ["drop", "dropped"], ["chat", "chatted"], ["plan", "planned"]
+          ]
+        }
+      ];
+
+      var PRON_GROUPS = [
+        {
+          id: "t",
+          ipa: "/t/",
+          title: "Voiceless Endings (p, k, f, s, sh, ch)",
+          zh: "清輔音結尾（不震動喉嚨）：-ed 讀 /t/",
+          color: "bg-rose-50 border-rose-200 text-rose-900",
+          words: ["walked", "washed", "watched", "stopped", "helped", "danced"]
+        },
+        {
+          id: "d",
+          ipa: "/d/",
+          title: "Voiced Sounds & Vowels (l, n, r, v, y...)",
+          zh: "濁輔音或元音結尾（震動喉嚨）：-ed 讀 /d/",
+          color: "bg-sky-50 border-sky-200 text-sky-900",
+          words: ["played", "cleaned", "smiled", "cried", "lived", "carried"]
+        },
+        {
+          id: "id",
+          ipa: "/ɪd/",
+          title: "ONLY after 't' or 'd' (Adds 1 Extra Syllable!)",
+          zh: "只有在 t 或 d 音之後才讀 /ɪd/（多一個音節！）",
+          color: "bg-emerald-50 border-emerald-200 text-emerald-900",
+          words: ["wanted", "needed", "visited", "painted", "waited", "chatted"]
+        }
+      ];
+
+      function VerbMachineSVG(props) {
+        var r = props.rule;
+        return h("svg", { viewBox: "0 0 540 175", className: "w-full h-44 rounded-3xl bg-slate-900 border-2 border-indigo-300" },
+          // Conveyor belt
+          h("rect", { x: 24, y: 122, width: 492, height: 18, rx: 9, fill: "#334155" }),
+          h("circle", { cx: 44, cy: 131, r: 6, fill: "#94a3b8" }),
+          h("circle", { cx: 270, cy: 131, r: 6, fill: "#94a3b8" }),
+          h("circle", { cx: 496, cy: 131, r: 6, fill: "#94a3b8" }),
+          // Input box
+          h("rect", { x: 34, y: 50, width: 126, height: 66, rx: 14, fill: "#f8fafc", stroke: "#94a3b8", strokeWidth: 2 }),
+          h("text", { x: 97, y: 74, textAnchor: "middle", fontSize: 10, fontWeight: 800, fill: "#64748b" }, "BASE VERB"),
+          h("text", { x: 97, y: 102, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: "#0f172a" }, r.demoBase),
+          // Arrow 1
+          h("path", { d: "M168 83 L194 83", stroke: "#fde047", strokeWidth: 4, strokeLinecap: "round" }),
+          h("polygon", { points: "192,75 206,83 192,91", fill: "#fde047" }),
+          // Machine Chamber
+          h("rect", { x: 208, y: 24, width: 130, height: 96, rx: 18, fill: r.color, stroke: "#ffffff", strokeWidth: 3 }),
+          h("text", { x: 273, y: 58, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#fef9c3" }, "ACTIVE CHAMBER"),
+          h("text", { x: 273, y: 92, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#ffffff" }, r.tag.replace(/^Rule \d: /, "")),
+          // Arrow 2
+          h("path", { d: "M346 83 L372 83", stroke: "#fde047", strokeWidth: 4, strokeLinecap: "round" }),
+          h("polygon", { points: "370,75 384,83 370,91", fill: "#fde047" }),
+          // Output box
+          h("rect", { x: 386, y: 50, width: 126, height: 66, rx: 14, fill: "#ecfdf5", stroke: "#10b981", strokeWidth: 3 }),
+          h("text", { x: 449, y: 74, textAnchor: "middle", fontSize: 10, fontWeight: 800, fill: "#047857" }, "PAST TENSE"),
+          h("text", { x: 449, y: 102, textAnchor: "middle", fontSize: 24, fontWeight: 900, fill: "#065f46" }, r.demoPast)
+        );
+      }
+
+      var SPELL_LAB = [
+        { base: "study", ans: "studied", opts: ["studied", "studyed", "studyd", "studdied"], rule: "Consonant 'd' + 'y' → drop 'y', add -ied!" },
+        { base: "play", ans: "played", opts: ["played", "plaied", "playyed", "playd"], rule: "Vowel 'a' + 'y' → keep 'y', just add -ed!" },
+        { base: "stop", ans: "stopped", opts: ["stopped", "stoped", "stopied", "stopd"], rule: "Short CVC verb 'stop' → double 'p' + ed!" },
+        { base: "dance", ans: "danced", opts: ["danced", "danceed", "dancced", "dancied"], rule: "Already ends in '-e' → just add -d!" },
+        { base: "carry", ans: "carried", opts: ["carried", "carryed", "carred", "carryd"], rule: "Consonant 'r' + 'y' → drop 'y', add -ied!" },
+        { base: "clap", ans: "clapped", opts: ["clapped", "claped", "clapied", "clapd"], rule: "Short CVC verb 'clap' → double 'p' + ed!" },
+        { base: "enjoy", ans: "enjoyed", opts: ["enjoyed", "enjoied", "enjoyyed", "enjoied"], rule: "Vowel 'o' + 'y' → keep 'y', just add -ed!" },
+        { base: "tidy", ans: "tidied", opts: ["tidied", "tidyed", "tiddied", "tidyd"], rule: "Consonant 'd' + 'y' → drop 'y', add -ied!" }
+      ];
+      // Ensure unique options in SPELL_LAB[6]
+      SPELL_LAB[6].opts = ["enjoyed", "enjoied", "enjoyyed", "enjoyd"];
+
+      var PRON_LAB = [
+        { w: "walked", base: "walk (/k/)", ans: "t", tip: "Ends in voiceless /k/ → -ed sounds like /t/!" },
+        { w: "wanted", base: "want (/t/)", ans: "id", tip: "Ends in /t/ → adds extra syllable /ɪd/!" },
+        { w: "played", base: "play (vowel)", ans: "d", tip: "Ends in a voiced vowel sound → /d/!" },
+        { w: "washed", base: "wash (/ʃ/)", ans: "t", tip: "Ends in voiceless 'sh' (/ʃ/) → /t/!" },
+        { w: "visited", base: "visit (/t/)", ans: "id", tip: "Ends in /t/ → adds extra syllable /ɪd/!" },
+        { w: "cleaned", base: "clean (/n/)", ans: "d", tip: "Ends in voiced /n/ → /d/!" },
+        { w: "stopped", base: "stop (/p/)", ans: "t", tip: "Ends in voiceless /p/ → /t/!" },
+        { w: "needed", base: "need (/d/)", ans: "id", tip: "Ends in /d/ → adds extra syllable /ɪd/!" },
+        { w: "cried", base: "cry (vowel)", ans: "d", tip: "Ends in a voiced vowel sound → /d/!" },
+        { w: "watched", base: "watch (/tʃ/)", ans: "t", tip: "Ends in voiceless 'ch' (/tʃ/) → /t/!" }
+      ];
+
+      var QUIZ_BANK = [
+        {
+          q: "Yesterday evening, Amy ___ hard for her English dictation.",
+          options: ["studied", "studyed", "studyd", "studdied"],
+          answer: "studied",
+          enTip: "'study' ends in consonant 'd' + 'y', so change 'y' to 'i' and add '-ed' → 'studied'.",
+          zhTip: "study 以「輔音 d + y」結尾，過去式去 y 加 ied：studied。"
+        },
+        {
+          q: "Last Saturday, the boys ___ badminton at Kowloon Park.",
+          options: ["played", "plaied", "playyed", "playd"],
+          answer: "played",
+          enTip: "'play' ends in VOWEL 'a' + 'y', so KEEP the 'y' and simply add '-ed' → 'played'!",
+          zhTip: "play 以「元音 a + y」結尾，不可去 y，直接加 ed 成為 played！"
+        },
+        {
+          q: "The red minibus ___ right in front of the school gate.",
+          options: ["stopped", "stoped", "stopied", "stopd"],
+          answer: "stopped",
+          enTip: "'stop' is a 1-syllable CVC verb (short vowel + single consonant) → double 'p' + '-ed' = 'stopped'!",
+          zhTip: "stop 是單音節短元音＋單輔音結尾，須雙寫 p 再加 ed：stopped！"
+        },
+        {
+          q: "In which word is the '-ed' ending pronounced /ɪd/ (adding an extra syllable)?",
+          options: ["visited", "walked", "played", "cleaned"],
+          answer: "visited",
+          enTip: "'-ed' is pronounced /ɪd/ ONLY after verbs ending in a /t/ or /d/ sound (visit → visited, need → needed)!",
+          zhTip: "只有字尾讀 /t/ 或 /d/ 音的動詞（如 visited、needed、wanted），加 -ed 才讀 /ɪd/！"
+        },
+        {
+          q: "In which word is the '-ed' ending pronounced /t/?",
+          options: ["washed", "needed", "smiled", "painted"],
+          answer: "washed",
+          enTip: "'wash' ends in voiceless /ʃ/, so 'washed' ends with a crisp /t/ sound!",
+          zhTip: "wash 結尾是清輔音 /ʃ/，所以 washed 的 -ed 讀 /t/。"
+        },
+        {
+          q: "Mum ___ a delicious blueberry cake for my birthday yesterday.",
+          options: ["baked", "bakeed", "bakked", "bakied"],
+          answer: "baked",
+          enTip: "'bake' already ends in '-e', so just add '-d' → 'baked'.",
+          zhTip: "bake 字尾已有 e，只需加 d 成為 baked。"
+        },
+        {
+          q: "Tom ___ his heavy schoolbag up the stairs.",
+          options: ["carried", "carryed", "carred", "carryd"],
+          answer: "carried",
+          enTip: "Consonant 'r' + 'y' → drop 'y' and add '-ied' ('carried').",
+          zhTip: "carry 是「輔音 r + y」結尾，過去式為 carried。"
+        },
+        {
+          q: "We all ___ loudly when our class won the relay race!",
+          options: ["clapped", "claped", "clapd", "clapied"],
+          answer: "clapped",
+          enTip: "'clap' is a short CVC verb → double the final 'p' + '-ed' = 'clapped'!",
+          zhTip: "clap 須雙寫尾字母 p 再加 ed：clapped。"
+        },
+        {
+          q: "Which pair BOTH end with the /d/ sound?",
+          options: ["cleaned / smiled", "walked / wanted", "stopped / visited", "watched / painted"],
+          answer: "cleaned / smiled",
+          enTip: "Both 'clean' (/n/) and 'smile' (/l/) end in voiced consonants, so '-ed' sounds like /d/!",
+          zhTip: "cleaned 和 smiled 均為濁輔音結尾，-ed 同讀 /d/。"
+        },
+        {
+          q: "Spot the ONLY sentence with ZERO spelling mistakes:",
+          options: [
+            "Lily tidied her desk and enjoyed a storybook.",
+            "Lily tidyed her desk and enjoied a storybook.",
+            "Lily tidied her desk and enjoied a storybook.",
+            "Lily tidyed her desk and enjoyed a storybook."
+          ],
+          answer: "Lily tidied her desk and enjoyed a storybook.",
+          enTip: "'tidy' (consonant + y → tidied) vs 'enjoy' (vowel + y → enjoyed)!",
+          zhTip: "tidy（輔音+y）變 tidied；enjoy（元音+y）保留 y 變 enjoyed！"
+        }
+      ];
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _showZh = useState(false);
+        var showZh = _showZh[0], setShowZh = _showZh[1];
+        var _slow = useState(false);
+        var slow = _slow[0], setSlow = _slow[1];
+        var _rIdx = useState(0);
+        var rIdx = _rIdx[0], setRIdx = _rIdx[1];
+
+        // Lab states
+        var _labMode = useState("pron");
+        var labMode = _labMode[0], setLabMode = _labMode[1];
+        var _spIdx = useState(0);
+        var spIdx = _spIdx[0], setSpIdx = _spIdx[1];
+        var _spPick = useState(null);
+        var spPick = _spPick[0], setSpPick = _spPick[1];
+        var _spScore = useState(0);
+        var spScore = _spScore[0], setSpScore = _spScore[1];
+        var _spDone = useState(false);
+        var spDone = _spDone[0], setSpDone = _spDone[1];
+
+        var _prIdx = useState(0);
+        var prIdx = _prIdx[0], setPrIdx = _prIdx[1];
+        var _prPick = useState(null);
+        var prPick = _prPick[0], setPrPick = _prPick[1];
+        var _prScore = useState(0);
+        var prScore = _prScore[0], setPrScore = _prScore[1];
+        var _prDone = useState(false);
+        var prDone = _prDone[0], setPrDone = _prDone[1];
+
+        // Quiz states
+        var _qList = useState(function () {
+          return shuffle(QUIZ_BANK).map(function (q) { return Object.assign({}, q, { shuffledOpts: shuffle(q.options) }); });
+        });
+        var qList = _qList[0], setQList = _qList[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _qPicked = useState(null);
+        var qPicked = _qPicked[0], setQPicked = _qPicked[1];
+        var _qScore = useState(0);
+        var qScore = _qScore[0], setQScore = _qScore[1];
+        var _qDone = useState(false);
+        var qDone = _qDone[0], setQDone = _qDone[1];
+
+        var curRule = SPELL_RULES[rIdx];
+
+        function restartQuiz() {
+          setQList(shuffle(QUIZ_BANK).map(function (q) { return Object.assign({}, q, { shuffledOpts: shuffle(q.options) }); }));
+          setQIdx(0); setQPicked(null); setQScore(0); setQDone(false);
+        }
+
+        return h("div", { className: "min-h-screen flex flex-col" },
+          h(TopBar, {
+            grade: "P3",
+            title: "Regular -ed Verb Machine & /t/ /d/ /ɪd/ Sorter",
+            zhTitle: "規則動詞過去式機器：四大 -ed 拼寫規則與 /t/ /d/ /ɪd/ 發音分類",
+            strand: "Past Tense Studio",
+            showZh: showZh,
+            onToggleZh: function () { setShowZh(function (v) { return !v; }); },
+            slowAudio: slow,
+            onToggleSlow: function () { setSlow(function (v) { return !v; }); }
+          }),
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+            h("div", { className: "flex flex-wrap gap-2 mb-6 bg-white/85 p-2 rounded-2xl shadow-sm border border-indigo-200" },
+              [
+                { id: "learn", label: "📖 Learn & Explore", zh: "拼寫規則與三種讀音" },
+                { id: "lab", label: "🎮 Interactive Lab", zh: "拼寫鍛造 & /t/ /d/ /ɪd/ 聽音" },
+                { id: "quiz", label: "🏆 Mastery Quiz", zh: "滿分測驗" }
+              ].map(function (t) {
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl font-extrabold text-sm transition cursor-pointer " +
+                    (tab === t.id ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md" : "text-slate-600 hover:bg-indigo-50")
+                }, t.label, showZh ? h("span", { className: "block text-[11px] font-semibold opacity-90" }, t.zh) : null);
+              })
+            ),
+
+            // TAB 1
+            tab === "learn" ? h("div", { className: "space-y-6" },
+              // Part A: 4 Spelling Rules
+              h("div", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border-2 border-indigo-100 space-y-5" },
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2" },
+                  SPELL_RULES.map(function (r, idx) {
+                    return h("button", {
+                      key: r.id,
+                      type: "button",
+                      onClick: function () { setRIdx(idx); speak(r.demoBase + ", " + r.demoPast, { slow: slow }); },
+                      className: "p-3 rounded-2xl border-2 text-center font-black text-xs sm:text-sm transition cursor-pointer " +
+                        (rIdx === idx ? "bg-indigo-600 text-white border-indigo-700 shadow-md" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300")
+                    }, r.tag);
+                  })
+                ),
+                h(VerbMachineSVG, { rule: curRule }),
+                h("div", { className: "p-4 rounded-2xl border-2 " + curRule.bg },
+                  h("h2", { className: "text-lg font-black text-slate-800" }, curRule.title),
+                  showZh ? h("p", { className: "text-xs font-bold text-indigo-700 mt-1" }, curRule.zh) : null,
+                  h("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3" },
+                    curRule.pairs.map(function (p) {
+                      return h("button", {
+                        key: p[0],
+                        type: "button",
+                        onClick: function () { speak(p[0] + ", " + p[1], { slow: slow }); },
+                        className: "px-3 py-2.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 flex items-center justify-between text-sm font-black cursor-pointer"
+                      },
+                        h("span", { className: "text-slate-500" }, p[0]),
+                        h("span", { className: "text-indigo-400" }, "→"),
+                        h("span", { className: "text-indigo-800" }, p[1]),
+                        h("span", { className: "text-xs" }, "🔊")
+                      );
+                    })
+                  )
+                )
+              ),
+
+              // Part B: /t/ /d/ /ɪd/ Pronunciation Chart
+              h("div", { className: "rounded-3xl bg-white p-5 sm:p-6 shadow-md border-2 border-sky-100 space-y-4" },
+                h("div", null,
+                  h("span", { className: "inline-block px-3 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-black" }, "SPEAKING & PHONICS"),
+                  h("h2", { className: "text-xl font-black text-slate-800 mt-1" }, "3 Ways to Pronounce '-ed': /t/, /d/ and /ɪd/"),
+                  showZh ? h("p", { className: "text-xs font-semibold text-sky-700 mt-0.5" }, "點擊任何單字聆聽英式發音，不要把每個 -ed 都讀成 /ɪd/！") : null
+                ),
+                h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                  PRON_GROUPS.map(function (pg) {
+                    return h("div", { key: pg.id, className: "p-4 rounded-2xl border-2 " + pg.color },
+                      h("div", { className: "text-2xl font-black" }, pg.ipa),
+                      h("div", { className: "text-xs font-extrabold mt-0.5" }, pg.title),
+                      showZh ? h("div", { className: "text-[11px] font-semibold opacity-85 mt-0.5" }, pg.zh) : null,
+                      h("div", { className: "flex flex-wrap gap-1.5 mt-3" },
+                        pg.words.map(function (w) {
+                          return h("button", {
+                            key: w,
+                            type: "button",
+                            onClick: function () { speak(w, { slow: slow }); },
+                            className: "px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white text-xs font-black text-slate-800 border border-slate-200 cursor-pointer"
+                          }, "🔊 " + w);
+                        })
+                      )
+                    );
+                  })
+                )
+              )
+            ) : null,
+
+            // TAB 2: LAB
+            tab === "lab" ? h("div", { className: "space-y-5" },
+              h("div", { className: "flex flex-wrap justify-center gap-2" },
+                h("button", {
+                  type: "button",
+                  onClick: function () { setLabMode("pron"); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm cursor-pointer " +
+                    (labMode === "pron" ? "bg-indigo-600 text-white shadow" : "bg-white text-slate-600 border border-slate-200")
+                }, "🎧 Mode 1: /t/ /d/ /ɪd/ Pronunciation Sorter"),
+                h("button", {
+                  type: "button",
+                  onClick: function () { setLabMode("spell"); },
+                  className: "px-5 py-2.5 rounded-2xl font-extrabold text-sm cursor-pointer " +
+                    (labMode === "spell" ? "bg-indigo-600 text-white shadow" : "bg-white text-slate-600 border border-slate-200")
+                }, "⚙️ Mode 2: -ed Spelling Machine")
+              ),
+
+              labMode === "pron" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-indigo-200 max-w-2xl mx-auto text-center" },
+                !prDone ? (function () {
+                  var item = PRON_LAB[prIdx];
+                  var ok = prPick === item.ans;
+                  return h("div", { className: "space-y-5" },
+                    h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                      h("span", null, "Sound Card " + (prIdx + 1) + " / " + PRON_LAB.length),
+                      h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-800" }, "Score: " + prScore)
+                    ),
+                    h("div", { className: "py-6 px-8 inline-flex flex-col items-center rounded-3xl bg-indigo-50 border-2 border-indigo-200" },
+                      h("div", { className: "text-xs font-extrabold text-slate-500 mb-1" }, "Base: " + item.base),
+                      h("div", { className: "text-4xl font-black text-slate-800" }, item.w),
+                      h("div", { className: "mt-3" }, h(SpeakButton, { text: item.w, slow: slow, label: "Listen '-ed' Sound" }))
+                    ),
+                    h("div", { className: "grid grid-cols-3 gap-3" },
+                      [
+                        { id: "t", label: "/t/", sub: "like walked", cls: "bg-rose-50 border-rose-300 text-rose-900" },
+                        { id: "d", label: "/d/", sub: "like played", cls: "bg-sky-50 border-sky-300 text-sky-900" },
+                        { id: "id", label: "/ɪd/", sub: "like wanted", cls: "bg-emerald-50 border-emerald-300 text-emerald-900" }
+                      ].map(function (bin) {
+                        return h("button", {
+                          key: bin.id,
+                          type: "button",
+                          disabled: prPick !== null,
+                          onClick: function () {
+                            setPrPick(bin.id);
+                            if (bin.id === item.ans) {
+                              setPrScore(function (s) { return s + 1; });
+                              speak(item.w, { slow: slow });
+                            }
+                          },
+                          className: "py-4 px-2 rounded-2xl border-2 font-black cursor-pointer disabled:opacity-60 " + bin.cls
+                        },
+                          h("div", { className: "text-2xl" }, bin.label),
+                          h("div", { className: "text-[11px] font-bold opacity-80 mt-0.5" }, bin.sub)
+                        );
+                      })
+                    ),
+                    prPick !== null ? h("div", {
+                      className: "p-4 rounded-2xl border-2 text-left " + (ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                    },
+                      h("div", { className: "font-black" }, ok ? "✓ Spotless ears! '" + item.w + "' ends in /" + (item.ans === "id" ? "ɪd" : item.ans) + "/!" : "✗ Correct sound: /" + (item.ans === "id" ? "ɪd" : item.ans) + "/"),
+                      h("p", { className: "text-sm font-semibold mt-0.5" }, item.tip),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (prIdx + 1 >= PRON_LAB.length) setPrDone(true);
+                          else { setPrIdx(prIdx + 1); setPrPick(null); }
+                        },
+                        className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, prIdx + 1 >= PRON_LAB.length ? "Finish →" : "Next Verb →")
+                    ) : null
+                  );
+                })() : h("div", { className: "py-6" },
+                  h("div", { className: "text-5xl mb-2" }, "🎧"),
+                  h("h3", { className: "text-2xl font-black" }, "Pronunciation Sorter Complete!"),
+                  h("p", { className: "text-lg font-extrabold text-indigo-700 mt-1" }, "Score: " + prScore + " / " + PRON_LAB.length),
+                  h("button", { type: "button", onClick: function () { setPrIdx(0); setPrPick(null); setPrScore(0); setPrDone(false); }, className: "mt-4 px-5 py-2.5 rounded-2xl bg-indigo-600 text-white font-extrabold cursor-pointer" }, "🔄 Sort Again")
+                )
+              ) : h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-indigo-200 max-w-2xl mx-auto text-center" },
+                !spDone ? (function () {
+                  var item = SPELL_LAB[spIdx];
+                  var ok = spPick === item.ans;
+                  return h("div", { className: "space-y-5" },
+                    h("div", { className: "flex justify-between text-xs font-extrabold text-slate-500" },
+                      h("span", null, "Verb " + (spIdx + 1) + " / " + SPELL_LAB.length),
+                      h("span", { className: "px-3 py-1 rounded-full bg-blue-100 text-blue-800" }, "Score: " + spScore)
+                    ),
+                    h("div", { className: "p-5 rounded-3xl bg-blue-50 border-2 border-blue-200" },
+                      h("div", { className: "text-xs font-black uppercase text-blue-700" }, "Convert to Simple Past"),
+                      h("div", { className: "text-4xl font-black text-slate-800 mt-1" }, item.base + " → ???")
+                    ),
+                    h("div", { className: "grid grid-cols-2 gap-3" },
+                      item.opts.map(function (opt) {
+                        return h("button", {
+                          key: opt,
+                          type: "button",
+                          disabled: spPick !== null,
+                          onClick: function () {
+                            setSpPick(opt);
+                            if (opt === item.ans) { setSpScore(function (s) { return s + 1; }); speak(opt, { slow: slow }); }
+                          },
+                          className: "py-3.5 rounded-2xl border-2 font-black text-lg cursor-pointer disabled:opacity-60 " +
+                            (spPick === opt
+                              ? (ok ? "bg-emerald-500 text-white border-emerald-600" : "bg-rose-500 text-white border-rose-600")
+                              : "bg-slate-50 hover:bg-blue-50 border-slate-200 hover:border-blue-400")
+                        }, opt);
+                      })
+                    ),
+                    spPick !== null ? h("div", {
+                      className: "p-4 rounded-2xl border-2 text-left " + (ok ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                    },
+                      h("div", { className: "font-black" }, ok ? "✓ Correct! " + item.base + " → " + item.ans : "✗ Right spelling: " + item.ans),
+                      h("p", { className: "text-sm font-semibold mt-0.5" }, item.rule),
+                      h("button", {
+                        type: "button",
+                        onClick: function () {
+                          if (spIdx + 1 >= SPELL_LAB.length) setSpDone(true);
+                          else { setSpIdx(spIdx + 1); setSpPick(null); }
+                        },
+                        className: "mt-3 px-5 py-2 rounded-xl bg-blue-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, spIdx + 1 >= SPELL_LAB.length ? "Finish →" : "Next Verb →")
+                    ) : null
+                  );
+                })() : h("div", { className: "py-6" },
+                  h("div", { className: "text-5xl mb-2" }, "⚙️"),
+                  h("h3", { className: "text-2xl font-black" }, "Verb Machine Mastered!"),
+                  h("p", { className: "text-lg font-extrabold text-blue-700 mt-1" }, "Score: " + spScore + " / " + SPELL_LAB.length),
+                  h("button", { type: "button", onClick: function () { setSpIdx(0); setSpPick(null); setSpScore(0); setSpDone(false); }, className: "mt-4 px-5 py-2.5 rounded-2xl bg-blue-600 text-white font-extrabold cursor-pointer" }, "🔄 Run Machine Again")
+                )
+              )
+            ) : null,
+
+            // TAB 3: QUIZ
+            tab === "quiz" ? h("div", { className: "rounded-3xl bg-white p-6 shadow-md border border-indigo-200 max-w-2xl mx-auto" },
+              !qDone ? (function () {
+                var cur = qList[qIdx];
+                return h("div", null,
+                  h("div", { className: "flex items-center justify-between text-xs font-extrabold text-slate-500 mb-3" },
+                    h("span", null, "Question " + (qIdx + 1) + " of " + qList.length),
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-800" }, "Score: " + qScore)
+                  ),
+                  h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-5" },
+                    h("div", { className: "h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all", style: { width: ((qIdx + 1) / qList.length * 100) + "%" } })
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                    h("h3", { className: "text-lg sm:text-xl font-black text-slate-800" }, cur.q),
+                    h(SpeakButton, { text: cur.q.replace(/___/g, "blank"), slow: slow })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    cur.shuffledOpts.map(function (opt) {
+                      var picked = qPicked !== null;
+                      var isRight = opt === cur.answer;
+                      var isSelected = qPicked === opt;
+                      var cls = "w-full text-left px-4 py-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer ";
+                      if (!picked) cls += "bg-slate-50 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-slate-800";
+                      else if (isRight) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (isSelected) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                      return h("button", {
+                        key: opt,
+                        type: "button",
+                        disabled: picked,
+                        onClick: function () {
+                          setQPicked(opt);
+                          if (opt === cur.answer) {
+                            setQScore(function (s) { return s + 1; });
+                            speak(opt, { slow: slow });
+                          }
+                        },
+                        className: cls
+                      }, opt);
+                    })
+                  ),
+                  qPicked !== null ? h("div", {
+                    className: "mt-5 p-4 rounded-2xl border-2 " + (qPicked === cur.answer ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-amber-50 border-amber-300 text-amber-900")
+                  },
+                    h("div", { className: "font-black mb-1" }, qPicked === cur.answer ? "✓ Brilliant!" : "✗ Correct answer: " + cur.answer),
+                    h("p", { className: "text-sm font-semibold" }, cur.enTip),
+                    showZh ? h("p", { className: "text-xs mt-1 font-medium" }, cur.zhTip) : null,
+                    h("button", {
+                      type: "button",
+                      onClick: function () {
+                        if (qIdx + 1 >= qList.length) setQDone(true);
+                        else { setQIdx(qIdx + 1); setQPicked(null); }
+                      },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 >= qList.length ? "Finish Quiz 🏆" : "Next Question →")
+                  ) : null
+                );
+              })() : h("div", { className: "text-center py-6" },
+                h("div", { className: "text-6xl mb-3" }, "🏆"),
+                h("h3", { className: "text-2xl font-black text-slate-800" }, "Regular -ed Champion!"),
+                h("p", { className: "text-xl font-extrabold text-indigo-700 mt-2" }, "Score: " + qScore + " / " + qList.length),
+                h("button", {
+                  type: "button",
+                  onClick: restartQuiz,
+                  className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold shadow cursor-pointer"
+                }, "🔄 Play Again")
+              )
+            ) : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

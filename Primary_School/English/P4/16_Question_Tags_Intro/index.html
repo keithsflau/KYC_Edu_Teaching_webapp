@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P4 Unit 16 · Question Tags Intro (Mirror Polarity Machine)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(135deg, #f5f3ff 0%, #e0e7ff 50%, #ffe4e6 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var EC = window.EnglishCommon;
+
+      var TAG_DEMOS = [
+        {
+          id: "posNeg",
+          label: "Positive (+) → Negative (−)",
+          stmt: "Amy can swim fast",
+          tag: "can't she?",
+          polLeft: "+",
+          polRight: "−",
+          ruleEn: "Keep the same auxiliary ('can'), flip + to − ('can't'), and change the name 'Amy' to pronoun 'she'!",
+          ruleZh: "前肯後否：保留情態動詞 can，正轉負變成 can't，並將人名 Amy 轉為代名詞 she！"
+        },
+        {
+          id: "negPos",
+          label: "Negative (−) → Positive (+)",
+          stmt: "They didn't miss the ferry",
+          tag: "did they?",
+          polLeft: "−",
+          polRight: "+",
+          ruleEn: "Negative statement ('didn't') flips to a POSITIVE tag ('did they?')!",
+          ruleZh: "前否後肯：前面有 didn't，後面反轉為肯定 did they?！"
+        },
+        {
+          id: "doDid",
+          label: "No Auxiliary? Call do / does / did!",
+          stmt: "Leo played basketball yesterday",
+          tag: "didn't he?",
+          polLeft: "+",
+          polRight: "−",
+          ruleEn: "Past Simple verb 'played' has no visible helper → bring in 'didn't' + pronoun 'he'!",
+          ruleZh: "一般動詞沒有 be／can／will 時，按時態借用 do / does / did（played 為過去式 → didn't he?）。"
+        },
+        {
+          id: "iam",
+          label: "Special VIP #1: I am…",
+          stmt: "I am your best friend",
+          tag: "aren't I?",
+          polLeft: "+",
+          polRight: "−",
+          ruleEn: "SPECIAL RULE: Positive 'I am…' ALWAYS takes 'aren't I?' (NEVER *amn't I*!). (Negative 'I'm not…' → 'am I?')",
+          ruleZh: "必考特例 1：肯定句 I am… 的附加問句固定是 aren't I?（不是 amn't I！）。"
+        },
+        {
+          id: "lets",
+          label: "Special VIP #2: Let's…",
+          stmt: "Let's visit Hong Kong Park",
+          tag: "shall we?",
+          polLeft: "+",
+          polRight: "★",
+          ruleEn: "SPECIAL RULE: Suggestions starting with 'Let's…' ALWAYS take 'shall we?'!",
+          ruleZh: "必考特例 2：以 Let's… 開頭的建議句，附加問句固定用 shall we?！"
+        },
+        {
+          id: "never",
+          label: "Hidden Negative: never / seldom",
+          stmt: "Tom never eats spicy curry",
+          tag: "does he?",
+          polLeft: "−",
+          polRight: "+",
+          ruleEn: "'never' (and 'seldom / hardly / nobody') makes the statement NEGATIVE → use a POSITIVE tag ('does he?')!",
+          ruleZh: "高階必考：句中含否定副詞 never / seldom / hardly 時，視為否定句，附加問句必須用肯定（does he?）！"
+        }
+      ];
+
+      var MIRROR_LAB = [
+        { stmt: "Chloe is in Class 4A,", pol: "+", hint: "Positive 'is' + Chloe (she)", auxOpts: ["isn't", "is", "doesn't"], pronOpts: ["she", "Chloe", "it"], validAux: "isn't", validPron: "she" },
+        { stmt: "Ben played football after school,", pol: "+", hint: "Positive Simple Past 'played' + Ben (he)", auxOpts: ["didn't", "wasn't", "doesn't"], pronOpts: ["he", "Ben", "they"], validAux: "didn't", validPron: "he" },
+        { stmt: "You won't forget your umbrella,", pol: "−", hint: "Negative 'won't' (= will not) + you", auxOpts: ["will", "won't", "do"], pronOpts: ["you", "I", "we"], validAux: "will", validPron: "you" },
+        { stmt: "I am early for the English club,", pol: "+", hint: "Special VIP #1: positive 'I am…'", auxOpts: ["aren't", "isn't", "don't"], pronOpts: ["I", "you", "me"], validAux: "aren't", validPron: "I" },
+        { stmt: "Let's share these egg tarts,", pol: "+", hint: "Special VIP #2: 'Let's…'", auxOpts: ["shall", "will", "do"], pronOpts: ["we", "us", "they"], validAux: "shall", validPron: "we" },
+        { stmt: "Miss Chan never shouts at pupils,", pol: "−", hint: "Hidden negative 'never' + Simple Present 'shouts'", auxOpts: ["does", "doesn't", "is"], pronOpts: ["she", "Miss Chan", "he"], validAux: "does", validPron: "she" }
+      ];
+
+      var QUIZ_ITEMS = [
+        {
+          q: "Let's take the Star Ferry to Central, ___?",
+          options: ["shall we", "will we", "don't we", "aren't we"],
+          ans: 0,
+          en: "Every suggestion beginning with 'Let's…' takes the tag 'shall we?'",
+          zh: "Let's… 開頭的建議句，附加問句固定用 shall we?"
+        },
+        {
+          q: "I am the tallest pupil in Row 2, ___?",
+          options: ["aren't I", "amn't I", "isn't I", "don't I"],
+          ans: 0,
+          en: "Positive 'I am…' ALWAYS takes 'aren't I?' in standard British English.",
+          zh: "肯定句 I am… 的附加問句特例是 aren't I?"
+        },
+        {
+          q: "Leo visited the Hong Kong Science Museum last Sunday, ___?",
+          options: ["didn't he", "wasn't he", "didn't Leo", "doesn't he"],
+          ans: 0,
+          en: "Simple Past 'visited' needs 'didn't', and ALWAYS replace the noun 'Leo' with the pronoun 'he'!",
+          zh: "過去式動詞 visited 借用 didn't，且附加問句必須用代名詞 he（不可重複人名 Leo）！"
+        },
+        {
+          q: "Chloe can play the violin beautifully, ___?",
+          options: ["can't she", "can she", "doesn't she", "isn't she"],
+          ans: 0,
+          en: "Positive modal 'can' flips to negative 'can't' + pronoun 'she'.",
+          zh: "前面有情態動詞 can，反轉為否定 can't she?"
+        },
+        {
+          q: "Your cousins don't live in Tai Po, ___?",
+          options: ["do they", "don't they", "are they", "did they"],
+          ans: 0,
+          en: "Negative 'don't' flips to positive 'do' + plural pronoun 'they'.",
+          zh: "前面是否定 don't，後面轉肯定 do，而 your cousins（複數）改為代名詞 they。"
+        },
+        {
+          q: "Ben seldom eats junk food, ___?",
+          options: ["does he", "doesn't he", "is he", "did he"],
+          ans: 0,
+          en: "'seldom' carries a NEGATIVE meaning (like 'never'), so the question tag must be POSITIVE: 'does he?'",
+          zh: "seldom（很少）屬否定詞，因此附加問句必須用肯定 does he?！"
+        },
+        {
+          q: "There is a bakery near the MTR exit, ___?",
+          options: ["isn't there", "isn't it", "doesn't there", "aren't there"],
+          ans: 0,
+          en: "Sentences with 'There is / There are' keep 'there' in the tag: 'isn't there?'",
+          zh: "There is… 句型的附加問句必須保留 there，寫成 isn't there?（不可用 it）！"
+        },
+        {
+          q: "Amy has lived in Sha Tin since 2019, ___?",
+          options: ["hasn't she", "doesn't she", "isn't she", "didn't she"],
+          ans: 0,
+          en: "Present Perfect uses the auxiliary 'has' → tag flips to 'hasn't she?'",
+          zh: "現在完成式助動詞是 has，附加問句對應翻轉為 hasn't she?"
+        },
+        {
+          q: "We won't have school during Typhoon Signal No. 8, ___?",
+          options: ["will we", "won't we", "shall we", "do we"],
+          ans: 0,
+          en: "Negative 'won't' (= will not) flips to positive 'will we?'",
+          zh: "前面有否定 won't，後面轉肯定 will we?"
+        }
+      ];
+
+      function prepareQuiz(items) {
+        return EC.shuffle(items).map(function (item) {
+          var tagged = EC.shuffle(item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; }));
+          var newAns = 0;
+          for (var k = 0; k < tagged.length; k++) { if (tagged[k].ok) { newAns = k; break; } }
+          return { q: item.q, options: tagged.map(function (x) { return x.txt; }), ans: newAns, en: item.en, zh: item.zh };
+        });
+      }
+
+      function PolarityMirrorSVG(props) {
+        var d = props.demo;
+        var leftPos = d.polLeft === "+";
+        return h(
+          "svg",
+          {
+            viewBox: "0 0 640 215",
+            className: "w-full h-auto rounded-2xl bg-slate-900 border-2 border-violet-300",
+            role: "img",
+            "aria-label": "Question tag polarity inverter for " + d.stmt + ", " + d.tag
+          },
+          /* Left Statement Panel */
+          h("rect", { x: "24", y: "48", width: "260", height: "110", rx: "20", fill: "#1e293b", stroke: leftPos ? "#34d399" : "#fb7185", strokeWidth: "3" }),
+          h("circle", { cx: "56", cy: "78", r: "16", fill: leftPos ? "#10b981" : "#e11d48" }),
+          h("text", { x: "56", y: "84", textAnchor: "middle", fontSize: "19", fontWeight: "900", fill: "#ffffff" }, d.polLeft),
+          h("text", { x: "164", y: "82", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: leftPos ? "#6ee7b7" : "#fda4af" }, leftPos ? "POSITIVE STATEMENT" : "NEGATIVE STATEMENT"),
+          h("text", { x: "154", y: "124", textAnchor: "middle", fontSize: d.stmt.length > 26 ? "13.5" : "16", fontWeight: "900", fill: "#ffffff" }, d.stmt + ","),
+          /* Centre Inverter Gear */
+          h("circle", { cx: "338", cy: "103", r: "34", fill: "#7c3aed", stroke: "#fde047", strokeWidth: "3" }),
+          h("text", { x: "338", y: "99", textAnchor: "middle", fontSize: "11", fontWeight: "900", fill: "#fde047" }, "FLIP"),
+          h("text", { x: "338", y: "117", textAnchor: "middle", fontSize: "16", fontWeight: "900", fill: "#ffffff" }, d.polLeft + " → " + d.polRight),
+          /* Right Tag Panel */
+          h("rect", { x: "392", y: "48", width: "224", height: "110", rx: "20", fill: "#1e1b4b", stroke: "#fde047", strokeWidth: "3" }),
+          h("circle", { cx: "424", cy: "78", r: "16", fill: d.polRight === "+" ? "#10b981" : d.polRight === "−" ? "#e11d48" : "#f59e0b" }),
+          h("text", { x: "424", y: "84", textAnchor: "middle", fontSize: "18", fontWeight: "900", fill: "#ffffff" }, d.polRight),
+          h("text", { x: "518", y: "82", textAnchor: "middle", fontSize: "11", fontWeight: "800", fill: "#fde68a" }, "QUESTION TAG"),
+          h("text", { x: "504", y: "126", textAnchor: "middle", fontSize: "24", fontWeight: "900", fill: "#fde047" }, d.tag),
+          /* Footer Rule */
+          h("text", { x: "320", y: "194", textAnchor: "middle", fontSize: "12", fontWeight: "800", fill: "#cbd5e1" }, "3 Steps: (1) Match Auxiliary/do-does-did  (2) Flip +/−  (3) Use a PRONOUN (he/she/it/they/there)!")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+        var _zh = useState(true), showZh = _zh[0], setShowZh = _zh[1];
+        var _slow = useState(false), slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _dIdx = useState(0), dIdx = _dIdx[0], setDIdx = _dIdx[1];
+
+        /* Lab state */
+        var _mIdx = useState(0), mIdx = _mIdx[0], setMIdx = _mIdx[1];
+        var _aux = useState(MIRROR_LAB[0].auxOpts[1]), aux = _aux[0], setAux = _aux[1];
+        var _pron = useState(MIRROR_LAB[0].pronOpts[1]), pron = _pron[0], setPron = _pron[1];
+        var _chk = useState(false), chk = _chk[0], setChk = _chk[1];
+        var _done = useState({}), done = _done[0], setDone = _done[1];
+
+        /* Quiz state */
+        var _qList = useState(function () { return prepareQuiz(QUIZ_ITEMS); }), qList = _qList[0], setQList = _qList[1];
+        var _qIdx = useState(0), qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _qPick = useState(null), qPick = _qPick[0], setQPick = _qPick[1];
+        var _score = useState(0), score = _score[0], setScore = _score[1];
+        var _qEnd = useState(false), qEnd = _qEnd[0], setQEnd = _qEnd[1];
+
+        var demo = TAG_DEMOS[dIdx];
+        var lab = MIRROR_LAB[mIdx];
+        var built = lab.stmt + " " + aux + " " + pron + "?";
+        var labOk = aux === lab.validAux && pron === lab.validPron;
+        var curQ = qList[qIdx];
+
+        function openLab(idx) {
+          var t = MIRROR_LAB[idx];
+          setMIdx(idx);
+          setAux(t.auxOpts[1]);
+          setPron(t.pronOpts[1]);
+          setChk(false);
+        }
+
+        function testLab() {
+          setChk(true);
+          if (labOk) {
+            var next = Object.assign({}, done);
+            next[mIdx] = true;
+            setDone(next);
+            EC.speak(built, { slow: slowAudio });
+          }
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen flex flex-col" },
+          h(EC.TopBar, {
+            grade: "P4",
+            title: "Unit 16 · Question Tags",
+            zhTitle: "附加問句正負轉換機（前肯後否、前否後肯與兩大特例）",
+            strand: "Grammar · Questions",
+            showZh: showZh,
+            onToggleZh: function () { setShowZh(!showZh); },
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/80 p-1.5 rounded-2xl border border-violet-200/80 shadow-sm" },
+              [
+                { id: "learn", label: "📖 Polarity Machine", zh: "正負翻轉規律" },
+                { id: "lab", label: "🎮 Tag Builder Lab", zh: "互動組裝機" },
+                { id: "quiz", label: "🏆 Mastery Quiz (" + QUIZ_ITEMS.length + ")", zh: "終極測驗" }
+              ].map(function (t) {
+                var act = tab === t.id;
+                return h("button", { key: t.id, type: "button", onClick: function () { setTab(t.id); }, className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " + (act ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow" : "text-slate-600 hover:bg-violet-50") }, t.label, showZh ? h("span", { className: "ml-1.5 text-xs font-semibold " + (act ? "text-violet-100" : "text-slate-400") }, t.zh) : null);
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "div",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-4" },
+                    h(
+                      "div",
+                      { className: "flex flex-wrap gap-2" },
+                      TAG_DEMOS.map(function (d, i) {
+                        return h("button", { key: d.id, type: "button", onClick: function () { setDIdx(i); EC.speak(d.stmt + ", " + d.tag, { slow: slowAudio }); }, className: "px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black border-2 transition cursor-pointer " + (i === dIdx ? "bg-violet-600 text-white border-violet-600 shadow" : "bg-white text-slate-700 border-slate-200 hover:border-violet-300") }, d.label);
+                      })
+                    ),
+                    h(PolarityMirrorSVG, { demo: demo }),
+                    h(
+                      "div",
+                      { className: "rounded-2xl bg-violet-50 border border-violet-200 p-4 flex flex-wrap items-center justify-between gap-3" },
+                      h("div", { className: "space-y-1" },
+                        h("p", { className: "text-sm sm:text-base font-black text-slate-900" }, demo.ruleEn),
+                        showZh ? h("p", { className: "text-xs sm:text-sm font-bold text-violet-700" }, demo.ruleZh) : null
+                      ),
+                      h(EC.SpeakButton, { text: demo.stmt + ", " + demo.tag, slow: slowAudio, label: "Listen" })
+                    )
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "div",
+                  { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-900" }, "🔄 Question Tag Mirror Assembler"),
+                      h("p", { className: "text-sm text-slate-600 font-semibold" }, "Pick the inverted auxiliary + matching pronoun to complete each question tag!")
+                    ),
+                    h("span", { className: "px-3.5 py-1.5 rounded-full text-xs font-black bg-violet-100 text-violet-800" }, "Assembled: " + Object.keys(done).length + " / " + MIRROR_LAB.length)
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-2" },
+                    MIRROR_LAB.map(function (_m, i) {
+                      var act = i === mIdx;
+                      var ok = Boolean(done[i]);
+                      return h("button", { key: i, type: "button", onClick: function () { openLab(i); }, className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " + (act ? "bg-violet-600 text-white border-violet-600" : ok ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-50 text-slate-700 border-slate-200") }, (ok ? "✓ " : "") + "Tag #" + (i + 1));
+                    })
+                  ),
+                  h(
+                    "div",
+                    { className: "rounded-3xl bg-gradient-to-br from-indigo-50 to-violet-50 border border-violet-200 p-5 space-y-4" },
+                    h("div", { className: "text-xs font-black uppercase text-violet-700" }, "Clue: " + lab.hint),
+                    h("div", { className: "text-lg sm:text-2xl font-black text-slate-900 text-center bg-white rounded-2xl p-4 border-2 border-indigo-200" }, built),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
+                      h("div", { className: "bg-white rounded-2xl p-4 border border-slate-200 space-y-2" },
+                        h("div", { className: "text-xs font-black uppercase text-indigo-600" }, "1. Auxiliary Verb 助動詞（正負翻轉）"),
+                        lab.auxOpts.map(function (a) { return h("button", { key: a, type: "button", onClick: function () { setAux(a); setChk(false); }, className: "block w-full text-left px-4 py-2 rounded-xl text-sm font-black border cursor-pointer " + (aux === a ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 text-slate-700 border-slate-200") }, a); })
+                      ),
+                      h("div", { className: "bg-white rounded-2xl p-4 border border-slate-200 space-y-2" },
+                        h("div", { className: "text-xs font-black uppercase text-violet-600" }, "2. Pronoun Subject 代名詞（不可用人名！）"),
+                        lab.pronOpts.map(function (p) { return h("button", { key: p, type: "button", onClick: function () { setPron(p); setChk(false); }, className: "block w-full text-left px-4 py-2 rounded-xl text-sm font-black border cursor-pointer " + (pron === p ? "bg-violet-600 text-white border-violet-600" : "bg-slate-50 text-slate-700 border-slate-200") }, p); })
+                      )
+                    ),
+                    h("div", { className: "text-center" },
+                      h("button", { type: "button", onClick: testLab, className: "px-6 py-2.5 rounded-full bg-violet-600 text-white text-sm font-extrabold hover:bg-violet-700 shadow cursor-pointer" }, "✓ Check Question Tag")
+                    ),
+                    chk
+                      ? (labOk
+                          ? h("div", { className: "rounded-2xl bg-emerald-50 border border-emerald-300 p-4 flex flex-wrap items-center justify-between gap-2" },
+                              h("span", { className: "font-black text-emerald-800" }, "✓ Spot-on tag! “" + built + "”"),
+                              h("button", { type: "button", onClick: function () { openLab((mIdx + 1) % MIRROR_LAB.length); }, className: "px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold cursor-pointer" }, "Next Tag →")
+                            )
+                          : h("div", { className: "rounded-2xl bg-rose-50 border border-rose-300 p-3.5 text-sm font-bold text-rose-800" }, "✗ Check both parts: (1) Flip + ↔ − and watch special cases (I am → aren't I; Let's → shall we; never → positive!). (2) Always use a pronoun (he/she/we/you), never a name!"))
+                      : null
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "div",
+                  { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+                  qEnd
+                    ? h(
+                        "div",
+                        { className: "text-center py-6 space-y-4" },
+                        h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : "🌟"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "Final Score: " + score + " / " + qList.length),
+                        h("button", { type: "button", onClick: function () { setQList(prepareQuiz(QUIZ_ITEMS)); setQIdx(0); setQPick(null); setScore(0); setQEnd(false); }, className: "px-6 py-2.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold shadow cursor-pointer" }, "🔄 Play Again")
+                      )
+                    : h(
+                        "div",
+                        { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                          h("span", null, "Question " + (qIdx + 1) + " of " + qList.length),
+                          h("span", { className: "text-violet-700" }, "Score: " + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-violet-500 to-indigo-500 transition-all", style: { width: (((qIdx + 1) / qList.length) * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-3 pt-2" },
+                          h("h3", { className: "text-lg sm:text-xl font-black text-slate-900" }, curQ.q),
+                          h(EC.SpeakButton, { text: curQ.q.replace("___", "blank"), slow: slowAudio })
+                        ),
+                        h(
+                          "div",
+                          { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                          curQ.options.map(function (opt, i) {
+                            var cls = "p-4 rounded-2xl border-2 text-left font-extrabold text-sm sm:text-base transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-slate-50 border-slate-200 hover:border-violet-400 hover:bg-violet-50 text-slate-800";
+                            else if (i === curQ.ans) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (i === qPick) cls += "bg-rose-50 border-rose-400 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-200 text-slate-400 opacity-70";
+                            return h("button", { key: opt, type: "button", onClick: function () { if (qPick !== null) return; setQPick(i); if (i === curQ.ans) { setScore(score + 1); EC.speak(opt, { slow: slowAudio }); } }, className: cls }, String.fromCharCode(65 + i) + ". " + opt);
+                          })
+                        ),
+                        qPick !== null
+                          ? h(
+                              "div",
+                              { className: "rounded-2xl p-4 border " + (qPick === curQ.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                              h("div", { className: "font-black text-sm mb-1" }, qPick === curQ.ans ? "✓ Brilliant!" : "✗ Answer: " + curQ.options[curQ.ans]),
+                              h("p", { className: "text-sm font-semibold" }, curQ.en),
+                              showZh ? h("p", { className: "text-xs font-bold mt-1" }, curQ.zh) : null,
+                              h("button", { type: "button", onClick: function () { if (qIdx + 1 < qList.length) { setQIdx(qIdx + 1); setQPick(null); } else setQEnd(true); }, className: "mt-3 px-5 py-2 rounded-full bg-violet-600 text-white text-sm font-extrabold hover:bg-violet-700 cursor-pointer" }, qIdx + 1 < qList.length ? "Next Question →" : "See Results 🏆")
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(EC.Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

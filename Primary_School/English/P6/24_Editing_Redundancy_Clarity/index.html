@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%98%3C/text%3E%3C/svg%3E" />
+  <title>P6 English · Style Surgeon (Editing &amp; Clarity)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body { font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif; }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-slide { animation: fadeSlide .25s ease-out; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-emerald-50 via-cyan-50/70 to-indigo-50 min-h-screen text-slate-800">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo, useEffect } = React;
+    const EC = window.EnglishCommon;
+
+    const FAULT_TYPES = [
+      {
+        name: "Run-On Sentence (Fused)",
+        zh: "連寫句（兩句完整子句無標點連接）",
+        bad: "The bell rang the pupils rushed downstairs immediately.",
+        good: "The bell rang, and the pupils rushed downstairs immediately.  /  The bell rang. The pupils rushed downstairs immediately.",
+        rule: "Separate two independent clauses with a full stop (.), a semicolon (;), or a comma + coordinating conjunction (and / but / so).",
+        col: "bg-rose-50 border-rose-200"
+      },
+      {
+        name: "Comma Splice",
+        zh: "逗號誤接（僅用逗號連接兩句完整句子）",
+        bad: "It was pouring outside, we decided to visit the Science Museum.",
+        good: "It was pouring outside, so we decided to visit the Science Museum.  /  Because it was pouring outside, we decided to visit the Science Museum.",
+        rule: "A comma alone is NOT strong enough to glue two full sentences! Add a conjunction ('so / but / yet') or use a full stop / semicolon.",
+        col: "bg-amber-50 border-amber-200"
+      },
+      {
+        name: "Sentence Fragment",
+        zh: "不完整殘句（缺主語、缺主要動詞或只有從句）",
+        bad: "Because our ferry was delayed by thick fog in the harbour.",
+        good: "We arrived late because our ferry was delayed by thick fog in the harbour.",
+        rule: "A clause starting with 'Because / Although / When / Which' CANNOT stand alone as a complete sentence — attach it to a main clause!",
+        col: "bg-indigo-50 border-indigo-200"
+      },
+      {
+        name: "HK Redundancy (Wordiness)",
+        zh: "港式常見冗詞（意思重複）",
+        bad: "Please return back the book and discuss about the story again.",
+        good: "Please return the book and discuss the story.",
+        rule: "'return' already means 'give/go back'; 'discuss' already means 'talk about'; 'repeat' already means 'say again'!",
+        col: "bg-emerald-50 border-emerald-200"
+      }
+    ];
+
+    const HK_REDUNDANCIES = [
+      { wrong: "return back", right: "return", zh: "歸還／返回（已含 back）" },
+      { wrong: "repeat again", right: "repeat", zh: "重複（已含 again）" },
+      { wrong: "discuss about", right: "discuss", zh: "討論（及物動詞，不加 about）" },
+      { wrong: "enter into (a room)", right: "enter (a room)", zh: "進入房間（不加 into）" },
+      { wrong: "cope up with", right: "cope with", zh: "應付（港式常誤加 up）" },
+      { wrong: "emphasise on", right: "emphasise", zh: "強調（及物動詞，不加 on）" },
+      { wrong: "free gift", right: "gift", zh: "禮物本身免費，不需加 free" },
+      { wrong: "at 7 a.m. in the morning", right: "at 7 a.m.", zh: "a.m. 已代表早上" }
+    ];
+
+    const SURGERY_CASES = [
+      {
+        id: "s1",
+        diagnosis: "HK Redundancy",
+        patient: "We will discuss about the Science project and return back the tablets at 4 p.m.",
+        zh: "找出並切除這句中的兩個典型港式冗詞！",
+        options: [
+          { txt: "We will discuss the Science project and return the tablets at 4 p.m.", ok: true, fb: "Clean surgery! Both 'about' (after discuss) and 'back' (after return) were redundant." },
+          { txt: "We will discuss about the Science project and return the tablets at 4 p.m. in the afternoon.", ok: false, fb: "'discuss about' and '4 p.m. in the afternoon' are still redundant!" },
+          { txt: "We will discussing the Science project and returning back the tablets.", ok: false, fb: "Broken verb form ('will discussing') and still keeps 'returning back'." }
+        ]
+      },
+      {
+        id: "s2",
+        diagnosis: "Comma Splice",
+        patient: "The rehearsal lasted three hours, everyone remained cheerful and focused.",
+        zh: "修復這個「逗號誤接」（Comma Splice）錯誤：",
+        options: [
+          { txt: "The rehearsal lasted three hours, yet everyone remained cheerful and focused.", ok: true, fb: "Precision fix! Adding ', yet' (or a semicolon / full stop) resolves the comma splice gracefully." },
+          { txt: "The rehearsal lasted three hours, everyone remained cheerful, focused.", ok: false, fb: "Still a comma splice joining two independent clauses with only a comma." },
+          { txt: "Although the rehearsal lasted three hours, but everyone remained cheerful.", ok: false, fb: "Never pair 'Although' and 'but' together!" }
+        ]
+      },
+      {
+        id: "s3",
+        diagnosis: "Sentence Fragment",
+        patient: "Although the climb up Dragon's Back was steep and windy.",
+        zh: "這只是一個從屬子句（殘句），如何令它成為完整句子？",
+        options: [
+          { txt: "Although the climb up Dragon's Back was steep and windy, the coastal view was breathtaking.", ok: true, fb: "Complete and vivid! Attaching a main clause turns the fragment into a polished complex sentence." },
+          { txt: "Although the climb up Dragon's Back steep and windy.", ok: false, fb: "Even worse — removed the verb 'was' and still lacks a main clause!" },
+          { txt: "Because the climb up Dragon's Back was steep and windy.", ok: false, fb: "Swapping 'Although' for 'Because' still leaves a dependent fragment!" }
+        ]
+      },
+      {
+        id: "s4",
+        diagnosis: "HK Redundancy",
+        patient: "Could you repeat again how to cope up with exam stress?",
+        zh: "切除兩個香港學生最常誤寫的贅字（repeat again / cope up with）：",
+        options: [
+          { txt: "Could you repeat how to cope with exam stress?", ok: true, fb: "100% crisp HK British English! 'repeat' (no 'again') and 'cope with' (no 'up')." },
+          { txt: "Could you repeat again how to cope with exam stress?", ok: false, fb: "'repeat again' is still redundant — remove 'again'!" },
+          { txt: "Could you repeat how to cope up with exam stress?", ok: false, fb: "'cope up with' is a classic HK error — always write 'cope with'!" }
+        ]
+      },
+      {
+        id: "s5",
+        diagnosis: "Run-On Sentence",
+        patient: "The librarian closed the windows a sudden thunderstorm burst over Kowloon.",
+        zh: "修復這句完全沒有連接詞或句號的連寫句：",
+        options: [
+          { txt: "The librarian closed the windows just as a sudden thunderstorm burst over Kowloon.", ok: true, fb: "Smooth, logical repair! 'just as' connects the two actions cleanly." },
+          { txt: "The librarian closed the windows, a sudden thunderstorm burst over Kowloon.", ok: false, fb: "Turning a run-on into a comma splice does not fix the grammar!" },
+          { txt: "Closing the windows a sudden thunderstorm burst over Kowloon.", ok: false, fb: "Creates a dangling participle error (making it sound like the thunderstorm closed the windows!)." }
+        ]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "Which sentence contains ZERO Hong Kong redundancies?",
+        options: [
+          "Let us discuss the timetable and return the keys before 5 p.m.",
+          "Let us discuss about the timetable and return back the keys before 5 p.m.",
+          "Let us discuss the timetable and return back the keys at 5 p.m. in the evening.",
+          "Let us repeat again the timetable and discuss about the keys."
+        ],
+        ans: 0,
+        enTip: "Never write 'discuss about', 'return back', 'repeat again', or '5 p.m. in the evening'!",
+        zhTip: "切忌使用 discuss about、return back、repeat again 或 5 p.m. in the evening 等重複冗詞。"
+      },
+      {
+        q: "Identify the error in: 'The MTR train stopped suddenly, many passengers nearly lost their balance.'",
+        options: ["Comma splice", "Sentence fragment", "Spelling error", "Redundancy"],
+        ans: 0,
+        enTip: "Two full sentences are joined by ONLY a comma — that is a classic comma splice. Fix with ', so' or a full stop.",
+        zhTip: "兩個完整獨立子句只用一個逗號相連，稱為「逗號誤接」（comma splice）。"
+      },
+      {
+        q: "Which of the following is a SENTENCE FRAGMENT (incomplete sentence)?",
+        options: [
+          "When our basketball team scored the winning basket in the final second.",
+          "Our basketball team scored the winning basket in the final second.",
+          "Cheers erupted when our team scored the winning basket.",
+          "We cheered loudly!"
+        ],
+        ans: 0,
+        enTip: "A 'When...' clause is a subordinate (dependent) clause — without a main clause, it is an incomplete fragment.",
+        zhTip: "由 When 引導的時間從句不能單獨成句，缺少主句因此屬於殘句（fragment）。"
+      },
+      {
+        q: "Choose the ONLY grammatically spotless version:",
+        options: [
+          "How do you cope with so many extra-curricular activities?",
+          "How do you cope up with so many extra-curricular activities?",
+          "How do you coping with so many extra-curricular activities?",
+          "How do you cope up about so many extra-curricular activities?"
+        ],
+        ans: 0,
+        enTip: "The correct phrasal verb is ALWAYS 'cope with' — NEVER 'cope up with'!",
+        zhTip: "正確英文片語永遠是 cope with（應付），絕不可加上 up！"
+      },
+      {
+        q: "Fix this redundancy: 'Our coach emphasised on the importance of fair play.'",
+        options: [
+          "Our coach emphasised the importance of fair play.",
+          "Our coach emphasised about the importance of fair play.",
+          "Our coach emphasised on top of the importance of fair play.",
+          "Our coach emphasise on the importance of fair play."
+        ],
+        ans: 0,
+        enTip: "As a verb, 'emphasise' is transitive and takes a direct object with NO 'on' (compare noun: 'put emphasis ON').",
+        zhTip: "動詞 emphasise 直接接賓語，不加 on（名詞 put emphasis on 才加 on）。"
+      },
+      {
+        q: "Which fix correctly repairs the run-on sentence 'Sarah practised diligently she passed Grade 6 piano with distinction'?",
+        options: [
+          "Sarah practised diligently, so she passed Grade 6 piano with distinction.",
+          "Sarah practised diligently, she passed Grade 6 piano with distinction.",
+          "Because Sarah practised diligently, so she passed Grade 6 piano with distinction.",
+          "Sarah practised diligently passed Grade 6 piano with distinction."
+        ],
+        ans: 0,
+        enTip: "A comma + coordinating conjunction (', so') connects two independent clauses cleanly without creating a comma splice or 'because...so' trap.",
+        zhTip: "逗號配對等連接詞（, so）正確連接兩個完整句子；不可只用逗號，亦不可同時用 because 與 so。"
+      },
+      {
+        q: "Spot the redundancy in: 'Everyone received a free gift when they entered into the hall.'",
+        options: [
+          "Remove 'free' (gifts are already free) and remove 'into' (write 'entered the hall').",
+          "Remove 'Everyone' and 'hall'.",
+          "Change 'received' to 'receive'.",
+          "Add 'again' after 'received'."
+        ],
+        ans: 0,
+        enTip: "Trim 'free gift' → 'gift' and 'entered into the hall' → 'entered the hall' for razor-sharp clarity.",
+        zhTip: "gift 本身已是免費，而進入物理空間直接用 enter the hall（不加 into）。"
+      },
+      {
+        q: "Which sentence is the most concise and stylistically polished?",
+        options: [
+          "The ferry departs at 8 a.m.",
+          "The ferry departs at 8 a.m. in the morning.",
+          "The ferry departs away at 8 a.m. early in the morning.",
+          "At 8 a.m. in the morning time, the ferry departs."
+        ],
+        ans: 0,
+        enTip: "'a.m.' already means 'in the morning' — concise writing removes duplicate time words.",
+        zhTip: "8 a.m. 已明確指早上八時，無須畫蛇添足加上 in the morning。"
+      }
+    ];
+
+    function StyleSurgeonSvg({ fixedCount, totalCount }) {
+      const pct = Math.round((fixedCount / Math.max(1, totalCount)) * 100);
+      return h("svg", { viewBox: "0 0 640 165", className: "w-full h-auto rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-cyan-50" },
+        h("text", { x: "320", y: "26", textAnchor: "middle", fill: "#0f172a", fontSize: "13", fontWeight: "900" }, "STYLE SURGEON DIAGNOSTIC MONITOR"),
+        /* Left Redundant Pill -> Clean Pill */
+        h("g", { transform: "translate(24, 46)" },
+          h("rect", { x: "0", y: "0", width: "178", height: "42", rx: "12", fill: "#ffe4e6", stroke: "#f43f5e", strokeWidth: "2" }),
+          h("text", { x: "89", y: "18", textAnchor: "middle", fill: "#be123c", fontSize: "10", fontWeight: "800" }, "BEFORE (CLUTTERED)"),
+          h("text", { x: "89", y: "34", textAnchor: "middle", fill: "#881337", fontSize: "11.5", fontWeight: "900", textDecoration: "line-through" }, "return back · discuss about"),
+          h("rect", { x: "0", y: "54", width: "178", height: "42", rx: "12", fill: "#d1fae5", stroke: "#10b981", strokeWidth: "2" }),
+          h("text", { x: "89", y: "72", textAnchor: "middle", fill: "#047857", fontSize: "10", fontWeight: "800" }, "AFTER (RAZOR-SHARP)"),
+          h("text", { x: "89", y: "88", textAnchor: "middle", fill: "#065f46", fontSize: "12", fontWeight: "900" }, "return · discuss")
+        ),
+        /* Middle ECG Clarity Pulse */
+        h("g", { transform: "translate(222, 46)" },
+          h("rect", { x: "0", y: "0", width: "196", height: "96", rx: "14", fill: "#0f172a", stroke: "#38bdf8", strokeWidth: "2" }),
+          h("path", { d: "M14,54 L52,54 L66,24 L82,78 L98,42 L112,54 L182,54", fill: "none", stroke: "#34d399", strokeWidth: "3", strokeLinecap: "round", strokeLinejoin: "round" }),
+          h("text", { x: "98", y: "20", textAnchor: "middle", fill: "#7dd3fc", fontSize: "10", fontWeight: "900" }, "SENTENCE CLARITY INDEX"),
+          h("text", { x: "98", y: "88", textAnchor: "middle", fill: "#34d399", fontSize: "11.5", fontWeight: "900" }, "Cases Cured: " + fixedCount + "/" + totalCount + " (" + pct + "%)")
+        ),
+        /* Right 4-Point Scalpel Checklist */
+        h("g", { transform: "translate(438, 46)" },
+          h("rect", { x: "0", y: "0", width: "178", height: "96", rx: "14", fill: "#eef2ff", stroke: "#818cf8", strokeWidth: "2" }),
+          h("text", { x: "89", y: "20", textAnchor: "middle", fill: "#4338ca", fontSize: "10.5", fontWeight: "900" }, "4 SURGICAL TARGETS"),
+          h("text", { x: "14", y: "40", fill: "#1e293b", fontSize: "10", fontWeight: "800" }, "1. Split Run-On Sentences"),
+          h("text", { x: "14", y: "57", fill: "#1e293b", fontSize: "10", fontWeight: "800" }, "2. Repair Comma Splices"),
+          h("text", { x: "14", y: "74", fill: "#1e293b", fontSize: "10", fontWeight: "800" }, "3. Complete Fragments"),
+          h("text", { x: "14", y: "90", fill: "#1e293b", fontSize: "10", fontWeight: "800" }, "4. Cut HK Redundancies")
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+
+      /* Lab */
+      const [sPicks, setSPicks] = useState({});
+      const labData = useMemo(function () {
+        return SURGERY_CASES.map(function (c) {
+          return Object.assign({}, c, { shuffledOpts: EC.shuffle(c.options) });
+        });
+      }, []);
+
+      const fixedCount = labData.filter(function (c) {
+        const p = sPicks[c.id];
+        return p !== undefined && c.shuffledOpts[p].ok;
+      }).length;
+
+      /* Quiz */
+      const [quizSeed, setQuizSeed] = useState(0);
+      const [qIdx, setQIdx] = useState(0);
+      const [picked, setPicked] = useState(null);
+      const [score, setScore] = useState(0);
+      const [done, setDone] = useState(false);
+
+      const quizItems = useMemo(function () {
+        return EC.shuffle(QUIZ_BANK).map(function (item) {
+          const mapped = item.options.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return Object.assign({}, item, { shuffledOpts: EC.shuffle(mapped) });
+        });
+      }, [quizSeed]);
+
+      useEffect(function () { return function () { EC.stopSpeech(); }; }, []);
+
+      function restartQuiz() {
+        setQuizSeed(function (s) { return s + 1; });
+        setQIdx(0);
+        setPicked(null);
+        setScore(0);
+        setDone(false);
+      }
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(EC.TopBar, {
+          grade: "P6",
+          title: "Style Surgeon: Redundancy & Clarity",
+          zhTitle: "文句外科手術室：連寫句、殘句與港式冗詞",
+          strand: "Editing, Style & Precision",
+          showZh: showZh,
+          onToggleZh: function () { setShowZh(function (v) { return !v; }); },
+          slowAudio: slowAudio,
+          onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); }
+        }),
+
+        h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 backdrop-blur p-2 rounded-2xl border border-emerald-200 shadow-sm" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "四大常見病句診斷" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "文句手術台實戰" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "精準修辭測驗" }
+            ].map(function (t) {
+              const active = tab === t.id;
+              return h("button", {
+                key: t.id,
+                type: "button",
+                onClick: function () { EC.stopSpeech(); setTab(t.id); },
+                className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl font-extrabold text-sm transition cursor-pointer " +
+                  (active ? "bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-md" : "text-slate-600 hover:bg-emerald-50")
+              },
+                h("div", null, t.label),
+                showZh ? h("div", { className: "text-[11px] font-semibold " + (active ? "text-amber-100" : "text-slate-400") }, t.zh) : null
+              );
+            })
+          ),
+
+          /* TAB 1 */
+          tab === "learn" ? h("div", { className: "space-y-5 fade-slide" },
+            h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+              h(StyleSurgeonSvg, { fixedCount: fixedCount, totalCount: labData.length })
+            ),
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+              FAULT_TYPES.map(function (ft) {
+                return h("div", { key: ft.name, className: "p-5 rounded-3xl border-2 " + ft.col },
+                  h("div", { className: "flex items-center justify-between gap-2 mb-1" },
+                    h("h3", { className: "font-black text-base text-slate-900" }, ft.name),
+                    h(EC.SpeakButton, { text: ft.good, slow: slowAudio })
+                  ),
+                  showZh ? h("div", { className: "text-xs font-bold text-indigo-700 mb-2" }, ft.zh) : null,
+                  h("div", { className: "bg-white/90 rounded-xl p-2.5 border border-rose-200 text-xs font-bold text-rose-700 mb-2" }, "✗ " + ft.bad),
+                  h("div", { className: "bg-emerald-50 rounded-xl p-2.5 border border-emerald-200 text-xs font-extrabold text-emerald-900 mb-2" }, "✓ " + ft.good),
+                  h("p", { className: "text-xs font-semibold text-slate-700" }, ft.rule)
+                );
+              })
+            ),
+            h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+              h("h3", { className: "text-lg font-black text-slate-900 mb-3" }, "✂️ Top 8 Hong Kong Redundancy Traps to Cut Forever"),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" },
+                HK_REDUNDANCIES.map(function (r) {
+                  return h("div", { key: r.wrong, className: "p-3 rounded-2xl bg-slate-50 border border-slate-200" },
+                    h("div", { className: "text-xs line-through text-rose-600 font-bold" }, r.wrong),
+                    h("div", { className: "text-sm font-black text-emerald-700" }, "→ " + r.right),
+                    showZh ? h("div", { className: "text-[11px] text-slate-500 font-semibold mt-0.5" }, r.zh) : null
+                  );
+                })
+              )
+            )
+          ) : null,
+
+          /* TAB 2 */
+          tab === "lab" ? h("div", { className: "space-y-5 fade-slide" },
+            h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-4" },
+              h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 Style Surgeon Operating Table"),
+              h(StyleSurgeonSvg, { fixedCount: fixedCount, totalCount: labData.length }),
+              h("div", { className: "space-y-4" },
+                labData.map(function (c, idx) {
+                  const pick = sPicks[c.id];
+                  return h("div", { key: c.id, className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("span", { className: "px-3 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black" }, "Patient #" + (idx + 1) + " · " + c.diagnosis),
+                      h(EC.SpeakButton, { text: c.patient, slow: slowAudio, label: "Hear Sentence" })
+                    ),
+                    h("p", { className: "font-extrabold text-slate-900 text-sm sm:text-base bg-white p-3.5 rounded-xl border border-rose-200" }, "“" + c.patient + "”"),
+                    showZh ? h("p", { className: "text-xs text-indigo-700 font-semibold" }, "💡 " + c.zh) : null,
+                    h("div", { className: "space-y-2" },
+                      c.shuffledOpts.map(function (opt, oi) {
+                        const chosen = pick === oi;
+                        let cls = "bg-white border-slate-200 hover:border-emerald-400 text-slate-800";
+                        if (pick !== undefined) {
+                          if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-950";
+                          else if (chosen) cls = "bg-rose-50 border-rose-500 text-rose-950";
+                          else cls = "bg-slate-100 border-slate-200 text-slate-400";
+                        }
+                        return h("button", {
+                          key: oi,
+                          type: "button",
+                          onClick: function () { setSPicks(function (prev) { const n = Object.assign({}, prev); n[c.id] = oi; return n; }); },
+                          className: "w-full text-left p-3.5 rounded-xl border-2 font-bold text-sm cursor-pointer transition " + cls
+                        }, opt.txt);
+                      })
+                    ),
+                    pick !== undefined ? h("div", { className: "text-xs sm:text-sm font-bold " + (c.shuffledOpts[pick].ok ? "text-emerald-800" : "text-rose-800") },
+                      (c.shuffledOpts[pick].ok ? "✅ " : "❌ ") + c.shuffledOpts[pick].fb
+                    ) : null
+                  );
+                })
+              )
+            )
+          ) : null,
+
+          /* TAB 3 */
+          tab === "quiz" ? h("div", { className: "fade-slide" },
+            done
+              ? h("section", { className: "bg-white/95 rounded-3xl p-8 text-center shadow-md border border-white max-w-2xl mx-auto" },
+                  h("div", { className: "text-5xl mb-3" }, score >= 7 ? "🏆" : "🩺"),
+                  h("h2", { className: "text-2xl font-black text-slate-900 mb-1" }, "Style Surgeon Quiz Complete!"),
+                  h("p", { className: "text-lg font-extrabold text-emerald-600 mb-4" }, "Score: " + score + " / " + quizItems.length),
+                  h("button", {
+                    type: "button",
+                    onClick: restartQuiz,
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-extrabold shadow cursor-pointer"
+                  }, "🔄 Replay Shuffled Quiz")
+                )
+              : h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white max-w-3xl mx-auto" },
+                  h("div", { className: "flex items-center justify-between mb-3" },
+                    h("span", { className: "text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("span", { className: "text-xs font-extrabold px-3 py-1 rounded-full bg-sky-50 text-sky-800" }, "Score: " + score)
+                  ),
+                  h("div", { className: "flex items-start justify-between gap-2 mb-4" },
+                    h("h3", { className: "text-lg font-extrabold text-slate-900" }, quizItems[qIdx].q),
+                    h(EC.SpeakButton, { text: quizItems[qIdx].q, slow: slowAudio, label: "Listen" })
+                  ),
+                  h("div", { className: "space-y-2.5" },
+                    quizItems[qIdx].shuffledOpts.map(function (opt, oi) {
+                      let cls = "bg-slate-50 border-slate-200 hover:border-emerald-400 text-slate-800";
+                      if (picked !== null) {
+                        if (opt.ok) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                        else if (picked === oi) cls = "bg-rose-50 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: oi,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { setPicked(oi); if (opt.ok) setScore(function (s) { return s + 1; }); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition " + (picked === null ? "cursor-pointer " : "") + cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  picked !== null ? h("div", { className: "mt-4 p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                    h("p", { className: "text-sm font-bold text-slate-800" }, (quizItems[qIdx].shuffledOpts[picked].ok ? "✅ " : "❌ ") + quizItems[qIdx].enTip),
+                    showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold mt-1" }, quizItems[qIdx].zhTip) : null,
+                    h("button", {
+                      type: "button",
+                      onClick: function () { if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); } else setDone(true); },
+                      className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                    }, qIdx + 1 < quizItems.length ? "Next Question →" : "See Final Results 🏆")
+                  ) : null
+                )
+          ) : null
+        ),
+        h(EC.Footer, null)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

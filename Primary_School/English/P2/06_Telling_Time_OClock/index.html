@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230284c7'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial' font-weight='900' font-size='30' fill='white'%3EP2%3C/text%3E%3C/svg%3E" />
+
+  <title>P2 English · Telling the Time (Analog Clock Studio)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../../common/english-common.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #fefce8 55%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    var React = window.React;
+    var ReactDOM = window.ReactDOM;
+    var h = React.createElement;
+    var useState = React.useState;
+    var EC = window.EnglishCommon;
+
+    var HOUR_WORDS = {
+      1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
+      7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"
+    };
+
+    var PERIODS = [
+      { id: "morning", label: "in the morning", zh: "在早上", icon: "🌅", sky: "#bae6fd", badge: "a.m." },
+      { id: "afternoon", label: "in the afternoon", zh: "在下午", icon: "☀️", sky: "#fef08a", badge: "p.m." },
+      { id: "evening", label: "in the evening", zh: "在傍晚／晚上", icon: "🌇", sky: "#fed7aa", badge: "p.m." }
+    ];
+
+    function formatTimeEnglish(hour, minute) {
+      var h12 = ((hour - 1) % 12) + 1;
+      var nextH = (h12 % 12) + 1;
+      if (minute === 0) return HOUR_WORDS[h12] + " o'clock";
+      if (minute === 15) return "a quarter past " + HOUR_WORDS[h12];
+      if (minute === 30) return "half past " + HOUR_WORDS[h12];
+      if (minute === 45) return "a quarter to " + HOUR_WORDS[nextH];
+      return HOUR_WORDS[h12] + " " + (minute < 10 ? "oh " + minute : String(minute));
+    }
+
+    function formatTimeZh(hour, minute) {
+      var h12 = ((hour - 1) % 12) + 1;
+      if (minute === 0) return h12 + " 時正";
+      if (minute === 15) return h12 + " 時 15 分（過一刻）";
+      if (minute === 30) return h12 + " 時半（30 分）";
+      if (minute === 45) return h12 + " 時 45 分（差一刻 " + ((h12 % 12) + 1) + " 時）";
+      return h12 + " 時 " + minute + " 分";
+    }
+
+    function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+    function AnalogClockSvg(props) {
+      var hour = props.hour;
+      var minute = props.minute;
+      var size = props.size || 260;
+      var showZones = Boolean(props.showZones);
+      var cx = 130, cy = 130, r = 112;
+
+      /* Exact fractional hour hand geometry */
+      var hourAngle = (hour % 12) * 30 + minute * 0.5;
+      var minAngle = minute * 6;
+
+      function polar(deg, radius) {
+        var rad = (deg * Math.PI) / 180;
+        return {
+          x: cx + radius * Math.sin(rad),
+          y: cy - radius * Math.cos(rad)
+        };
+      }
+
+      var hEnd = polar(hourAngle, 58);
+      var mEnd = polar(minAngle, 86);
+
+      /* 60 minute ticks */
+      var ticks = [];
+      for (var i = 0; i < 60; i++) {
+        var isMajor = i % 5 === 0;
+        var p1 = polar(i * 6, isMajor ? r - 13 : r - 7);
+        var p2 = polar(i * 6, r - 2);
+        ticks.push(h("line", {
+          key: "t" + i,
+          x1: p1.x.toFixed(2), y1: p1.y.toFixed(2),
+          x2: p2.x.toFixed(2), y2: p2.y.toFixed(2),
+          stroke: isMajor ? "#0f172a" : "#94a3b8",
+          strokeWidth: isMajor ? "2.8" : "1.2",
+          strokeLinecap: "round"
+        }));
+      }
+
+      /* 12 hour numerals */
+      var numerals = [];
+      for (var n = 1; n <= 12; n++) {
+        var pos = polar(n * 30, r - 26);
+        numerals.push(h("text", {
+          key: "n" + n,
+          x: pos.x.toFixed(2),
+          y: (pos.y + 5.5).toFixed(2),
+          textAnchor: "middle",
+          fontSize: "16",
+          fontWeight: "900",
+          fill: "#1e293b"
+        }, String(n)));
+      }
+
+      /* Optional shaded past/to sector */
+      var sectorPath = null;
+      if (showZones) {
+        if (minute === 15) {
+          sectorPath = h("path", { d: "M130 130 L130 22 A108 108 0 0 1 238 130 Z", fill: "#bbf7d0", opacity: "0.45" });
+        } else if (minute === 30) {
+          sectorPath = h("path", { d: "M130 130 L130 22 A108 108 0 0 1 130 238 Z", fill: "#bae6fd", opacity: "0.45" });
+        } else if (minute === 45) {
+          sectorPath = h("path", { d: "M130 130 L22 130 A108 108 0 0 1 130 22 Z", fill: "#fde68a", opacity: "0.55" });
+        }
+      }
+
+      return h(
+        "svg",
+        {
+          viewBox: "0 0 260 260",
+          style: { width: "100%", maxWidth: size + "px", height: "auto" },
+          className: "mx-auto drop-shadow-sm",
+          role: "img",
+          "aria-label": "Analog clock showing " + formatTimeEnglish(hour, minute)
+        },
+        h("circle", { cx: cx, cy: cy, r: r + 10, fill: "#0284c7" }),
+        h("circle", { cx: cx, cy: cy, r: r + 4, fill: "#38bdf8" }),
+        h("circle", { cx: cx, cy: cy, r: r, fill: "#ffffff" }),
+        sectorPath,
+        ticks,
+        numerals,
+        /* Quarter markers (placed cleanly inside numerals 12, 3, 6, 9) */
+        showZones
+          ? h("g", { fontSize: "8.5", fontWeight: "800", opacity: "0.85" },
+              h("text", { x: "130", y: "72", textAnchor: "middle", fill: "#0284c7" }, "o'clock"),
+              h("text", { x: "173", y: "133", textAnchor: "middle", fill: "#059669" }, "quarter past"),
+              h("text", { x: "130", y: "194", textAnchor: "middle", fill: "#0284c7" }, "half past"),
+              h("text", { x: "86", y: "133", textAnchor: "middle", fill: "#d97706" }, "quarter to")
+            )
+          : null,
+        /* Hour Hand (shorter, thicker, coral-red) */
+        h("line", {
+          x1: cx, y1: cy,
+          x2: hEnd.x.toFixed(2), y2: hEnd.y.toFixed(2),
+          stroke: "#e11d48",
+          strokeWidth: "7",
+          strokeLinecap: "round"
+        }),
+        /* Minute Hand (longer, sleeker, indigo-blue) */
+        h("line", {
+          x1: cx, y1: cy,
+          x2: mEnd.x.toFixed(2), y2: mEnd.y.toFixed(2),
+          stroke: "#2563eb",
+          strokeWidth: "4.5",
+          strokeLinecap: "round"
+        }),
+        /* Center Cap */
+        h("circle", { cx: cx, cy: cy, r: "7.5", fill: "#0f172a" }),
+        h("circle", { cx: cx, cy: cy, r: "3", fill: "#ffffff" })
+      );
+    }
+
+    var LESSON_PRESETS = [
+      { h: 7, m: 0, period: "morning", label: "o'clock", desc: "Minute hand points to 12 (00). Hour hand points straight at 7.", zh: "分針指向 12（00分），時針正對 7 → seven o'clock。" },
+      { h: 8, m: 15, period: "morning", label: "quarter past", desc: "Minute hand points to 3 (15). Hour hand moves 1/4 past 8.", zh: "分針指向 3（15分），時針過了 8 四分之一格 → a quarter past eight。" },
+      { h: 3, m: 30, period: "afternoon", label: "half past", desc: "Minute hand points to 6 (30). Hour hand sits halfway between 3 and 4!", zh: "分針指向 6（30分），時針正好停在 3 與 4 中間 → half past three。" },
+      { h: 7, m: 45, period: "evening", label: "quarter to", desc: "Minute hand points to 9 (45). Hour hand is 3/4 of the way to 8 → quarter to EIGHT!", zh: "分針指向 9（45分），差一刻就到 8 時，時針已很接近 8 → a quarter to eight！" }
+    ];
+
+    var CHALLENGES = [
+      { h: 9, m: 0, period: "morning", clue: "nine o'clock in the morning", zh: "早上九時正" },
+      { h: 2, m: 30, period: "afternoon", clue: "half past two in the afternoon", zh: "下午二時半" },
+      { h: 10, m: 15, period: "morning", clue: "a quarter past ten in the morning", zh: "早上十時十五分" },
+      { h: 4, m: 45, period: "afternoon", clue: "a quarter to five in the afternoon", zh: "下午四時四十五分（差一刻五時）" },
+      { h: 6, m: 30, period: "evening", clue: "half past six in the evening", zh: "傍晚六時半" },
+      { h: 11, m: 45, period: "morning", clue: "a quarter to twelve in the morning", zh: "早上十一時四十五分（差一刻十二時）" }
+    ];
+
+    var QUIZ_BANK = [
+      {
+        h: 7, m: 0,
+        q: "Look at the clock. What time is it?",
+        options: ["It is seven o'clock.", "It is half past seven.", "It is a quarter past seven.", "It is twelve o'clock."],
+        ans: 0,
+        en: "The minute hand is on 12 and the hour hand is on 7 → seven o'clock.",
+        zh: "分針指着 12，時針指着 7，所以是 seven o'clock（七時正）。"
+      },
+      {
+        h: 3, m: 30,
+        q: "Look at the clock. What time is it?",
+        options: ["It is half past three.", "It is half past four.", "It is three o'clock.", "It is a quarter past three."],
+        ans: 0,
+        en: "The minute hand is on 6 (30 minutes) and the hour hand is halfway between 3 and 4 → half past three.",
+        zh: "分針指着 6（30 分），時針在 3 和 4 正中間，是 half past three（三時半）。"
+      },
+      {
+        h: 8, m: 15,
+        q: "Look at the clock. What time is it?",
+        options: ["It is a quarter past eight.", "It is a quarter to eight.", "It is a quarter past three.", "It is half past eight."],
+        ans: 0,
+        en: "Minute hand on 3 means 'a quarter past' (15 minutes past 8).",
+        zh: "分針指着 3 表示過了一刻鐘（15 分），所以是 a quarter past eight。"
+      },
+      {
+        h: 6, m: 45,
+        q: "Look carefully! What time does this clock show?",
+        options: ["It is a quarter to seven.", "It is a quarter to six.", "It is a quarter past six.", "It is half past six."],
+        ans: 0,
+        en: "6:45 is 15 minutes BEFORE 7:00 → 'a quarter to seven' (notice the hour hand is nearly at 7!).",
+        zh: "6:45 是差 15 分鐘就到 7 時，必須說 a quarter to seven（不是 six）！"
+      },
+      {
+        h: 11, m: 45,
+        q: "The clock shows 11:45. How do we say this time in British English?",
+        options: ["a quarter to twelve", "a quarter to eleven", "a quarter past eleven", "half past eleven"],
+        ans: 0,
+        en: "11:45 is 15 minutes before 12:00 → 'a quarter to twelve'.",
+        zh: "11:45 距離 12 時只差一刻鐘，讀作 a quarter to twelve。"
+      },
+      {
+        h: 12, m: 30,
+        q: "We have lunch at 12:30. What time is that?",
+        options: ["half past twelve", "half past one", "a quarter past twelve", "twelve o'clock"],
+        ans: 0,
+        en: "12:30 is 'half past twelve'. The hour hand sits halfway between 12 and 1.",
+        zh: "12:30 是 half past twelve（十二時半），時針位於 12 和 1 之間。"
+      },
+      {
+        h: 4, m: 15,
+        q: "Amy practises the piano at 4:15 ___.",
+        options: ["in the afternoon", "in the morning", "at the afternoon", "on the afternoon"],
+        ans: 0,
+        en: "4:15 p.m. is 'in the afternoon'. Always use the preposition 'in' with morning/afternoon/evening!",
+        zh: "下午 4:15 要用 in the afternoon（morning / afternoon / evening 均配介詞 in）。"
+      },
+      {
+        h: 7, m: 30,
+        q: "Tom eats breakfast at half past seven ___.",
+        options: ["in the morning", "on the morning", "at the morning", "in the evening"],
+        ans: 0,
+        en: "We eat breakfast 'in the morning'!",
+        zh: "早餐是在早上吃的，介詞必須用 in the morning。"
+      },
+      {
+        h: 6, m: 0,
+        q: "My family eats dinner at six o'clock ___.",
+        options: ["in the evening", "at the evening", "on the evening", "in the morning"],
+        ans: 0,
+        en: "Dinner at 6:00 p.m. is 'in the evening'.",
+        zh: "晚上六時吃晚飯，英文是 in the evening。"
+      },
+      {
+        h: 9, m: 45,
+        q: "Look at the hands! Where is the hour hand at 9:45 (a quarter to ten)?",
+        options: [
+          "Three-quarters of the way from 9 to 10 (very close to 10)",
+          "Pointing straight at 9",
+          "Pointing straight at 12",
+          "Halfway between 10 and 11"
+        ],
+        ans: 0,
+        en: "At 9:45, the hour hand moves 0.5° per minute (45 × 0.5° = 22.5° past 9), so it is three-quarters of the way to 10!",
+        zh: "在 9:45 時，時針已從 9 走了四分之三格，非常接近 10，絕不是停在 9 正中央！"
+      }
+    ];
+
+    function App() {
+      var _tab = useState("learn"), tab = _tab[0], setTab = _tab[1];
+      var _showZh = useState(true), showZh = _showZh[0], setShowZh = _showZh[1];
+      var _slow = useState(false), slow = _slow[0], setSlow = _slow[1];
+      var _presetIdx = useState(0), presetIdx = _presetIdx[0], setPresetIdx = _presetIdx[1];
+
+      /* Lab state */
+      var _labMode = useState("explore"), labMode = _labMode[0], setLabMode = _labMode[1];
+      var _hour = useState(7), hour = _hour[0], setHour = _hour[1];
+      var _minute = useState(45), minute = _minute[0], setMinute = _minute[1];
+      var _period = useState("morning"), period = _period[0], setPeriod = _period[1];
+      var _chalIdx = useState(0), chalIdx = _chalIdx[0], setChalIdx = _chalIdx[1];
+      var _chalMsg = useState(null), chalMsg = _chalMsg[0], setChalMsg = _chalMsg[1];
+      var _chalSolved = useState(0), chalSolved = _chalSolved[0], setChalSolved = _chalSolved[1];
+
+      /* Quiz state */
+      var _quizItems = useState(function () {
+        return EC.shuffle(QUIZ_BANK).map(function (it) {
+          return {
+            h: it.h, m: it.m, q: it.q,
+            opts: EC.shuffle(it.options.map(function (t, i) { return { txt: t, ok: i === it.ans }; })),
+            en: it.en, zh: it.zh
+          };
+        });
+      }), quizItems = _quizItems[0], setQuizItems = _quizItems[1];
+      var _qIdx = useState(0), qIdx = _qIdx[0], setQIdx = _qIdx[1];
+      var _picked = useState(null), picked = _picked[0], setPicked = _picked[1];
+      var _score = useState(0), score = _score[0], setScore = _score[1];
+      var _done = useState(false), done = _done[0], setDone = _done[1];
+
+      var curPreset = LESSON_PRESETS[presetIdx];
+      var curPeriodObj = PERIODS.find(function (p) { return p.id === period; }) || PERIODS[0];
+      var curChallenge = CHALLENGES[chalIdx];
+
+      function stepMinutes(delta) {
+        var total = ((hour % 12) * 60 + minute + delta) % 720;
+        if (total < 0) total += 720;
+        var newH = Math.floor(total / 60);
+        if (newH === 0) newH = 12;
+        var newM = total % 60;
+        setHour(newH);
+        setMinute(newM);
+        setChalMsg(null);
+      }
+
+      function checkChallenge() {
+        if (hour === curChallenge.h && minute === curChallenge.m && period === curChallenge.period) {
+          setChalSolved(function (s) { return s + 1; });
+          setChalMsg({ ok: true, en: "Spot on! It is " + curChallenge.clue + "!", zh: "完全準確！分針、時針與時段都調校正確！" });
+          EC.speak("It is " + curChallenge.clue + ".", { slow: slow });
+        } else {
+          var hint = (hour !== curChallenge.h || minute !== curChallenge.m)
+            ? "Check the hour and minute hands! Remember 'quarter to' points the minute hand to 9 (45)."
+            : "The clock hands match, now check the time of day (morning / afternoon / evening)!";
+          setChalMsg({ ok: false, en: hint, zh: "再細心檢查一下時針、分針和時段（早上／下午／傍晚）吧！" });
+        }
+      }
+
+      function restartQuiz() {
+        setQuizItems(EC.shuffle(QUIZ_BANK).map(function (it) {
+          return {
+            h: it.h, m: it.m, q: it.q,
+            opts: EC.shuffle(it.options.map(function (t, i) { return { txt: t, ok: i === it.ans }; })),
+            en: it.en, zh: it.zh
+          };
+        }));
+        setQIdx(0); setPicked(null); setScore(0); setDone(false);
+      }
+
+      var curQ = quizItems[qIdx];
+      var labSentence = "It is " + formatTimeEnglish(hour, minute) + " " + curPeriodObj.label + ".";
+
+      return h(
+        "div",
+        { className: "min-h-screen flex flex-col" },
+        h(EC.TopBar, {
+          grade: "P2",
+          title: "Telling the Time · Interactive 60-Tick Clock",
+          zhTitle: "認識時間（o'clock / half past / quarter past / quarter to）",
+          strand: "Time & Dates",
+          showZh: showZh,
+          onToggleZh: function () { setShowZh(function (z) { return !z; }); },
+          slowAudio: slow,
+          onToggleSlow: function () { setSlow(function (s) { return !s; }); }
+        }),
+
+        h(
+          "main",
+          { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+          /* Tabs */
+          h("div", { className: "flex flex-wrap gap-2 mb-5 bg-white/85 p-1.5 rounded-2xl border border-sky-100 shadow-sm", role: "tablist" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "認識時鐘刻度" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "互動撥鐘實驗室" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "讀鐘小測驗" }
+            ].map(function (t) {
+              var active = tab === t.id;
+              return h("button", {
+                key: t.id, type: "button", role: "tab", "aria-selected": active,
+                onClick: function () { setTab(t.id); },
+                className: "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                  (active ? "bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow" : "text-slate-600 hover:bg-sky-50")
+              }, t.label, showZh ? h("span", { className: "block text-[11px] font-bold opacity-90" }, t.zh) : null);
+            })
+          ),
+
+          /* TAB 1: LEARN */
+          tab === "learn"
+            ? h("div", { className: "space-y-6" },
+                h("section", { className: "rounded-3xl bg-white/95 border border-sky-100 shadow-md p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center" },
+                  h("div", { className: "text-center space-y-3" },
+                    h(AnalogClockSvg, { hour: curPreset.h, minute: curPreset.m, size: 260, showZones: true }),
+                    h("div", { className: "inline-flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-900 text-sky-300 font-mono text-lg font-black shadow" },
+                      pad2(curPreset.h) + ":" + pad2(curPreset.m)
+                    ),
+                    h("div", { className: "flex justify-center gap-4 text-xs font-extrabold" },
+                      h("span", { className: "text-rose-600" }, "━ Red = Hour Hand (短針／時針)"),
+                      h("span", { className: "text-blue-600" }, "━ Blue = Minute Hand (長針／分針)")
+                    )
+                  ),
+                  h("div", { className: "space-y-4" },
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      LESSON_PRESETS.map(function (p, idx) {
+                        return h("button", {
+                          key: p.label, type: "button",
+                          onClick: function () {
+                            setPresetIdx(idx);
+                            var pObj = PERIODS.find(function (x) { return x.id === p.period; }) || PERIODS[0];
+                            EC.speak("It is " + formatTimeEnglish(p.h, p.m) + " " + pObj.label + ".", { slow: slow });
+                          },
+                          className: "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border transition cursor-pointer " +
+                            (idx === presetIdx ? "bg-sky-600 text-white border-sky-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300")
+                        }, p.label);
+                      })
+                    ),
+                    h("div", { className: "rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-2" },
+                      h("div", { className: "text-xs font-extrabold uppercase tracking-wider text-sky-700" }, "British English Expression"),
+                      h("div", { className: "text-2xl font-black text-slate-900" },
+                        "It is " + formatTimeEnglish(curPreset.h, curPreset.m) + "."
+                      ),
+                      showZh ? h("div", { className: "text-sm font-bold text-indigo-700" }, formatTimeZh(curPreset.h, curPreset.m)) : null,
+                      h("p", { className: "text-xs sm:text-sm text-slate-700 leading-relaxed" }, curPreset.desc),
+                      showZh ? h("p", { className: "text-xs font-semibold text-slate-600" }, curPreset.zh) : null,
+                      h("div", { className: "pt-1" },
+                        h(EC.SpeakButton, {
+                          text: "It is " + formatTimeEnglish(curPreset.h, curPreset.m) + " in the " + curPreset.period + ".",
+                          slow: slow,
+                          label: "Listen Full Sentence"
+                        })
+                      )
+                    )
+                  )
+                ),
+
+                /* Time of Day cards */
+                h("section", { className: "grid grid-cols-1 sm:grid-cols-4 gap-3" },
+                  [
+                    { icon: "🌅", en: "in the morning", zh: "在早上", ex: "7:00 a.m. – 11:45 a.m.", cls: "bg-sky-50 border-sky-200" },
+                    { icon: "☀️", en: "in the afternoon", zh: "在下午", ex: "12:15 p.m. – 5:45 p.m.", cls: "bg-amber-50 border-amber-200" },
+                    { icon: "🌇", en: "in the evening", zh: "在傍晚／晚上", ex: "6:00 p.m. – 8:45 p.m.", cls: "bg-orange-50 border-orange-200" },
+                    { icon: "🌙", en: "at night (Bonus!)", zh: "在深夜（注意用 at!）", ex: "9:00 p.m. onwards", cls: "bg-indigo-50 border-indigo-200" }
+                  ].map(function (c) {
+                    return h("div", { key: c.en, className: "rounded-2xl border p-4 flex flex-col justify-between gap-2 " + c.cls },
+                      h("div", null,
+                        h("div", { className: "text-2xl mb-1" }, c.icon),
+                        h("div", { className: "text-sm font-black text-slate-900" }, c.en),
+                        showZh ? h("div", { className: "text-xs font-bold text-slate-600" }, c.zh) : null,
+                        h("div", { className: "text-[11px] font-semibold text-slate-500 mt-1" }, c.ex)
+                      ),
+                      h(EC.SpeakButton, { text: c.en.replace(" (Bonus!)", ""), slow: slow })
+                    );
+                  })
+                )
+              )
+            : null,
+
+          /* TAB 2: INTERACTIVE LAB */
+          tab === "lab"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-sky-100 shadow-md p-5 sm:p-6 space-y-5" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-3" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🎮 Interactive 60-Tick Clock Studio"),
+                    showZh ? h("p", { className: "text-sm font-bold text-sky-700" }, "自由撥動時針與分針，或挑戰「調校指定時間」任務！") : null
+                  ),
+                  h("div", { className: "inline-flex rounded-full bg-slate-100 p-1 border border-slate-200" },
+                    [
+                      { id: "explore", label: "🔍 Free Explore" },
+                      { id: "challenge", label: "🎯 Set-the-Clock (" + chalSolved + ")" }
+                    ].map(function (m) {
+                      return h("button", {
+                        key: m.id, type: "button",
+                        onClick: function () { setLabMode(m.id); setChalMsg(null); },
+                        className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer " +
+                          (labMode === m.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600")
+                      }, m.label);
+                    })
+                  )
+                ),
+
+                labMode === "challenge"
+                  ? h("div", { className: "rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3" },
+                      h("div", null,
+                        h("div", { className: "text-xs font-extrabold uppercase text-amber-700" }, "Mission " + (chalIdx + 1) + " of " + CHALLENGES.length),
+                        h("div", { className: "text-lg font-black text-slate-900" }, "Set the clock to: \"" + curChallenge.clue + "\""),
+                        showZh ? h("div", { className: "text-xs font-bold text-amber-800" }, "請調校時鐘至：" + curChallenge.zh) : null
+                      ),
+                      h("div", { className: "flex items-center gap-2" },
+                        h(EC.SpeakButton, { text: "Set the clock to " + curChallenge.clue, slow: slow, label: "Hear Clue" }),
+                        h("button", {
+                          type: "button",
+                          onClick: function () { setChalIdx((chalIdx + 1) % CHALLENGES.length); setChalMsg(null); },
+                          className: "px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-900 text-xs font-extrabold cursor-pointer"
+                        }, "Next Mission →")
+                      )
+                    )
+                  : null,
+
+                h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6 items-center" },
+                  h("div", { className: "text-center space-y-3" },
+                    h(AnalogClockSvg, { hour: hour, minute: minute, size: 265, showZones: labMode === "explore" }),
+                    h("div", { className: "inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 text-cyan-300 font-mono text-lg font-black" },
+                      pad2(hour) + ":" + pad2(minute) + " " + curPeriodObj.badge
+                    ),
+                    h("div", { className: "text-xs font-bold text-slate-500" },
+                      "Hour hand angle: " + (((hour % 12) * 30 + minute * 0.5).toFixed(1)) + "° · Minute hand: " + (minute * 6) + "°"
+                    )
+                  ),
+
+                  h("div", { className: "space-y-4" },
+                    h("div", { className: "rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3" },
+                      h("div", { className: "text-xs font-extrabold text-slate-500 uppercase" }, "Adjust Hands 調校時針與分針"),
+                      h("div", { className: "grid grid-cols-2 gap-2" },
+                        h("button", { type: "button", onClick: function () { stepMinutes(-60); }, className: "py-2.5 px-3 rounded-xl bg-white border border-slate-300 hover:border-rose-400 text-sm font-black text-rose-700 cursor-pointer" }, "− 1 Hour"),
+                        h("button", { type: "button", onClick: function () { stepMinutes(60); }, className: "py-2.5 px-3 rounded-xl bg-white border border-slate-300 hover:border-rose-400 text-sm font-black text-rose-700 cursor-pointer" }, "+ 1 Hour"),
+                        h("button", { type: "button", onClick: function () { stepMinutes(-15); }, className: "py-2.5 px-3 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-sm font-black text-blue-700 cursor-pointer" }, "− 15 Mins"),
+                        h("button", { type: "button", onClick: function () { stepMinutes(15); }, className: "py-2.5 px-3 rounded-xl bg-white border border-slate-300 hover:border-blue-400 text-sm font-black text-blue-700 cursor-pointer" }, "+ 15 Mins")
+                      ),
+                      h("div", { className: "flex flex-wrap gap-1.5 pt-1" },
+                        [0, 15, 30, 45].map(function (m) {
+                          return h("button", {
+                            key: m, type: "button",
+                            onClick: function () { setMinute(m); setChalMsg(null); },
+                            className: "flex-1 py-1.5 px-2 rounded-lg text-xs font-extrabold border cursor-pointer " +
+                              (minute === m ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200")
+                          }, ":" + pad2(m));
+                        })
+                      ),
+                      h("div", { className: "pt-1" },
+                        h("div", { className: "text-xs font-extrabold text-slate-500 mb-1.5" }, "Time of Day 時段"),
+                        h("div", { className: "flex flex-wrap gap-1.5" },
+                          PERIODS.map(function (p) {
+                            return h("button", {
+                              key: p.id, type: "button",
+                              onClick: function () { setPeriod(p.id); setChalMsg(null); },
+                              className: "flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                                (period === p.id ? "bg-sky-600 text-white border-sky-600" : "bg-white text-slate-700 border-slate-200")
+                            }, p.icon + " " + p.id);
+                          })
+                        )
+                      )
+                    ),
+
+                    labMode === "explore"
+                      ? h("div", { className: "rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-2" },
+                          h("div", { className: "text-lg font-black text-slate-900" }, labSentence),
+                          showZh ? h("div", { className: "text-xs font-bold text-indigo-700" }, curPeriodObj.zh + " " + formatTimeZh(hour, minute)) : null,
+                          h(EC.SpeakButton, { text: labSentence, slow: slow, label: "Speak This Time" })
+                        )
+                      : h("div", { className: "space-y-2.5" },
+                          h("button", {
+                            type: "button",
+                            onClick: checkChallenge,
+                            className: "w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-black shadow cursor-pointer"
+                          }, "✓ Check My Clock!"),
+                          chalMsg
+                            ? h("div", { className: "rounded-2xl p-3.5 border text-sm font-bold " + (chalMsg.ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900") },
+                                h("div", null, (chalMsg.ok ? "✅ " : "❌ ") + chalMsg.en),
+                                showZh ? h("div", { className: "text-xs mt-1 opacity-90" }, chalMsg.zh) : null
+                              )
+                            : null
+                        )
+                  )
+                )
+              )
+            : null,
+
+          /* TAB 3: QUIZ */
+          tab === "quiz"
+            ? h("section", { className: "rounded-3xl bg-white/95 border border-sky-100 shadow-md p-5 sm:p-6" },
+                done
+                  ? h("div", { className: "text-center py-8 space-y-4" },
+                      h("div", { className: "text-5xl" }, score >= 8 ? "🏆" : score >= 5 ? "🌟" : "💪"),
+                      h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-900" }, "Quiz Complete! " + score + " / " + quizItems.length),
+                      showZh ? h("p", { className: "text-base font-bold text-sky-700" }, "你答對了 " + score + " / " + quizItems.length + " 題！") : null,
+                      h("button", { type: "button", onClick: restartQuiz, className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 text-white font-black shadow-md cursor-pointer" }, "🔄 Play Again")
+                    )
+                  : h("div", { className: "space-y-4" },
+                      h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-500" },
+                        h("span", null, "Question " + (qIdx + 1) + " of " + quizItems.length),
+                        h("span", { className: "text-emerald-600" }, "Score: " + score)
+                      ),
+                      h("div", { className: "w-full h-2.5 bg-slate-100 rounded-full overflow-hidden" },
+                        h("div", { className: "h-full bg-gradient-to-r from-sky-500 to-cyan-500 transition-all", style: { width: (((qIdx + 1) / quizItems.length) * 100) + "%" } })
+                      ),
+                      h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4 items-center" },
+                        h("div", { className: "md:col-span-1 flex justify-center" },
+                          h(AnalogClockSvg, { hour: curQ.h, minute: curQ.m, size: 190, showZones: false })
+                        ),
+                        h("div", { className: "md:col-span-2 space-y-3" },
+                          h("div", { className: "flex items-start justify-between gap-3" },
+                            h("h3", { className: "text-lg sm:text-xl font-black text-slate-900" }, curQ.q),
+                            h(EC.SpeakButton, { text: curQ.q.replace(/___/g, "blank"), slow: slow })
+                          ),
+                          h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                            curQ.opts.map(function (opt, oi) {
+                              var cls = "p-3.5 rounded-2xl border-2 text-left font-extrabold text-sm transition cursor-pointer ";
+                              if (picked === null) cls += "bg-slate-50 border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-slate-800";
+                              else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                              else if (picked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                              else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                              return h("button", {
+                                key: oi, type: "button", disabled: picked !== null,
+                                onClick: function () { setPicked(oi); if (opt.ok) setScore(function (s) { return s + 1; }); EC.speak(opt.txt, { slow: slow }); },
+                                className: cls
+                              }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                            })
+                          )
+                        )
+                      ),
+                      picked !== null
+                        ? h("div", { className: "rounded-2xl p-4 border " + (curQ.opts[picked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-950") },
+                            h("div", { className: "font-black text-sm" }, (curQ.opts[picked].ok ? "✅ Brilliant! " : "💡 Tip: ") + curQ.en),
+                            showZh ? h("div", { className: "text-xs font-bold mt-1 opacity-90" }, curQ.zh) : null,
+                            h("button", {
+                              type: "button",
+                              onClick: function () { if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); } else setDone(true); },
+                              className: "mt-3 px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-black cursor-pointer"
+                            }, qIdx + 1 < quizItems.length ? "Next Question →" : "See Final Score 🏆")
+                          )
+                        : null
+                    )
+              )
+            : null
+        ),
+        h(EC.Footer)
+      );
+    }
+
+    var root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(h(App));
+  })();
+  </script>
+</body>
+</html>

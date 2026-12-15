@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P4 English · HK Tourism Map &amp; Itinerary Builder | 香港旅遊地圖與行程規劃</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #ecfeff 0%, #ede9fe 52%, #fef9c3 100%);
+      min-height: 100vh;
+    }
+    .pin-grp { cursor: pointer; transition: transform 0.2s ease; }
+    .pin-grp:hover { filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.35)); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const EC = window.EnglishCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = EC;
+
+    const LANDMARKS = [
+      {
+        id: "peak",
+        name: "Victoria Peak",
+        zh: "太平山頂",
+        district: "Hong Kong Island",
+        zhDist: "香港島",
+        x: 276, y: 230,
+        color: "#7c3aed",
+        transport: "by Peak Tram",
+        zhTrans: "乘搭山頂纜車",
+        activity: "admire the breathtaking skyline of Victoria Harbour",
+        zhAct: "欣賞維多利亞港壯麗的天際線",
+        vocab: ["skyline", "breathtaking view", "Peak Tram", "observation deck"],
+        sentence: "Tourists travel up to Victoria Peak by Peak Tram to admire the breathtaking skyline."
+      },
+      {
+        id: "ferry",
+        name: "Star Ferry",
+        zh: "天星小輪",
+        district: "Victoria Harbour",
+        zhDist: "維多利亞港",
+        x: 298, y: 196,
+        color: "#0284c7",
+        transport: "by ferry",
+        zhTrans: "乘搭渡輪",
+        activity: "cross Victoria Harbour between Tsim Sha Tsui and Central",
+        zhAct: "穿梭尖沙咀與中環之間的維多利亞港",
+        vocab: ["harbour", "historic vessel", "pier", "sea breeze"],
+        sentence: "We crossed Victoria Harbour by Star Ferry and enjoyed the cool sea breeze."
+      },
+      {
+        id: "ocean",
+        name: "Ocean Park",
+        zh: "海洋公園",
+        district: "Southern District",
+        zhDist: "香港島南區",
+        x: 312, y: 266,
+        color: "#0ea5e9",
+        transport: "by MTR (South Island Line)",
+        zhTrans: "乘搭港鐵（南港島綫）",
+        activity: "visit the giant pandas and ride the cable car",
+        zhAct: "探訪大熊貓及乘搭登山纜車",
+        vocab: ["theme park", "aquarium", "giant pandas", "roller coaster"],
+        sentence: "Families go to Ocean Park by MTR to see the giant pandas and sea creatures."
+      },
+      {
+        id: "saikung",
+        name: "Sai Kung Geopark",
+        zh: "西貢地質公園",
+        district: "Sai Kung, New Territories",
+        zhDist: "新界西貢",
+        x: 472, y: 158,
+        color: "#059669",
+        transport: "by minibus or boat",
+        zhTrans: "乘搭小巴或觀光船",
+        activity: "marvel at the ancient hexagonal volcanic rock columns",
+        zhAct: "觀賞古老的六角形火山岩柱",
+        vocab: ["geopark", "volcanic rocks", "hexagonal columns", "eco-tour"],
+        sentence: "Hikers explore Sai Kung Geopark to see the amazing hexagonal volcanic rock columns."
+      },
+      {
+        id: "mos",
+        name: "Ma On Shan Promenade",
+        zh: "馬鞍山海濱長廊",
+        district: "Sha Tin, New Territories",
+        zhDist: "新界沙田區",
+        x: 368, y: 108,
+        color: "#d97706",
+        transport: "by MTR (Tuen Ma Line) and on foot",
+        zhTrans: "乘搭港鐵（屯馬綫）後步行",
+        activity: "cycle along Tolo Harbour and watch the golden sunset",
+        zhAct: "沿吐露港踏單車並欣賞金黃日落",
+        vocab: ["promenade", "cycling track", "waterfront", "sunset"],
+        sentence: "Local residents walk on foot or cycle along Ma On Shan Promenade at sunset."
+      },
+      {
+        id: "ngongping",
+        name: "Ngong Ping 360",
+        zh: "昂坪360",
+        district: "Lantau Island",
+        zhDist: "大嶼山",
+        x: 112, y: 215,
+        color: "#e11d48",
+        transport: "by crystal-cabin cable car",
+        zhTrans: "乘搭水晶車廂纜車",
+        activity: "soar over green hills to visit the Tian Tan Big Buddha",
+        zhAct: "飛越翠綠山巒並參觀天壇大佛",
+        vocab: ["cable car", "mountain scenery", "village", "souvenirs"],
+        sentence: "Visitors ride the Ngong Ping 360 cable car from Tung Chung up to Ngong Ping Village."
+      }
+    ];
+
+    const MISSIONS = [
+      {
+        id: "harbour",
+        guest: "Uncle David (Architecture & Harbour Fan)",
+        zhGuest: "大衛叔叔（建築與海港愛好者）",
+        want: "Wants classic harbour crossings and panoramic city views.",
+        zhWant: "想體驗經典渡海航線及欣賞全景城市天際線。",
+        ideal: ["ferry", "peak"]
+      },
+      {
+        id: "nature",
+        guest: "Eco-Club Students from Singapore",
+        zhGuest: "新加坡環保學會學生",
+        want: "Love geology, waterfront cycling, and natural rock formations.",
+        zhWant: "喜愛地質奇觀、海濱單車及自然岩石景觀。",
+        ideal: ["saikung", "mos"]
+      },
+      {
+        id: "family",
+        guest: "The Chan Family with Twins (Age 8)",
+        zhGuest: "陳氏一家與八歲雙胞胎",
+        want: "Looking for cable-car rides, animals, and fun theme-park attractions.",
+        zhWant: "想乘搭纜車、看可愛動物及玩主題公園設施。",
+        ideal: ["ngongping", "ocean"]
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "How do tourists usually cross Victoria Harbour between Central and Tsim Sha Tsui?",
+        options: ["by Star Ferry", "on Star Ferry", "by foot", "in Peak Tram"],
+        ans: 0,
+        en: "Use 'by + vehicle' without 'a/the': by Star Ferry, by MTR, by bus.",
+        zh: "乘搭交通工具用介詞 by（不加冠詞）：by Star Ferry。"
+      },
+      {
+        q: "Ma On Shan Promenade is only five minutes from the MTR station, so we went there ___.",
+        options: ["on foot", "by foot", "with foot", "in feet"],
+        ans: 0,
+        en: "Walking is ALWAYS 'on foot' — never 'by foot'!",
+        zh: "「步行」的固定英文短語永遠是 on foot，切忌寫成 by foot！"
+      },
+      {
+        q: "Which Hong Kong attraction is famous for its ancient hexagonal volcanic rock columns?",
+        options: ["Sai Kung Geopark", "Star Ferry", "Ocean Park", "Victoria Peak"],
+        ans: 0,
+        en: "Hong Kong UNESCO Global Geopark in Sai Kung is world-famous for hexagonal volcanic rock columns.",
+        zh: "西貢香港聯合國教科文組織世界地質公園以六角形火山岩柱聞名全球。"
+      },
+      {
+        q: "Which attraction on Lantau Island takes visitors up the mountain in a glass-bottomed cable car?",
+        options: ["Ngong Ping 360", "Victoria Peak", "Ma On Shan Promenade", "Star Ferry"],
+        ans: 0,
+        en: "Ngong Ping 360 on Lantau Island features Crystal Cabins with glass bottoms.",
+        zh: "位於大嶼山的昂坪360設有透明玻璃底的水晶車廂纜車。"
+      },
+      {
+        q: "The view of Hong Kong's glittering skyline from Victoria Peak is truly ___.",
+        options: ["breathtaking", "breathless", "bored", "noisy"],
+        ans: 0,
+        en: "'breathtaking' is a great P4 descriptive adjective meaning extremely exciting or beautiful.",
+        zh: "breathtaking 解作「令人嘆為觀止的」，非常適合形容山頂景致。"
+      },
+      {
+        q: "Where can families enjoy a seaside cycling track and sunset views along Tolo Harbour?",
+        options: ["Ma On Shan Promenade", "Ocean Park", "Ngong Ping 360", "Peak Tram"],
+        ans: 0,
+        en: "Ma On Shan Promenade stretches along Tolo Harbour in Sha Tin District.",
+        zh: "馬鞍山海濱長廊位於沙田區吐露港沿岸，設有海濱單車徑。"
+      },
+      {
+        q: "___ does it take to travel from Tung Chung to Ngong Ping by cable car?",
+        options: ["How long", "How far", "How often", "How many"],
+        ans: 0,
+        en: "We ask 'How long does it take...?' to find out the duration of a journey (about 25 minutes).",
+        zh: "詢問車程所需時間用 How long does it take...?"
+      },
+      {
+        q: "At ___, visitors can learn about marine conservation and see giant pandas.",
+        options: ["Ocean Park", "Star Ferry", "Sai Kung Geopark", "Ma On Shan Promenade"],
+        ans: 0,
+        en: "Ocean Park in Southern District combines a theme park with wildlife & marine conservation.",
+        zh: "海洋公園位於港島南區，結合主題公園與大熊貓及海洋保育教育。"
+      },
+      {
+        q: "Choose the correct British English spelling for a small gift you buy on holiday:",
+        options: ["souvenir", "suvenir", "souveneer", "sovenir"],
+        ans: 0,
+        en: "'souvenir' is a gift or keepsake bought to remember a place you visited.",
+        zh: "souvenir 解作「紀念品」，注意正確拼寫。"
+      },
+      {
+        q: "Which sentence uses travel prepositions AND British English accurately?",
+        options: [
+          "We travelled to Victoria Harbour by ferry and explored the promenade on foot.",
+          "We traveled to Victoria Harbor on ferry and explored the promenade by foot.",
+          "We travelled to Victoria Harbour by the ferry and walked by foot.",
+          "We travelling to Victoria Harbour by ferry and on foot."
+        ],
+        ans: 0,
+        en: "British English doubles the 'l' in 'travelled' and uses 'Harbour' (-our), plus 'by ferry' and 'on foot'.",
+        zh: "香港英式英文串法為 travelled、Harbour，交通介詞用 by ferry 與 on foot。"
+      }
+    ];
+
+    function HKMapSVG({ selectedId, onSelect, itineraryIds, showZh }) {
+      const routePts = itineraryIds
+        .map((id) => LANDMARKS.find((l) => l.id === id))
+        .filter(Boolean);
+      return h("svg", { viewBox: "0 0 600 320", className: "w-full h-auto rounded-2xl border border-sky-200 shadow-inner", role: "img", "aria-label": "Illustrated Hong Kong Tourism Map" },
+        h("defs", null,
+          h("linearGradient", { id: "seaGrad", x1: "0", y1: "0", x2: "0", y2: "1" },
+            h("stop", { offset: "0%", stopColor: "#bae6fd" }),
+            h("stop", { offset: "100%", stopColor: "#7dd3fc" })
+          )
+        ),
+        h("rect", { x: 0, y: 0, width: 600, height: 320, rx: 16, fill: "url(#seaGrad)" }),
+        // Decorative water ripples
+        h("path", { d: "M30 290 Q60 284 90 290 T150 290", stroke: "#e0f2fe", strokeWidth: 2, fill: "none" }),
+        h("path", { d: "M420 278 Q455 272 490 278 T560 278", stroke: "#e0f2fe", strokeWidth: 2, fill: "none" }),
+        // New Territories + Kowloon landmass
+        h("path", { d: "M120 35 L495 30 L535 120 L495 190 L425 185 L370 155 L340 190 L265 185 L220 140 L145 135 Z", fill: "#bbf7d0", stroke: "#4ade80", strokeWidth: 2 }),
+        // Tolo Harbour notch
+        h("path", { d: "M355 92 L430 62 L448 82 L378 118 Z", fill: "#7dd3fc" }),
+        // Lantau Island
+        h("path", { d: "M58 228 Q75 182 135 178 Q185 182 192 212 Q165 245 108 248 Q68 248 58 228 Z", fill: "#a7f3d0", stroke: "#34d399", strokeWidth: 2 }),
+        // Hong Kong Island
+        h("path", { d: "M242 222 Q285 206 346 218 Q362 248 332 276 Q275 282 244 252 Z", fill: "#d9f99d", stroke: "#84cc16", strokeWidth: 2 }),
+        // Region Labels
+        h("text", { x: 255, y: 74, fill: "#166534", fontSize: 12, fontWeight: 800, opacity: 0.75 }, showZh ? "新界 New Territories" : "New Territories"),
+        h("text", { x: 266, y: 170, fill: "#166534", fontSize: 10.5, fontWeight: 800, opacity: 0.8 }, "Kowloon"),
+        h("text", { x: 250, y: 248, fill: "#3f6212", fontSize: 10, fontWeight: 800, opacity: 0.8 }, "HK Island"),
+        h("text", { x: 85, y: 236, fill: "#065f46", fontSize: 10, fontWeight: 800, opacity: 0.8 }, "Lantau Island"),
+        // Compass
+        h("g", { transform: "translate(548, 46)" },
+          h("circle", { cx: 0, cy: 0, r: 18, fill: "rgba(255,255,255,0.85)", stroke: "#0284c7" }),
+          h("text", { x: 0, y: -4, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#dc2626" }, "N"),
+          h("polygon", { points: "0,-13 3,-2 0,-5 -3,-2", fill: "#dc2626" }),
+          h("text", { x: 0, y: 12, textAnchor: "middle", fontSize: 8, fontWeight: 800, fill: "#334155" }, "S")
+        ),
+        // Itinerary Route Line
+        routePts.length >= 2 && h("polyline", {
+          points: routePts.map((p) => p.x + "," + p.y).join(" "),
+          fill: "none", stroke: "#f43f5e", strokeWidth: 3.5, strokeDasharray: "7 5"
+        }),
+        // Landmark Pins
+        LANDMARKS.map((lm) => {
+          const active = lm.id === selectedId;
+          const stopIdx = itineraryIds.indexOf(lm.id);
+          return h("g", {
+            key: lm.id,
+            className: "pin-grp",
+            onClick: () => { onSelect(lm.id); speak(lm.name); }
+          },
+            active && h("circle", { cx: lm.x, cy: lm.y, r: 19, fill: lm.color, opacity: 0.25 }),
+            h("circle", {
+              cx: lm.x, cy: lm.y, r: active ? 11 : 8.5,
+              fill: lm.color, stroke: "#ffffff", strokeWidth: 2.5
+            }),
+            stopIdx >= 0 && h("text", {
+              x: lm.x, y: lm.y + 3.5, textAnchor: "middle", fill: "#fff", fontSize: 10, fontWeight: 900
+            }, String(stopIdx + 1)),
+            h("rect", {
+              x: lm.x - 56, y: lm.y - 31, width: 112, height: 17, rx: 8,
+              fill: active ? lm.color : "rgba(255,255,255,0.92)",
+              stroke: lm.color, strokeWidth: 1.2
+            }),
+            h("text", {
+              x: lm.x, y: lm.y - 19, textAnchor: "middle",
+              fill: active ? "#ffffff" : "#0f172a", fontSize: 9.5, fontWeight: 800
+            }, lm.name)
+          );
+        })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [selectedId, setSelectedId] = useState("peak");
+
+      // Itinerary Lab state
+      const [missionIdx, setMissionIdx] = useState(0);
+      const [morningId, setMorningId] = useState("ferry");
+      const [afternoonId, setAfternoonId] = useState("peak");
+      const [eveningId, setEveningId] = useState("mos");
+      const [prepChoice, setPrepChoice] = useState("on foot");
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const activeLm = LANDMARKS.find((l) => l.id === selectedId) || LANDMARKS[0];
+      const mission = MISSIONS[missionIdx];
+      const stops = [morningId, afternoonId, eveningId];
+      const mLm = LANDMARKS.find((l) => l.id === morningId);
+      const aLm = LANDMARKS.find((l) => l.id === afternoonId);
+      const eLm = LANDMARKS.find((l) => l.id === eveningId);
+      const missionMatched = mission.ideal.every((id) => stops.includes(id));
+      const uniqueStops = new Set(stops).size === 3;
+      const prepCorrect = prepChoice === "on foot";
+      const itineraryStory =
+        "In the morning, we will travel to " + mLm.name + " " + mLm.transport + " to " + mLm.activity + ". " +
+        "In the afternoon, we will head to " + aLm.name + " " + aLm.transport + " to " + aLm.activity + ". " +
+        "In the evening, we will visit " + eLm.name + " and explore the waterfront " + prepChoice + "!";
+
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "HK Tourism Map & Itinerary Builder",
+          zhTitle: "香港旅遊地圖與一日行程規劃師",
+          strand: "Reading & Culture (HK)",
+          showZh, onToggleZh: () => setShowZh((v) => !v),
+          slowAudio, onToggleSlow: () => setSlowAudio((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "互動香港地圖" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "行程規劃師" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "精熟測驗 (10)" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-violet-600 to-purple-600 text-white border-violet-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-slate-200 hover:bg-violet-50")
+              }, t.label, showZh ? h("span", { className: "ml-1.5 text-xs opacity-85" }, t.zh) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "Tap Any Landmark Pin on the Map"),
+                showZh && h("p", { className: "text-sm font-semibold text-violet-700" }, "點擊地圖上六個香港景點圖釘，學習旅遊詞彙與交通介詞！")
+              ),
+              h("div", { className: "flex flex-wrap gap-1.5" },
+                LANDMARKS.map((lm) =>
+                  h("button", {
+                    key: lm.id, type: "button",
+                    onClick: () => { setSelectedId(lm.id); speak(lm.name, { slow: slowAudio }); },
+                    className: "px-2.5 py-1 rounded-full text-xs font-extrabold border cursor-pointer " +
+                      (selectedId === lm.id ? "bg-violet-600 text-white border-violet-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, lm.name)
+                )
+              )
+            ),
+
+            h(HKMapSVG, { selectedId, onSelect: setSelectedId, itineraryIds: [], showZh }),
+
+            h("div", { className: "rounded-2xl bg-gradient-to-r from-violet-50 to-sky-50 border border-violet-200 p-5 space-y-3" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("span", { className: "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-violet-200 text-violet-900" },
+                    activeLm.district + (showZh ? " · " + activeLm.zhDist : "")
+                  ),
+                  h("h3", { className: "text-2xl font-black text-slate-900 mt-1" },
+                    activeLm.name + (showZh ? " (" + activeLm.zh + ")" : "")
+                  )
+                ),
+                h(SpeakButton, { text: activeLm.sentence, slow: slowAudio, label: "Read Aloud" })
+              ),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm" },
+                h("div", { className: "p-3 rounded-xl bg-white border border-slate-200" },
+                  h("div", { className: "text-xs font-extrabold text-sky-700 uppercase" }, "How to Get There"),
+                  h("div", { className: "font-black text-slate-800 mt-0.5" }, activeLm.transport),
+                  showZh && h("div", { className: "text-xs text-slate-500" }, activeLm.zhTrans)
+                ),
+                h("div", { className: "p-3 rounded-xl bg-white border border-slate-200" },
+                  h("div", { className: "text-xs font-extrabold text-emerald-700 uppercase" }, "Top Highlight"),
+                  h("div", { className: "font-bold text-slate-800 mt-0.5" }, activeLm.activity),
+                  showZh && h("div", { className: "text-xs text-slate-500" }, activeLm.zhAct)
+                )
+              ),
+              h("div", { className: "flex flex-wrap gap-2 items-center" },
+                h("span", { className: "text-xs font-black text-slate-600" }, "Key Vocab:"),
+                activeLm.vocab.map((w) =>
+                  h("button", {
+                    key: w, type: "button", onClick: () => speak(w, { slow: slowAudio }),
+                    className: "px-3 py-1 rounded-full bg-white border border-violet-200 text-violet-800 text-xs font-extrabold hover:bg-violet-100 cursor-pointer"
+                  }, "🔊 " + w)
+                )
+              ),
+              h("p", { className: "p-3 rounded-xl bg-white/90 border border-violet-100 text-sm font-bold text-slate-800" },
+                "“" + activeLm.sentence + "”"
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "One-Day HK Tourist Itinerary Builder"),
+                showZh && h("p", { className: "text-sm font-semibold text-violet-700" }, "為不同旅客度身訂造早、午、晚三站行程，並檢查步行介詞！")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                MISSIONS.map((m, idx) =>
+                  h("button", {
+                    key: m.id, type: "button", onClick: () => setMissionIdx(idx),
+                    className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " +
+                      (missionIdx === idx ? "bg-rose-600 text-white border-rose-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                  }, "Mission " + (idx + 1))
+                )
+              )
+            ),
+
+            h("div", { className: "p-4 rounded-2xl bg-amber-50 border border-amber-200" },
+              h("div", { className: "text-xs font-black text-amber-800 uppercase" }, "Visitor Brief"),
+              h("div", { className: "text-base font-black text-slate-900" }, mission.guest + (showZh ? " — " + mission.zhGuest : "")),
+              h("p", { className: "text-sm font-semibold text-slate-700 mt-0.5" }, mission.want),
+              showZh && h("p", { className: "text-xs text-amber-900" }, mission.zhWant)
+            ),
+
+            h(HKMapSVG, { selectedId: afternoonId, onSelect: setAfternoonId, itineraryIds: stops, showZh }),
+
+            h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3" },
+              [
+                { label: "🌅 Morning (Stop 1)", val: morningId, set: setMorningId },
+                { label: "☀️ Afternoon (Stop 2)", val: afternoonId, set: setAfternoonId },
+                { label: "🌇 Evening (Stop 3)", val: eveningId, set: setEveningId }
+              ].map((slot) =>
+                h("div", { key: slot.label, className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200" },
+                  h("label", { className: "block text-xs font-black text-violet-800 mb-1.5" }, slot.label),
+                  h("select", {
+                    value: slot.val,
+                    onChange: (e) => slot.set(e.target.value),
+                    className: "w-full p-2 rounded-xl border border-slate-300 bg-white font-bold text-sm"
+                  },
+                    LANDMARKS.map((lm) => h("option", { key: lm.id, value: lm.id }, lm.name + (showZh ? " (" + lm.zh + ")" : "")))
+                  )
+                )
+              )
+            ),
+
+            h("div", { className: "p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-3" },
+              h("div", { className: "text-sm font-extrabold text-slate-800" },
+                "Grammar Check — Choose the right walking phrase: “explore the waterfront ___”"
+              ),
+              h("div", { className: "flex gap-2" },
+                ["on foot", "by foot", "with foot"].map((p) =>
+                  h("button", {
+                    key: p, type: "button", onClick: () => setPrepChoice(p),
+                    className: "px-3.5 py-1.5 rounded-xl text-xs font-black border cursor-pointer " +
+                      (prepChoice === p
+                        ? (p === "on foot" ? "bg-emerald-600 text-white border-emerald-600" : "bg-rose-600 text-white border-rose-600")
+                        : "bg-white text-slate-700 border-slate-300")
+                  }, p)
+                )
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-2xl bg-gradient-to-r from-indigo-50 to-emerald-50 border border-indigo-200 space-y-3" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-2" },
+                  h("span", { className: "px-2.5 py-1 rounded-full text-xs font-black " + (uniqueStops ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") },
+                    uniqueStops ? "✓ 3 Distinct Stops" : "⚠ Choose 3 Different Stops"
+                  ),
+                  h("span", { className: "px-2.5 py-1 rounded-full text-xs font-black " + (missionMatched ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") },
+                    missionMatched ? "✓ Matches Visitor Brief!" : "💡 Include guest's dream spots"
+                  ),
+                  h("span", { className: "px-2.5 py-1 rounded-full text-xs font-black " + (prepCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") },
+                    prepCorrect ? "✓ 'on foot' Accurate!" : "✗ Fix 'by/with foot' → 'on foot'"
+                  )
+                ),
+                h(SpeakButton, { text: itineraryStory, slow: slowAudio, label: "Read Itinerary" })
+              ),
+              h("p", { className: "text-sm sm:text-base font-bold text-slate-800 leading-relaxed bg-white p-4 rounded-xl border border-indigo-100" },
+                itineraryStory
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🏆" : "🗺️"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "Tour Guide Score: " + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button", onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 Play Again")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-xs font-black" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "Score: " + qScore),
+                      h(SpeakButton, { text: curQ.q.replace("___", "blank"), slow: slowAudio, label: "Listen" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-violet-500 hover:bg-violet-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ Correct!" : "✗ Not quite!"),
+                    h("p", { className: "text-sm font-semibold mt-1" }, curQ.en),
+                    showZh && h("p", { className: "text-xs sm:text-sm mt-1" }, curQ.zh),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-violet-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "Finish 🏆" : "Next →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

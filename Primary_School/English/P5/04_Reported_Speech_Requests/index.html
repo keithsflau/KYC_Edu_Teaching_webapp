@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P5 English · Reported Requests &amp; Commands Studio | 間接引語：請求與指令</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fdf4ff 0%, #fff1f2 48%, #f0f9ff 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const EC = window.EnglishCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = EC;
+
+    const VERB_MODES = [
+      {
+        id: "asked",
+        verb: "asked",
+        tone: "Polite Request",
+        zhTone: "禮貌請求",
+        col: "#0284c7",
+        speaker: "Librarian",
+        direct: "“Please keep your voices down in the reading room.”",
+        reported: "The librarian asked us to keep our voices down in the reading room.",
+        rule: "DROP the word 'please'! Use: asked + object + to + base verb.",
+        zhRule: "禮貌請求（含 please / Could you...?）轉用 asked + 賓語 + to + 動詞原形，並刪去 please！"
+      },
+      {
+        id: "told",
+        verb: "told",
+        tone: "Direct Command",
+        zhTone: "直接指令",
+        col: "#7c3aed",
+        speaker: "PE Teacher",
+        direct: "“Line up neatly behind the yellow cone!”",
+        reported: "The PE teacher told the pupils to line up neatly behind the yellow cone.",
+        rule: "Direct instructions take: told / ordered + object + to + base verb.",
+        zhRule: "直接命令或指示用 told + 賓語 + to + 動詞原形。"
+      },
+      {
+        id: "advised",
+        verb: "advised",
+        tone: "Helpful Advice",
+        zhTone: "善意建議",
+        col: "#059669",
+        speaker: "Doctor",
+        direct: "“You should drink plenty of warm water and rest early.”",
+        reported: "The doctor advised me to drink plenty of warm water and rest early.",
+        rule: "Good suggestions ('You should...') take: advised + object + to + base verb (note: verb is 'advise' with 's', noun is 'advice' with 'c'!).",
+        zhRule: "建議（You should...）用 advised + 賓語 + to + 動詞原形（動詞拼作 advise，名詞才拼 advice！）。"
+      },
+      {
+        id: "warned",
+        verb: "warned",
+        tone: "Danger Warning (Negative!)",
+        zhTone: "安全警告（否定！）",
+        col: "#e11d48",
+        speaker: "Lifeguard",
+        direct: "“Don't swim beyond the shark net!”",
+        reported: "The lifeguard warned the swimmers NOT TO swim beyond the shark net.",
+        rule: "HK Exam Trap! 'Don't + verb' becomes 'NOT TO + base verb' (NEVER 'don't to' or 'to not')!",
+        zhRule: "否定指令／警告（Don't...）必須改為 NOT TO + 動詞原形（切忌寫成 don't to 或 to not）！"
+      }
+    ];
+
+    const LAB_TRANSFORMS = [
+      {
+        id: 1,
+        direct: "Mum said to Ken, “Please tidy your desk before dinner.”",
+        subject: "Mum",
+        vOpts: ["asked", "warned", "said"],
+        vAns: "asked",
+        objOpts: ["Ken", "to Ken", "he"],
+        objAns: "Ken",
+        infOpts: ["to tidy his desk before dinner.", "not to tidy his desk before dinner.", "please to tidy your desk before dinner."],
+        infAns: "to tidy his desk before dinner.",
+        zh: "禮貌請求含 Please → 用 asked + Ken + to tidy（刪去 please，your → his）！"
+      },
+      {
+        id: 2,
+        direct: "The lifeguard shouted to the boys, “Don't run near the slippery pool!”",
+        subject: "The lifeguard",
+        vOpts: ["warned", "asked", "advised to"],
+        vAns: "warned",
+        objOpts: ["the boys", "they", "to the boys"],
+        objAns: "the boys",
+        infOpts: ["not to run near the slippery pool.", "to not run near the slippery pool.", "don't run near the slippery pool."],
+        infAns: "not to run near the slippery pool.",
+        zh: "危險警告加上 Don't → warned + the boys + not to run！"
+      },
+      {
+        id: 3,
+        direct: "Miss Lee said to me, “You should revise your vocabulary every evening.”",
+        subject: "Miss Lee",
+        vOpts: ["advised", "ordered", "warned"],
+        vAns: "advised",
+        objOpts: ["me", "I", "to me"],
+        objAns: "me",
+        infOpts: ["to revise my vocabulary every evening.", "not to revise my vocabulary every evening.", "should revise my vocabulary every evening."],
+        infAns: "to revise my vocabulary every evening.",
+        zh: "You should... 屬學習建議 → advised + me + to revise my vocabulary！"
+      },
+      {
+        id: 4,
+        direct: "Dad said to us, “Don't forget to switch off the lights!”",
+        subject: "Dad",
+        vOpts: ["told", "said", "suggested"],
+        vAns: "told",
+        objOpts: ["us", "we", "our"],
+        objAns: "us",
+        infOpts: ["not to forget to switch off the lights.", "don't to forget to switch off the lights.", "to forget switching off the lights."],
+        infAns: "not to forget to switch off the lights.",
+        zh: "told + 賓格 us + not to forget + to switch off！"
+      },
+      {
+        id: 5,
+        direct: "Grandpa said to Sophie, “Could you pass me my spectacles, please?”",
+        subject: "Grandpa",
+        vOpts: ["asked", "warned", "ordered"],
+        vAns: "asked",
+        objOpts: ["Sophie", "she", "to Sophie"],
+        objAns: "Sophie",
+        infOpts: ["to pass him his spectacles.", "to pass me my spectacles.", "please to pass him his spectacles."],
+        infAns: "to pass him his spectacles.",
+        zh: "Could you..., please? 屬禮貌請求 → asked Sophie to pass him his spectacles（代名詞 me/my → him/his）！"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "Rewrite in Reported Speech: Miss Chan said to us, “Don't talk during the listening test.”",
+        options: [
+          "Miss Chan told us not to talk during the listening test.",
+          "Miss Chan told us don't talk during the listening test.",
+          "Miss Chan told us to not talk during the listening test.",
+          "Miss Chan said us not to talk during the listening test."
+        ],
+        ans: 0,
+        en: "Negative command formula: 'told + object + NOT TO + base verb'!",
+        zh: "否定指令句型：told + 賓語 + not to + 動詞原形（不可寫 don't talk 或 said us）。"
+      },
+      {
+        q: "Rewrite: The dentist said to Tim, “You should brush your teeth twice a day.”",
+        options: [
+          "The dentist advised Tim to brush his teeth twice a day.",
+          "The dentist adviced Tim to brush his teeth twice a day.",
+          "The dentist advised Tim brush his teeth twice a day.",
+          "The dentist advised Tim to brushed his teeth twice a day."
+        ],
+        ans: 0,
+        en: "The verb is spelt 'advise / advised' (with 's'), followed by 'object + to + base verb' ('to brush')!",
+        zh: "動詞是 advised（非 adviced），後接 Tim to brush his teeth（your → his）。"
+      },
+      {
+        q: "Rewrite: Emma said to Ben, “Please lend me your dictionary.”",
+        options: [
+          "Emma asked Ben to lend her his dictionary.",
+          "Emma asked Ben please to lend her his dictionary.",
+          "Emma asked Ben to lend me your dictionary.",
+          "Emma warned Ben to lend her his dictionary."
+        ],
+        ans: 0,
+        en: "Drop 'please' when using 'asked', and shift pronouns: 'me → her', 'your → his'!",
+        zh: "轉用 asked 後須刪去 please，並轉換人稱：me → her、your → his！"
+      },
+      {
+        q: "The park ranger ___ the hikers not to feed the wild monkeys at Kam Shan Country Park.",
+        options: ["warned", "said", "suggested", "explained"],
+        ans: 0,
+        en: "Only 'warned' fits the pattern 'verb + object (the hikers) + not to + base verb' for a safety caution!",
+        zh: "warned + 賓語 + not to + 原形動詞，準確表達警告行山人士切勿餵飼野生猴子。"
+      },
+      {
+        q: "Choose the ONLY grammatically accurate reported command:",
+        options: [
+          "The police officer ordered the driver to stop immediately.",
+          "The police officer ordered to the driver to stop immediately.",
+          "The police officer ordered the driver stopping immediately.",
+          "The police officer ordered the driver stopped immediately."
+        ],
+        ans: 0,
+        en: "Formula: 'ordered + direct object (NO 'to' before object) + to + base verb'!",
+        zh: "ordered 後直接接賓語 the driver（不可加 to），再接 to + 原形動詞 stop！"
+      },
+      {
+        q: "Rewrite: Mum said to me, “Don't touch the boiling kettle!”",
+        options: [
+          "Mum warned me not to touch the boiling kettle.",
+          "Mum warned me not touch the boiling kettle.",
+          "Mum warned I not to touch the boiling kettle.",
+          "Mum warned me don't to touch the boiling kettle."
+        ],
+        ans: 0,
+        en: "Use object pronoun 'me' + 'not to + base verb (touch)'!",
+        zh: "必須用賓格代名詞 me，配合 not to touch。"
+      },
+      {
+        q: "Rewrite: “Could you help me carry this heavy box?” asked Mrs Ho.",
+        options: [
+          "Mrs Ho asked me to help her carry that heavy box.",
+          "Mrs Ho asked me that I help her carry this heavy box.",
+          "Mrs Ho told me to helped her carry that heavy box.",
+          "Mrs Ho asked me not to carry that heavy box."
+        ],
+        ans: 0,
+        en: "'Could you...?' is a polite request → 'asked + object + to + base verb', with 'me → her' and 'this → that'!",
+        zh: "Could you...? 屬禮貌請求，改用 asked me to help her carry that heavy box。"
+      },
+      {
+        q: "Coach Kwok ___ the team to warm up for ten minutes before the match.",
+        options: ["told", "said", "spoke", "talked"],
+        ans: 0,
+        en: "Among these four verbs, ONLY 'told' takes 'object + to-infinitive' ('told the team to warm up')!",
+        zh: "四個動詞中，只有 told 可直接接「賓語 + to + 動詞原形」。"
+      },
+      {
+        q: "Rewrite: The teacher reminded us, “Bring your Octopus cards tomorrow.”",
+        options: [
+          "The teacher reminded us to bring our Octopus cards the next day.",
+          "The teacher reminded us bringing our Octopus cards tomorrow.",
+          "The teacher reminded we to bring our Octopus cards the next day.",
+          "The teacher reminded us to brought our Octopus cards the next day."
+        ],
+        ans: 0,
+        en: "'reminded + us + to bring + our' + time shift 'tomorrow → the next day'!",
+        zh: "reminded us to bring our Octopus cards + tomorrow 轉為 the next day！"
+      },
+      {
+        q: "Spot the error in: 'Dad advised my sister do not waste clean water.' How should you fix it?",
+        options: [
+          "Change 'do not waste' to 'not to waste'",
+          "Change 'advised' to 'adviced'",
+          "Change 'my sister' to 'to my sister'",
+          "Change 'waste' to 'wasting'"
+        ],
+        ans: 0,
+        en: "Indirect negative advice always uses 'not to + base verb': 'advised my sister not to waste clean water'!",
+        zh: "間接否定建議須用 not to + 原形動詞：advised my sister not to waste clean water。"
+      }
+    ];
+
+    function SpeechRadarSVG({ activeId, onPick, showZh }) {
+      return h("svg", { viewBox: "0 0 600 225", className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner", role: "img", "aria-label": "Reported Requests and Commands Formula Pipeline" },
+        h("rect", { x: 0, y: 0, width: 600, height: 225, rx: 16, fill: "#0f172a" }),
+        // Top Golden Formula Bar
+        h("rect", { x: 20, y: 16, width: 560, height: 48, rx: 12, fill: "#1e293b", stroke: "#f472b6", strokeWidth: 2 }),
+        h("text", { x: 300, y: 36, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#fde047" },
+          "FORMULA: Subject + asked / told / advised / warned + Object + (not) to + Base Verb"
+        ),
+        h("text", { x: 300, y: 54, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#fbcfe8" },
+          showZh ? "✂ 刪去 please · 🔄 Don't → not to · 永遠配動詞原形！" : "✂ Drop 'please' · 🔄 'Don't' → 'not to' · Always base verb after 'to'!"
+        ),
+        // 4 Verb Mode Cards
+        VERB_MODES.map((m, idx) => {
+          const x = 20 + idx * 143;
+          const active = activeId === m.id;
+          return h("g", {
+            key: m.id, style: { cursor: "pointer" },
+            onClick: () => { onPick(m.id); speak(m.reported); }
+          },
+            h("rect", {
+              x, y: 80, width: 131, height: 126, rx: 16,
+              fill: active ? m.col : "#1e293b",
+              stroke: active ? "#ffffff" : m.col,
+              strokeWidth: active ? 3 : 2
+            }),
+            h("text", { x: x + 65, y: 112, textAnchor: "middle", fontSize: 17, fontWeight: 900, fill: "#ffffff" }, m.verb),
+            h("text", { x: x + 65, y: 134, textAnchor: "middle", fontSize: 10.5, fontWeight: 800, fill: "#fde047" }, m.tone),
+            h("text", { x: x + 65, y: 156, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: active ? "#fff" : "#cbd5e1" }, showZh ? m.zhTone : m.speaker),
+            h("rect", { x: x + 16, y: 170, width: 99, height: 22, rx: 8, fill: "rgba(0,0,0,0.28)" }),
+            h("text", { x: x + 65, y: 185, textAnchor: "middle", fontSize: 9.5, fontWeight: 900, fill: "#ffffff" }, m.id === "warned" ? "+ obj + not to" : "+ obj + to")
+          );
+        })
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [modeId, setModeId] = useState("asked");
+
+      // Lab
+      const [tIdx, setTIdx] = useState(0);
+      const [pV, setPV] = useState("");
+      const [pObj, setPObj] = useState("");
+      const [pInf, setPInf] = useState("");
+      const [checked, setChecked] = useState(false);
+      const [labScore, setLabScore] = useState(0);
+      const [solved, setSolved] = useState({});
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curMode = VERB_MODES.find((m) => m.id === modeId) || VERB_MODES[0];
+      const curT = LAB_TRANSFORMS[tIdx];
+      const labOk = checked && pV === curT.vAns && pObj === curT.objAns && pInf === curT.infAns;
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "Reported Requests & Commands Studio",
+          zhTitle: "間接引語：請求、建議與指令（asked / told / advised / warned）",
+          strand: "P5 Grammar · Reported Speech",
+          showZh, onToggleZh: () => setShowZh((v) => !v),
+          slowAudio, onToggleSlow: () => setSlowAudio((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "四大引述動詞" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "指令轉換工作室" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "精熟測驗 (10)" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-slate-200 hover:bg-fuchsia-50")
+              }, t.label, showZh ? h("span", { className: "ml-1.5 text-xs opacity-85" }, t.zh) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h(SpeechRadarSVG, { activeId: modeId, onPick: setModeId, showZh }),
+            h("div", { className: "p-5 rounded-2xl bg-fuchsia-50 border border-fuchsia-200 space-y-3" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("span", { className: "px-2.5 py-0.5 rounded-full bg-fuchsia-600 text-white text-xs font-black" }, curMode.tone + (showZh ? " · " + curMode.zhTone : "")),
+                  h("h3", { className: "text-xl font-black text-slate-900 mt-1" }, curMode.speaker + " → " + curMode.verb + " + object + (not) to + verb")
+                ),
+                h(SpeakButton, { text: curMode.reported, slow: slowAudio, label: "Listen" })
+              ),
+              h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                h("div", { className: "p-3.5 rounded-xl bg-white border border-slate-200" },
+                  h("div", { className: "text-xs font-black text-sky-700 uppercase" }, "Direct Speech"),
+                  h("p", { className: "text-sm font-bold text-slate-800 mt-1" }, curMode.direct)
+                ),
+                h("div", { className: "p-3.5 rounded-xl bg-emerald-50 border border-emerald-300" },
+                  h("div", { className: "text-xs font-black text-emerald-800 uppercase" }, "Reported Command / Request"),
+                  h("p", { className: "text-sm font-black text-emerald-950 mt-1" }, curMode.reported)
+                )
+              ),
+              h("div", { className: "p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-950" },
+                "💡 " + curMode.rule,
+                showZh && h("div", { className: "mt-0.5 text-amber-900" }, curMode.zhRule)
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "Indirect Command & Request Assembler"),
+                showZh && h("p", { className: "text-sm font-semibold text-fuchsia-700" }, "選擇最貼切的引述動詞、正確賓語，以及 to / not to 不定詞片語！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "Solved: " + labScore + " / " + LAB_TRANSFORMS.length
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-rose-50 via-white to-fuchsia-50 border-2 border-fuchsia-200 space-y-4" },
+              h("div", { className: "p-3.5 rounded-2xl bg-slate-900 text-white text-sm sm:text-base font-extrabold" },
+                "📣 Direct #" + curT.id + ": " + curT.direct
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-white border border-fuchsia-200 text-center text-base sm:text-xl font-black text-slate-900" },
+                curT.subject + " ",
+                h("span", { className: "text-fuchsia-700 underline mx-1" }, pV || "[verb]"), " ",
+                h("span", { className: "text-indigo-700 underline mx-1" }, pObj || "[object]"), " ",
+                h("span", { className: "text-emerald-700 underline mx-1" }, pInf || "[(not) to + verb...]")
+              ),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                [
+                  { title: "1. Reporting Verb", opts: curT.vOpts, val: pV, set: setPV },
+                  { title: "2. Object (Person)", opts: curT.objOpts, val: pObj, set: setPObj },
+                  { title: "3. (not) to + Base Verb", opts: curT.infOpts, val: pInf, set: setPInf }
+                ].map((col) =>
+                  h("div", { key: col.title, className: "p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2" },
+                    h("div", { className: "text-xs font-black text-slate-600 uppercase" }, col.title),
+                    col.opts.map((opt) =>
+                      h("button", {
+                        key: opt, type: "button",
+                        onClick: () => { col.set(opt); setChecked(false); },
+                        className: "w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                          (col.val === opt ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-fuchsia-400")
+                      }, opt)
+                    )
+                  )
+                )
+              ),
+              h("div", { className: "text-center" },
+                h("button", {
+                  type: "button", disabled: !pV || !pObj || !pInf,
+                  onClick: () => {
+                    setChecked(true);
+                    if (pV === curT.vAns && pObj === curT.objAns && pInf === curT.infAns && !solved[curT.id]) {
+                      setLabScore((s) => s + 1);
+                      setSolved((m) => Object.assign({}, m, { [curT.id]: true }));
+                    }
+                    speak(curT.subject + " " + curT.vAns + " " + curT.objAns + " " + curT.infAns, { slow: slowAudio });
+                  },
+                  className: "px-6 py-2.5 rounded-2xl font-black text-sm text-white shadow " +
+                    (!pV || !pObj || !pInf ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-r from-fuchsia-600 to-rose-600 cursor-pointer")
+                }, "✓ Check Reported Request")
+              ),
+              checked && h("div", {
+                className: "p-4 rounded-2xl border " + (labOk ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "flex items-center justify-between gap-2" },
+                  h("strong", null, labOk ? "✓ Spot on!" : "✗ Correct: " + curT.subject + " " + curT.vAns + " " + curT.objAns + " " + curT.infAns),
+                  h(SpeakButton, { text: curT.subject + " " + curT.vAns + " " + curT.objAns + " " + curT.infAns, slow: slowAudio })
+                ),
+                showZh && h("p", { className: "text-xs sm:text-sm font-semibold mt-1" }, curT.zh),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setTIdx((i) => (i + 1) % LAB_TRANSFORMS.length); setPV(""); setPObj(""); setPInf(""); setChecked(false); },
+                    className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                  }, "Next Case →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "📣🏆" : "📝"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "Reported Requests Score: " + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button", onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 Play Again")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-black" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "Score: " + qScore),
+                      h(SpeakButton, { text: curQ.q.replace("___", "blank"), slow: slowAudio, label: "Listen" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ Spotless!" : "✗ Remember: verb + object + (not) to + base verb!"),
+                    h("p", { className: "text-sm font-semibold mt-1" }, curQ.en),
+                    showZh && h("p", { className: "text-xs sm:text-sm mt-1" }, curQ.zh),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "Finish 🏆" : "Next →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

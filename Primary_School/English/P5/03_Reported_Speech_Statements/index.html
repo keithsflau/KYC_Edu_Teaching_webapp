@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P5 English · Reported Speech: Statement Machine | 間接引語：陳述句</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #fdf4ff 0%, #f0f9ff 50%, #fefce8 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const EC = window.EnglishCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = EC;
+
+    const PRESETS = [
+      {
+        id: "p1",
+        speaker: "Amy",
+        direct: "“I am practising the piano today.”",
+        reported: "Amy said that she was practising the piano that day.",
+        g1: "I → she",
+        g2: "am practising → was practising",
+        g3: "today → that day",
+        zh: "人稱 I→she；現在進行式退一格變過去進行式；today→that day！"
+      },
+      {
+        id: "p2",
+        speaker: "Ben",
+        direct: "“I will visit my grandma tomorrow.”",
+        reported: "Ben told me that he would visit his grandma the next day.",
+        g1: "I/my → he/his",
+        g2: "will → would",
+        g3: "tomorrow → the next day",
+        zh: "told 後必須接賓語 me；will 退格成 would；tomorrow 改作 the next day！"
+      },
+      {
+        id: "p3",
+        speaker: "Chloe",
+        direct: "“We watched a panda documentary yesterday.”",
+        reported: "Chloe said that they had watched a panda documentary the day before.",
+        g1: "We → they",
+        g2: "watched → had watched",
+        g3: "yesterday → the day before",
+        zh: "一般過去式退一格變過去完成式（had watched）；yesterday 改作 the day before！"
+      },
+      {
+        id: "p4",
+        speaker: "Mr Chan",
+        direct: "“You can leave your bags here.”",
+        reported: "Mr Chan told us that we could leave our bags there.",
+        g1: "You/your → we/our",
+        g2: "can → could",
+        g3: "here → there",
+        zh: "can 退一格變 could；地點詞 here 改為 there！"
+      }
+    ];
+
+    const SHIFT_TABLE = [
+      ["today", "that day", "今天 → 那天"],
+      ["tomorrow", "the next day / the following day", "明天 → 第二天"],
+      ["yesterday", "the day before / the previous day", "昨天 → 前一天"],
+      ["now", "then", "現在 → 當時"],
+      ["here", "there", "這裡 → 那裡"],
+      ["this / these", "that / those", "這（些）→ 那（些）"]
+    ];
+
+    const LAB_MACHINES = [
+      {
+        id: 1,
+        direct: "Sophie said, “I like swimming here.”",
+        lead: "Sophie",
+        s1Opts: ["said that", "told that", "said me that"],
+        s1Ans: "said that",
+        s2Opts: ["she liked swimming", "I like swimming", "she likes swimming"],
+        s2Ans: "she liked swimming",
+        s3Opts: ["there.", "here.", "that day."],
+        s3Ans: "there.",
+        zh: "said 後面不可直接加 me（要麼 said that，要麼 told me that）；like → liked；here → there。"
+      },
+      {
+        id: 2,
+        direct: "Marcus said to me, “I will finish my project tomorrow.”",
+        lead: "Marcus",
+        s1Opts: ["told me that", "told that", "said me that"],
+        s1Ans: "told me that",
+        s2Opts: ["he would finish his project", "he will finish my project", "I would finish his project"],
+        s2Ans: "he would finish his project",
+        s3Opts: ["the next day.", "tomorrow.", "the day before."],
+        s3Ans: "the next day.",
+        zh: "said to me 轉成 told me that；I/my → he/his；will → would；tomorrow → the next day。"
+      },
+      {
+        id: 3,
+        direct: "Emma said, “I am reading a mystery novel today.”",
+        lead: "Emma",
+        s1Opts: ["said that", "told that", "asked that"],
+        s1Ans: "said that",
+        s2Opts: ["she was reading a mystery novel", "she is reading a mystery novel", "I was reading a mystery novel"],
+        s2Ans: "she was reading a mystery novel",
+        s3Opts: ["that day.", "today.", "the next day."],
+        s3Ans: "that day.",
+        zh: "am reading → was reading；today → that day。"
+      },
+      {
+        id: 4,
+        direct: "The twins said to us, “We can bake savoury scones now.”",
+        lead: "The twins",
+        s1Opts: ["told us that", "said us that", "told that"],
+        s1Ans: "told us that",
+        s2Opts: ["they could bake savoury scones", "we can bake savoury scones", "they can baked savoury scones"],
+        s2Ans: "they could bake savoury scones",
+        s3Opts: ["then.", "now.", "there."],
+        s3Ans: "then.",
+        zh: "We → they；can → could；now → then；told 後須接賓語 us。"
+      },
+      {
+        id: 5,
+        direct: "Dad said, “I bought fresh mangoes yesterday.”",
+        lead: "Dad",
+        s1Opts: ["said that", "told that", "said me that"],
+        s1Ans: "said that",
+        s2Opts: ["he had bought fresh mangoes", "he buys fresh mangoes", "I had bought fresh mangoes"],
+        s2Ans: "he had bought fresh mangoes",
+        s3Opts: ["the day before.", "yesterday.", "the next day."],
+        s3Ans: "the day before.",
+        zh: "一般過去式 bought 退格為過去完成式 had bought；yesterday → the day before。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "Convert to Reported Speech: Tom said, “I am hungry.”",
+        options: [
+          "Tom said that he was hungry.",
+          "Tom told that he was hungry.",
+          "Tom said that I was hungry.",
+          "Tom said that he is hungry."
+        ],
+        ans: 0,
+        en: "Use 'said (that)' without an object, shift 'I → he', and backshift 'am → was'!",
+        zh: "said 後直接接 that；I 轉成 he；am 退一格變 was。"
+      },
+      {
+        q: "Choose the sentence that uses 'said' or 'told' CORRECTLY:",
+        options: [
+          "Miss Wong told us that the library was open.",
+          "Miss Wong told that the library was open.",
+          "Miss Wong said us that the library was open.",
+          "Miss Wong told to us that the library was open."
+        ],
+        ans: 0,
+        en: "Golden Rule: 'told + OBJECT + (that)' vs 'said + (that)' (or 'said to + object')! NEVER 'told that' or 'said us'!",
+        zh: "黃金法則：told 必須配賓語（told us that），said 不直接配人稱賓語（只可 said that 或 said to us that）！"
+      },
+      {
+        q: "Convert: Lily said, “I will send the email tomorrow.”",
+        options: [
+          "Lily said that she would send the email the next day.",
+          "Lily said that she will send the email tomorrow.",
+          "Lily said that she would send the email yesterday.",
+          "Lily told that she would sent the email the next day."
+        ],
+        ans: 0,
+        en: "'will → would', 'I → she', and 'tomorrow → the next day / the following day'!",
+        zh: "will → would，tomorrow → the next day，且 would 後接動詞原形 send。"
+      },
+      {
+        q: "Convert: Ben said to me, “I can play the violin well.”",
+        options: [
+          "Ben told me that he could play the violin well.",
+          "Ben said me that he could play the violin well.",
+          "Ben told me that he can play the violin well.",
+          "Ben told me that he could played the violin well."
+        ],
+        ans: 0,
+        en: "'said to me → told me', 'can → could', followed by base verb 'play'!",
+        zh: "said to me 轉為 told me，can 退格為 could，後接原形動詞 play。"
+      },
+      {
+        q: "Convert: The children said, “We have finished our homework.”",
+        options: [
+          "The children said that they had finished their homework.",
+          "The children said that we had finished our homework.",
+          "The children said that they have finished their homework.",
+          "The children told that they had finished their homework."
+        ],
+        ans: 0,
+        en: "'We → they', 'our → their', and Present Perfect ('have finished') backshifts to Past Perfect ('had finished')!",
+        zh: "We/our → they/their；現在完成式 have finished 退格成過去完成式 had finished。"
+      },
+      {
+        q: "In Reported Speech, what does 'yesterday' normally change to?",
+        options: ["the day before", "the next day", "that day", "then"],
+        ans: 0,
+        en: "'yesterday' becomes 'the day before' (or 'the previous day').",
+        zh: "yesterday 改為 the day before（或 the previous day）。"
+      },
+      {
+        q: "Convert: Grandma said, “I enjoy walking here.”",
+        options: [
+          "Grandma said that she enjoyed walking there.",
+          "Grandma said that she enjoys walking here.",
+          "Grandma said that I enjoyed walking there.",
+          "Grandma told that she enjoyed walking there."
+        ],
+        ans: 0,
+        en: "Shift 'I → she', 'enjoy → enjoyed', and 'here → there'!",
+        zh: "I → she，enjoy → enjoyed，地點詞 here → there。"
+      },
+      {
+        q: "Convert: Jack said, “My cousin visited Sai Kung yesterday.”",
+        options: [
+          "Jack said that his cousin had visited Sai Kung the day before.",
+          "Jack said that my cousin visited Sai Kung yesterday.",
+          "Jack said that his cousin has visited Sai Kung the day before.",
+          "Jack told that his cousin had visited Sai Kung the next day."
+        ],
+        ans: 0,
+        en: "'My → his', Past Simple ('visited') → Past Perfect ('had visited'), 'yesterday → the day before'!",
+        zh: "My → his，visited → had visited，yesterday → the day before。"
+      },
+      {
+        q: "Convert: Miss Lam told us, “You must wear your PE uniform today.”",
+        options: [
+          "Miss Lam told us that we had to wear our PE uniform that day.",
+          "Miss Lam told us that you must wear your PE uniform today.",
+          "Miss Lam said us that we had to wear our PE uniform that day.",
+          "Miss Lam told us that we have to wear our PE uniform that day."
+        ],
+        ans: 0,
+        en: "In reported statements, 'must' (obligation) backshifts to 'had to', 'you/your → we/our', and 'today → that day'!",
+        zh: "表示義務的 must 退一格變成 had to，you/your → we/our，today → that day。"
+      },
+      {
+        q: "Which sentence has ZERO errors in Reported Speech?",
+        options: [
+          "Chloe told me that she was looking forward to visiting Ocean Park the following week.",
+          "Chloe told that she was looking forward to visiting Ocean Park next week.",
+          "Chloe said me that she is looking forward to visiting Ocean Park the following week.",
+          "Chloe told me that I was looking forward to visit Ocean Park next week."
+        ],
+        ans: 0,
+        en: "'told me that' + pronoun 'she' + backshift 'was looking forward to visiting' + 'next week → the following week'!",
+        zh: "told me that、she、was looking forward to visiting、the following week 全部精準無誤！"
+      }
+    ];
+
+    function StatementMachineSVG({ preset, showZh }) {
+      return h("svg", { viewBox: "0 0 600 250", className: "w-full h-auto rounded-2xl bg-slate-900 shadow-inner", role: "img", "aria-label": "Direct to Reported Speech 3-Gear Transformation Machine" },
+        h("rect", { x: 0, y: 0, width: 600, height: 250, rx: 16, fill: "#0f172a" }),
+        // Direct Quote Speech Bubble
+        h("rect", { x: 24, y: 16, width: 552, height: 50, rx: 14, fill: "#1e293b", stroke: "#38bdf8", strokeWidth: 2 }),
+        h("text", { x: 40, y: 36, fontSize: 10.5, fontWeight: 900, fill: "#38bdf8" }, "💬 DIRECT SPEECH (" + preset.speaker + " says):"),
+        h("text", { x: 40, y: 55, fontSize: 13.5, fontWeight: 900, fill: "#ffffff" }, preset.direct),
+
+        // Down arrows
+        h("line", { x1: 112, y1: 66, x2: 112, y2: 88, stroke: "#f472b6", strokeWidth: 3 }),
+        h("line", { x1: 300, y1: 66, x2: 300, y2: 88, stroke: "#a855f7", strokeWidth: 3 }),
+        h("line", { x1: 488, y1: 66, x2: 488, y2: 88, stroke: "#10b981", strokeWidth: 3 }),
+
+        // 3 Transformation Gears
+        h("rect", { x: 24, y: 88, width: 176, height: 70, rx: 14, fill: "#831843", stroke: "#f472b6", strokeWidth: 2 }),
+        h("text", { x: 112, y: 109, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#fbcfe8" }, "⚙ GEAR 1 · PRONOUNS"),
+        h("text", { x: 112, y: 131, textAnchor: "middle", fontSize: 13.5, fontWeight: 900, fill: "#ffffff" }, preset.g1),
+        h("text", { x: 112, y: 148, textAnchor: "middle", fontSize: 9.5, fontWeight: 700, fill: "#f9a8d4" }, showZh ? "轉換人稱代名詞" : "Shift speaker view"),
+
+        h("rect", { x: 212, y: 88, width: 176, height: 70, rx: 14, fill: "#4c1d95", stroke: "#c084fc", strokeWidth: 2 }),
+        h("text", { x: 300, y: 109, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#e9d5ff" }, "⚙ GEAR 2 · TENSE BACKSHIFT"),
+        h("text", { x: 300, y: 131, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#ffffff" }, preset.g2),
+        h("text", { x: 300, y: 148, textAnchor: "middle", fontSize: 9.5, fontWeight: 700, fill: "#d8b4fe" }, showZh ? "動詞時態退一格" : "Step tense back"),
+
+        h("rect", { x: 400, y: 88, width: 176, height: 70, rx: 14, fill: "#064e3b", stroke: "#34d399", strokeWidth: 2 }),
+        h("text", { x: 488, y: 109, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#a7f3d0" }, "⚙ GEAR 3 · TIME / PLACE"),
+        h("text", { x: 488, y: 131, textAnchor: "middle", fontSize: 11.5, fontWeight: 900, fill: "#ffffff" }, preset.g3),
+        h("text", { x: 488, y: 148, textAnchor: "middle", fontSize: 9.5, fontWeight: 700, fill: "#6ee7b7" }, showZh ? "時間／地點詞轉換" : "Shift time & place"),
+
+        // Reported Output Banner
+        h("line", { x1: 300, y1: 158, x2: 300, y2: 180, stroke: "#fde047", strokeWidth: 3 }),
+        h("rect", { x: 24, y: 180, width: 552, height: 54, rx: 14, fill: "#312e81", stroke: "#fde047", strokeWidth: 2.5 }),
+        h("text", { x: 40, y: 199, fontSize: 10, fontWeight: 900, fill: "#fde047" }, "🗞️ REPORTED SPEECH (NO QUOTATION MARKS!):"),
+        h("text", { x: 40, y: 221, fontSize: 12.5, fontWeight: 900, fill: "#ffffff" }, preset.reported)
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [pIdx, setPIdx] = useState(0);
+
+      // Lab
+      const [mIdx, setMIdx] = useState(0);
+      const [d1, setD1] = useState("");
+      const [d2, setD2] = useState("");
+      const [d3, setD3] = useState("");
+      const [checked, setChecked] = useState(false);
+      const [labScore, setLabScore] = useState(0);
+      const [solved, setSolved] = useState({});
+
+      // Quiz
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const curP = PRESETS[pIdx];
+      const curM = LAB_MACHINES[mIdx];
+      const labOk = checked && d1 === curM.s1Ans && d2 === curM.s2Ans && d3 === curM.s3Ans;
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P5",
+          title: "Reported Speech: Statement Machine",
+          zhTitle: "間接引語：陳述句（said / told me + 時態與時間轉換）",
+          strand: "P5 Grammar · Reported Speech",
+          showZh, onToggleZh: () => setShowZh((v) => !v),
+          slowAudio, onToggleSlow: () => setSlowAudio((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "三齒輪轉換機" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "三步間接引語工廠" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "精熟測驗 (10)" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white border-fuchsia-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-slate-200 hover:bg-fuchsia-50")
+              }, t.label, showZh ? h("span", { className: "ml-1.5 text-xs opacity-85" }, t.zh) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "space-y-5" },
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-4" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", { className: "flex flex-wrap gap-1.5" },
+                  PRESETS.map((pr, i) =>
+                    h("button", {
+                      key: pr.id, type: "button",
+                      onClick: () => { setPIdx(i); speak(pr.reported, { slow: slowAudio }); },
+                      className: "px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " +
+                        (pIdx === i ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                    }, "Case " + (i + 1) + ": " + pr.speaker)
+                  )
+                ),
+                h(SpeakButton, { text: curP.reported, slow: slowAudio, label: "Listen Reported" })
+              ),
+              h(StatementMachineSVG, { preset: curP, showZh }),
+              showZh && h("div", { className: "p-3.5 rounded-2xl bg-fuchsia-50 border border-fuchsia-200 text-sm font-bold text-fuchsia-950" },
+                "💡 轉換解說：" + curP.zh
+              )
+            ),
+
+            h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+              h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-white space-y-2.5" },
+                h("h3", { className: "text-base font-black text-rose-800" }, "⚠️ 'said' vs 'told' (HK #1 Trap!)"),
+                h("div", { className: "p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-bold text-emerald-900" },
+                  "✓ Amy said (that) she was ready.", h("br"),
+                  "✓ Amy told me (that) she was ready."
+                ),
+                h("div", { className: "p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm font-bold text-rose-900" },
+                  "✗ Amy told that she was ready. (Missing person!)", h("br"),
+                  "✗ Amy said me that she was ready. (Never 'said me'!)"
+                )
+              ),
+              h("div", { className: "bg-white/95 rounded-3xl p-5 shadow-md border border-white space-y-2" },
+                h("h3", { className: "text-base font-black text-indigo-900" }, "🕒 Time & Place Shift Cheat Sheet"),
+                h("div", { className: "grid grid-cols-2 gap-2 text-xs" },
+                  SHIFT_TABLE.map(([a, b, zh]) =>
+                    h("div", { key: a, className: "p-2 rounded-xl bg-slate-50 border border-slate-200" },
+                      h("span", { className: "font-black text-fuchsia-700" }, a + " → "),
+                      h("span", { className: "font-extrabold text-slate-800" }, b),
+                      showZh && h("div", { className: "text-[11px] text-slate-500" }, zh)
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", null,
+                h("h2", { className: "text-xl font-black text-slate-800" }, "3-Dial Reported Statement Builder"),
+                showZh && h("p", { className: "text-sm font-semibold text-fuchsia-700" }, "調校三個轉盤：引述動詞、人稱與退格時態、時間／地點詞！")
+              ),
+              h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" },
+                "Solved: " + labScore + " / " + LAB_MACHINES.length
+              )
+            ),
+
+            h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-fuchsia-50 via-white to-sky-50 border-2 border-fuchsia-200 space-y-4" },
+              h("div", { className: "p-3.5 rounded-2xl bg-slate-900 text-white text-sm sm:text-base font-extrabold" },
+                "💬 Direct #" + curM.id + ": " + curM.direct
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-white border border-fuchsia-200 text-center text-base sm:text-xl font-black text-slate-900" },
+                curM.lead + " ",
+                h("span", { className: "text-fuchsia-700 underline mx-1" }, d1 || "[said/told]"), " ",
+                h("span", { className: "text-indigo-700 underline mx-1" }, d2 || "[pronoun + past verb]"), " ",
+                h("span", { className: "text-emerald-700 underline mx-1" }, d3 || "[time/place]")
+              ),
+              h("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-3" },
+                [
+                  { title: "Dial 1 · Reporting Verb", opts: curM.s1Opts, val: d1, set: setD1 },
+                  { title: "Dial 2 · Pronoun + Backshift", opts: curM.s2Opts, val: d2, set: setD2 },
+                  { title: "Dial 3 · Time / Place", opts: curM.s3Opts, val: d3, set: setD3 }
+                ].map((dial) =>
+                  h("div", { key: dial.title, className: "p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2" },
+                    h("div", { className: "text-xs font-black text-slate-600 uppercase" }, dial.title),
+                    dial.opts.map((opt) =>
+                      h("button", {
+                        key: opt, type: "button",
+                        onClick: () => { dial.set(opt); setChecked(false); },
+                        className: "w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 cursor-pointer transition " +
+                          (dial.val === opt ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-fuchsia-400")
+                      }, opt)
+                    )
+                  )
+                )
+              ),
+              h("div", { className: "text-center" },
+                h("button", {
+                  type: "button", disabled: !d1 || !d2 || !d3,
+                  onClick: () => {
+                    setChecked(true);
+                    if (d1 === curM.s1Ans && d2 === curM.s2Ans && d3 === curM.s3Ans && !solved[curM.id]) {
+                      setLabScore((s) => s + 1);
+                      setSolved((m) => Object.assign({}, m, { [curM.id]: true }));
+                    }
+                    speak(curM.lead + " " + curM.s1Ans + " " + curM.s2Ans + " " + curM.s3Ans, { slow: slowAudio });
+                  },
+                  className: "px-6 py-2.5 rounded-2xl font-black text-sm text-white shadow " +
+                    (!d1 || !d2 || !d3 ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-r from-fuchsia-600 to-purple-600 cursor-pointer")
+                }, "✓ Check Reported Statement")
+              ),
+              checked && h("div", {
+                className: "p-4 rounded-2xl border " + (labOk ? "bg-emerald-50 border-emerald-300 text-emerald-900" : "bg-rose-50 border-rose-300 text-rose-900")
+              },
+                h("div", { className: "flex items-center justify-between gap-2" },
+                  h("strong", null, labOk ? "✓ Spotless conversion!" : "✗ Correct: " + curM.lead + " " + curM.s1Ans + " " + curM.s2Ans + " " + curM.s3Ans),
+                  h(SpeakButton, { text: curM.lead + " " + curM.s1Ans + " " + curM.s2Ans + " " + curM.s3Ans, slow: slowAudio })
+                ),
+                showZh && h("p", { className: "text-xs sm:text-sm font-semibold mt-1" }, curM.zh),
+                h("div", { className: "mt-3 text-right" },
+                  h("button", {
+                    type: "button",
+                    onClick: () => { setMIdx((i) => (i + 1) % LAB_MACHINES.length); setD1(""); setD2(""); setD3(""); setChecked(false); },
+                    className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                  }, "Next Quote →")
+                )
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "🗞️🏆" : "💬"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "Reported Speech Score: " + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button", onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 Play Again")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-black" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "Score: " + qScore),
+                      h(SpeakButton, { text: curQ.q, slow: slowAudio, label: "Listen" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-fuchsia-500 hover:bg-fuchsia-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ Top Reporter!" : "✗ Check said/told, tense & time word!"),
+                    h("p", { className: "text-sm font-semibold mt-1" }, curQ.en),
+                    showZh && h("p", { className: "text-xs sm:text-sm mt-1" }, curQ.zh),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-fuchsia-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "Finish 🏆" : "Next →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

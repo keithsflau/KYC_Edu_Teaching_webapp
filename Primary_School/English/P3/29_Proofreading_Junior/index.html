@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en-HK">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>P3 English · Proofreading Surgeon (Interactive Error Finder)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='30' font-family='sans-serif' font-weight='900' fill='white'%3EP3%3C/text%3E%3C/svg%3E" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="../../common/english-common.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Nunito", "Noto Sans TC", system-ui, sans-serif;
+        background: linear-gradient(135deg, #ecfeff 0%, #eff6ff 55%, #fef2f2 100%);
+        min-height: 100vh;
+        color: #0f172a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function () {
+        "use strict";
+        const h = React.createElement;
+        const { useState, useMemo } = React;
+        const { speak, shuffle, SpeakButton, TopBar, Footer } = window.EnglishCommon;
+
+        const CHECKPOINTS = [
+          { code: "T", name: "Tense Check", zh: "時態檢查", wrong: "Yesterday I go to Ocean Park.", right: "Yesterday I went to Ocean Park.", tip: "Watch time markers like 'yesterday / last week' and 'Did + base verb'!" },
+          { code: "S", name: "Singular / Plural & SVA", zh: "單複數與主謂一致", wrong: "There are five sheeps on the hill.", right: "There are five sheep on the hill.", tip: "Check irregular plurals (children, teeth, sheep, leaves) and 3rd-person '-s'!" },
+          { code: "P", name: "Prepositions", zh: "介詞配搭", wrong: "Sports Day is in 12th March.", right: "Sports Day is on 12th March.", tip: "Check 'on + date/day', 'in + month/season', 'at + clock time', 'on foot', 'good at'!" },
+          { code: "C", name: "Patterns & Connectives", zh: "句式與連接詞", wrong: "Amy enjoys to read comics.", right: "Amy enjoys reading comics.", tip: "Check 'enjoy + -ing', 'should + base', NO 'Because…so…', NO noun after 'mine/hers'!" },
+          { code: "A", name: "Adverbs & Spelling", zh: "副詞與英式串法", wrong: "Leo runs fastly and plays goodly.", right: "Leo runs fast and plays well.", tip: "Check irregular adverbs (fast, hard, well), 'carefully' (ll), and British 'practise/colour'!" }
+        ];
+
+        /* Interactive Tap-the-Exact-Wrong-Word Cases */
+        const SURGERY_CASES = [
+          {
+            id: "s1",
+            category: "Tense Check",
+            tokens: ["Yesterday,", "my", "family", "go", "to", "Ma", "On", "Shan", "Park."],
+            wrongIdx: 3,
+            fix: "went",
+            opts: ["went", "goes", "going"],
+            enTip: "'Yesterday' signals Simple Past Tense → 'go' must be fixed to 'went'!",
+            zhTip: "Yesterday 表示過去式，動詞 go 必須改為 went！"
+          },
+          {
+            id: "s2",
+            category: "Tense Check (Did + Base)",
+            tokens: ["Did", "you", "ate", "egg", "tarts", "at", "the", "café?"],
+            wrongIdx: 2,
+            fix: "eat",
+            opts: ["eat", "eats", "eating"],
+            enTip: "After the auxiliary 'Did', ALWAYS use the base verb ('Did you eat…?'), never 'ate'!",
+            zhTip: "助動詞 Did 後面必須接動詞原形（eat），不可用過去式 ate！"
+          },
+          {
+            id: "s3",
+            category: "Irregular Plural",
+            tokens: ["The", "childs", "brushed", "their", "teeth", "carefully."],
+            wrongIdx: 1,
+            fix: "children",
+            opts: ["children", "childrens", "childes"],
+            enTip: "The irregular plural of 'child' is 'children', never *childs*!",
+            zhTip: "child 的不規則複數是 children，沒有 childs 這個字！"
+          },
+          {
+            id: "s4",
+            category: "Preposition of Time",
+            tokens: ["Our", "School", "Picnic", "is", "in", "20th", "November."],
+            wrongIdx: 4,
+            fix: "on",
+            opts: ["on", "at", "by"],
+            enTip: "A specific date (20th November) ALWAYS takes the preposition 'on'!",
+            zhTip: "具體日期（20th November）前面必須用介詞 on！"
+          },
+          {
+            id: "s5",
+            category: "Gerund (-ing)",
+            tokens: ["Mia", "enjoys", "swim", "at", "Ma", "On", "Shan", "Swimming", "Pool."],
+            wrongIdx: 2,
+            fix: "swimming",
+            opts: ["swimming", "swiming", "to swim"],
+            enTip: "'enjoy' takes a gerund (-ing), and 'swim' doubles the 'm' → 'swimming'!",
+            zhTip: "enjoy 後面必須接動名詞，swim 要雙寫 m 變成 swimming！"
+          },
+          {
+            id: "s6",
+            category: "Modal Verb (should)",
+            tokens: ["You", "should", "drinks", "plenty", "of", "warm", "water."],
+            wrongIdx: 2,
+            fix: "drink",
+            opts: ["drink", "drinking", "to drink"],
+            enTip: "After 'should' / 'should not', always use the BASE form ('drink')!",
+            zhTip: "should 後面必須用動詞原形（drink），不可加 -s！"
+          },
+          {
+            id: "s7",
+            category: "Possessive Pronoun",
+            tokens: ["That", "yellow", "umbrella", "on", "the", "desk", "is", "her."],
+            wrongIdx: 7,
+            fix: "hers.",
+            opts: ["hers.", "her's.", "she."],
+            enTip: "There is NO noun at the end, so use the standalone pronoun 'hers' (with NO apostrophe)!",
+            zhTip: "句尾沒有名詞，須用獨立所有格代名詞 hers（且絕不加撇號）！"
+          },
+          {
+            id: "s8",
+            category: "Adverb of Manner",
+            tokens: ["Tim", "is", "a", "good", "pianist", "and", "plays", "goodly."],
+            wrongIdx: 7,
+            fix: "well.",
+            opts: ["well.", "good.", "betterly."],
+            enTip: "The irregular adverb for 'good' is 'well' — NEVER *goodly*!",
+            zhTip: "修飾動詞 plays 的不規則副詞是 well，不可寫成 goodly！"
+          },
+          {
+            id: "s9",
+            category: "Conjunction Trap",
+            tokens: ["Because", "it", "was", "raining,", "so", "we", "stayed", "indoors."],
+            wrongIdx: 4,
+            fix: "(delete 'so')",
+            opts: ["(delete 'so')", "and", "but"],
+            enTip: "NEVER use 'because' and 'so' in the same English sentence — delete 'so'!",
+            zhTip: "切忌同一句同時出現 Because 和 so！刪走多餘的 so 即成正確英文句。"
+          },
+          {
+            id: "s10",
+            category: "Be Going To Future",
+            tokens: ["We", "are", "going", "to", "visiting", "Ocean", "Park", "tomorrow."],
+            wrongIdx: 4,
+            fix: "visit",
+            opts: ["visit", "visited", "visits"],
+            enTip: "'be going to' is ALWAYS followed by the BASE verb ('visit')!",
+            zhTip: "be going to 後面必須接動詞原形（visit），不是 visiting！"
+          }
+        ];
+
+        const QUIZ_BANK = [
+          {
+            q: "Proofread: 'Did Leo went to the Public Library yesterday?' — Which word is WRONG and what is the fix?",
+            options: ["went → go", "Did → Do", "to → at", "yesterday → tomorrow"],
+            ans: 0,
+            enTip: "After 'Did', the main verb returns to base form: 'Did Leo go…?'",
+            zhTip: "助動詞 Did 後面動詞要還原為原形：went → go。"
+          },
+          {
+            q: "Proofread: 'There are three sheeps and two deers on the farm.' — Choose the corrected sentence:",
+            options: [
+              "There are three sheep and two deer on the farm.",
+              "There is three sheep and two deer on the farm.",
+              "There are three sheeps and two deer on the farm.",
+              "There are three sheep and two deers on the farm."
+            ],
+            ans: 0,
+            enTip: "Both 'sheep' and 'deer' are zero-change plurals — NEVER add '-s'!",
+            zhTip: "sheep 和 deer 均為單複數同形，不可加 -s。"
+          },
+          {
+            q: "Proofread: 'Because I had a fever, so I stayed in bed.' — How should we fix it?",
+            options: [
+              "Remove 'so' (OR remove 'Because').",
+              "Change 'had' to 'have'.",
+              "Change 'in bed' to 'on bed'.",
+              "No mistake at all."
+            ],
+            ans: 0,
+            enTip: "Never pair 'because' and 'so' in one sentence!",
+            zhTip: "同一句不可同時用 because 和 so，必須刪去其中一個。"
+          },
+          {
+            q: "Proofread: 'This pink schoolbag is her's.' — Fix the underlined error:",
+            options: ["her's → hers", "her's → her", "her's → she", "her's → hers'"],
+            ans: 0,
+            enTip: "Possessive pronouns NEVER take an apostrophe: write 'hers', 'yours', 'ours', 'theirs'!",
+            zhTip: "所有格代名詞一律不加撇號：應寫成 hers。"
+          },
+          {
+            q: "Proofread: 'The sprinter ran very fastly on Sports Day.' — What is the exact fix?",
+            options: ["fastly → fast", "ran → runned", "on → in", "very → much"],
+            ans: 0,
+            enTip: "'fast' is an irregular adverb (fast → fast); *fastly* does not exist!",
+            zhTip: "fast 的副詞仍是 fast，英文沒有 fastly。"
+          },
+          {
+            q: "Proofread: 'Chloe is very good in drawing cartoons.' — Fix the preposition:",
+            options: ["in → at", "in → on", "drawing → draw", "is → are"],
+            ans: 0,
+            enTip: "Always say 'good AT + -ing' (good at drawing)!",
+            zhTip: "「擅長於」固定配搭為 good at + -ing。"
+          },
+          {
+            q: "Proofread: 'I go to school by foot every morning.' — Fix the error:",
+            options: ["by → on", "go → goes", "to → at", "every → all"],
+            ans: 0,
+            enTip: "We use 'by' for vehicles (by MTR, by bus), but ALWAYS 'on foot' for walking!",
+            zhTip: "步行必須用 on foot，不可寫 by foot！"
+          },
+          {
+            q: "Proofread: 'You should not to eat too many sweets.' — Fix the error:",
+            options: ["Delete 'to' (should not eat)", "Change 'eat' to 'eating'", "Change 'sweets' to 'sweet'", "Change 'should' to 'shoulds'"],
+            ans: 0,
+            enTip: "Modal 'should / should not' takes a bare infinitive with NO 'to'!",
+            zhTip: "情態動詞 should not 後面直接接動詞原形（eat），不可加 to！"
+          },
+          {
+            q: "Proofread: 'That fluffy cloud looks a giant bear.' — Fix the missing word:",
+            options: ["looks → looks like", "cloud → clouds", "looks → look", "a → an"],
+            ans: 0,
+            enTip: "Before a NOUN ('a giant bear'), add 'like' after the sense verb → 'looks like'!",
+            zhTip: "感官動詞後面接名詞（a giant bear）時必須加 like：looks like。"
+          },
+          {
+            q: "Proofread: 'The Charity Bazaar is in Saturday, 22nd January.' — Fix the preposition:",
+            options: ["in → on", "in → at", "is → are", "22nd → 22th"],
+            ans: 0,
+            enTip: "Days of the week and specific dates ALWAYS take 'on'!",
+            zhTip: "星期及具體日期前面必須用介詞 on。"
+          }
+        ];
+
+        function ClinicBoardSvg(props) {
+          const healed = props.healed;
+          const total = props.total;
+          return h(
+            "svg",
+            {
+              viewBox: "0 0 600 185",
+              className: "w-full h-auto rounded-2xl border-2 border-cyan-200 bg-white shadow-inner",
+              role: "img",
+              "aria-label": "Proofreading Surgeon 5 Checkpoints Board"
+            },
+            h("rect", { x: 0, y: 0, width: 600, height: 185, fill: "#f0fdfa" }),
+            h("rect", { x: 145, y: 10, width: 310, height: 28, rx: 14, fill: "#0f766e" }),
+            h("text", { x: 300, y: 28, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: "#ffffff" },
+              "🩺 P3 PROOFREADING 5-POINT CHECKLIST" + (typeof healed === "number" ? " (" + healed + "/" + total + ")" : "")
+            ),
+            CHECKPOINTS.map(function (cp, idx) {
+              const x = 18 + idx * 115;
+              const cols = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#dc2626"];
+              return h("g", { key: cp.code },
+                h("rect", { x: x, y: 50, width: 105, height: 118, rx: 14, fill: "#ffffff", stroke: cols[idx], strokeWidth: 2.5 }),
+                h("circle", { cx: x + 52, cy: 78, r: 17, fill: cols[idx] }),
+                h("text", { x: x + 52, y: 84, textAnchor: "middle", fontSize: 16, fontWeight: 900, fill: "#ffffff" }, cp.code),
+                h("text", { x: x + 52, y: 116, textAnchor: "middle", fontSize: 10.5, fontWeight: 900, fill: "#0f172a" }, cp.name.split(" ")[0]),
+                h("text", { x: x + 52, y: 134, textAnchor: "middle", fontSize: 9.5, fontWeight: 700, fill: "#475569" }, cp.zh),
+                h("text", { x: x + 52, y: 154, textAnchor: "middle", fontSize: 9, fontWeight: 800, fill: cols[idx] }, "Check #" + (idx + 1))
+              );
+            })
+          );
+        }
+
+        function App() {
+          const [tab, setTab] = useState("learn");
+          const [showZh, setShowZh] = useState(true);
+          const [slowAudio, setSlowAudio] = useState(false);
+
+          /* Lab Surgery State */
+          const [caseIdx, setCaseIdx] = useState(0);
+          const [foundWord, setFoundWord] = useState(false);
+          const [wrongTapMsg, setWrongTapMsg] = useState(null);
+          const [healedMap, setHealedMap] = useState({});
+          const [fixFeedback, setFixFeedback] = useState(null);
+
+          /* Quiz state */
+          const [quizItems, setQuizItems] = useState(function () { return shuffle(QUIZ_BANK); });
+          const [qIdx, setQIdx] = useState(0);
+          const [picked, setPicked] = useState(null);
+          const [score, setScore] = useState(0);
+          const [quizDone, setQuizDone] = useState(false);
+
+          const sc = SURGERY_CASES[caseIdx];
+          const isCaseHealed = Boolean(healedMap[sc.id]);
+          const currentQuiz = quizItems[qIdx];
+
+          const surgeryOpts = useMemo(function () {
+            return shuffle(sc.opts);
+          }, [caseIdx]);
+
+          const quizOptions = useMemo(function () {
+            if (!currentQuiz) return [];
+            return shuffle(currentQuiz.options.map(function (txt, i) { return { txt: txt, isAns: i === currentQuiz.ans }; }));
+          }, [qIdx, quizItems]);
+
+          function openCase(idx) {
+            setCaseIdx(idx);
+            setFoundWord(Boolean(healedMap[SURGERY_CASES[idx].id]));
+            setWrongTapMsg(null);
+            setFixFeedback(null);
+          }
+
+          function handleTapToken(tIdx) {
+            if (isCaseHealed) return;
+            if (tIdx === sc.wrongIdx) {
+              setFoundWord(true);
+              setWrongTapMsg(null);
+              speak("You found the error! Now choose the right fix.", { slow: slowAudio });
+            } else {
+              setWrongTapMsg("'" + sc.tokens[tIdx] + "' is actually correct! Hint: Check the " + sc.category + ".");
+            }
+          }
+
+          function handlePickFix(opt) {
+            if (opt === sc.fix) {
+              setHealedMap(function (prev) { const n = Object.assign({}, prev); n[sc.id] = true; return n; });
+              setFixFeedback({ ok: true });
+              const healedSentence = sc.tokens.map(function (tk, i) {
+                if (i !== sc.wrongIdx) return tk;
+                return sc.fix.indexOf("(delete") === 0 ? "" : sc.fix;
+              }).filter(Boolean).join(" ");
+              speak("Sentence healed! " + healedSentence, { slow: slowAudio });
+            } else {
+              setFixFeedback({ ok: false, tried: opt });
+            }
+          }
+
+          function resetQuiz() {
+            setQuizItems(shuffle(QUIZ_BANK));
+            setQIdx(0);
+            setPicked(null);
+            setScore(0);
+            setQuizDone(false);
+          }
+
+          return h("div", { className: "min-h-screen flex flex-col" },
+            h(TopBar, {
+              grade: "P3",
+              title: "Proofreading Surgeon Junior",
+              zhTitle: "小三英文改錯小醫生 · 精準找出並修復文法錯誤！",
+              strand: "Proofreading & Exam Precision",
+              showZh: showZh,
+              onToggleZh: function () { setShowZh(!showZh); },
+              slowAudio: slowAudio,
+              onToggleSlow: function () { setSlowAudio(!slowAudio); }
+            }),
+
+            h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+              h("div", { className: "grid grid-cols-3 gap-2 sm:gap-3 mb-5" },
+                [
+                  { id: "learn", icon: "📖", label: "Learn & Explore", zh: "五大改錯必查清單" },
+                  { id: "lab", icon: "🎮", label: "Interactive Lab", zh: "改錯手術室 (10題)" },
+                  { id: "quiz", icon: "🏆", label: "Mastery Quiz", zh: "改錯測驗 (10題)" }
+                ].map(function (t) {
+                  const active = tab === t.id;
+                  return h("button", {
+                    key: t.id,
+                    type: "button",
+                    onClick: function () { setTab(t.id); },
+                    className: "rounded-2xl px-3 py-3 text-center font-extrabold transition border-2 cursor-pointer " +
+                      (active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-indigo-600 shadow-lg" : "bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300")
+                  },
+                    h("div", { className: "text-sm sm:text-base" }, t.icon + " " + t.label),
+                    showZh ? h("div", { className: "text-[11px] sm:text-xs font-bold mt-0.5 " + (active ? "text-blue-100" : "text-slate-500") }, t.zh) : null
+                  );
+                })
+              ),
+
+              /* TAB 1: LEARN */
+              tab === "learn"
+                ? h("div", { className: "space-y-5" },
+                    h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-cyan-100 space-y-4" },
+                      h("h2", { className: "text-lg sm:text-xl font-black text-slate-800" }, "🔍 The 5 Golden P3 Proofreading Checkpoints"),
+                      h(ClinicBoardSvg),
+                      h("div", { className: "space-y-3" },
+                        CHECKPOINTS.map(function (cp) {
+                          return h("div", { key: cp.code, className: "rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" },
+                            h("div", null,
+                              h("div", { className: "text-sm sm:text-base font-black text-indigo-800" }, "[" + cp.code + "] " + cp.name + (showZh ? " · " + cp.zh : "")),
+                              h("div", { className: "text-xs sm:text-sm font-bold text-rose-700 line-through mt-1" }, "✗ " + cp.wrong),
+                              h("div", { className: "text-xs sm:text-sm font-black text-emerald-700" }, "✓ " + cp.right),
+                              h("div", { className: "text-xs font-semibold text-slate-600 mt-1" }, "💡 " + cp.tip)
+                            ),
+                            h(SpeakButton, { text: cp.right, slow: slowAudio, label: "Listen Fix" })
+                          );
+                        })
+                      )
+                    )
+                  )
+                : null,
+
+              /* TAB 2: INTERACTIVE SURGERY LAB */
+              tab === "lab"
+                ? h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-cyan-100 space-y-4" },
+                    h(ClinicBoardSvg, { healed: Object.keys(healedMap).length, total: SURGERY_CASES.length }),
+                    h("div", { className: "flex flex-wrap gap-1.5" },
+                      SURGERY_CASES.map(function (c, i) {
+                        const done = Boolean(healedMap[c.id]);
+                        return h("button", {
+                          key: c.id,
+                          type: "button",
+                          onClick: function () { openCase(i); },
+                          className: "px-3 py-1 rounded-full text-xs font-extrabold border cursor-pointer " +
+                            (i === caseIdx ? "bg-indigo-600 text-white border-indigo-600" : done ? "bg-emerald-100 text-emerald-800 border-emerald-300" : "bg-white text-slate-600 border-slate-200")
+                        }, "Case " + (i + 1) + (done ? " ✓" : ""));
+                      })
+                    ),
+
+                    /* Surgical Sentence Clipboard */
+                    h("div", { className: "rounded-3xl bg-slate-50 border-2 border-indigo-200 p-5 space-y-4" },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                        h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black" }, "Case #" + (caseIdx + 1) + " · Focus: " + sc.category),
+                        h("span", { className: "text-xs font-black text-slate-600" }, isCaseHealed ? "✅ HEALED!" : foundWord ? "Step 2: Choose the fix!" : "Step 1: Tap the EXACT wrong word!")
+                      ),
+                      /* Clickable Word Tokens */
+                      h("div", { className: "flex flex-wrap gap-2 py-2" },
+                        sc.tokens.map(function (tk, ti) {
+                          const isTarget = ti === sc.wrongIdx;
+                          if (isCaseHealed && isTarget) {
+                            return h("span", { key: ti, className: "px-3 py-2 rounded-xl bg-emerald-600 text-white font-black text-base sm:text-lg shadow" },
+                              sc.fix.indexOf("(delete") === 0 ? "✂️ [deleted]" : sc.fix
+                            );
+                          }
+                          return h("button", {
+                            key: ti,
+                            type: "button",
+                            onClick: function () { handleTapToken(ti); },
+                            className: "px-3 py-2 rounded-xl font-extrabold text-base sm:text-lg border-2 cursor-pointer transition " +
+                              (foundWord && isTarget
+                                ? "bg-rose-100 text-rose-900 border-rose-500 ring-2 ring-rose-300"
+                                : "bg-white text-slate-800 border-slate-200 hover:border-indigo-500 hover:bg-indigo-50")
+                          }, tk);
+                        })
+                      ),
+
+                      wrongTapMsg
+                        ? h("div", { className: "p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm font-bold" }, "🔎 " + wrongTapMsg)
+                        : null,
+
+                      /* Step 2: Choose Surgical Fix */
+                      foundWord && !isCaseHealed
+                        ? h("div", { className: "rounded-2xl bg-white border-2 border-rose-200 p-4 space-y-2.5" },
+                            h("div", { className: "text-sm font-black text-rose-800" }, "🎯 You spotted '" + sc.tokens[sc.wrongIdx] + "'! Now choose the exact replacement:"),
+                            h("div", { className: "flex flex-wrap gap-2" },
+                              surgeryOpts.map(function (opt) {
+                                return h("button", {
+                                  key: opt,
+                                  type: "button",
+                                  onClick: function () { handlePickFix(opt); },
+                                  className: "px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-900 border-2 border-indigo-300 font-black text-sm cursor-pointer transition"
+                                }, opt);
+                              })
+                            ),
+                            fixFeedback && !fixFeedback.ok
+                              ? h("div", { className: "text-xs font-bold text-rose-700" }, "✗ '" + fixFeedback.tried + "' does not fix the grammar yet — try another option!")
+                              : null
+                          )
+                        : null,
+
+                      isCaseHealed
+                        ? h("div", { className: "rounded-2xl bg-emerald-100 border-2 border-emerald-400 p-4 space-y-1.5" },
+                            h("div", { className: "font-black text-emerald-900 text-sm sm:text-base" }, "✅ Perfect Surgery!"),
+                            h("div", { className: "text-sm font-bold text-slate-800" }, sc.enTip),
+                            showZh ? h("div", { className: "text-xs sm:text-sm font-semibold text-emerald-800" }, sc.zhTip) : null,
+                            caseIdx + 1 < SURGERY_CASES.length
+                              ? h("button", { type: "button", onClick: function () { openCase(caseIdx + 1); }, className: "mt-2 px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer" }, "Next Patient Sentence →")
+                              : null
+                          )
+                        : null
+                    )
+                  )
+                : null,
+
+              /* TAB 3: QUIZ */
+              tab === "quiz"
+                ? h("div", null,
+                    !quizDone
+                      ? h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-indigo-100" },
+                          h("div", { className: "flex justify-between items-center mb-4" },
+                            h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold" }, "Question " + (qIdx + 1) + " of " + quizItems.length),
+                            h("span", { className: "text-sm font-black text-emerald-700" }, "Score: " + score + " / " + quizItems.length)
+                          ),
+                          h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                            h("h2", { className: "text-base sm:text-lg font-black text-slate-900" }, currentQuiz.q),
+                            h(SpeakButton, { text: currentQuiz.q, slow: slowAudio })
+                          ),
+                          h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                            quizOptions.map(function (opt, oi) {
+                              let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-400";
+                              if (picked !== null) {
+                                if (opt.isAns) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                                else if (picked === opt.txt) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                                else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                              }
+                              return h("button", {
+                                key: oi,
+                                type: "button",
+                                disabled: picked !== null,
+                                onClick: function () {
+                                  setPicked(opt.txt);
+                                  if (opt.isAns) { setScore(function (s) { return s + 1; }); speak("Correct!", { slow: slowAudio }); }
+                                },
+                                className: "p-3.5 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                              }, opt.txt);
+                            })
+                          ),
+                          picked !== null
+                            ? h("div", { className: "mt-4 p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                                h("p", { className: "text-sm font-bold text-slate-800" }, currentQuiz.enTip),
+                                showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold mt-1" }, currentQuiz.zhTip) : null,
+                                h("button", {
+                                  type: "button",
+                                  onClick: function () {
+                                    if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); }
+                                    else { setQuizDone(true); }
+                                  },
+                                  className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-extrabold cursor-pointer"
+                                }, qIdx + 1 < quizItems.length ? "Next Question →" : "See Result 🏆")
+                              )
+                            : null
+                        )
+                      : h("section", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 text-center shadow-md border border-indigo-100" },
+                          h("div", { className: "text-5xl mb-3" }, score >= 8 ? "🏆" : "🩺"),
+                          h("h2", { className: "text-2xl font-black text-slate-900" }, "Chief Proofreading Surgeon Result"),
+                          h("p", { className: "text-3xl font-black text-indigo-600 my-3" }, score + " / " + quizItems.length),
+                          h("p", { className: "text-sm font-bold text-slate-700" }, score >= 8 ? "Eagle-eyed! You caught almost every P3 exam proofreading trap!" : "Good practice! Use the 5-point T-S-P-C-A checklist on every exam sentence."),
+                          h("button", { type: "button", onClick: resetQuiz, className: "mt-5 px-6 py-3 rounded-2xl bg-indigo-600 text-white font-extrabold cursor-pointer shadow-lg" }, "🔄 Play Again")
+                        )
+                  )
+                : null
+            ),
+            h(Footer)
+          );
+        }
+
+        ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+      })();
+    </script>
+  </body>
+</html>

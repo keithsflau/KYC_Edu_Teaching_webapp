@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en-HK">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>P3 English · Rhyming Pairs, Stanzas &amp; Acrostic Poem Creator</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='30' font-family='sans-serif' font-weight='900' fill='white'%3EP3%3C/text%3E%3C/svg%3E" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="../../common/english-common.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Nunito", "Noto Sans TC", system-ui, sans-serif;
+        background: linear-gradient(135deg, #fdf2f8 0%, #f5f3ff 55%, #eff6ff 100%);
+        min-height: 100vh;
+        color: #0f172a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function () {
+        "use strict";
+        const h = React.createElement;
+        const { useState, useMemo } = React;
+        const { speak, shuffle, SpeakButton, TopBar, Footer } = window.EnglishCommon;
+
+        const RHYME_FAMILIES = [
+          { sound: "/eɪ/", words: ["day", "bay", "play", "grey"], note: "Different spellings ('ay' / 'ey'), SAME ending sound!" },
+          { sound: "/aɪt/", words: ["bright", "kite", "night", "light"], note: "Rhyming depends on SOUND, not spelling ('-ight' rhymes with '-ite')!" },
+          { sound: "/uː/", words: ["blue", "shoe", "too", "view"], note: "'blue' and 'shoe' rhyme because both end in the /uː/ sound!" },
+          { sound: "/iː/", words: ["sea", "tree", "bee", "free"], note: "'ea' and 'ee' make the exact same long /iː/ rhyme!" }
+        ];
+
+        const SAMPLE_POEM = {
+          title: "A Sunny Day by the Bay",
+          stanzas: [
+            [
+              { pre: "We cycle on a sunny ", rhyme: "day", pair: "A" },
+              { pre: "Beside the sparkling Sha Tin ", rhyme: "bay", pair: "A" },
+              { pre: "The sky above is crystal ", rhyme: "blue", pair: "B" },
+              { pre: "Oh, what a cheerful harbour ", rhyme: "view!", pair: "B" }
+            ],
+            [
+              { pre: "The golden sun is shining ", rhyme: "bright", pair: "C" },
+              { pre: "We laugh and fly a scarlet ", rhyme: "kite", pair: "C" },
+              { pre: "Soft silver clouds go floating ", rhyme: "by", pair: "D" },
+              { pre: "Like fluffy rabbits in the ", rhyme: "sky!", pair: "D" }
+            ]
+          ]
+        };
+
+        const ACROSTIC_TEMPLATES = {
+          SPRING: [
+            { letter: "S", opts: ["Soft gentle breezes blow across Hong Kong,", "Sunny mornings wake the sleeping flowers,"] },
+            { letter: "P", opts: ["Pink bauhinia petals dance in the park,", "Playful birds sing cheerful songs at dawn,"] },
+            { letter: "R", opts: ["Raindrops patter lightly on my yellow raincoat,", "Rainbows arch brightly over Lion Rock,"] },
+            { letter: "I", opts: ["Insects buzz happily around the garden,", "I put on my boots and splash in puddles,"] },
+            { letter: "N", opts: ["New green leaves unfold on every branch,", "Nature wakes up fresh, bright and alive,"] },
+            { letter: "G", opts: ["Glad children smile and welcome warm spring!", "Golden sunshine fills our hearts with joy!"] }
+          ],
+          FRIEND: [
+            { letter: "F", opts: ["Fun games we share on the playground every day,", "Friendly smiles greet me at the classroom gate,"] },
+            { letter: "R", opts: ["Reading comics happily side by side,", "Ready to listen whenever I feel sad,"] },
+            { letter: "I", opts: ["In rain or shine, you always cheer me on,", "Ideas we build together in our STEAM class,"] },
+            { letter: "E", opts: ["Encouraging words that help me feel brave,", "Enjoying sweet egg tarts after school,"] },
+            { letter: "N", opts: ["Never rude, always polite and generous,", "Nice and thoughtful in everything you do,"] },
+            { letter: "D", opts: ["Dear best friend, thank you for being you!", "Days with you are always bright and glad!"] }
+          ],
+          AUTUMN: [
+            { letter: "A", opts: ["A cool and dry breeze blows in October,", "All the pupils cheer for our School Picnic,"] },
+            { letter: "U", opts: ["Under the clear blue Hong Kong sky,", "Up goes my bright red kite so high,"] },
+            { letter: "T", opts: ["Trees drop golden and amber leaves gently,", "Time for hiking with family on the trail,"] },
+            { letter: "U", opts: ["Unforgettable lantern nights at Mid-Autumn,", "Umbrellas stay at home on crisp dry days,"] },
+            { letter: "M", opts: ["Mooncakes and starfruit taste so sweet,", "Ma On Shan Promenade feels wonderfully cool,"] },
+            { letter: "N", opts: ["Nature shines in orange, gold and brown!", "Nice autumn weather is my favourite season!"] }
+          ]
+        };
+
+        const QUIZ_BANK = [
+          {
+            q: "Which word rhymes with 'bright'?",
+            options: ["kite", "bring", "bread", "big"],
+            ans: 0,
+            enTip: "Rhymes match the ENDING SOUND (/aɪt/): 'bright' and 'kite' rhyme even though their spellings look different!",
+            zhTip: "押韻看的是尾音（/aɪt/），不是拼字！bright 和 kite 尾音相同，所以押韻。"
+          },
+          {
+            q: "Look at the poem 'A Sunny Day by the Bay'. How many STANZAS (verses) and how many LINES does it have?",
+            options: ["2 stanzas and 8 lines", "8 stanzas and 2 lines", "1 stanza and 4 lines", "4 stanzas and 8 lines"],
+            ans: 0,
+            enTip: "A 'stanza' is a group of lines separated by a blank space (like a paragraph in a poem). Here there are 2 stanzas × 4 lines = 8 lines!",
+            zhTip: "詩歌中由空行分隔的段落稱為 stanza（詩節）。這首詩有 2 個詩節，每節 4 行，合共 8 行（lines）。"
+          },
+          {
+            q: "Which pair of words RHYMES even though they are spelled differently?",
+            options: ["blue / shoe", "cat / car", "sun / sit", "book / ball"],
+            ans: 0,
+            enTip: "Say them aloud! Both 'blue' and 'shoe' end in the exact same /uː/ sound.",
+            zhTip: "讀出來聽尾音：blue 和 shoe 雖然串法不同，但尾音都是 /uː/，完美押韻！"
+          },
+          {
+            q: "Spot the ODD ONE OUT that does NOT rhyme with the others: 'rain, train, plane, tree'",
+            options: ["tree", "rain", "train", "plane"],
+            ans: 0,
+            enTip: "'rain, train, plane' all end in /eɪn/, whereas 'tree' ends in /iː/!",
+            zhTip: "rain、train、plane 尾音均為 /eɪn/，只有 tree 尾音不同！"
+          },
+          {
+            q: "What makes an ACROSTIC POEM special?",
+            options: [
+              "The first letter of each line spells out a topic word going downwards.",
+              "Every single word must start with the letter A.",
+              "It must always list kitchen utensils and ingredients.",
+              "It never has a title."
+            ],
+            ans: 0,
+            enTip: "In an acrostic poem (藏頭詩), reading the first letter of every line vertically spells the theme word (like S-P-R-I-N-G)!",
+            zhTip: "藏頭詩（Acrostic Poem）的特點是每行第一個字母由上而下拼出主題詞（如 S-P-R-I-N-G）！"
+          },
+          {
+            q: "Choose the best word to finish this rhyming couplet: 'The little green frog sat on a log / Watching a friendly, playful ___.'",
+            options: ["dog", "cat", "bird", "fish"],
+            ans: 0,
+            enTip: "'frog', 'log' and 'dog' all share the /-ɒg/ rhyme!",
+            zhTip: "frog、log 與 dog 尾音押韻！"
+          },
+          {
+            q: "Which word rhymes with 'sea'?",
+            options: ["tree", "sand", "shell", "sun"],
+            ans: 0,
+            enTip: "'sea' and 'tree' both end with the long /iː/ sound.",
+            zhTip: "sea 與 tree 尾音均為長元音 /iː/。"
+          },
+          {
+            q: "Choose the line that completes the rhyme with 'I look up high into the sky':",
+            options: [
+              "And watch the silver clouds float by.",
+              "And eat a tasty mango pie at school.",
+              "Because the park is very green.",
+              "Next to the swimming pool."
+            ],
+            ans: 0,
+            enTip: "'sky' rhymes with 'by' (/aɪ/)!",
+            zhTip: "sky 與 by 尾音押韻（/aɪ/）。"
+          },
+          {
+            q: "What is a 'rhyming pair' in a poem?",
+            options: [
+              "Two words that have the same ending sound (e.g. day / bay)",
+              "Two words with opposite meanings (e.g. hot / cold)",
+              "Two words that start with the same letter only",
+              "Two sentences without punctuation"
+            ],
+            ans: 0,
+            enTip: "Rhyming pairs share the same ending vowel + consonant sound (e.g. day/bay, bright/kite, blue/view).",
+            zhTip: "押韻詞對（rhyming pair）是指尾音相同的兩個詞，例如 day / bay、bright / kite。"
+          }
+        ];
+
+        function PoemBookSvg(props) {
+          const showRhymes = props.showRhymes;
+          return h(
+            "svg",
+            {
+              viewBox: "0 0 600 220",
+              className: "w-full h-auto rounded-2xl border-2 border-pink-200 bg-white shadow-inner",
+              role: "img",
+              "aria-label": "Illustrated Poetry Book Showing Stanzas and Rhyming Pairs"
+            },
+            h("rect", { x: 0, y: 0, width: 600, height: 220, fill: "#fdf2f8" }),
+            /* Open Book Pages */
+            h("rect", { x: 24, y: 18, width: 270, height: 184, rx: 14, fill: "#ffffff", stroke: "#f472b6", strokeWidth: 2.5 }),
+            h("rect", { x: 306, y: 18, width: 270, height: 184, rx: 14, fill: "#ffffff", stroke: "#818cf8", strokeWidth: 2.5 }),
+            h("line", { x1: 300, y1: 18, x2: 300, y2: 202, stroke: "#cbd5e1", strokeWidth: 3 }),
+
+            /* Left Page: Stanza 1 */
+            h("rect", { x: 40, y: 30, width: 92, height: 20, rx: 10, fill: "#fce7f3" }),
+            h("text", { x: 86, y: 44, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#be185d" }, "STANZA 1 (詩節一)"),
+            h("text", { x: 42, y: 74, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "We cycle on a sunny "),
+            h("text", { x: 162, y: 74, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#db2777" : "#1e293b" }, "day,"),
+            h("text", { x: 42, y: 102, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "Beside the sparkling Sha Tin "),
+            h("text", { x: 206, y: 102, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#db2777" : "#1e293b" }, "bay."),
+            h("text", { x: 42, y: 136, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "The sky above is crystal "),
+            h("text", { x: 184, y: 136, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#2563eb" : "#1e293b" }, "blue,"),
+            h("text", { x: 42, y: 164, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "Oh, what a cheerful harbour "),
+            h("text", { x: 202, y: 164, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#2563eb" : "#1e293b" }, "view!"),
+            h("text", { x: 159, y: 190, textAnchor: "middle", fontSize: 9.5, fontWeight: 800, fill: "#64748b" }, "Rhymes: day/bay · blue/view"),
+
+            /* Right Page: Stanza 2 */
+            h("rect", { x: 322, y: 30, width: 92, height: 20, rx: 10, fill: "#e0e7ff" }),
+            h("text", { x: 368, y: 44, textAnchor: "middle", fontSize: 10, fontWeight: 900, fill: "#4338ca" }, "STANZA 2 (詩節二)"),
+            h("text", { x: 324, y: 74, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "The golden sun is shining "),
+            h("text", { x: 472, y: 74, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#059669" : "#1e293b" }, "bright,"),
+            h("text", { x: 324, y: 102, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "We laugh and fly a scarlet "),
+            h("text", { x: 475, y: 102, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#059669" : "#1e293b" }, "kite."),
+            h("text", { x: 324, y: 136, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "Soft silver clouds go floating "),
+            h("text", { x: 492, y: 136, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#d97706" : "#1e293b" }, "by,"),
+            h("text", { x: 324, y: 164, fontSize: 11.5, fontWeight: 800, fill: "#1e293b" }, "Like fluffy rabbits in the "),
+            h("text", { x: 465, y: 164, fontSize: 12, fontWeight: 900, fill: showRhymes ? "#d97706" : "#1e293b" }, "sky!"),
+            h("text", { x: 441, y: 190, textAnchor: "middle", fontSize: 9.5, fontWeight: 800, fill: "#64748b" }, "Rhymes: bright/kite · by/sky")
+          );
+        }
+
+        function App() {
+          const [tab, setTab] = useState("learn");
+          const [showZh, setShowZh] = useState(true);
+          const [slowAudio, setSlowAudio] = useState(false);
+
+          const [showRhymes, setShowRhymes] = useState(true);
+
+          /* Lab state: Acrostic Poem Creator */
+          const [themeWord, setThemeWord] = useState("SPRING");
+          const [lineChoices, setLineChoices] = useState({});
+
+          /* Quiz state */
+          const [quizItems, setQuizItems] = useState(function () { return shuffle(QUIZ_BANK); });
+          const [qIdx, setQIdx] = useState(0);
+          const [picked, setPicked] = useState(null);
+          const [score, setScore] = useState(0);
+          const [quizDone, setQuizDone] = useState(false);
+
+          const activeTemplate = ACROSTIC_TEMPLATES[themeWord];
+          const currentQuiz = quizItems[qIdx];
+          const quizOptions = useMemo(function () {
+            if (!currentQuiz) return [];
+            return shuffle(currentQuiz.options.map(function (txt, i) { return { txt: txt, isAns: i === currentQuiz.ans }; }));
+          }, [qIdx, quizItems]);
+
+          const fullSamplePoemText = SAMPLE_POEM.title + ". " + SAMPLE_POEM.stanzas.map(function (st) {
+            return st.map(function (ln) { return ln.pre + ln.rhyme; }).join(" ");
+          }).join(" ");
+
+          const composedAcrosticLines = activeTemplate.map(function (row, idx) {
+            const key = themeWord + "_" + idx;
+            return lineChoices[key] !== undefined ? lineChoices[key] : row.opts[0];
+          });
+
+          function resetQuiz() {
+            setQuizItems(shuffle(QUIZ_BANK));
+            setQIdx(0);
+            setPicked(null);
+            setScore(0);
+            setQuizDone(false);
+          }
+
+          return h("div", { className: "min-h-screen flex flex-col" },
+            h(TopBar, {
+              grade: "P3",
+              title: "Rhyming Pairs, Stanzas & Acrostic Poems",
+              zhTitle: "兒童詩文體 · 押韻、詩節與藏頭詩創作坊",
+              strand: "Text Types (Poetry) & Rhythm",
+              showZh: showZh,
+              onToggleZh: function () { setShowZh(!showZh); },
+              slowAudio: slowAudio,
+              onToggleSlow: function () { setSlowAudio(!slowAudio); }
+            }),
+
+            h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1" },
+              h("div", { className: "grid grid-cols-3 gap-2 sm:gap-3 mb-5" },
+                [
+                  { id: "learn", icon: "📖", label: "Learn & Explore", zh: "認識詩節與押韻" },
+                  { id: "lab", icon: "🎮", label: "Interactive Lab", zh: "藏頭詩創作工作室" },
+                  { id: "quiz", icon: "🏆", label: "Mastery Quiz", zh: "詩歌測驗 (9題)" }
+                ].map(function (t) {
+                  const active = tab === t.id;
+                  return h("button", {
+                    key: t.id,
+                    type: "button",
+                    onClick: function () { setTab(t.id); },
+                    className: "rounded-2xl px-3 py-3 text-center font-extrabold transition border-2 cursor-pointer " +
+                      (active ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-indigo-600 shadow-lg" : "bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300")
+                  },
+                    h("div", { className: "text-sm sm:text-base" }, t.icon + " " + t.label),
+                    showZh ? h("div", { className: "text-[11px] sm:text-xs font-bold mt-0.5 " + (active ? "text-blue-100" : "text-slate-500") }, t.zh) : null
+                  );
+                })
+              ),
+
+              /* TAB 1: LEARN */
+              tab === "learn"
+                ? h("div", { className: "space-y-5" },
+                    h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-pink-100 space-y-4" },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                        h("h2", { className: "text-lg sm:text-xl font-black text-slate-800" }, "📜 Poem Spotlight: 'A Sunny Day by the Bay'"),
+                        h("div", { className: "flex gap-2" },
+                          h("button", {
+                            type: "button",
+                            onClick: function () { setShowRhymes(!showRhymes); },
+                            className: "px-3 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer " + (showRhymes ? "bg-pink-600 text-white border-pink-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                          }, showRhymes ? "🎨 Colour Rhymes: ON" : "🎨 Colour Rhymes: OFF"),
+                          h(SpeakButton, { text: fullSamplePoemText, slow: slowAudio, label: "Recite Poem" })
+                        )
+                      ),
+                      h(PoemBookSvg, { showRhymes: showRhymes }),
+                      h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1" },
+                        RHYME_FAMILIES.map(function (rf) {
+                          return h("div", { key: rf.sound, className: "rounded-2xl bg-violet-50/70 border border-violet-200 p-3.5 flex items-start justify-between gap-2" },
+                            h("div", null,
+                              h("span", { className: "px-2 py-0.5 rounded-full bg-violet-600 text-white text-xs font-black" }, "Sound " + rf.sound),
+                              h("div", { className: "text-base font-black text-slate-900 mt-1" }, rf.words.join(" · ")),
+                              h("div", { className: "text-xs font-bold text-slate-600 mt-0.5" }, rf.note)
+                            ),
+                            h(SpeakButton, { text: rf.words.join(", "), slow: slowAudio })
+                          );
+                        })
+                      )
+                    )
+                  )
+                : null,
+
+              /* TAB 2: LAB (Acrostic Poem Creator) */
+              tab === "lab"
+                ? h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-pink-100 space-y-4" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("div", null,
+                        h("h2", { className: "text-lg sm:text-xl font-black text-slate-800" }, "✍️ Interactive Acrostic Poem Creator (藏頭詩創作坊)"),
+                        showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold" }, "選擇一個主題詞，為每個英文字母挑選或自訂詩句，然後大聲朗誦你的原創作品！") : null
+                      ),
+                      h("div", { className: "flex gap-1.5" },
+                        Object.keys(ACROSTIC_TEMPLATES).map(function (w) {
+                          return h("button", {
+                            key: w,
+                            type: "button",
+                            onClick: function () { setThemeWord(w); },
+                            className: "px-3.5 py-1.5 rounded-full text-xs font-black border-2 cursor-pointer " + (themeWord === w ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200")
+                          }, w);
+                        })
+                      )
+                    ),
+
+                    /* Line Pickers + Editable Input */
+                    h("div", { className: "space-y-2.5" },
+                      activeTemplate.map(function (row, idx) {
+                        const key = themeWord + "_" + idx;
+                        const currentVal = composedAcrosticLines[idx];
+                        return h("div", { key: key, className: "rounded-2xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col gap-2" },
+                          h("div", { className: "flex items-center gap-2.5" },
+                            h("span", { className: "w-9 h-9 rounded-xl bg-gradient-to-br from-pink-500 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow" }, row.letter),
+                            h("input", {
+                              type: "text",
+                              value: currentVal,
+                              onChange: function (e) {
+                                const v = e.target.value;
+                                setLineChoices(function (p) { const n = Object.assign({}, p); n[key] = v; return n; });
+                              },
+                              "aria-label": "Line for letter " + row.letter,
+                              className: "flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500"
+                            })
+                          ),
+                          h("div", { className: "flex flex-wrap gap-1.5 pl-11" },
+                            row.opts.map(function (opt, oi) {
+                              return h("button", {
+                                key: oi,
+                                type: "button",
+                                onClick: function () { setLineChoices(function (p) { const n = Object.assign({}, p); n[key] = opt; return n; }); },
+                                className: "px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer " + (currentVal === opt ? "bg-indigo-100 text-indigo-900 border-indigo-400" : "bg-white text-slate-600 border-slate-200 hover:bg-indigo-50")
+                              }, "Idea " + (oi + 1) + ": " + opt.slice(0, 32) + "…");
+                            })
+                          )
+                        );
+                      })
+                    ),
+
+                    /* Formatted Poster Preview */
+                    h("div", { className: "rounded-3xl bg-gradient-to-br from-pink-50 via-white to-indigo-50 border-2 border-indigo-200 p-5 shadow-inner" },
+                      h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" },
+                        h("h3", { className: "text-base sm:text-lg font-black text-indigo-900" }, "🌟 My '" + themeWord + "' Acrostic Poem Poster"),
+                        h(SpeakButton, { text: themeWord + ". " + composedAcrosticLines.join(" "), slow: slowAudio, label: "Recite My Poem" })
+                      ),
+                      h("div", { className: "space-y-1.5" },
+                        composedAcrosticLines.map(function (line, i) {
+                          return h("div", { key: i, className: "text-sm sm:text-base font-extrabold text-slate-800" },
+                            h("span", { className: "inline-block w-6 text-pink-600 font-black text-lg" }, line.charAt(0)),
+                            line.slice(1)
+                          );
+                        })
+                      )
+                    )
+                  )
+                : null,
+
+              /* TAB 3: QUIZ */
+              tab === "quiz"
+                ? h("div", null,
+                    !quizDone
+                      ? h("section", { className: "bg-white/95 rounded-3xl p-4 sm:p-6 shadow-md border border-indigo-100" },
+                          h("div", { className: "flex justify-between items-center mb-4" },
+                            h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold" }, "Question " + (qIdx + 1) + " of " + quizItems.length),
+                            h("span", { className: "text-sm font-black text-emerald-700" }, "Score: " + score + " / " + quizItems.length)
+                          ),
+                          h("div", { className: "flex items-start justify-between gap-3 mb-4" },
+                            h("h2", { className: "text-base sm:text-lg font-black text-slate-900" }, currentQuiz.q),
+                            h(SpeakButton, { text: currentQuiz.q.replace(/___/g, "blank"), slow: slowAudio })
+                          ),
+                          h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                            quizOptions.map(function (opt, oi) {
+                              let cls = "bg-slate-50 border-slate-200 text-slate-800 hover:border-indigo-400";
+                              if (picked !== null) {
+                                if (opt.isAns) cls = "bg-emerald-50 border-emerald-500 text-emerald-900";
+                                else if (picked === opt.txt) cls = "bg-rose-50 border-rose-400 text-rose-900";
+                                else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                              }
+                              return h("button", {
+                                key: oi,
+                                type: "button",
+                                disabled: picked !== null,
+                                onClick: function () {
+                                  setPicked(opt.txt);
+                                  if (opt.isAns) { setScore(function (s) { return s + 1; }); speak("Correct!", { slow: slowAudio }); }
+                                },
+                                className: "p-3.5 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                              }, opt.txt);
+                            })
+                          ),
+                          picked !== null
+                            ? h("div", { className: "mt-4 p-4 rounded-2xl bg-indigo-50 border border-indigo-200" },
+                                h("p", { className: "text-sm font-bold text-slate-800" }, currentQuiz.enTip),
+                                showZh ? h("p", { className: "text-xs sm:text-sm text-indigo-700 font-semibold mt-1" }, currentQuiz.zhTip) : null,
+                                h("button", {
+                                  type: "button",
+                                  onClick: function () {
+                                    if (qIdx + 1 < quizItems.length) { setQIdx(qIdx + 1); setPicked(null); }
+                                    else { setQuizDone(true); }
+                                  },
+                                  className: "mt-3 px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-extrabold cursor-pointer"
+                                }, qIdx + 1 < quizItems.length ? "Next Question →" : "See Result 🏆")
+                              )
+                            : null
+                        )
+                      : h("section", { className: "bg-white/95 rounded-3xl p-6 sm:p-8 text-center shadow-md border border-indigo-100" },
+                          h("div", { className: "text-5xl mb-3" }, score >= 8 ? "🏆" : "📜"),
+                          h("h2", { className: "text-2xl font-black text-slate-900" }, "Young Poet Quiz Result"),
+                          h("p", { className: "text-3xl font-black text-indigo-600 my-3" }, score + " / " + quizItems.length),
+                          h("p", { className: "text-sm font-bold text-slate-700" }, score >= 8 ? "Wonderful rhythm! You are ready for the HK Schools Speech Festival!" : "Nice effort! Listen closely to ending sounds for rhyming pairs."),
+                          h("button", { type: "button", onClick: resetQuiz, className: "mt-5 px-6 py-3 rounded-2xl bg-indigo-600 text-white font-extrabold cursor-pointer shadow-lg" }, "🔄 Play Again")
+                        )
+                  )
+                : null
+            ),
+            h(Footer)
+          );
+        }
+
+        ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+      })();
+    </script>
+  </body>
+</html>

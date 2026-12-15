@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P5 Unit 26 · Inference &amp; Context Clues Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23e11d48%27/%3E%3Ctext x=%2732%27 y=%2745%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27900%27 font-size=%2730%27 fill=%27white%27%3EEN%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(217, 70, 239, 0.14), transparent 36%),
+        radial-gradient(circle at 90% 14%, rgba(14, 165, 233, 0.14), transparent 38%),
+        #fdfaff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var EC = window.EnglishCommon || {};
+      var SpeakButton = EC.SpeakButton || function () { return null; };
+      var TopBar = EC.TopBar || function () { return null; };
+      var Footer = EC.Footer || function () { return null; };
+      var shuffle = EC.shuffle || function (a) { return a.slice(); };
+
+      var CLUE_TYPES = [
+        {
+          id: "synonym",
+          name: "Synonym Clue",
+          zh: "近義詞線索",
+          signal: "or, also known as, in other words, similarly",
+          color: "bg-sky-50 border-sky-200 text-sky-900",
+          example: "The hiker felt EXHAUSTED, or completely worn out, after climbing Lion Rock.",
+          meaning: "exhausted = extremely tired / worn out"
+        },
+        {
+          id: "antonym",
+          name: "Antonym / Contrast Clue",
+          zh: "反義／對比線索",
+          signal: "unlike, however, but, whereas, instead of",
+          color: "bg-rose-50 border-rose-200 text-rose-900",
+          example: "Unlike his TIMID brother, Leo spoke boldly in front of the whole assembly.",
+          meaning: "timid = shy / lacking courage (opposite of bold)"
+        },
+        {
+          id: "definition",
+          name: "Definition Clue",
+          zh: "定義解釋線索",
+          signal: "means, is called, refers to, or a comma appositive",
+          color: "bg-emerald-50 border-emerald-200 text-emerald-900",
+          example: "A CARTOGRAPHER, a person who draws maps, visited our geography room.",
+          meaning: "cartographer = a map-maker"
+        },
+        {
+          id: "example",
+          name: "Example Clue",
+          zh: "舉例線索",
+          signal: "such as, for example, including, like",
+          color: "bg-amber-50 border-amber-200 text-amber-900",
+          example: "We packed PERISHABLE snacks, such as fresh yoghurt, strawberries and sandwiches.",
+          meaning: "perishable = food that spoils quickly"
+        }
+      ];
+
+      var MICROSCOPE_CASES = [
+        {
+          sentence: "Although the sea near Cheung Chau was TURBULENT this morning, it became calm and glassy by sunset.",
+          target: "TURBULENT",
+          signalPhrase: "Although … became calm and glassy",
+          clueType: "Antonym",
+          options: ["rough and stormy", "warm and shallow", "bright and colourful", "frozen and silent"],
+          ans: "rough and stormy",
+          en: "'Although' contrasts 'turbulent' with 'calm and glassy', proving it means rough and stormy.",
+          zh: "Although 與後文的 calm and glassy（平靜如鏡）構成對比，由此推斷 turbulent 意為「洶湧翻騰的」。"
+        },
+        {
+          sentence: "The school librarian asked us to return all PERIODICALS, such as weekly magazines and daily newspapers, to the shelf.",
+          target: "PERIODICALS",
+          signalPhrase: "such as weekly magazines and daily newspapers",
+          clueType: "Example",
+          options: ["publications issued at regular intervals", "heavy hardback encyclopaedias", "broken library computers", "quiet study rooms"],
+          ans: "publications issued at regular intervals",
+          en: "Examples introduced by 'such as' (weekly magazines, daily newspapers) define 'periodicals'.",
+          zh: "such as 列舉了週刊與日報，屬於舉例線索，說明 periodicals 是「定期刊物」。"
+        },
+        {
+          sentence: "Grandpa is remarkably FRUGAL; in other words, he saves money carefully and never wastes a single dollar.",
+          target: "FRUGAL",
+          signalPhrase: "in other words, he saves money carefully",
+          clueType: "Synonym",
+          options: ["careful with money and not wasteful", "generous with luxury gifts", "forgetful about bills", "angry about prices"],
+          ans: "careful with money and not wasteful",
+          en: "'in other words' directly restates the meaning of 'frugal'.",
+          zh: "in other words（換句話說）直接重述詞義，屬近義／解釋線索：節儉的。"
+        },
+        {
+          sentence: "An AMPHIBIAN, which is a cold-blooded creature able to live both in water and on land, needs a clean wetland habitat.",
+          target: "AMPHIBIAN",
+          signalPhrase: "which is a cold-blooded creature able to live both in water and on land",
+          clueType: "Definition",
+          options: ["an animal living both in water and on land", "a seabird that migrates south", "a deep-sea coral reef", "a plant growing on dry rocks"],
+          ans: "an animal living both in water and on land",
+          en: "The comma clause 'which is…' provides an explicit definition right after the word.",
+          zh: "逗號內的 which is… 直接給出明確定義，屬定義線索：兩棲動物。"
+        }
+      ];
+
+      var INFERENCE_CASES = [
+        {
+          scene: "Sophie checked her watch for the third time, tapped her foot impatiently at the Star Ferry pier, and stared down the empty path toward the MTR exit.",
+          question: "What can we logically infer about Sophie?",
+          options: [
+            "She is waiting for someone who is running late.",
+            "She has lost her Octopus card inside the ferry.",
+            "She is sketching a picture of Victoria Harbour.",
+            "She works as a ferry captain at Tsim Sha Tsui."
+          ],
+          ans: "She is waiting for someone who is running late.",
+          evidence: "checked her watch 3 times + tapped foot impatiently + stared toward MTR exit",
+          zh: "由「看錶三次、焦急跺腳、緊盯港鐵出口」的細節，可推論她正在等一位遲到的人。"
+        },
+        {
+          scene: "When Marcus opened his schoolbag in the classroom, his umbrella was dripping wet, his PE uniform smelled faintly of damp mud, and his English workbook was nowhere to be found.",
+          question: "Which inference is best supported by the text?",
+          options: [
+            "Marcus got caught in the rain earlier and accidentally left his workbook behind.",
+            "Marcus went swimming in an indoor pool before school.",
+            "Marcus intentionally threw his workbook into a rubbish bin.",
+            "It has been completely dry and sunny all week."
+          ],
+          ans: "Marcus got caught in the rain earlier and accidentally left his workbook behind.",
+          evidence: "dripping wet umbrella + damp mud + workbook missing",
+          zh: "濕透的雨傘與泥味顯示剛下過雨，而作業不在書包內，合理推論是遺漏了作業。"
+        },
+        {
+          scene: "Every morning at 6:30 a.m., Auntie Mei wipes down the brass scales, arranges neatly tied bunches of choi sum, and greets early joggers by name with a warm smile.",
+          question: "What is Auntie Mei's job, and how do neighbours feel about her?",
+          options: [
+            "She runs a vegetable stall and is well-liked in the community.",
+            "She is a secondary school principal who dislikes mornings.",
+            "She is a bus driver on Hong Kong Island.",
+            "She is a tourist visiting Hong Kong for the first time."
+          ],
+          ans: "She runs a vegetable stall and is well-liked in the community.",
+          evidence: "brass scales + bunches of choi sum + greets joggers by name",
+          zh: "磅秤、菜心與親切叫出街坊名字，推論她經營菜檔且深受鄰里歡迎。"
+        }
+      ];
+
+      var QUIZ_ITEMS = [
+        {
+          q: "Read: 'Unlike the ARID deserts of northern Africa, Hong Kong enjoys abundant rainfall in summer.' What does ARID mean?",
+          options: ["extremely dry", "densely crowded", "freezing cold", "rich in wildlife"],
+          ans: "extremely dry",
+          en: "Antonym clue ('Unlike … abundant rainfall') shows 'arid' means extremely dry.",
+          zh: "Unlike 與 abundant rainfall（充沛雨量）對比，可推出 arid 意為「極度乾旱的」。"
+        },
+        {
+          q: "Read: 'Mrs Cheung donated several UTENSILS, including ladles, whisks and spatulas, to the charity kitchen.' Which clue type helps you?",
+          options: ["Example clue", "Antonym clue", "Rhyming clue", "Pronoun clue"],
+          ans: "Example clue",
+          en: "'including ladles, whisks and spatulas' lists concrete examples of kitchen utensils.",
+          zh: "including 後面列出湯勺、打蛋器、鍋鏟等實例，屬於舉例線索（Example clue）。"
+        },
+        {
+          q: "Read: 'Daniel stared at his muddy football boots, sighed, and reached for a bucket of soapy water.' What will Daniel most likely do next?",
+          options: ["Wash his boots clean", "Go straight to bed", "Buy a brand-new bicycle", "Bake a birthday cake"],
+          ans: "Wash his boots clean",
+          en: "Text evidence (muddy boots + bucket of soapy water) points directly to washing the boots.",
+          zh: "根據「沾泥波鞋＋肥皂水桶」的線索，最合理的推論是他準備清洗波鞋。"
+        },
+        {
+          q: "Read: 'The science teacher praised Hannah's METICULOUS, or extraordinarily careful and thorough, laboratory notes.' What does METICULOUS mean?",
+          options: ["very careful and detailed", "messy and hurried", "short and incomplete", "noisy and distracting"],
+          ans: "very careful and detailed",
+          en: "Synonym clue introduced by 'or' gives the exact meaning: extraordinarily careful and thorough.",
+          zh: "or 後面直接給出近義解釋（極度細心且周全），故選 very careful and detailed。"
+        },
+        {
+          q: "Read: 'Although the queue for the Peak Tram stretched around the corner, nobody complained because a lively brass band kept playing.' What can we infer?",
+          options: [
+            "The live music helped visitors stay cheerful while waiting.",
+            "The Peak Tram was permanently closed that day.",
+            "Everyone hated the sound of the brass band.",
+            "There were only three tourists in the queue."
+          ],
+          ans: "The live music helped visitors stay cheerful while waiting.",
+          en: "'nobody complained because a lively brass band kept playing' directly supports this inference.",
+          zh: "排隊雖長但無人抱怨，原因是銅管樂隊演奏令遊客心情愉快。"
+        },
+        {
+          q: "Read: 'A NOCTURNAL animal—one that sleeps during the day and hunts at night—relies on keen hearing.' Which clue type is used?",
+          options: ["Definition clue", "Antonym clue", "Example clue", "Rhyme clue"],
+          ans: "Definition clue",
+          en: "The em-dashes enclose a direct definition of 'nocturnal'.",
+          zh: "破折號之間直接交代了 nocturnal 的定義（晝伏夜出），屬定義線索。"
+        },
+        {
+          q: "Read: 'Rather than being HOSTILE to the new transfer student, Class 5B warmly invited him to join their lunch table.' What does HOSTILE mean?",
+          options: ["unfriendly and unkind", "excited and welcoming", "curious and polite", "quiet and sleepy"],
+          ans: "unfriendly and unkind",
+          en: "Contrast signal 'Rather than' opposes 'hostile' with 'warmly invited'.",
+          zh: "Rather than 與「熱情邀請」相反，故 hostile 意為「敵對的、不友善的」。"
+        },
+        {
+          q: "Which formula accurately explains how good readers make an INFERENCE?",
+          options: [
+            "Text Clues + Background Knowledge = Logical Inference",
+            "Wild Guessing + Ignoring the Passage = Logical Inference",
+            "Copying Only the First Word = Logical Inference",
+            "Skipping Unknown Words = Logical Inference"
+          ],
+          ans: "Text Clues + Background Knowledge = Logical Inference",
+          en: "True inference always anchors your reasoning in textual evidence plus real-world knowledge.",
+          zh: "閱讀推論並非胡亂猜測，而是「文章線索＋生活常識＝合理推論」。"
+        }
+      ];
+
+      function InferenceSVG() {
+        return h(
+          "svg",
+          { viewBox: "0 0 640 210", className: "w-full h-auto rounded-2xl border border-sky-100 bg-white", role: "img", "aria-label": "Inference Equation and Context Clues Diagram" },
+          h("rect", { x: 0, y: 0, width: 640, height: 210, rx: 16, fill: "#f0f9ff" }),
+          h("text", { x: 320, y: 28, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#0c4a6e" }, "Reading Between the Lines · 閱讀推論與語境解碼公式"),
+          h("rect", { x: 26, y: 54, width: 168, height: 92, rx: 16, fill: "#ffffff", stroke: "#0284c7", strokeWidth: 2.5 }),
+          h("text", { x: 110, y: 82, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#0369a1" }, "🔎 Text Evidence"),
+          h("text", { x: 110, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#334155" }, "Actions, tone, clues"),
+          h("text", { x: 110, y: 122, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#64748b" }, "文章細節與關鍵詞"),
+          h("circle", { cx: 218, cy: 100, r: 16, fill: "#d946ef" }),
+          h("text", { x: 218, y: 106, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#ffffff" }, "+"),
+          h("rect", { x: 242, y: 54, width: 168, height: 92, rx: 16, fill: "#ffffff", stroke: "#9333ea", strokeWidth: 2.5 }),
+          h("text", { x: 326, y: 82, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#7e22ce" }, "🧠 Schema"),
+          h("text", { x: 326, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#334155" }, "What you already know"),
+          h("text", { x: 326, y: 122, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#64748b" }, "生活常識與經驗"),
+          h("circle", { cx: 434, cy: 100, r: 16, fill: "#10b981" }),
+          h("text", { x: 434, y: 106, textAnchor: "middle", fontSize: 18, fontWeight: 900, fill: "#ffffff" }, "="),
+          h("rect", { x: 458, y: 54, width: 158, height: 92, rx: 16, fill: "#ecfdf5", stroke: "#059669", strokeWidth: 2.5 }),
+          h("text", { x: 537, y: 82, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#047857" }, "💡 Inference"),
+          h("text", { x: 537, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#065f46" }, "Logical conclusion"),
+          h("text", { x: 537, y: 122, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#047857" }, "有根據的合理推論"),
+          h("rect", { x: 26, y: 162, width: 590, height: 32, rx: 10, fill: "#ffffff", stroke: "#bae6fd" }),
+          h("text", { x: 320, y: 182, textAnchor: "middle", fontSize: 11.5, fontWeight: 800, fill: "#0369a1" }, "4 Context Clue Lenses:  Synonym (or)  ·  Antonym (unlike)  ·  Definition (which is)  ·  Example (such as)")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn");
+        var tab = tabState[0];
+        var setTab = tabState[1];
+
+        var zhState = useState(true);
+        var showZh = zhState[0];
+        var setShowZh = zhState[1];
+
+        var slowState = useState(false);
+        var slowAudio = slowState[0];
+        var setSlowAudio = slowState[1];
+
+        // Lab sub-mode: "clues" or "infer"
+        var labModeState = useState("clues");
+        var labMode = labModeState[0];
+        var setLabMode = labModeState[1];
+
+        var caseIdxState = useState(0);
+        var caseIdx = caseIdxState[0];
+        var setCaseIdx = caseIdxState[1];
+
+        var typePickState = useState(null);
+        var typePick = typePickState[0];
+        var setTypePick = typePickState[1];
+
+        var meaningPickState = useState(null);
+        var meaningPick = meaningPickState[0];
+        var setMeaningPick = meaningPickState[1];
+
+        var infIdxState = useState(0);
+        var infIdx = infIdxState[0];
+        var setInfIdx = infIdxState[1];
+
+        var infPickState = useState(null);
+        var infPick = infPickState[0];
+        var setInfPick = infPickState[1];
+
+        // Quiz state
+        var seedState = useState(0);
+        var seed = seedState[0];
+        var setSeed = seedState[1];
+
+        var quizDeck = useMemo(function () {
+          return shuffle(QUIZ_ITEMS).map(function (item) {
+            return Object.assign({}, item, { shuffledOpts: shuffle(item.options) });
+          });
+        }, [seed]);
+
+        var qIdxState = useState(0);
+        var qIdx = qIdxState[0];
+        var setQIdx = qIdxState[1];
+
+        var qPickState = useState(null);
+        var qPick = qPickState[0];
+        var setQPick = qPickState[1];
+
+        var qScoreState = useState(0);
+        var qScore = qScoreState[0];
+        var setQScore = qScoreState[1];
+
+        var qDoneState = useState(false);
+        var qDone = qDoneState[0];
+        var setQDone = qDoneState[1];
+
+        var curClue = MICROSCOPE_CASES[caseIdx];
+        var curInf = INFERENCE_CASES[infIdx];
+        var curQ = quizDeck[qIdx];
+
+        function pickClueCase(i) {
+          setCaseIdx(i);
+          setTypePick(null);
+          setMeaningPick(null);
+        }
+
+        function pickInfCase(i) {
+          setInfIdx(i);
+          setInfPick(null);
+        }
+
+        function resetQuiz() {
+          setSeed(seed + 1);
+          setQIdx(0);
+          setQPick(null);
+          setQScore(0);
+          setQDone(false);
+        }
+
+        return h(
+          "div",
+          { className: "min-h-screen pb-8" },
+          h(TopBar, {
+            grade: "P5",
+            title: "Inference & Context Clues Lab",
+            zhTitle: "閱讀推論與語境猜詞實驗室",
+            strand: "Reading Skills · Unit 26",
+            showZh: showZh,
+            onToggleZh: function () { setShowZh(!showZh); },
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/80 p-2 rounded-2xl border border-fuchsia-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 Learn & Explore", zh: "線索圖譜" },
+                { id: "lab", label: "🎮 Interactive Lab", zh: "偵探解碼站" },
+                { id: "quiz", label: "🏆 Mastery Quiz", zh: "推論挑戰" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h(
+                  "button",
+                  {
+                    key: t.id,
+                    type: "button",
+                    onClick: function () { setTab(t.id); },
+                    className:
+                      "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                      (active
+                        ? "bg-gradient-to-r from-fuchsia-600 to-pink-500 text-white shadow-md"
+                        : "text-slate-600 hover:bg-fuchsia-50")
+                  },
+                  t.label,
+                  showZh ? h("span", { className: "ml-1.5 text-xs opacity-90" }, t.zh) : null
+                );
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "div",
+                  { className: "space-y-5" },
+                  h(
+                    "section",
+                    { className: "rounded-3xl bg-white p-5 sm:p-6 border border-sky-100 shadow-sm" },
+                    h("h2", { className: "text-xl font-black text-slate-800 mb-3" }, "Unlock Unfamiliar Words Without a Dictionary"),
+                    h(InferenceSVG)
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                    CLUE_TYPES.map(function (c) {
+                      return h(
+                        "div",
+                        { key: c.id, className: "rounded-2xl p-5 border shadow-sm " + c.color },
+                        h(
+                          "div",
+                          { className: "flex items-center justify-between gap-2 mb-2" },
+                          h("h3", { className: "text-lg font-black" }, c.name),
+                          h(SpeakButton, { text: c.example, slow: slowAudio, label: "Listen" })
+                        ),
+                        showZh ? h("p", { className: "text-xs font-bold mb-2 opacity-90" }, c.zh + " · 關鍵字：" + c.signal) : h("p", { className: "text-xs font-bold mb-2 opacity-80" }, "Signals: " + c.signal),
+                        h("p", { className: "text-sm font-bold bg-white/85 rounded-xl px-3.5 py-2.5 text-slate-800 border border-white" }, c.example),
+                        h("p", { className: "mt-2 text-xs font-extrabold" }, "→ " + c.meaning)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "div",
+                  { className: "space-y-5" },
+                  h(
+                    "div",
+                    { className: "flex flex-wrap gap-2 bg-white p-3 rounded-2xl border border-fuchsia-100 shadow-sm" },
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: function () { setLabMode("clues"); },
+                        className: "px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer " + (labMode === "clues" ? "bg-sky-600 text-white shadow" : "bg-slate-100 text-slate-700")
+                      },
+                      "🔬 Station A: Context-Clue Microscope"
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: function () { setLabMode("infer"); },
+                        className: "px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer " + (labMode === "infer" ? "bg-fuchsia-600 text-white shadow" : "bg-slate-100 text-slate-700")
+                      },
+                      "🕵️ Station B: Inference Detective Board"
+                    )
+                  ),
+
+                  labMode === "clues"
+                    ? h(
+                        "div",
+                        { className: "rounded-3xl bg-white p-6 border border-sky-100 shadow-sm space-y-5" },
+                        h(
+                          "div",
+                          { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h(
+                            "div",
+                            { className: "flex gap-2" },
+                            MICROSCOPE_CASES.map(function (c, i) {
+                              return h(
+                                "button",
+                                {
+                                  key: c.target,
+                                  type: "button",
+                                  onClick: function () { pickClueCase(i); },
+                                  className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " + (caseIdx === i ? "bg-sky-600 text-white border-sky-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                                },
+                                "Word " + (i + 1) + ": " + c.target
+                              );
+                            })
+                          ),
+                          h(SpeakButton, { text: curClue.sentence, slow: slowAudio, label: "Hear Sentence" })
+                        ),
+                        h(
+                          "div",
+                          { className: "rounded-2xl bg-sky-50 border border-sky-200 p-5 text-base sm:text-lg font-bold text-slate-900 leading-relaxed" },
+                          curClue.sentence
+                        ),
+                        h(
+                          "div",
+                          null,
+                          h("p", { className: "text-sm font-black text-slate-800 mb-2" }, "Step 1: Which context-clue type is hiding in this sentence?"),
+                          h(
+                            "div",
+                            { className: "flex flex-wrap gap-2" },
+                            ["Synonym", "Antonym", "Definition", "Example"].map(function (tp) {
+                              var picked = typePick === tp;
+                              var ok = picked && tp === curClue.clueType;
+                              var bad = picked && tp !== curClue.clueType;
+                              return h(
+                                "button",
+                                {
+                                  key: tp,
+                                  type: "button",
+                                  onClick: function () { setTypePick(tp); },
+                                  className:
+                                    "px-4 py-2 rounded-xl border-2 text-sm font-extrabold cursor-pointer transition " +
+                                    (ok ? "bg-emerald-50 border-emerald-500 text-emerald-800" : bad ? "bg-rose-50 border-rose-500 text-rose-800" : "bg-slate-50 border-slate-200 hover:border-sky-400 text-slate-700")
+                                },
+                                tp
+                              );
+                            })
+                          ),
+                          typePick
+                            ? h(
+                                "p",
+                                { className: "mt-2 text-xs font-bold " + (typePick === curClue.clueType ? "text-emerald-700" : "text-rose-700") },
+                                typePick === curClue.clueType
+                                  ? "✓ Yes! Signal phrase: “" + curClue.signalPhrase + "”."
+                                  : "✗ Look closely at “" + curClue.signalPhrase + "” and try again."
+                              )
+                            : null
+                        ),
+                        h(
+                          "div",
+                          null,
+                          h("p", { className: "text-sm font-black text-slate-800 mb-2" }, "Step 2: Deduce the meaning of " + curClue.target + ":"),
+                          h(
+                            "div",
+                            { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                            curClue.options.map(function (opt) {
+                              var picked = meaningPick === opt;
+                              var ok = picked && opt === curClue.ans;
+                              var bad = picked && opt !== curClue.ans;
+                              return h(
+                                "button",
+                                {
+                                  key: opt,
+                                  type: "button",
+                                  onClick: function () { setMeaningPick(opt); },
+                                  className:
+                                    "p-3.5 rounded-2xl border-2 text-left text-sm font-extrabold cursor-pointer transition " +
+                                    (ok ? "bg-emerald-50 border-emerald-500 text-emerald-900" : bad ? "bg-rose-50 border-rose-500 text-rose-900" : "bg-slate-50 border-slate-200 hover:border-fuchsia-400 text-slate-800")
+                                },
+                                opt
+                              );
+                            })
+                          ),
+                          meaningPick
+                            ? h(
+                                "div",
+                                { className: "mt-4 rounded-2xl p-4 border " + (meaningPick === curClue.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                                h("p", { className: "text-sm font-bold" }, curClue.en),
+                                showZh ? h("p", { className: "text-xs font-bold mt-1 opacity-90" }, curClue.zh) : null
+                              )
+                            : null
+                        )
+                      )
+                    : h(
+                        "div",
+                        { className: "rounded-3xl bg-white p-6 border border-fuchsia-100 shadow-sm space-y-5" },
+                        h(
+                          "div",
+                          { className: "flex flex-wrap items-center justify-between gap-2" },
+                          h(
+                            "div",
+                            { className: "flex gap-2" },
+                            INFERENCE_CASES.map(function (_, i) {
+                              return h(
+                                "button",
+                                {
+                                  key: i,
+                                  type: "button",
+                                  onClick: function () { pickInfCase(i); },
+                                  className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " + (infIdx === i ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                                },
+                                "Case File #" + (i + 1)
+                              );
+                            })
+                          ),
+                          h(SpeakButton, { text: curInf.scene, slow: slowAudio, label: "Listen to Clues" })
+                        ),
+                        h("div", { className: "rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-5 text-base font-bold text-slate-900 leading-relaxed" }, curInf.scene),
+                        h("h3", { className: "text-base font-black text-slate-800" }, curInf.question),
+                        h(
+                          "div",
+                          { className: "space-y-2.5" },
+                          curInf.options.map(function (opt) {
+                            var picked = infPick === opt;
+                            var ok = picked && opt === curInf.ans;
+                            var bad = picked && opt !== curInf.ans;
+                            return h(
+                              "button",
+                              {
+                                key: opt,
+                                type: "button",
+                                onClick: function () { setInfPick(opt); },
+                                className:
+                                  "w-full p-4 rounded-2xl border-2 text-left text-sm font-extrabold cursor-pointer transition " +
+                                  (ok ? "bg-emerald-50 border-emerald-500 text-emerald-900" : bad ? "bg-rose-50 border-rose-500 text-rose-900" : "bg-slate-50 border-slate-200 hover:border-fuchsia-400 text-slate-800")
+                              },
+                              opt
+                            );
+                          })
+                        ),
+                        infPick
+                          ? h(
+                              "div",
+                              { className: "rounded-2xl p-4 border " + (infPick === curInf.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900") },
+                              h("div", { className: "font-black text-sm mb-1" }, infPick === curInf.ans ? "✓ Brilliant deduction!" : "✗ Re-check the clues in the scene."),
+                              h("p", { className: "text-xs font-bold" }, "Evidence trail: " + curInf.evidence),
+                              showZh ? h("p", { className: "text-xs font-bold mt-1" }, curInf.zh) : null
+                            )
+                          : null
+                      )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "div",
+                  { className: "rounded-3xl bg-white p-6 border border-fuchsia-100 shadow-sm" },
+                  qDone
+                    ? h(
+                        "div",
+                        { className: "text-center py-6" },
+                        h("div", { className: "text-5xl mb-3" }, qScore >= 7 ? "🏆" : "🌟"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "Reading Detective Score"),
+                        h("p", { className: "text-lg font-extrabold text-fuchsia-700 mt-1" }, qScore + " / " + quizDeck.length + " Correct"),
+                        h(
+                          "button",
+                          { type: "button", onClick: resetQuiz, className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-500 text-white font-extrabold shadow cursor-pointer" },
+                          "🔄 Replay Shuffled Quiz"
+                        )
+                      )
+                    : h(
+                        "div",
+                        null,
+                        h(
+                          "div",
+                          { className: "flex items-center justify-between gap-2 mb-3" },
+                          h("span", { className: "text-xs font-extrabold text-fuchsia-700 bg-fuchsia-50 px-3 py-1 rounded-full" }, "Question " + (qIdx + 1) + " / " + quizDeck.length),
+                          h("span", { className: "text-xs font-extrabold text-emerald-700" }, "Score: " + qScore),
+                          h(SpeakButton, { text: curQ.q, slow: slowAudio, label: "Listen" })
+                        ),
+                        h("h3", { className: "text-lg font-extrabold text-slate-900 leading-relaxed mb-4" }, curQ.q),
+                        h(
+                          "div",
+                          { className: "space-y-2.5" },
+                          curQ.shuffledOpts.map(function (opt) {
+                            var cls = "w-full p-4 rounded-2xl border-2 text-left font-extrabold text-sm transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-slate-50 hover:bg-fuchsia-50 border-slate-200 text-slate-800";
+                            else if (opt === curQ.ans) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (opt === qPick) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                            return h(
+                              "button",
+                              {
+                                key: opt,
+                                type: "button",
+                                disabled: qPick !== null,
+                                onClick: function () {
+                                  setQPick(opt);
+                                  if (opt === curQ.ans) setQScore(qScore + 1);
+                                },
+                                className: cls
+                              },
+                              opt
+                            );
+                          })
+                        ),
+                        qPick !== null
+                          ? h(
+                              "div",
+                              { className: "mt-4 rounded-2xl p-4 border " + (qPick === curQ.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900") },
+                              h("p", { className: "text-sm font-bold" }, (qPick === curQ.ans ? "✓ Correct! " : "✗ Answer: " + curQ.ans + ". ") + curQ.en),
+                              showZh ? h("p", { className: "text-xs font-bold mt-1" }, curQ.zh) : null,
+                              h(
+                                "button",
+                                {
+                                  type: "button",
+                                  onClick: function () {
+                                    if (qIdx + 1 >= quizDeck.length) setQDone(true);
+                                    else { setQIdx(qIdx + 1); setQPick(null); }
+                                  },
+                                  className: "mt-3 px-5 py-2 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer"
+                                },
+                                qIdx + 1 >= quizDeck.length ? "Finish Quiz →" : "Next →"
+                              )
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

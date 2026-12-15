@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P4 English · Interactive Dictionary Skills Guide | 互動字典查閱技巧</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(155deg, #eff6ff 0%, #f5f3ff 50%, #fef3c7 100%);
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    const h = React.createElement;
+    const { useState, useMemo } = React;
+    const EC = window.EnglishCommon;
+    const { TopBar, Footer, SpeakButton, speak, shuffle } = EC;
+
+    const DICT_FEATURES = [
+      {
+        id: "guide",
+        title: "Guide Words (brave — bright)",
+        zh: "引導詞（Guide Words）",
+        en: "Printed at the top corners of every dictionary page! They show the FIRST word ('brave') and LAST word ('bright') on that page. Any word alphabetically between them appears on this page.",
+        zhDesc: "印在字典每頁頂部左右兩角，分別代表該頁第一個字（brave）與最後一個字（bright），方便快速定位！"
+      },
+      {
+        id: "headword",
+        title: "Headword & Pronunciation",
+        zh: "詞條與音標",
+        en: "Bold words listed in strict alphabetical order (A–Z), often up to the 3rd, 4th, or 5th letter (e.g., break → bridge → bright). IPA symbols show British pronunciation.",
+        zhDesc: "粗體字按嚴格字母順序排列（比較至第 3、4 甚至第 5 個字母），後面附英式音標。"
+      },
+      {
+        id: "pos",
+        title: "Parts of Speech (n. / v. / adj. / adv. / prep.)",
+        zh: "詞性縮寫",
+        en: "n. = noun (bridge), v. = verb (break), adj. = adjective (bright), adv. = adverb (bravely), prep. = preposition (beside). Many English words have MORE than one part of speech!",
+        zhDesc: "n. 名詞、v. 動詞、adj. 形容詞、adv. 副詞、prep. 介詞。同一個英文字可以有多種詞性！"
+      },
+      {
+        id: "defs",
+        title: "Numbered Definitions & Context Match",
+        zh: "編號釋義與語境配對",
+        en: "When a word has multiple meanings (e.g., 'bright' = 1. full of light; 2. clever/intelligent), read the whole sentence to choose the exact context-matched definition!",
+        zhDesc: "當一個字有多個意思（如 bright 可解作「明亮的」或「聰明的」），必須按句子語境選擇最貼切的編號釋義！"
+      }
+    ];
+
+    const GUIDE_TEST = [
+      { word: "camp", ans: "on", why: "'camp' comes AFTER 'camera' (cam-e vs cam-p) and BEFORE 'candle' (cam- vs can-) → ON this page!" },
+      { word: "calm", ans: "before", why: "'cal-' comes BEFORE 'cam-' ('l' is before 'm') → BEFORE this page!" },
+      { word: "candy", ans: "after", why: "'cand-y' comes AFTER 'cand-le' ('y' is after 'l') → AFTER this page!" },
+      { word: "camel", ans: "before", why: "'came-l' comes BEFORE 'came-ra' (5th letter 'l' is before 'r') → BEFORE this page!" },
+      { word: "canal", ans: "on", why: "'cana-' comes AFTER 'came-' and BEFORE 'cand-' (4th letter 'a' is before 'd') → ON this page!" }
+    ];
+
+    const ALPHA_SET = ["planet", "plant", "plastic", "plate", "play"];
+    const ALPHA_SHUFFLED = ["plate", "plant", "play", "planet", "plastic"];
+
+    const CONTEXT_CASES = [
+      {
+        word: "book",
+        sentence: "Dad will book a table at the dim sum restaurant for Sunday morning.",
+        entries: [
+          { num: 1, pos: "n.", def: "a set of printed pages bound together for reading" },
+          { num: 2, pos: "v.", def: "to reserve a seat, ticket, or restaurant table in advance" }
+        ],
+        ans: 2,
+        zh: "句中 will 後面是動詞位置，意指「預訂」茶樓枱位，故選釋義 2（v.）。"
+      },
+      {
+        word: "light",
+        sentence: "My new schoolbag is very light, so it does not hurt my shoulders.",
+        entries: [
+          { num: 1, pos: "n.", def: "brightness from the sun or a lamp" },
+          { num: 2, pos: "adj.", def: "not heavy; weighing very little" },
+          { num: 3, pos: "v.", def: "to start a fire or candle burning" }
+        ],
+        ans: 2,
+        zh: "句中 very 後面是形容詞，形容書包很「輕巧」，故選釋義 2（adj.）。"
+      },
+      {
+        word: "bank",
+        sentence: "The children sat on the grassy river bank to watch the ducks swim.",
+        entries: [
+          { num: 1, pos: "n.", def: "a financial building where people keep or borrow money" },
+          { num: 2, pos: "n.", def: "the sloping land along the side of a river or stream" }
+        ],
+        ans: 2,
+        zh: "句中提及 grassy river（草坡河邊）和 ducks（鴨子），故 bank 指「河岸」（釋義 2）。"
+      }
+    ];
+
+    const QUIZ_BANK = [
+      {
+        q: "A dictionary page has guide words 'garden — giant'. Which word appears ON this page?",
+        options: ["gentle", "game", "gift", "glad"],
+        ans: 0,
+        en: "'ge-' falls alphabetically between 'ga-' (garden) and 'gi-' (giant). 'game' is before 'garden'; 'gift' and 'glad' come after 'giant'.",
+        zh: "gentle（ge-）按字母順序正好位於 garden（ga-）與 giant（gi-）之間！"
+      },
+      {
+        q: "Put these four words in exact alphabetical order: 'train, track, trap, trade'.",
+        options: [
+          "track → trade → train → trap",
+          "trade → track → train → trap",
+          "track → train → trade → trap",
+          "track → trade → trap → train"
+        ],
+        ans: 0,
+        en: "All start with 'tra-', so compare the 4th letter: c (track) → d (trade) → i (train) → p (trap)!",
+        zh: "四字皆以 tra- 開頭，必須比較第 4 個字母：c → d → i → p！"
+      },
+      {
+        q: "In a dictionary entry, what does the abbreviation 'adv.' stand for?",
+        options: ["adverb", "adjective", "advice", "adventure"],
+        ans: 0,
+        en: "n. = noun, v. = verb, adj. = adjective, adv. = adverb, prep. = preposition.",
+        zh: "adv. 代表副詞（adverb）；adj. 才是形容詞（adjective）。"
+      },
+      {
+        q: "Which abbreviation shows a PREPOSITION (such as 'beside', 'during', 'through')?",
+        options: ["prep.", "pron.", "adj.", "v."],
+        ans: 0,
+        en: "'prep.' stands for preposition; 'pron.' stands for pronoun.",
+        zh: "prep. 是介詞（preposition）的縮寫。"
+      },
+      {
+        q: "Read: 'Tom is a very bright pupil who solves Maths puzzles quickly.' Which meaning of 'bright' fits?",
+        options: [
+          "adj. clever and quick at learning",
+          "adj. shining strongly with light",
+          "adj. cheerful and vivid in colour",
+          "n. a lamp on a ceiling"
+        ],
+        ans: 0,
+        en: "The context ('pupil who solves Maths puzzles quickly') tells us 'bright' means clever/intelligent!",
+        zh: "由語境「快速解開數學難題的學生」可知 bright 在此解作「聰明的」。"
+      },
+      {
+        q: "A dictionary page has guide words 'market — medal'. Where would you find the word 'mango'?",
+        options: ["On an earlier page (before 'market')", "On this same page", "On a later page (after 'medal')", "Not in an English dictionary"],
+        ans: 0,
+        en: "Compare the 3rd letter: 'ma-n' comes BEFORE 'ma-r' (n < r), so 'mango' is on an earlier page!",
+        zh: "比較第 3 個字母：mango 的 n 在 market 的 r 之前，所以 mango 在較前的頁數！"
+      },
+      {
+        q: "Read: 'The dog began to bark loudly at the postman.' What part of speech is 'bark' here?",
+        options: ["v. (verb)", "n. (noun — outer covering of a tree)", "adj. (adjective)", "prep. (preposition)"],
+        ans: 0,
+        en: "'to bark' is the action the dog performs → verb (v.)!",
+        zh: "to bark 是小狗發出的動作（吠叫），詞性為動詞（v.），而非樹皮（n.）。"
+      },
+      {
+        q: "Which list is in TRUE alphabetical order to the 4th letter?",
+        options: [
+          "shine → ship → shirt → shoe",
+          "ship → shine → shirt → shoe",
+          "shine → shirt → ship → shoe",
+          "shoe → shine → ship → shirt"
+        ],
+        ans: 0,
+        en: "All start with 'sh-': shi-n → shi-p → shi-r → sh-o (n < p < r, and i < o)!",
+        zh: "比較第 3、4 個字母：shin → ship → shir → sho（n < p < r，且 i < o）。"
+      },
+      {
+        q: "Read: 'We drank fresh spring water during our hike.' Which definition of 'spring' matches?",
+        options: [
+          "n. a place where clean water flows naturally out of the ground",
+          "n. the season between winter and summer",
+          "n. a coiled piece of metal inside a mattress",
+          "v. to jump suddenly into the air"
+        ],
+        ans: 0,
+        en: "'spring water' refers to natural underground water flowing to the surface!",
+        zh: "語境為行山時飲用的「山泉水」，因此對應「天然湧出的泉水」。"
+      },
+      {
+        q: "Why are guide words printed in bold at the top of dictionary pages?",
+        options: [
+          "To help readers scan quickly to the exact page without reading every single entry",
+          "To list the two most difficult words in the whole book",
+          "To show the author's name and the publisher",
+          "To tell readers which words to spell in capital letters"
+        ],
+        ans: 0,
+        en: "Guide words mark the alphabetical boundaries (first & last headword) of each page for fast lookup.",
+        zh: "引導詞標示該頁首尾詞條的字母範圍，讓讀者無須逐字翻查也能迅速定位！"
+      }
+    ];
+
+    function DictionaryPageSVG({ activeFeat, onPick, showZh }) {
+      const hl = (id) => activeFeat === id;
+      return h("svg", { viewBox: "0 0 600 295", className: "w-full h-auto rounded-2xl shadow-inner border border-amber-200", role: "img", "aria-label": "Interactive Open Dictionary Page" },
+        h("rect", { x: 0, y: 0, width: 600, height: 295, rx: 16, fill: "#fef3c7" }),
+        // Book cover shadow
+        h("rect", { x: 18, y: 16, width: 564, height: 264, rx: 12, fill: "#78350f" }),
+        // Left & right pages
+        h("rect", { x: 26, y: 22, width: 274, height: 250, rx: 6, fill: "#fffef7", stroke: "#d6d3d1" }),
+        h("rect", { x: 300, y: 22, width: 274, height: 250, rx: 6, fill: "#fffdf5", stroke: "#d6d3d1" }),
+        // Centre spine shadow
+        h("line", { x1: 300, y1: 22, x2: 300, y2: 272, stroke: "#cbd5e1", strokeWidth: 3 }),
+
+        // GUIDE WORDS clickable top bar
+        h("g", { style: { cursor: "pointer" }, onClick: () => { onPick("guide"); speak("Guide words: brave to bright"); } },
+          h("rect", { x: 38, y: 30, width: 108, height: 24, rx: 6, fill: hl("guide") ? "#4f46e5" : "#e0e7ff", stroke: "#4f46e5", strokeWidth: hl("guide") ? 2.5 : 1 }),
+          h("text", { x: 92, y: 46, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: hl("guide") ? "#fff" : "#312e81" }, "brave"),
+          h("rect", { x: 454, y: 30, width: 108, height: 24, rx: 6, fill: hl("guide") ? "#4f46e5" : "#e0e7ff", stroke: "#4f46e5", strokeWidth: hl("guide") ? 2.5 : 1 }),
+          h("text", { x: 508, y: 46, textAnchor: "middle", fontSize: 12, fontWeight: 900, fill: hl("guide") ? "#fff" : "#312e81" }, "bright"),
+          h("text", { x: 300, y: 45, textAnchor: "middle", fontSize: 9.5, fontWeight: 900, fill: "#4338ca" }, showZh ? "← 引導詞 Guide Words →" : "← Guide Words →")
+        ),
+        h("line", { x1: 38, y1: 60, x2: 288, y2: 60, stroke: "#e2e8f0", strokeWidth: 1.5 }),
+        h("line", { x1: 312, y1: 60, x2: 562, y2: 60, stroke: "#e2e8f0", strokeWidth: 1.5 }),
+
+        // HEADWORD + IPA zone (left page)
+        h("g", { style: { cursor: "pointer" }, onClick: () => { onPick("headword"); speak("brave, bravely, break"); } },
+          h("rect", { x: 38, y: 68, width: 250, height: 58, rx: 8, fill: hl("headword") ? "#dcfce7" : "#f8fafc", stroke: hl("headword") ? "#059669" : "#e2e8f0", strokeWidth: hl("headword") ? 2.5 : 1 }),
+          h("text", { x: 48, y: 88, fontSize: 14, fontWeight: 900, fill: "#0f172a" }, "brave"),
+          h("text", { x: 96, y: 88, fontSize: 11, fontWeight: 700, fill: "#0369a1" }, "/breɪv/"),
+          h("text", { x: 146, y: 88, fontSize: 10.5, fontStyle: "italic", fontWeight: 800, fill: "#7c3aed" }, "adj."),
+          h("text", { x: 48, y: 108, fontSize: 10.5, fill: "#334155", fontWeight: 600 }, "willing to do difficult or dangerous things"),
+          h("text", { x: 48, y: 121, fontSize: 9.5, fill: "#059669", fontWeight: 800 }, "● Headword + British IPA")
+        ),
+
+        // PARTS OF SPEECH zone (left page bottom)
+        h("g", { style: { cursor: "pointer" }, onClick: () => { onPick("pos"); speak("Parts of speech: noun, verb, adjective, adverb, preposition"); } },
+          h("rect", { x: 38, y: 136, width: 250, height: 122, rx: 8, fill: hl("pos") ? "#f3e8ff" : "#f8fafc", stroke: hl("pos") ? "#7c3aed" : "#e2e8f0", strokeWidth: hl("pos") ? 2.5 : 1 }),
+          h("text", { x: 48, y: 156, fontSize: 13, fontWeight: 900, fill: "#0f172a" }, "bravely  /ˈbreɪvli/"),
+          h("text", { x: 176, y: 156, fontSize: 11, fontWeight: 900, fill: "#7c3aed" }, "adv."),
+          h("text", { x: 48, y: 174, fontSize: 10, fill: "#475569", fontWeight: 600 }, "in a courageous way"),
+          h("text", { x: 48, y: 198, fontSize: 13, fontWeight: 900, fill: "#0f172a" }, "bridge  /brɪdʒ/"),
+          h("text", { x: 154, y: 198, fontSize: 11, fontWeight: 900, fill: "#7c3aed" }, "n. / v."),
+          h("text", { x: 48, y: 216, fontSize: 10, fill: "#475569", fontWeight: 600 }, "1. a structure built over water or a road"),
+          h("rect", { x: 48, y: 228, width: 228, height: 22, rx: 6, fill: "#7c3aed" }),
+          h("text", { x: 162, y: 243, textAnchor: "middle", fontSize: 9.5, fontWeight: 900, fill: "#fff" }, "n. · v. · adj. · adv. · prep. (Tap!)")
+        ),
+
+        // NUMBERED DEFINITIONS zone (right page)
+        h("g", { style: { cursor: "pointer" }, onClick: () => { onPick("defs"); speak("bright: 1. shining strongly with light; 2. clever and quick at learning"); } },
+          h("rect", { x: 312, y: 68, width: 250, height: 190, rx: 8, fill: hl("defs") ? "#fef9c3" : "#f8fafc", stroke: hl("defs") ? "#d97706" : "#e2e8f0", strokeWidth: hl("defs") ? 2.5 : 1 }),
+          h("text", { x: 324, y: 92, fontSize: 15, fontWeight: 900, fill: "#0f172a" }, "bright  /braɪt/"),
+          h("text", { x: 438, y: 92, fontSize: 11, fontWeight: 900, fill: "#7c3aed" }, "adj."),
+          h("text", { x: 324, y: 116, fontSize: 11, fontWeight: 900, fill: "#b45309" }, "1. shining strongly with light:"),
+          h("text", { x: 334, y: 133, fontSize: 10, fontStyle: "italic", fill: "#475569" }, "“The bright sunlight warmed the beach.”"),
+          h("text", { x: 324, y: 160, fontSize: 11, fontWeight: 900, fill: "#b45309" }, "2. clever and quick at learning:"),
+          h("text", { x: 334, y: 177, fontSize: 10, fontStyle: "italic", fill: "#475569" }, "“Chloe is a bright P4 pupil.”"),
+          h("text", { x: 324, y: 204, fontSize: 11, fontWeight: 900, fill: "#b45309" }, "3. vivid and strong in colour:"),
+          h("text", { x: 334, y: 221, fontSize: 10, fontStyle: "italic", fill: "#475569" }, "“She painted a bright yellow sunflower.”"),
+          h("text", { x: 324, y: 248, fontSize: 9.5, fontWeight: 900, fill: "#d97706" }, showZh ? "★ 按語境選出正確編號釋義！" : "★ Match definition to sentence context!")
+        )
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("learn");
+      const [showZh, setShowZh] = useState(true);
+      const [slowAudio, setSlowAudio] = useState(false);
+      const [featId, setFeatId] = useState("guide");
+
+      // Lab states
+      const [guideAns, setGuideAns] = useState({});
+      const [alphaOrder, setAlphaOrder] = useState([]);
+      const [ctxAns, setCtxAns] = useState({});
+
+      // Quiz state
+      const [quizSeed, setQuizSeed] = useState(0);
+      const quizItems = useMemo(() =>
+        shuffle(QUIZ_BANK).map((q) => Object.assign({}, q, {
+          shuffledOpts: shuffle(q.options.map((txt, i) => ({ txt, ok: i === q.ans })))
+        })), [quizSeed]);
+      const [qIdx, setQIdx] = useState(0);
+      const [qPicked, setQPicked] = useState(null);
+      const [qScore, setQScore] = useState(0);
+      const [qDone, setQDone] = useState(false);
+
+      const activeFeat = DICT_FEATURES.find((f) => f.id === featId) || DICT_FEATURES[0];
+      const alphaComplete = alphaOrder.length === ALPHA_SET.length;
+      const alphaCorrect = alphaComplete && alphaOrder.every((w, i) => w === ALPHA_SET[i]);
+      const curQ = quizItems[qIdx];
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "Interactive Dictionary Skills Guide",
+          zhTitle: "互動字典查閱技巧：引導詞、字母排序與詞性釋義",
+          strand: "Study Skills & Reading",
+          showZh, onToggleZh: () => setShowZh((v) => !v),
+          slowAudio, onToggleSlow: () => setSlowAudio((v) => !v)
+        }),
+
+        h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pb-8" },
+          h("div", { className: "flex flex-wrap gap-2 mb-5" },
+            [
+              { id: "learn", label: "📖 Learn & Explore", zh: "透視字典頁面" },
+              { id: "lab", label: "🎮 Interactive Lab", zh: "三關查字典特訓" },
+              { id: "quiz", label: "🏆 Mastery Quiz", zh: "精熟測驗 (10)" }
+            ].map((t) =>
+              h("button", {
+                key: t.id, type: "button", onClick: () => setTab(t.id),
+                className: "px-4 py-2.5 rounded-2xl text-sm font-extrabold transition cursor-pointer shadow-sm border " +
+                  (tab === t.id
+                    ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white border-violet-600 shadow-md"
+                    : "bg-white/90 text-slate-700 border-slate-200 hover:bg-violet-50")
+              }, t.label, showZh ? h("span", { className: "ml-1.5 text-xs opacity-85" }, t.zh) : null)
+            )
+          ),
+
+          tab === "learn" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2" },
+              DICT_FEATURES.map((f) =>
+                h("button", {
+                  key: f.id, type: "button", onClick: () => setFeatId(f.id),
+                  className: "px-3.5 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer " +
+                    (featId === f.id ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-slate-50 text-slate-700 border-slate-200")
+                }, f.title.split(" (")[0])
+              )
+            ),
+            h(DictionaryPageSVG, { activeFeat: featId, onPick: setFeatId, showZh }),
+            h("div", { className: "p-5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("div", null,
+                  h("h3", { className: "text-xl font-black text-indigo-950" }, activeFeat.title),
+                  showZh && h("div", { className: "text-sm font-bold text-indigo-700" }, activeFeat.zh)
+                ),
+                h(SpeakButton, { text: activeFeat.en, slow: slowAudio, label: "Listen" })
+              ),
+              h("p", { className: "text-sm sm:text-base font-bold text-slate-800" }, activeFeat.en),
+              showZh && h("p", { className: "text-xs sm:text-sm text-indigo-800 font-semibold" }, activeFeat.zhDesc)
+            )
+          ),
+
+          tab === "lab" && h("section", { className: "space-y-5" },
+            // Stage 1: Guide Word Scanner
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-3" },
+              h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-lg font-black text-slate-800" }, "Stage 1 · Guide Word Scanner: [ camera — candle ]"),
+                  showZh && h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-700" }, "假設該頁引導詞為 camera — candle，判斷下列字詞出現在「較前頁」、「本頁」或「較後頁」！")
+                ),
+                h("button", { type: "button", onClick: () => setGuideAns({}), className: "px-3 py-1 rounded-full bg-slate-100 text-xs font-bold cursor-pointer" }, "↺ Reset")
+              ),
+              h("div", { className: "space-y-2.5" },
+                GUIDE_TEST.map((gt) => {
+                  const pick = guideAns[gt.word];
+                  const ok = pick === gt.ans;
+                  return h("div", { key: gt.word, className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2" },
+                    h("div", null,
+                      h("span", { className: "text-base font-black text-slate-900 mr-2" }, gt.word),
+                      pick && h("span", { className: "text-xs font-bold " + (ok ? "text-emerald-700" : "text-rose-700") }, (ok ? "✓ " : "✗ ") + gt.why)
+                    ),
+                    h("div", { className: "flex gap-1.5 shrink-0" },
+                      [
+                        { v: "before", lbl: "← Before" },
+                        { v: "on", lbl: "📖 On Page" },
+                        { v: "after", lbl: "After →" }
+                      ].map((b) =>
+                        h("button", {
+                          key: b.v, type: "button",
+                          onClick: () => setGuideAns((m) => Object.assign({}, m, { [gt.word]: b.v })),
+                          className: "px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " +
+                            (pick === b.v
+                              ? (b.v === gt.ans ? "bg-emerald-600 text-white border-emerald-600" : "bg-rose-600 text-white border-rose-600")
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-indigo-50")
+                        }, b.lbl)
+                      )
+                    )
+                  );
+                })
+              )
+            ),
+
+            // Stage 2: 4th-Letter Alphabetizer
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-3" },
+              h("div", { className: "flex items-center justify-between gap-2" },
+                h("div", null,
+                  h("h2", { className: "text-lg font-black text-slate-800" }, "Stage 2 · 4th-Letter Alphabetizer (pla-)"),
+                  showZh && h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-700" }, "這 5 個字全以 pla- 開頭！請按字母順序逐一點擊排列（比較第 4 與第 5 個字母）：")
+                ),
+                h("button", { type: "button", onClick: () => setAlphaOrder([]), className: "px-3 py-1 rounded-full bg-slate-100 text-xs font-bold cursor-pointer" }, "↺ Clear")
+              ),
+              h("div", { className: "flex flex-wrap gap-2" },
+                ALPHA_SHUFFLED.map((w) => {
+                  const used = alphaOrder.includes(w);
+                  return h("button", {
+                    key: w, type: "button", disabled: used,
+                    onClick: () => { if (!used) setAlphaOrder((arr) => arr.concat([w])); },
+                    className: "px-4 py-2 rounded-xl font-black text-sm border-2 transition " +
+                      (used ? "bg-slate-100 border-slate-200 text-slate-400" : "bg-white border-indigo-300 text-indigo-900 hover:bg-indigo-600 hover:text-white cursor-pointer")
+                  }, w);
+                })
+              ),
+              h("div", { className: "p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 min-h-[54px] flex flex-wrap items-center gap-2" },
+                alphaOrder.length === 0
+                  ? h("span", { className: "text-xs font-bold text-slate-500" }, "Click the words above in A→Z order...")
+                  : alphaOrder.map((w, i) =>
+                      h("span", { key: w, className: "px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-black" }, (i + 1) + ". " + w)
+                    )
+              ),
+              alphaComplete && h("div", {
+                className: "p-3 rounded-xl text-sm font-black " + (alphaCorrect ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-rose-50 text-rose-800 border border-rose-200")
+              }, alphaCorrect
+                ? "✓ Perfect! pla-n-e (planet) → pla-n-t (plant) → pla-s (plastic) → pla-t (plate) → pla-y (play)!"
+                : "✗ Almost! Check the 4th & 5th letters: planet → plant → plastic → plate → play. Click Clear to retry!")
+            ),
+
+            // Stage 3: Context Definition Picker
+            h("div", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white space-y-3" },
+              h("h2", { className: "text-lg font-black text-slate-800" }, "Stage 3 · Context-Matched Definition Picker"),
+              showZh && h("p", { className: "text-xs sm:text-sm font-semibold text-indigo-700" }, "閱讀句子，選出最符合語境的字典編號釋義！"),
+              h("div", { className: "space-y-3" },
+                CONTEXT_CASES.map((cc) => {
+                  const pick = ctxAns[cc.word];
+                  return h("div", { key: cc.word, className: "p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                    h("div", { className: "flex items-center justify-between gap-2" },
+                      h("p", { className: "font-extrabold text-sm sm:text-base text-slate-900" }, "“" + cc.sentence + "”"),
+                      h(SpeakButton, { text: cc.sentence, slow: slowAudio })
+                    ),
+                    h("div", { className: "space-y-1.5" },
+                      cc.entries.map((en) =>
+                        h("button", {
+                          key: en.num, type: "button",
+                          onClick: () => setCtxAns((m) => Object.assign({}, m, { [cc.word]: en.num })),
+                          className: "w-full text-left p-2.5 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer transition " +
+                            (pick === en.num
+                              ? (en.num === cc.ans ? "bg-emerald-50 border-emerald-500 text-emerald-900" : "bg-rose-50 border-rose-500 text-rose-900")
+                              : "bg-white border-slate-200 hover:border-indigo-400")
+                        }, en.num + ". (" + en.pos + ") " + en.def)
+                      )
+                    ),
+                    pick && h("div", { className: "text-xs font-bold text-indigo-800" },
+                      (pick === cc.ans ? "✓ Exact match! " : "✗ Try the other meaning! ") + (showZh ? cc.zh : "")
+                    )
+                  );
+                })
+              )
+            )
+          ),
+
+          tab === "quiz" && h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 shadow-md border border-white" },
+            qDone
+              ? h("div", { className: "text-center py-8 space-y-4" },
+                  h("div", { className: "text-6xl" }, qScore >= 8 ? "📖🏆" : "🔎"),
+                  h("h2", { className: "text-2xl sm:text-3xl font-black text-slate-800" }, "Dictionary Master Score: " + qScore + " / " + quizItems.length),
+                  h("button", {
+                    type: "button", onClick: () => { setQuizSeed((s) => s + 1); setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); },
+                    className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-extrabold cursor-pointer shadow"
+                  }, "🔄 Play Again")
+                )
+              : h("div", { className: "space-y-4" },
+                  h("div", { className: "flex items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-black" }, "Question " + (qIdx + 1) + " / " + quizItems.length),
+                    h("div", { className: "flex items-center gap-2" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black" }, "Score: " + qScore),
+                      h(SpeakButton, { text: curQ.q, slow: slowAudio, label: "Listen" })
+                    )
+                  ),
+                  h("div", { className: "p-5 rounded-2xl bg-slate-50 border border-slate-200 text-lg sm:text-xl font-extrabold text-slate-800" }, curQ.q),
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+                    curQ.shuffledOpts.map((opt, oi) => {
+                      let cls = "p-4 rounded-2xl text-left font-extrabold text-sm sm:text-base border-2 transition cursor-pointer ";
+                      if (qPicked === null) cls += "bg-white border-slate-200 hover:border-indigo-500 hover:bg-indigo-50";
+                      else if (opt.ok) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                      else if (qPicked === oi) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                      else cls += "bg-slate-50 border-slate-200 text-slate-400";
+                      return h("button", {
+                        key: oi, type: "button",
+                        onClick: () => { if (qPicked !== null) return; setQPicked(oi); if (opt.ok) setQScore((s) => s + 1); },
+                        className: cls
+                      }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                    })
+                  ),
+                  qPicked !== null && h("div", {
+                    className: "p-4 rounded-2xl border " + (curQ.shuffledOpts[qPicked].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900")
+                  },
+                    h("div", { className: "font-black" }, curQ.shuffledOpts[qPicked].ok ? "✓ Excellent lookup!" : "✗ Check alphabetical order or context!"),
+                    h("p", { className: "text-sm font-semibold mt-1" }, curQ.en),
+                    showZh && h("p", { className: "text-xs sm:text-sm mt-1" }, curQ.zh),
+                    h("div", { className: "mt-3 text-right" },
+                      h("button", {
+                        type: "button",
+                        onClick: () => { if (qIdx + 1 >= quizItems.length) setQDone(true); else { setQIdx((i) => i + 1); setQPicked(null); } },
+                        className: "px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm cursor-pointer"
+                      }, qIdx + 1 >= quizItems.length ? "Finish 🏆" : "Next →")
+                    )
+                  )
+                )
+          )
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

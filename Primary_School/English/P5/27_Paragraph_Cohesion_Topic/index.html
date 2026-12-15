@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P5 Unit 27 · Paragraph Architect &amp; Cohesion</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23e11d48%27/%3E%3Ctext x=%2732%27 y=%2745%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27900%27 font-size=%2730%27 fill=%27white%27%3EEN%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="../../common/english-common.js"></script>
+  <style>
+    body {
+      font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(217, 70, 239, 0.14), transparent 36%),
+        radial-gradient(circle at 90% 12%, rgba(16, 185, 129, 0.14), transparent 36%),
+        #fdfaff;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var useMemo = React.useMemo;
+      var EC = window.EnglishCommon || {};
+      var SpeakButton = EC.SpeakButton || function () { return null; };
+      var TopBar = EC.TopBar || function () { return null; };
+      var Footer = EC.Footer || function () { return null; };
+      var shuffle = EC.shuffle || function (a) { return a.slice(); };
+
+      var DISCOURSE_MARKERS = [
+        { marker: "Furthermore, / Moreover,", role: "Adding a stronger point", zh: "此外／更甚者（補充論據）", color: "bg-emerald-50 border-emerald-200 text-emerald-900", ex: "Cycling keeps us fit. Furthermore, it produces zero air pollution." },
+        { marker: "On the other hand, / However,", role: "Showing contrast or another side", zh: "另一方面／然而（表達轉折）", color: "bg-rose-50 border-rose-200 text-rose-900", ex: "Tablets make homework faster. On the other hand, too much screen time strains our eyes." },
+        { marker: "For instance, / For example,", role: "Giving a concrete illustration", zh: "例如（舉出具體例子）", color: "bg-sky-50 border-sky-200 text-sky-900", ex: "Hong Kong has wonderful country parks. For instance, Sai Kung offers scenic trails." },
+        { marker: "In conclusion, / Therefore,", role: "Wrapping up or stating a result", zh: "總括而言／因此（歸納結尾）", color: "bg-amber-50 border-amber-200 text-amber-900", ex: "In conclusion, daily reading builds both vocabulary and imagination." }
+      ];
+
+      var BUILDER_TASKS = [
+        {
+          id: "parks",
+          title: "Keeping Hong Kong's Country Parks Clean",
+          zh: "保持香港郊野公園清潔",
+          ordered: [
+            { role: "Topic Sentence", text: "Every hiker in Hong Kong has a duty to keep our country parks spotless." },
+            { role: "Supporting Detail 1", text: "First, litter such as plastic bottles harms wild animals like monkeys and birds." },
+            { role: "Supporting Detail 2", text: "Moreover, taking our own rubbish down the trail keeps the streams clean for everyone." },
+            { role: "Concluding Sentence", text: "In conclusion, small responsible habits help protect Hong Kong's natural beauty for future generations." }
+          ]
+        },
+        {
+          id: "reading",
+          title: "Why Reading Every Day Matters",
+          zh: "為何每天閱讀至關重要",
+          ordered: [
+            { role: "Topic Sentence", text: "Spending twenty minutes reading each evening brings remarkable benefits to primary pupils." },
+            { role: "Supporting Detail 1", text: "For instance, storybooks introduce rich vocabulary and natural sentence patterns effortlessly." },
+            { role: "Supporting Detail 2", text: "Furthermore, reading before bedtime calms the mind far better than scrolling on a phone." },
+            { role: "Concluding Sentence", text: "Therefore, making reading a daily habit is one of the smartest choices a student can make." }
+          ]
+        }
+      ];
+
+      var MARKER_SLOTS = [
+        {
+          before: "Walking to school gives pupils fresh morning exercise.",
+          after: "it reduces traffic congestion outside the school gate.",
+          options: ["Furthermore,", "On the other hand,", "In conclusion,"],
+          ans: "Furthermore,",
+          zh: "兩句皆為步行的好處，須用遞進標記 Furthermore,（此外）。"
+        },
+        {
+          before: "Online games can sharpen quick thinking and teamwork.",
+          after: "spending too many hours playing may harm our eyesight and sleep.",
+          options: ["On the other hand,", "Moreover,", "For example,"],
+          ans: "On the other hand,",
+          zh: "前句講好處、後句講壞處，須用對比標記 On the other hand,（另一方面）。"
+        },
+        {
+          before: "We have learnt that recycling saves energy, cuts landfill waste and protects marine life.",
+          after: "every Hong Kong family should sort plastics, paper and aluminium cans carefully.",
+          options: ["In conclusion,", "However,", "For instance,"],
+          ans: "In conclusion,",
+          zh: "總結全文論點並作出呼籲，須用 In conclusion,（總括而言）。"
+        }
+      ];
+
+      var QUIZ_ITEMS = [
+        {
+          q: "What is the main job of a TOPIC SENTENCE in a paragraph?",
+          options: [
+            "To state the central main idea of the whole paragraph",
+            "To list random unrelated facts",
+            "To replace the title of the entire book",
+            "To end the paragraph with 'In conclusion'"
+          ],
+          ans: "To state the central main idea of the whole paragraph",
+          en: "A strong topic sentence announces the controlling idea that every supporting sentence explains.",
+          zh: "主題句（Topic Sentence）的作用是點出整段的中心主旨。"
+        },
+        {
+          q: "Choose the best discourse marker: 'Joining the school choir builds confidence. ___, it helps pupils make lifelong friends.'",
+          options: ["Moreover,", "On the other hand,", "However,", "Instead,"],
+          ans: "Moreover,",
+          en: "Both sentences state positive benefits, so we use an addition marker ('Moreover,').",
+          zh: "兩句同為參加合唱團的好處，應用遞進連接詞 Moreover,。"
+        },
+        {
+          q: "Choose the best discourse marker: 'Smartwatches help parents contact children easily. ___, they can distract students during lessons.'",
+          options: ["On the other hand,", "Furthermore,", "In conclusion,", "For instance,"],
+          ans: "On the other hand,",
+          en: "The second sentence introduces an opposite disadvantage → 'On the other hand,'.",
+          zh: "前後為優缺點對比，應用轉折標記 On the other hand,。"
+        },
+        {
+          q: "Which sentence does NOT belong in a paragraph about 'Benefits of Learning Musical Instruments'?",
+          options: [
+            "The Hong Kong Space Museum opened in Tsim Sha Tsui in 1980.",
+            "Practising the piano improves hand-eye coordination and patience.",
+            "Furthermore, playing in a school orchestra teaches active listening.",
+            "In conclusion, music education enriches both memory and creativity."
+          ],
+          ans: "The Hong Kong Space Museum opened in Tsim Sha Tsui in 1980.",
+          en: "Every sentence in a cohesive paragraph must support the topic sentence; the Space Museum fact is off-topic.",
+          zh: "太空館開幕年份與「學習樂器的好處」無關，破壞段落統一性（Unity）。"
+        },
+        {
+          q: "Which marker best starts the final sentence that summarises a paragraph?",
+          options: ["In conclusion,", "On the other hand,", "For example,", "However,"],
+          ans: "In conclusion,",
+          en: "'In conclusion,' signals a concluding sentence that wraps up the main message.",
+          zh: "In conclusion, 用於總結句開頭，收束全段重點。"
+        },
+        {
+          q: "Look at the punctuation: Which sentence uses 'Furthermore' correctly?",
+          options: [
+            "Public libraries are free to enter. Furthermore, they offer quiet study spaces.",
+            "Public libraries are free to enter, furthermore they offer quiet study spaces.",
+            "Furthermore public libraries are free to enter.",
+            "Public libraries are free to enter furthermore."
+          ],
+          ans: "Public libraries are free to enter. Furthermore, they offer quiet study spaces.",
+          en: "Begin a new sentence (or follow a semicolon) with 'Furthermore,' followed by a comma!",
+          zh: "Furthermore 作為句首語篇標記時，前接句號（或分號），後方必須加逗號！"
+        },
+        {
+          q: "Which supporting sentence best follows: 'Hong Kong offers convenient public transport for commuters.'?",
+          options: [
+            "For instance, the MTR connects almost every district cleanly and punctually.",
+            "However, my favourite fruit is mango pudding.",
+            "In conclusion, I forgot my umbrella yesterday.",
+            "Moreover, dinosaurs lived millions of years ago."
+          ],
+          ans: "For instance, the MTR connects almost every district cleanly and punctually.",
+          en: "'For instance,' provides a direct, relevant Hong Kong example supporting the topic sentence.",
+          zh: "以港鐵連接各區為例，緊扣主題句「香港公共交通便利」。"
+        },
+        {
+          q: "What is the correct order of a well-structured P5 paragraph?",
+          options: [
+            "Topic Sentence → Supporting Details → Concluding Sentence",
+            "Concluding Sentence → Random Facts → Topic Sentence",
+            "Supporting Detail → Title → Concluding Sentence only",
+            "Three Concluding Sentences in a row"
+          ],
+          ans: "Topic Sentence → Supporting Details → Concluding Sentence",
+          en: "Like a sturdy architectural pillar: Topic (roof/claim), Details (columns/evidence), Conclusion (base).",
+          zh: "標準段落結構為：主題句 → 論據與例子 → 總結句。"
+        }
+      ];
+
+      function ParagraphBlueprintSVG() {
+        return h(
+          "svg",
+          { viewBox: "0 0 640 225", className: "w-full h-auto rounded-2xl border border-fuchsia-100 bg-white", role: "img", "aria-label": "Paragraph Architect Blueprint Diagram" },
+          h("rect", { x: 0, y: 0, width: 640, height: 225, rx: 16, fill: "#faf5ff" }),
+          h("text", { x: 320, y: 26, textAnchor: "middle", fontSize: 15, fontWeight: 900, fill: "#581c87" }, "The Paragraph Architect Blueprint · 完美段落建築圖"),
+          h("rect", { x: 52, y: 40, width: 536, height: 42, rx: 12, fill: "#c026d3" }),
+          h("text", { x: 320, y: 60, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "1. TOPIC SENTENCE (主題句) — Main Idea & Focus"),
+          h("text", { x: 320, y: 74, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#fae8ff" }, "Tells the reader clearly what the whole paragraph is about"),
+          h("rect", { x: 52, y: 94, width: 256, height: 60, rx: 12, fill: "#ffffff", stroke: "#0ea5e9", strokeWidth: 2.5 }),
+          h("text", { x: 180, y: 116, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#0369a1" }, "2A. Supporting Detail + Example"),
+          h("text", { x: 180, y: 134, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#475569" }, "First, … / For instance, …"),
+          h("text", { x: 180, y: 147, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#64748b" }, "論點一與具體例子"),
+          h("rect", { x: 332, y: 94, width: 256, height: 60, rx: 12, fill: "#ffffff", stroke: "#10b981", strokeWidth: 2.5 }),
+          h("text", { x: 460, y: 116, textAnchor: "middle", fontSize: 12.5, fontWeight: 900, fill: "#047857" }, "2B. Second Detail / Contrast"),
+          h("text", { x: 460, y: 134, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#475569" }, "Furthermore, … / On the other hand, …"),
+          h("text", { x: 460, y: 147, textAnchor: "middle", fontSize: 10, fontWeight: 700, fill: "#64748b" }, "遞進補充或對比觀點"),
+          h("rect", { x: 52, y: 166, width: 536, height: 42, rx: 12, fill: "#f59e0b" }),
+          h("text", { x: 320, y: 186, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#ffffff" }, "3. CONCLUDING SENTENCE (總結句) — In conclusion, / Therefore,"),
+          h("text", { x: 320, y: 200, textAnchor: "middle", fontSize: 10.5, fontWeight: 700, fill: "#fef3c7" }, "Restates the main message cleanly without adding brand-new topics")
+        );
+      }
+
+      function App() {
+        var tabState = useState("learn");
+        var tab = tabState[0];
+        var setTab = tabState[1];
+
+        var zhState = useState(true);
+        var showZh = zhState[0];
+        var setShowZh = zhState[1];
+
+        var slowState = useState(false);
+        var slowAudio = slowState[0];
+        var setSlowAudio = slowState[1];
+
+        // Lab: paragraph ordering + discourse marker slotter
+        var taskIdxState = useState(0);
+        var taskIdx = taskIdxState[0];
+        var setTaskIdx = taskIdxState[1];
+
+        var shuffledPool = useMemo(function () {
+          return shuffle(BUILDER_TASKS[taskIdx].ordered);
+        }, [taskIdx]);
+
+        var builtState = useState([]);
+        var built = builtState[0];
+        var setBuilt = builtState[1];
+
+        var orderCheckedState = useState(false);
+        var orderChecked = orderCheckedState[0];
+        var setOrderChecked = orderCheckedState[1];
+
+        var slotPicksState = useState({});
+        var slotPicks = slotPicksState[0];
+        var setSlotPicks = slotPicksState[1];
+
+        // Quiz state
+        var seedState = useState(0);
+        var seed = seedState[0];
+        var setSeed = seedState[1];
+
+        var quizDeck = useMemo(function () {
+          return shuffle(QUIZ_ITEMS).map(function (q) {
+            return Object.assign({}, q, { shuffledOpts: shuffle(q.options) });
+          });
+        }, [seed]);
+
+        var qIdxState = useState(0);
+        var qIdx = qIdxState[0];
+        var setQIdx = qIdxState[1];
+
+        var qPickState = useState(null);
+        var qPick = qPickState[0];
+        var setQPick = qPickState[1];
+
+        var qScoreState = useState(0);
+        var qScore = qScoreState[0];
+        var setQScore = qScoreState[1];
+
+        var qDoneState = useState(false);
+        var qDone = qDoneState[0];
+        var setQDone = qDoneState[1];
+
+        var curTask = BUILDER_TASKS[taskIdx];
+        var curQ = quizDeck[qIdx];
+
+        function switchTask(i) {
+          setTaskIdx(i);
+          setBuilt([]);
+          setOrderChecked(false);
+        }
+
+        function addSentence(item) {
+          if (built.some(function (b) { return b.text === item.text; })) return;
+          setBuilt(built.concat([item]));
+          setOrderChecked(false);
+        }
+
+        function removeSentence(idx) {
+          setBuilt(built.filter(function (_, i) { return i !== idx; }));
+          setOrderChecked(false);
+        }
+
+        var isOrderPerfect =
+          built.length === curTask.ordered.length &&
+          built.every(function (b, idx) { return b.text === curTask.ordered[idx].text; });
+
+        return h(
+          "div",
+          { className: "min-h-screen pb-8" },
+          h(TopBar, {
+            grade: "P5",
+            title: "Paragraph Architect & Cohesion",
+            zhTitle: "段落架構與語篇連接大師",
+            strand: "Writing & Cohesion · Unit 27",
+            showZh: showZh,
+            onToggleZh: function () { setShowZh(!showZh); },
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(!slowAudio); }
+          }),
+          h(
+            "main",
+            { className: "w-full max-w-5xl mx-auto px-3 sm:px-4" },
+            h(
+              "div",
+              { className: "flex flex-wrap gap-2 mb-5 bg-white/80 p-2 rounded-2xl border border-fuchsia-100 shadow-sm" },
+              [
+                { id: "learn", label: "📖 Learn & Explore", zh: "段落藍圖" },
+                { id: "lab", label: "🎮 Interactive Lab", zh: "組段與連接實驗室" },
+                { id: "quiz", label: "🏆 Mastery Quiz", zh: "寫作測驗" }
+              ].map(function (t) {
+                var active = tab === t.id;
+                return h(
+                  "button",
+                  {
+                    key: t.id,
+                    type: "button",
+                    onClick: function () { setTab(t.id); },
+                    className:
+                      "flex-1 min-w-[140px] py-2.5 px-4 rounded-xl text-sm font-extrabold transition cursor-pointer " +
+                      (active ? "bg-gradient-to-r from-fuchsia-600 to-pink-500 text-white shadow-md" : "text-slate-600 hover:bg-fuchsia-50")
+                  },
+                  t.label,
+                  showZh ? h("span", { className: "ml-1.5 text-xs opacity-90" }, t.zh) : null
+                );
+              })
+            ),
+
+            tab === "learn"
+              ? h(
+                  "div",
+                  { className: "space-y-5" },
+                  h(
+                    "section",
+                    { className: "rounded-3xl bg-white p-5 sm:p-6 border border-fuchsia-100 shadow-sm" },
+                    h("h2", { className: "text-xl font-black text-slate-800 mb-3" }, "Build Paragraphs That Flow Smoothly"),
+                    h(ParagraphBlueprintSVG)
+                  ),
+                  h(
+                    "div",
+                    { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                    DISCOURSE_MARKERS.map(function (d) {
+                      return h(
+                        "div",
+                        { key: d.marker, className: "rounded-2xl p-5 border shadow-sm " + d.color },
+                        h(
+                          "div",
+                          { className: "flex items-center justify-between gap-2 mb-1.5" },
+                          h("span", { className: "text-base font-black" }, d.marker),
+                          h(SpeakButton, { text: d.ex, slow: slowAudio, label: "Listen" })
+                        ),
+                        h("p", { className: "text-xs font-extrabold opacity-85" }, d.role + (showZh ? " · " + d.zh : "")),
+                        h("p", { className: "mt-3 text-sm font-bold bg-white/85 rounded-xl px-3.5 py-2.5 text-slate-800 border border-white" }, d.ex)
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "lab"
+              ? h(
+                  "div",
+                  { className: "space-y-6" },
+                  // Part A: Paragraph Builder
+                  h(
+                    "section",
+                    { className: "rounded-3xl bg-white p-5 sm:p-6 border border-fuchsia-100 shadow-sm space-y-4" },
+                    h(
+                      "div",
+                      { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h2", { className: "text-lg font-black text-slate-900" }, "🏗️ Part A: Assemble a Cohesive Paragraph"),
+                      h(
+                        "div",
+                        { className: "flex gap-2" },
+                        BUILDER_TASKS.map(function (t, i) {
+                          return h(
+                            "button",
+                            {
+                              key: t.id,
+                              type: "button",
+                              onClick: function () { switchTask(i); },
+                              className: "px-3.5 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer " + (taskIdx === i ? "bg-fuchsia-600 text-white border-fuchsia-600" : "bg-slate-50 text-slate-700 border-slate-200")
+                            },
+                            "Topic " + (i + 1)
+                          );
+                        })
+                      )
+                    ),
+                    h("p", { className: "text-sm font-bold text-indigo-700" }, curTask.title + (showZh ? " — " + curTask.zh : "")),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-1 lg:grid-cols-2 gap-4" },
+                      h(
+                        "div",
+                        { className: "rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2.5" },
+                        h("div", { className: "text-xs font-black uppercase text-slate-500" }, "Sentence Bank (Click in logical order)"),
+                        shuffledPool.map(function (item) {
+                          var used = built.some(function (b) { return b.text === item.text; });
+                          return h(
+                            "button",
+                            {
+                              key: item.text,
+                              type: "button",
+                              disabled: used,
+                              onClick: function () { addSentence(item); },
+                              className:
+                                "w-full text-left p-3.5 rounded-xl border-2 text-sm font-bold transition " +
+                                (used
+                                  ? "bg-slate-100 border-slate-200 text-slate-400 line-through cursor-not-allowed"
+                                  : "bg-white hover:bg-fuchsia-50 border-slate-200 hover:border-fuchsia-400 text-slate-800 cursor-pointer")
+                            },
+                            item.text
+                          );
+                        })
+                      ),
+                      h(
+                        "div",
+                        { className: "rounded-2xl bg-fuchsia-50/60 p-4 border border-fuchsia-200 space-y-2.5" },
+                        h(
+                          "div",
+                          { className: "flex items-center justify-between" },
+                          h("span", { className: "text-xs font-black uppercase text-fuchsia-800" }, "Your Blueprint (" + built.length + "/4)"),
+                          built.length === 4
+                            ? h(SpeakButton, { text: built.map(function (b) { return b.text; }).join(" "), slow: slowAudio, label: "Read Paragraph" })
+                            : null
+                        ),
+                        [0, 1, 2, 3].map(function (slotIdx) {
+                          var placed = built[slotIdx];
+                          var expected = curTask.ordered[slotIdx];
+                          var slotOk = orderChecked && placed && placed.text === expected.text;
+                          var slotBad = orderChecked && placed && placed.text !== expected.text;
+                          return h(
+                            "div",
+                            {
+                              key: slotIdx,
+                              className:
+                                "p-3 rounded-xl border-2 text-sm " +
+                                (slotOk ? "bg-emerald-50 border-emerald-500" : slotBad ? "bg-rose-50 border-rose-500" : "bg-white border-dashed border-fuchsia-300")
+                            },
+                            h(
+                              "div",
+                              { className: "flex items-center justify-between text-[11px] font-black text-fuchsia-700 mb-1" },
+                              h("span", null, (slotIdx + 1) + ". " + expected.role),
+                              placed
+                                ? h("button", { type: "button", onClick: function () { removeSentence(slotIdx); }, className: "text-rose-600 hover:underline cursor-pointer" }, "Remove")
+                                : null
+                            ),
+                            placed
+                              ? h("p", { className: "font-bold text-slate-800" }, placed.text)
+                              : h("p", { className: "text-xs italic text-slate-400" }, "Click a sentence on the left to place here…")
+                          );
+                        }),
+                        h(
+                          "div",
+                          { className: "flex items-center gap-2 pt-2" },
+                          h(
+                            "button",
+                            {
+                              type: "button",
+                              disabled: built.length < 4,
+                              onClick: function () { setOrderChecked(true); },
+                              className: "px-4 py-2 rounded-xl bg-fuchsia-600 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
+                            },
+                            "✓ Check Cohesion"
+                          ),
+                          h(
+                            "button",
+                            {
+                              type: "button",
+                              onClick: function () { setBuilt([]); setOrderChecked(false); },
+                              className: "px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                            },
+                            "↺ Clear"
+                          ),
+                          orderChecked
+                            ? h("span", { className: "text-xs font-black " + (isOrderPerfect ? "text-emerald-700" : "text-rose-700") }, isOrderPerfect ? "🎉 Flawless paragraph architecture!" : "Check the red slots and reorder.")
+                            : null
+                        )
+                      )
+                    )
+                  ),
+
+                  // Part B: Discourse Marker Slotter
+                  h(
+                    "section",
+                    { className: "rounded-3xl bg-white p-5 sm:p-6 border border-emerald-100 shadow-sm space-y-4" },
+                    h("h2", { className: "text-lg font-black text-slate-900" }, "🔗 Part B: Discourse Marker Bridge"),
+                    MARKER_SLOTS.map(function (ms, idx) {
+                      var pick = slotPicks[idx];
+                      return h(
+                        "div",
+                        { key: idx, className: "rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5" },
+                        h(
+                          "p",
+                          { className: "text-sm sm:text-base font-bold text-slate-800" },
+                          ms.before + " ",
+                          h("span", { className: "px-2 py-0.5 rounded-lg bg-fuchsia-100 text-fuchsia-900 font-black" }, pick || "[ ________ ]"),
+                          " " + ms.after
+                        ),
+                        h(
+                          "div",
+                          { className: "flex flex-wrap gap-2" },
+                          ms.options.map(function (opt) {
+                            var selected = pick === opt;
+                            var ok = selected && opt === ms.ans;
+                            var bad = selected && opt !== ms.ans;
+                            return h(
+                              "button",
+                              {
+                                key: opt,
+                                type: "button",
+                                onClick: function () {
+                                  var next = Object.assign({}, slotPicks);
+                                  next[idx] = opt;
+                                  setSlotPicks(next);
+                                },
+                                className:
+                                  "px-3.5 py-1.5 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer " +
+                                  (ok ? "bg-emerald-50 border-emerald-500 text-emerald-800" : bad ? "bg-rose-50 border-rose-500 text-rose-800" : "bg-white border-slate-200 hover:border-fuchsia-400 text-slate-700")
+                              },
+                              opt
+                            );
+                          })
+                        ),
+                        pick
+                          ? h(
+                              "p",
+                              { className: "text-xs font-bold " + (pick === ms.ans ? "text-emerald-700" : "text-rose-700") },
+                              (pick === ms.ans ? "✓ Correct! " : "✗ Try again. ") + (showZh ? ms.zh : "")
+                            )
+                          : null
+                      );
+                    })
+                  )
+                )
+              : null,
+
+            tab === "quiz"
+              ? h(
+                  "div",
+                  { className: "rounded-3xl bg-white p-6 border border-fuchsia-100 shadow-sm" },
+                  qDone
+                    ? h(
+                        "div",
+                        { className: "text-center py-6" },
+                        h("div", { className: "text-5xl mb-3" }, qScore >= 7 ? "🏆" : "🌟"),
+                        h("h2", { className: "text-2xl font-black text-slate-900" }, "Paragraph Architect Score"),
+                        h("p", { className: "text-lg font-extrabold text-fuchsia-700 mt-1" }, qScore + " / " + quizDeck.length),
+                        h(
+                          "button",
+                          {
+                            type: "button",
+                            onClick: function () { setSeed(seed + 1); setQIdx(0); setQPick(null); setQScore(0); setQDone(false); },
+                            className: "mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-500 text-white font-extrabold shadow cursor-pointer"
+                          },
+                          "🔄 Replay Shuffled Quiz"
+                        )
+                      )
+                    : h(
+                        "div",
+                        null,
+                        h(
+                          "div",
+                          { className: "flex items-center justify-between gap-2 mb-3" },
+                          h("span", { className: "text-xs font-extrabold text-fuchsia-700 bg-fuchsia-50 px-3 py-1 rounded-full" }, "Question " + (qIdx + 1) + " / " + quizDeck.length),
+                          h("span", { className: "text-xs font-extrabold text-emerald-700" }, "Score: " + qScore),
+                          h(SpeakButton, { text: curQ.q.replace("___", "blank"), slow: slowAudio, label: "Listen" })
+                        ),
+                        h("h3", { className: "text-lg font-extrabold text-slate-900 leading-relaxed mb-4" }, curQ.q),
+                        h(
+                          "div",
+                          { className: "space-y-2.5" },
+                          curQ.shuffledOpts.map(function (opt) {
+                            var cls = "w-full p-4 rounded-2xl border-2 text-left font-extrabold text-sm transition cursor-pointer ";
+                            if (qPick === null) cls += "bg-slate-50 hover:bg-fuchsia-50 border-slate-200 text-slate-800";
+                            else if (opt === curQ.ans) cls += "bg-emerald-50 border-emerald-500 text-emerald-900";
+                            else if (opt === qPick) cls += "bg-rose-50 border-rose-500 text-rose-900";
+                            else cls += "bg-slate-50 border-slate-100 text-slate-400";
+                            return h(
+                              "button",
+                              {
+                                key: opt,
+                                type: "button",
+                                disabled: qPick !== null,
+                                onClick: function () {
+                                  setQPick(opt);
+                                  if (opt === curQ.ans) setQScore(qScore + 1);
+                                },
+                                className: cls
+                              },
+                              opt
+                            );
+                          })
+                        ),
+                        qPick !== null
+                          ? h(
+                              "div",
+                              { className: "mt-4 rounded-2xl p-4 border " + (qPick === curQ.ans ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900") },
+                              h("p", { className: "text-sm font-bold" }, (qPick === curQ.ans ? "✓ Great choice! " : "✗ Correct answer: " + curQ.ans + ". ") + curQ.en),
+                              showZh ? h("p", { className: "text-xs font-bold mt-1" }, curQ.zh) : null,
+                              h(
+                                "button",
+                                {
+                                  type: "button",
+                                  onClick: function () {
+                                    if (qIdx + 1 >= quizDeck.length) setQDone(true);
+                                    else { setQIdx(qIdx + 1); setQPick(null); }
+                                  },
+                                  className: "mt-3 px-5 py-2 rounded-xl bg-slate-900 text-white text-sm font-extrabold cursor-pointer"
+                                },
+                                qIdx + 1 >= quizDeck.length ? "See Results →" : "Next →"
+                              )
+                            )
+                          : null
+                      )
+                )
+              : null
+          ),
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>
