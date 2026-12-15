@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小四聖經科 · 聖經地理互動地圖</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d97706'/%3E%3Cpath d='M32 10 C22 10 15 18 15 27 C15 39 32 54 32 54 C32 54 49 39 49 27 C49 18 42 10 32 10 Z' fill='%23fffbeb'/%3E%3Ccircle cx='32' cy='26' r='7' fill='%23e11d48'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/bible-common.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Nunito', system-ui, sans-serif;
+      background: linear-gradient(150deg, #fff1f2 0%, #fffbeb 48%, #fef3c7 100%);
+      min-height: 100vh;
+    }
+    .font-display { font-family: 'Fredoka', 'Noto Sans TC', sans-serif; }
+    .map-pin { transition: transform 0.2s ease, opacity 0.2s ease; cursor: pointer; }
+    .map-pin:hover { opacity: 0.92; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+  (function () {
+    "use strict";
+    var h = React.createElement;
+    var useState = React.useState;
+    var useMemo = React.useMemo;
+    var BC = window.BibleCommon;
+    var TopBar = BC.TopBar;
+    var Footer = BC.Footer;
+    var SpeakButton = BC.SpeakButton;
+    var shuffle = BC.shuffle;
+
+    var PLACES = [
+      {
+        id: "galilee",
+        name: "加利利海",
+        en: "Sea of Galilee",
+        region: "北部加利利地區",
+        elevation: "海平面下約 210 米（淡水湖）",
+        x: 428,
+        y: 112,
+        labelX: 545,
+        labelY: 96,
+        color: "#0284c7",
+        icon: "⛵",
+        verse: "馬可福音 1:16；4:39",
+        summary: "又稱提比哩亞海或革尼撒勒湖，是巴勒斯坦北部最重要的淡水湖，漁產豐富，四周群山環繞。",
+        events: [
+          "主耶穌在海邊呼召彼得、安得烈、雅各和約翰四位漁夫跟從祂。",
+          "主耶穌在船上斥責風浪，平靜加利利海突如其來的暴風。",
+          "主耶穌曾在湖面行走，並在湖邊多次向眾人講道及行五餅二魚神蹟。"
+        ],
+        tip: "因為湖面低於海平面，周圍冷空氣急速俯衝至暖湖面，常會突然刮起大風浪！"
+      },
+      {
+        id: "nazareth",
+        name: "拿撒勒",
+        en: "Nazareth",
+        region: "加利利山區",
+        elevation: "海拔約 350 米",
+        x: 342,
+        y: 136,
+        labelX: 162,
+        labelY: 120,
+        color: "#16a34a",
+        icon: "🪚",
+        verse: "路加福音 1:26；2:51–52",
+        summary: "位於加利利西南方山谷間的小城，雖然當時名不見經傳，卻是主耶穌度過童年與青年歲月的家鄉。",
+        events: [
+          "天使加百列奉上帝差遣來到拿撒勒，向童貞女馬利亞報喜訊。",
+          "約瑟與馬利亞從埃及回國後定居拿撒勒，耶穌在此跟隨約瑟學習木工。",
+          "主耶穌在拿撒勒的會堂誦讀《以賽亞書》，宣告受膏傳福音的使命。"
+        ],
+        tip: "「拿撒勒人耶穌」的稱呼正是源於這座小城，顯明上帝喜悅使用謙卑平凡之地。"
+      },
+      {
+        id: "jordan",
+        name: "約旦河",
+        en: "Jordan River",
+        region: "貫穿南北的裂谷河道",
+        elevation: "由 -210 米蜿蜒流向 -430 米",
+        x: 432,
+        y: 242,
+        labelX: 590,
+        labelY: 222,
+        color: "#0ea5e9",
+        icon: "💧",
+        verse: "約書亞記 3:17；馬太福音 3:13–17",
+        summary: "發源於黑門山雪水，向南流經加利利海，蜿蜒穿越約旦河谷，最後注入死海，是聖經中最著名的河流。",
+        events: [
+          "約書亞帶領以色列百姓抬著約櫃走乾地渡過約旦河，進入迦南應許之地。",
+          "先知以利沙吩咐患大痲瘋的亞蘭元帥乃縵在約旦河沐浴七回而得潔淨。",
+          "施洗約翰在約旦河為百姓施洗，並為前來受洗的主耶穌見證天開與聖靈降臨。"
+        ],
+        tip: "約旦河連接有生命魚群的「加利利海」與沒有活魚的「死海」：有進有出才有生命！"
+      },
+      {
+        id: "jerusalem",
+        name: "耶路撒冷",
+        en: "Jerusalem",
+        region: "猶大山地中心",
+        elevation: "海拔約 750 米（山城）",
+        x: 344,
+        y: 312,
+        labelX: 162,
+        labelY: 274,
+        color: "#e11d48",
+        icon: "🏛️",
+        verse: "詩篇 122:1–6；路加福音 19:28",
+        summary: "意為「平安之城」，建於錫安山與摩利亞山之上，是大衛王所立的京城、所羅門建造聖殿的聖城。",
+        events: [
+          "大衛將約櫃迎入耶路撒冷，其子所羅門在此建造宏偉聖殿。",
+          "猶太人每逢逾越節等三大節期都要「上」耶路撒冷朝聖敬拜（因地勢高聳）。",
+          "主耶穌在此潔淨聖殿、設立最後晚餐、被釘十字架、第三日復活，五旬節教會亦由此誕生。"
+        ],
+        tip: "聖經說「上耶路撒冷」與「下耶利哥」，正是因為耶路撒冷海拔高出約旦河谷逾千米！"
+      },
+      {
+        id: "bethlehem",
+        name: "伯利恆",
+        en: "Bethlehem",
+        region: "耶路撒冷以南約 8 公里",
+        elevation: "海拔約 775 米",
+        x: 336,
+        y: 368,
+        labelX: 162,
+        labelY: 382,
+        color: "#d97706",
+        icon: "⭐",
+        verse: "彌迦書 5:2；路加福音 2:4–7",
+        summary: "希伯來文意為「糧食之家」，位於耶路撒冷南方約 8 公里，既是路得拾穗和大衛牧羊之城，更是救主降生之地。",
+        events: [
+          "路得與拿俄米回到伯利恆，路得在波阿斯的麥田拾穗，成為大衛的曾祖母。",
+          "先知撒母耳在伯利恆膏立年輕牧童大衛作以色列王。",
+          "按《彌迦書》5:2 預言，主耶穌降生在伯利恆並被放在馬槽裏，天使向牧羊人報大喜信息。"
+        ],
+        tip: "「糧食之家」伯利恆孕育了「生命的糧」主耶穌，名字與救恩互相呼應！"
+      },
+      {
+        id: "deadsea",
+        name: "死海",
+        en: "Dead Sea",
+        region: "東南端大裂谷最低點",
+        elevation: "海平面下約 430 米（地球陸地最低點）",
+        x: 432,
+        y: 384,
+        labelX: 590,
+        labelY: 386,
+        color: "#7c3aed",
+        icon: "🧂",
+        verse: "創世記 14:3；以西結書 47:8–9",
+        summary: "聖經稱為「鹽海」，只納約旦河河水而沒有出口，水分高溫蒸發令鹽度高達約 30%，魚蝦無法生存，卻令泳客可輕鬆浮於水面。",
+        events: [
+          "亞伯拉罕與羅得時代稱為鹽海，鄰近昔日所多瑪、蛾摩拉與隱基底綠洲。",
+          "大衛躲避掃羅追殺時，曾藏身在死海西岸的隱基底山洞中。",
+          "死海西北岸的昆蘭山洞（Qumran）於 1947 年出土珍貴的《死海古卷》，印證舊約抄寫極為準確。"
+        ],
+        tip: "死海只吸納不流出，提醒基督徒要樂於分享上帝恩典，像活水江河一樣造福別人！"
+      }
+    ];
+
+    var ROUTES = [
+      {
+        id: "nativity",
+        title: "聖誕報戶口之旅：拿撒勒 → 伯利恆",
+        en: "Nazareth to Bethlehem",
+        from: "nazareth",
+        to: "bethlehem",
+        distance: "約 130 至 150 公里",
+        days: "步行或騎驢約需 4 至 6 日",
+        verse: "路加福音 2:4–5",
+        story: "羅馬皇帝該撒亞古士督下令天下人民報名上冊，約瑟帶著身孕已重的馬利亞，從北部的加利利拿撒勒跋涉南下至猶大伯利恆，正應驗《彌迦書》5:2 的預言。"
+      },
+      {
+        id: "ministry",
+        title: "加利利傳道圈：拿撒勒 → 加利利海",
+        en: "Nazareth to Sea of Galilee",
+        from: "nazareth",
+        to: "galilee",
+        distance: "約 35 至 45 公里",
+        days: "由海拔 350 米山城下至 -210 米湖畔，步行約 1 至 2 日",
+        verse: "馬太福音 4:13, 18",
+        story: "主耶穌離開家鄉拿撒勒，移居加利利海西北岸的迦百農展開傳道工作，沿湖呼召門徒、醫病趕鬼並以比喻教導眾人。"
+      },
+      {
+        id: "baptism",
+        title: "受洗與上聖城：約旦河 → 耶路撒冷",
+        en: "Jordan River to Jerusalem",
+        from: "jordan",
+        to: "jerusalem",
+        distance: "約 35 至 40 公里（陡峭上坡！）",
+        days: "攀升逾 1,000 米高度，步行約 1 至 2 日",
+        verse: "馬可福音 10:32；路加福音 10:30",
+        story: "從低窪炎熱的約旦河谷與耶利哥「上」耶路撒冷，要走過荒涼陡峭的山路——正是《好撒瑪利亞人》比喻中那條常有強盜出沒的險道，也是主耶穌最後一週定意上耶路撒冷受難的路線。"
+      },
+      {
+        id: "water",
+        title: "活水與鹽海之差：加利利海 → 死海",
+        en: "Sea of Galilee to Dead Sea",
+        from: "galilee",
+        to: "deadsea",
+        distance: "直線約 105 公里（河道蜿蜒逾 200 公里）",
+        days: "河水自北向南順大裂谷奔流而下",
+        verse: "詩篇 1:3；約翰福音 7:38",
+        story: "兩座湖泊同受約旦河河水滋養：加利利海接納北方水流又流往南方，因而清澈生機勃勃；死海只接收不輸出，日曬成高鹽死水。這提醒我們要成為傳遞恩典的活水管道！"
+      }
+    ];
+
+    var TEACHING_CARDS = [
+      {
+        icon: "🧭",
+        title: "巴勒斯坦四大縱向地形帶",
+        en: "Four Longitudinal Geographic Zones",
+        color: "border-amber-200 bg-amber-50/70",
+        text: "由西向東分為四條清楚地帶：（1）地中海沿岸平原；（2）中央山脈（拿撒勒、耶路撒冷、伯利恆坐落於此）；（3）約旦大裂谷（加利利海、約旦河、死海）；（4）約旦河東岸高原。",
+        ref: "申命記 11:11"
+      },
+      {
+        icon: "⛰️",
+        title: "為甚麼聖經總是說「上耶路撒冷」？",
+        en: "Why 'Go Up' to Jerusalem?",
+        color: "border-rose-200 bg-rose-50/70",
+        text: "無論從北面的加利利或南面的埃及出發，只要前往海拔約 750 米的耶路撒冷，實際地勢都是「上山」！所以朝聖者在路上唱的《詩篇》120 至 134 篇稱為「上行之詩」。",
+        ref: "詩篇 121:1；122:1"
+      },
+      {
+        icon: "🌊",
+        title: "加利利海與死海的靈命功課",
+        en: "Sea of Galilee vs. Dead Sea",
+        color: "border-sky-200 bg-sky-50/70",
+        text: "加利利海海拔 -210 米，河水有入有出，孕育魚群與農田；死海海拔 -430 米，只進不出，鹽度極高。懂得把從上帝領受的愛分享出去，生命才會像加利利海一樣充滿生氣！",
+        ref: "箴言 11:25；約翰福音 7:38"
+      },
+      {
+        icon: "📜",
+        title: "真實歷史與真實地理的見證",
+        en: "Real Places, Real History",
+        color: "border-emerald-200 bg-emerald-50/70",
+        text: "聖經記載的不是虛構童話，而是發生在真實山脈、河流與城鎮中的歷史事件。今日我們仍可在以色列找到拿撒勒、加利利海、約旦河、耶路撒冷、伯利恆和死海！",
+        ref: "路加福音 1:1–4"
+      }
+    ];
+
+    var QUIZ_BANK = [
+      {
+        q: "主耶穌在哪一座淡水湖畔呼召彼得、安得烈、雅各和約翰四位漁夫門徒，並曾在該處平靜風浪？",
+        opts: ["加利利海", "死海", "地中海", "紅海"],
+        ans: 0,
+        ref: "馬可福音 1:16；4:39",
+        tip: "加利利海是巴勒斯坦北部重要的淡水湖，主耶穌在湖畔呼召漁夫門徒及多次行神蹟。"
+      },
+      {
+        q: "哪一條河流發源於北方山地，流經加利利海後蜿蜒向南注入死海，也是主耶穌受洗之地？",
+        opts: ["約旦河", "尼羅河", "幼發拉底河", "長江"],
+        ans: 0,
+        ref: "馬太福音 3:13–17",
+        tip: "約旦河由北向南貫穿應許之地，主耶穌正是在約旦河接受施洗約翰的洗禮。"
+      },
+      {
+        q: "主耶穌在哪一座城度過童年與青年歲月，並跟隨約瑟學習木工？",
+        opts: ["拿撒勒", "大馬士革", "羅馬", "巴比倫"],
+        ans: 0,
+        ref: "路加福音 2:51–52",
+        tip: "拿撒勒位於加利利山區，是主耶穌長大的家鄉，因此人稱祂為「拿撒勒人耶穌」。"
+      },
+      {
+        q: "按照《彌迦書》5 章 2 節預言，主耶穌降生在哪一座名為「糧食之家」的小城？",
+        opts: ["伯利恆", "迦百農", "推羅", "該撒利亞"],
+        ans: 0,
+        ref: "彌迦書 5:2；路加福音 2:4–7",
+        tip: "伯利恆位於耶路撒冷南方約 8 公里，意為「糧食之家」，既是大衛之城也是耶穌降生之地。"
+      },
+      {
+        q: "為何即使由北方的加利利南下前往耶路撒冷，聖經仍習慣寫「上耶路撒冷去」？",
+        opts: [
+          "因為耶路撒冷建在海拔約 750 米的猶大山上，地勢高聳",
+          "因為古代地圖把南方誤畫在最上方",
+          "因為一定要乘熱氣球才能到達",
+          "因為耶路撒冷位於加利利海的北面"
+        ],
+        ans: 0,
+        ref: "詩篇 122:1–4；路加福音 19:28",
+        tip: "「上」耶路撒冷是指海拔地勢向上攀升，且象徵懷著敬畏之心登上聖城朝見上帝。"
+      },
+      {
+        q: "關於「死海」（聖經稱鹽海），以下哪一項地理描述最準確？",
+        opts: [
+          "位於地球陸地最低點（約海平面下 430 米），只進不出導致鹽度極高",
+          "是全球最大的淡水湖，出產大量鮭魚",
+          "位於耶路撒冷以北的高山頂上",
+          "與約旦河完全沒有水流相連"
+        ],
+        ans: 0,
+        ref: "創世記 14:3",
+        tip: "死海只吸納約旦河河水而沒有出海口，高溫蒸發令鹽分高達約 30%，是地球陸地最低點。"
+      },
+      {
+        q: "1947 年在死海西北岸昆蘭山洞出土、證實舊約抄本歷經千年仍極準確的珍貴文物是甚麼？",
+        opts: ["死海古卷", "兵馬俑", "羅塞塔石碑", "甲骨文"],
+        ans: 0,
+        ref: "以賽亞書 40:8",
+        tip: "死海古卷保存了幾乎所有舊約書卷（包括完整的《以賽亞書》古卷），極具歷史與聖經價值。"
+      },
+      {
+        q: "大衛王設立京城、所羅門王建造聖殿，以及主耶穌受難復活與五旬節聖靈降臨都在哪一座聖城？",
+        opts: ["耶路撒冷", "尼尼微", "約帕", "伯賽大"],
+        ans: 0,
+        ref: "詩篇 122:1–6；使徒行傳 2:1–5",
+        tip: "耶路撒冷意為「平安之城」，是舊約聖殿所在地，亦是主耶穌完成救恩及初期教會誕生之城。"
+      },
+      {
+        q: "由北至南排列，以下哪一個聖經地名順序完全正確？",
+        opts: [
+          "加利利海 → 約旦河中游 → 耶路撒冷 → 伯利恆",
+          "伯利恆 → 死海 → 耶路撒冷 → 加利利海",
+          "死海 → 伯利恆 → 拿撒勒 → 加利利海",
+          "耶路撒冷 → 加利利海 → 伯利恆 → 拿撒勒"
+        ],
+        ans: 0,
+        ref: "申命記 11:11–12",
+        tip: "加利利海與拿撒勒位於北部加利利，約旦河向南流入中部與南部，耶路撒冷與其南 8 公里的伯利恆在猶大山地。"
+      }
+    ];
+
+    function HolyLandMapSVG(props) {
+      var selectedId = props.selectedId;
+      var onSelect = props.onSelect;
+      var activeRoute = props.activeRoute;
+      var showEn = props.showEn;
+
+      var routePoints = useMemo(function () {
+        if (!activeRoute) return null;
+        var p1 = PLACES.find(function (p) { return p.id === activeRoute.from; });
+        var p2 = PLACES.find(function (p) { return p.id === activeRoute.to; });
+        if (!p1 || !p2) return null;
+        return { p1: p1, p2: p2 };
+      }, [activeRoute]);
+
+      return h("svg", {
+        viewBox: "0 0 760 460",
+        className: "w-full h-auto rounded-2xl border border-amber-200 bg-sky-50 shadow-inner",
+        role: "img",
+        "aria-label": "聖經地理互動地圖：包含地中海、加利利海、拿撒勒、約旦河、耶路撒冷、伯利恆與死海"
+      },
+        h("defs", null,
+          h("linearGradient", { id: "seaGrad", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+            h("stop", { offset: "0%", stopColor: "#bae6fd" }),
+            h("stop", { offset: "100%", stopColor: "#7dd3fc" })
+          ),
+          h("linearGradient", { id: "landGrad", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+            h("stop", { offset: "0%", stopColor: "#fef3c7" }),
+            h("stop", { offset: "55%", stopColor: "#fde68a" }),
+            h("stop", { offset: "100%", stopColor: "#fed7aa" })
+          ),
+          h("linearGradient", { id: "hillGrad", x1: "0%", y1: "0%", x2: "0%", y2: "100%" },
+            h("stop", { offset: "0%", stopColor: "#d9f99d", stopOpacity: "0.7" }),
+            h("stop", { offset: "100%", stopColor: "#fcd34d", stopOpacity: "0.45" })
+          )
+        ),
+        // Mediterranean Sea background
+        h("rect", { x: "0", y: "0", width: "760", height: "460", fill: "url(#seaGrad)" }),
+        // Landmass (Canaan / Israel & Transjordan)
+        h("path", {
+          d: "M 295 0 L 760 0 L 760 460 L 185 460 Q 210 385 245 310 Q 272 230 286 155 Q 294 85 295 0 Z",
+          fill: "url(#landGrad)",
+          stroke: "#d97706",
+          strokeWidth: "2.5"
+        }),
+        // Central Hill Country shading
+        h("path", {
+          d: "M 320 60 Q 385 95 390 190 Q 395 295 372 410 Q 310 390 302 290 Q 295 170 320 60 Z",
+          fill: "url(#hillGrad)"
+        }),
+        // Jordan Rift Valley subtle band
+        h("rect", { x: "406", y: "42", width: "54", height: "396", rx: "24", fill: "#fef9c3", opacity: "0.65" }),
+        // Mediterranean Sea label
+        h("text", { x: "95", y: "215", fill: "#0369a1", fontSize: "17", fontWeight: "800", textAnchor: "middle" }, "地中海"),
+        showEn ? h("text", { x: "95", y: "236", fill: "#0284c7", fontSize: "11", fontWeight: "700", textAnchor: "middle" }, "Mediterranean Sea") : null,
+        // Compass Rose (Top-Left)
+        h("g", { transform: "translate(58, 56)" },
+          h("circle", { cx: "0", cy: "0", r: "26", fill: "#ffffff", fillOpacity: "0.9", stroke: "#0284c7", strokeWidth: "2" }),
+          h("polygon", { points: "0,-18 5,-3 0,-7 -5,-3", fill: "#e11d48" }),
+          h("polygon", { points: "0,18 5,3 0,7 -5,3", fill: "#64748b" }),
+          h("text", { x: "0", y: "-20", textAnchor: "middle", fontSize: "10", fontWeight: "900", fill: "#be123c" }, "北 N"),
+          h("text", { x: "0", y: "37", textAnchor: "middle", fontSize: "10", fontWeight: "700", fill: "#475569" }, "南 S")
+        ),
+        // Jordan River path (Hermon -> Galilee -> Dead Sea)
+        h("path", {
+          d: "M 432 24 Q 426 56 428 84",
+          fill: "none", stroke: "#0284c7", strokeWidth: "4", strokeLinecap: "round"
+        }),
+        // Sea of Galilee (harp-shaped)
+        h("path", {
+          d: "M 428 82 C 446 84 452 106 445 126 C 438 142 421 142 415 126 C 409 108 414 84 428 82 Z",
+          fill: "#0284c7", stroke: "#0369a1", strokeWidth: "2"
+        }),
+        // Winding Jordan River
+        h("path", {
+          d: "M 428 140 C 438 168 418 192 432 220 C 444 246 422 274 434 302 C 442 320 432 332 432 342",
+          fill: "none", stroke: "#0ea5e9", strokeWidth: "5.5", strokeLinecap: "round"
+        }),
+        // Dead Sea
+        h("path", {
+          d: "M 432 342 C 450 344 454 374 450 402 C 447 424 438 438 426 438 C 414 438 409 418 412 392 C 414 366 418 344 432 342 Z",
+          fill: "#6d28d9", stroke: "#4c1d95", strokeWidth: "2"
+        }),
+        // Mount Hermon snowcap hint at top
+        h("polygon", { points: "418,28 434,8 450,28", fill: "#ffffff", stroke: "#94a3b8", strokeWidth: "1.5" }),
+        h("text", { x: "460", y: "24", fontSize: "11", fontWeight: "700", fill: "#475569" }, "黑門山（約旦河源頭）"),
+
+        // Optional highlighted journey route
+        routePoints
+          ? h("g", null,
+              h("line", {
+                x1: routePoints.p1.x,
+                y1: routePoints.p1.y,
+                x2: routePoints.p2.x,
+                y2: routePoints.p2.y,
+                stroke: "#e11d48",
+                strokeWidth: "4",
+                strokeDasharray: "8 6"
+              }),
+              h("circle", { cx: routePoints.p1.x, cy: routePoints.p1.y, r: "15", fill: "none", stroke: "#e11d48", strokeWidth: "2.5" }),
+              h("circle", { cx: routePoints.p2.x, cy: routePoints.p2.y, r: "15", fill: "none", stroke: "#e11d48", strokeWidth: "2.5" })
+            )
+          : null,
+
+        // Interactive location pins & callout boxes (non-overlapping fixed coordinates)
+        PLACES.map(function (p) {
+          var isSel = selectedId === p.id;
+          var boxW = 148;
+          var boxH = showEn ? 48 : 34;
+          var boxX = p.labelX - boxW / 2;
+          var boxY = p.labelY - boxH / 2;
+          var anchorX = p.labelX < p.x ? boxX + boxW : boxX;
+          return h("g", {
+            key: p.id,
+            className: "map-pin",
+            onClick: function () { if (onSelect) onSelect(p.id); }
+          },
+            h("line", {
+              x1: p.x,
+              y1: p.y,
+              x2: anchorX,
+              y2: p.labelY,
+              stroke: isSel ? "#e11d48" : p.color,
+              strokeWidth: isSel ? "2.8" : "1.8",
+              strokeDasharray: isSel ? "none" : "4 3"
+            }),
+            h("circle", {
+              cx: p.x,
+              cy: p.y,
+              r: isSel ? "11" : "8",
+              fill: isSel ? "#e11d48" : p.color,
+              stroke: "#ffffff",
+              strokeWidth: "2.5"
+            }),
+            h("rect", {
+              x: boxX,
+              y: boxY,
+              width: boxW,
+              height: boxH,
+              rx: "12",
+              fill: isSel ? "#fff1f2" : "#ffffff",
+              stroke: isSel ? "#e11d48" : p.color,
+              strokeWidth: isSel ? "2.6" : "1.6"
+            }),
+            h("text", {
+              x: p.labelX,
+              y: showEn ? boxY + 21 : boxY + 22,
+              textAnchor: "middle",
+              fontSize: "14",
+              fontWeight: "900",
+              fill: isSel ? "#be123c" : "#1e293b"
+            }, p.icon + " " + p.name),
+            showEn
+              ? h("text", {
+                  x: p.labelX,
+                  y: boxY + 38,
+                  textAnchor: "middle",
+                  fontSize: "10.5",
+                  fontWeight: "700",
+                  fill: "#64748b"
+                }, p.en)
+              : null
+          );
+        }),
+
+        // Legend Strip at Bottom-Right
+        h("g", { transform: "translate(505, 428)" },
+          h("rect", { x: "0", y: "0", width: "240", height: "24", rx: "12", fill: "#ffffff", fillOpacity: "0.9", stroke: "#fcd34d" }),
+          h("text", { x: "120", y: "16", textAnchor: "middle", fontSize: "11", fontWeight: "700", fill: "#92400e" }, "點擊任何聖經地標查看經文與海拔")
+        )
+      );
+    }
+
+    function ElevationSVG() {
+      return h("svg", {
+        viewBox: "0 0 760 220",
+        className: "w-full h-auto rounded-2xl border border-rose-200 bg-white p-2",
+        role: "img",
+        "aria-label": "聖經地理南北高低海拔剖面圖"
+      },
+        // Sea level reference line (0m)
+        h("line", { x1: "55", y1: "110", x2: "730", y2: "110", stroke: "#0284c7", strokeWidth: "1.8", strokeDasharray: "6 4" }),
+        h("text", { x: "10", y: "114", fontSize: "11", fontWeight: "800", fill: "#0369a1" }, "海平面 0m"),
+        // Elevation terrain profile
+        h("path", {
+          d: "M 65 70 L 170 72 L 280 142 L 395 162 L 515 36 L 610 34 L 710 185 L 710 205 L 65 205 Z",
+          fill: "#fde68a",
+          stroke: "#d97706",
+          strokeWidth: "2.5"
+        }),
+        // Data points
+        [
+          { x: 140, y: 72, name: "拿撒勒", alt: "+350m", color: "#16a34a", ty: 56 },
+          { x: 280, y: 142, name: "加利利海", alt: "-210m", color: "#0284c7", ty: 128 },
+          { x: 395, y: 162, name: "約旦河谷", alt: "-320m", color: "#0ea5e9", ty: 148 },
+          { x: 515, y: 36, name: "耶路撒冷", alt: "+750m", color: "#e11d48", ty: 20 },
+          { x: 610, y: 34, name: "伯利恆", alt: "+775m", color: "#d97706", ty: 20 },
+          { x: 705, y: 185, name: "死海", alt: "-430m", color: "#7c3aed", ty: 170 }
+        ].map(function (pt) {
+          return h("g", { key: pt.name },
+            h("circle", { cx: pt.x, cy: pt.y, r: "6", fill: pt.color, stroke: "#fff", strokeWidth: "2" }),
+            h("text", { x: pt.x, y: pt.ty, textAnchor: "middle", fontSize: "11.5", fontWeight: "900", fill: "#1e293b" }, pt.name),
+            h("text", { x: pt.x, y: pt.y + 18, textAnchor: "middle", fontSize: "10.5", fontWeight: "800", fill: pt.color }, pt.alt)
+          );
+        })
+      );
+    }
+
+    function App() {
+      var tabState = useState("learn");
+      var tab = tabState[0], setTab = tabState[1];
+      var slowState = useState(false);
+      var slowAudio = slowState[0], setSlowAudio = slowState[1];
+      var enState = useState(true);
+      var showEn = enState[0], setShowEn = enState[1];
+
+      var selectedState = useState("jerusalem");
+      var selectedId = selectedState[0], setSelectedId = selectedState[1];
+      var routeState = useState(ROUTES[0].id);
+      var routeId = routeState[0], setRouteId = routeState[1];
+      var visitedState = useState({ jerusalem: true });
+      var visited = visitedState[0], setVisited = visitedState[1];
+
+      // Quiz state
+      var quizState = useState(function () { return buildQuiz(); });
+      var quizList = quizState[0], setQuizList = quizState[1];
+      var qIdxState = useState(0);
+      var qIdx = qIdxState[0], setQIdx = qIdxState[1];
+      var chosenState = useState(null);
+      var chosen = chosenState[0], setChosen = chosenState[1];
+      var scoreState = useState(0);
+      var score = scoreState[0], setScore = scoreState[1];
+      var doneState = useState(false);
+      var quizDone = doneState[0], setQuizDone = doneState[1];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_BANK).map(function (item) {
+          var mapped = item.opts.map(function (txt, idx) { return { txt: txt, ok: idx === item.ans }; });
+          return { q: item.q, opts: shuffle(mapped), ref: item.ref, tip: item.tip };
+        });
+      }
+
+      function handleSelectPlace(id) {
+        setSelectedId(id);
+        setVisited(function (prev) {
+          var next = Object.assign({}, prev);
+          next[id] = true;
+          return next;
+        });
+      }
+
+      function resetQuiz() {
+        setQuizList(buildQuiz());
+        setQIdx(0);
+        setChosen(null);
+        setScore(0);
+        setQuizDone(false);
+      }
+
+      var currentPlace = PLACES.find(function (p) { return p.id === selectedId; }) || PLACES[0];
+      var currentRoute = ROUTES.find(function (r) { return r.id === routeId; }) || ROUTES[0];
+      var visitedCount = Object.keys(visited).length;
+
+      return h("div", { className: "min-h-screen flex flex-col" },
+        h(TopBar, {
+          grade: "P4",
+          title: "聖經地理互動地圖",
+          subtitle: "加利利海 · 約旦河 · 死海 · 耶路撒冷 · 伯利恆 · 拿撒勒",
+          strand: "初期教會與聖經書卷",
+          slowAudio: slowAudio,
+          onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+          showEn: showEn,
+          onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+        }),
+
+        h("main", { className: "w-full max-w-5xl mx-auto px-3 sm:px-4 flex-1 space-y-5" },
+          // 3-Tab Switcher
+          h("div", { className: "flex flex-wrap gap-2 bg-white/90 p-2 rounded-2xl border border-amber-200 shadow-sm" },
+            [
+              { id: "learn", label: "📖 重點學習" },
+              { id: "lab", label: "🎮 互動實驗室" },
+              { id: "quiz", label: "🏆 精通測驗" }
+            ].map(function (t) {
+              var active = tab === t.id;
+              return h("button", {
+                key: t.id,
+                type: "button",
+                onClick: function () { setTab(t.id); },
+                className: "flex-1 min-w-[110px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                  (active
+                    ? "bg-gradient-to-r from-amber-600 to-rose-600 text-white shadow"
+                    : "text-slate-700 hover:bg-amber-50")
+              }, t.label);
+            })
+          ),
+
+          // TAB 1: LEARN
+          tab === "learn"
+            ? h("div", { className: "space-y-6" },
+                // Hero SVG Map
+                h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-md space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", null,
+                      h("h2", { className: "text-xl font-black text-slate-800" }, "🗺️ 應許之地六大聖經地標總覽"),
+                      h("p", { className: "text-xs sm:text-sm text-slate-600 font-medium" }, "點擊地圖上的圓點或地名牌，認識每個地標的聖經故事與海拔高度。")
+                    ),
+                    h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold border border-amber-300" }, "已探索 " + visitedCount + " / 6 個地標")
+                  ),
+                  h(HolyLandMapSVG, { selectedId: selectedId, onSelect: handleSelectPlace, showEn: showEn }),
+                  // Selected place quick spotlight
+                  h("div", { className: "rounded-2xl bg-gradient-to-r from-amber-50 to-rose-50 border border-amber-200 p-4 sm:p-5 space-y-2" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("div", { className: "flex items-center gap-2" },
+                        h("span", { className: "text-2xl" }, currentPlace.icon),
+                        h("h3", { className: "text-lg sm:text-xl font-black text-slate-900" }, currentPlace.name + (showEn ? " (" + currentPlace.en + ")" : ""))
+                      ),
+                      h(SpeakButton, { text: currentPlace.name + "。" + currentPlace.summary + "。" + currentPlace.tip, lang: "zh-HK", slow: slowAudio, label: "朗讀介紹" })
+                    ),
+                    h("div", { className: "flex flex-wrap gap-2 text-xs font-extrabold" },
+                      h("span", { className: "px-2.5 py-1 rounded-full bg-white text-amber-900 border border-amber-200" }, "📍 " + currentPlace.region),
+                      h("span", { className: "px-2.5 py-1 rounded-full bg-white text-sky-900 border border-sky-200" }, "⛰️ " + currentPlace.elevation),
+                      h("span", { className: "px-2.5 py-1 rounded-full bg-white text-rose-900 border border-rose-200" }, "📖 " + currentPlace.verse)
+                    ),
+                    h("p", { className: "text-sm text-slate-700 leading-relaxed font-medium" }, currentPlace.summary),
+                    h("ul", { className: "list-disc list-inside text-xs sm:text-sm text-slate-700 space-y-1 pt-1" },
+                      currentPlace.events.map(function (ev, i) { return h("li", { key: i }, ev); })
+                    ),
+                    h("p", { className: "text-xs font-bold text-rose-800 bg-white/80 rounded-xl px-3 py-2 border border-rose-200" }, "💡 地理小知識：" + currentPlace.tip)
+                  )
+                ),
+
+                // Exact Memory Verse Card
+                h("section", { className: "rounded-3xl bg-gradient-to-br from-rose-600 via-rose-700 to-amber-600 text-white p-5 sm:p-6 shadow-lg space-y-3" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold tracking-wide" }, "✨ 本課金句 · 申命記 11:11–12（和合本）"),
+                    h("div", { className: "flex flex-wrap gap-2" },
+                      h(SpeakButton, {
+                        text: "申命記第十一章十一至十二節：你們要過去得為業的那地乃是有山有谷、雨水滋潤之地，是耶和華你上帝所眷顧的；從歲首到年終，耶和華你上帝的眼目時常看顧那地。",
+                        lang: "zh-HK",
+                        slow: slowAudio,
+                        label: "粵語朗讀"
+                      }),
+                      showEn
+                        ? h(SpeakButton, {
+                            text: "Deuteronomy 11:11 to 12. But the land you are crossing the Jordan to take possession of is a land of mountains and valleys that drinks rain from heaven. It is a land the Lord your God cares for; the eyes of the Lord your God are continually on it from the beginning of the year to its end.",
+                            lang: "en-GB",
+                            slow: slowAudio,
+                            label: "English"
+                          })
+                        : null
+                    )
+                  ),
+                  h("blockquote", { className: "text-lg sm:text-xl font-black leading-relaxed" },
+                    "「你們要過去得為業的那地乃是有山有谷、雨水滋潤之地，是耶和華你上帝所眷顧的；從歲首到年終，耶和華你上帝的眼目時常看顧那地。」"
+                  ),
+                  showEn
+                    ? h("p", { className: "text-xs sm:text-sm text-amber-100 italic leading-relaxed" },
+                        "\"But the land you are crossing the Jordan to take possession of is a land of mountains and valleys that drinks rain from heaven. It is a land the LORD your God cares for...\" (Deuteronomy 11:11–12)"
+                      )
+                    : null
+                ),
+
+                // 4 Teaching Cards
+                h("section", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                  TEACHING_CARDS.map(function (card, idx) {
+                    return h("article", { key: idx, className: "rounded-3xl p-5 border shadow-sm space-y-2 " + card.color },
+                      h("div", { className: "flex items-center justify-between gap-2" },
+                        h("h3", { className: "text-base sm:text-lg font-black text-slate-900" }, card.icon + " " + card.title),
+                        h(SpeakButton, { text: card.title + "。" + card.text, lang: "zh-HK", slow: slowAudio })
+                      ),
+                      showEn ? h("p", { className: "text-xs font-extrabold text-amber-800" }, card.en) : null,
+                      h("p", { className: "text-sm text-slate-700 leading-relaxed font-medium" }, card.text),
+                      h("div", { className: "text-xs font-extrabold text-rose-700 pt-1" }, "📖 參考經文：" + card.ref)
+                    );
+                  })
+                )
+              )
+            : null,
+
+          // TAB 2: INTERACTIVE LAB
+          tab === "lab"
+            ? h("div", { className: "space-y-6" },
+                h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-amber-200 shadow-md space-y-4" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-900" }, "🧭 聖經路線導航與高低海拔探測站"),
+                    h("p", { className: "text-sm text-slate-600 font-medium" }, "選擇一條聖經歷史旅程，在地圖上追蹤起點與終點，並比較南北海拔落差！")
+                  ),
+                  // Route selector buttons
+                  h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+                    ROUTES.map(function (r) {
+                      var active = r.id === routeId;
+                      return h("button", {
+                        key: r.id,
+                        type: "button",
+                        onClick: function () { setRouteId(r.id); handleSelectPlace(r.to); },
+                        className: "text-left p-3.5 rounded-2xl border-2 transition cursor-pointer " +
+                          (active
+                            ? "border-rose-500 bg-rose-50 shadow-sm"
+                            : "border-slate-200 bg-white hover:border-amber-400")
+                      },
+                        h("div", { className: "font-black text-sm text-slate-900" }, r.title),
+                        showEn ? h("div", { className: "text-xs font-bold text-amber-700 mt-0.5" }, r.en) : null
+                      );
+                    })
+                  ),
+                  h(HolyLandMapSVG, { selectedId: selectedId, onSelect: handleSelectPlace, activeRoute: currentRoute, showEn: showEn }),
+                  // Active route report
+                  h("div", { className: "rounded-2xl bg-amber-50 border border-amber-200 p-4 sm:p-5 space-y-2" },
+                    h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("h3", { className: "text-base sm:text-lg font-black text-rose-900" }, "🚩 " + currentRoute.title),
+                      h(SpeakButton, { text: currentRoute.title + "。距離" + currentRoute.distance + "。" + currentRoute.story, lang: "zh-HK", slow: slowAudio, label: "朗讀路線" })
+                    ),
+                    h("div", { className: "flex flex-wrap gap-2 text-xs font-extrabold" },
+                      h("span", { className: "px-3 py-1 rounded-full bg-white text-slate-800 border border-amber-300" }, "📏 距離：" + currentRoute.distance),
+                      h("span", { className: "px-3 py-1 rounded-full bg-white text-slate-800 border border-amber-300" }, "⏳ 古代行程：" + currentRoute.days),
+                      h("span", { className: "px-3 py-1 rounded-full bg-white text-rose-800 border border-rose-200" }, "📖 " + currentRoute.verse)
+                    ),
+                    h("p", { className: "text-sm text-slate-700 leading-relaxed font-medium" }, currentRoute.story)
+                  )
+                ),
+
+                // Elevation Cross-Section Section
+                h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-6 border border-rose-200 shadow-md space-y-3" },
+                  h("h3", { className: "text-lg font-black text-slate-900" }, "⛰️ 聖經六大地標海拔剖面圖（對照海平面 0 米）"),
+                  h("p", { className: "text-xs sm:text-sm text-slate-600 font-medium" }, "從海拔 +775 米的伯利恆山城，一路下降超過 1,200 米直抵海平面下 -430 米的死海！"),
+                  h(ElevationSVG)
+                )
+              )
+            : null,
+
+          // TAB 3: QUIZ
+          tab === "quiz"
+            ? h("section", { className: "bg-white/95 rounded-3xl p-5 sm:p-7 border border-amber-200 shadow-md space-y-5" },
+                quizDone
+                  ? h("div", { className: "text-center py-6 space-y-4" },
+                      h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "🗺️"),
+                      h("h2", { className: "text-2xl font-black text-slate-900" }, "測驗完成！你答對了 " + score + " / " + quizList.length + " 題"),
+                      h("p", { className: "text-sm text-slate-600 font-medium max-w-md mx-auto" },
+                        score >= 7
+                          ? "太出色了！你已熟習聖經應許之地的六大核心地標與歷史事蹟，成為小四聖經地理小導賞員！"
+                          : "不錯的開始！可回到互動地圖再探索各地標，再挑戰一次爭取滿分！"
+                      ),
+                      h("button", {
+                        type: "button",
+                        onClick: resetQuiz,
+                        className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-600 to-rose-600 text-white font-black shadow hover:opacity-95 cursor-pointer"
+                      }, "🔄 重新洗牌挑戰")
+                    )
+                  : (function () {
+                      var cur = quizList[qIdx];
+                      return h("div", { className: "space-y-4" },
+                        h("div", { className: "flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-600" },
+                          h("span", null, "第 " + (qIdx + 1) + " / " + quizList.length + " 題"),
+                          h("span", { className: "text-rose-700" }, "目前得分：" + score)
+                        ),
+                        h("div", { className: "w-full h-2.5 bg-amber-100 rounded-full overflow-hidden" },
+                          h("div", { className: "h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-all", style: { width: ((qIdx + 1) / quizList.length * 100) + "%" } })
+                        ),
+                        h("div", { className: "flex items-start justify-between gap-2" },
+                          h("h3", { className: "text-lg sm:text-xl font-black text-slate-900 leading-snug" }, cur.q),
+                          h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio })
+                        ),
+                        h("div", { className: "grid grid-cols-1 gap-2.5" },
+                          cur.opts.map(function (opt, oi) {
+                            var style = "border-slate-200 bg-white hover:border-amber-400 hover:bg-amber-50/50 text-slate-800";
+                            if (chosen !== null) {
+                              if (opt.ok) style = "border-emerald-500 bg-emerald-50 text-emerald-900";
+                              else if (chosen === oi) style = "border-rose-500 bg-rose-50 text-rose-900";
+                              else style = "border-slate-200 bg-slate-50 text-slate-400";
+                            }
+                            return h("button", {
+                              key: oi,
+                              type: "button",
+                              disabled: chosen !== null,
+                              onClick: function () {
+                                setChosen(oi);
+                                if (opt.ok) setScore(function (s) { return s + 1; });
+                              },
+                              className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + style
+                            }, String.fromCharCode(65 + oi) + ". " + opt.txt);
+                          })
+                        ),
+                        chosen !== null
+                          ? h("div", { className: "rounded-2xl p-4 border " + (cur.opts[chosen].ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900") },
+                              h("p", { className: "font-black text-sm mb-1" }, cur.opts[chosen].ok ? "✅ 答對了！" : "❌ 再記一記！"),
+                              h("p", { className: "text-xs sm:text-sm font-medium leading-relaxed" }, cur.tip + "（參考經文：" + cur.ref + "）"),
+                              h("button", {
+                                type: "button",
+                                onClick: function () {
+                                  if (qIdx + 1 >= quizList.length) setQuizDone(true);
+                                  else { setQIdx(qIdx + 1); setChosen(null); }
+                                },
+                                className: "mt-3 px-5 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+                              }, qIdx + 1 >= quizList.length ? "查看總成績 →" : "下一題 →")
+                            )
+                          : null
+                      );
+                    })()
+              )
+            : null
+        ),
+        h(Footer)
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+  })();
+  </script>
+</body>
+</html>

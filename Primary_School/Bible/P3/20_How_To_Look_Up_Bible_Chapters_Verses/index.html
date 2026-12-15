@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小三聖經科 · 20 查經小達人：卷名、章數、節數實習</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b91c1c'/%3E%3Crect x='14' y='12' width='36' height='40' rx='5' fill='%23fef3c7'/%3E%3Crect x='29' y='19' width='6' height='22' rx='2' fill='%23b91c1c'/%3E%3Crect x='22' y='26' width='20' height='6' rx='2' fill='%23b91c1c'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="../../common/bible-common.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Nunito", "PingFang HK", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(155deg, #fff1f2 0%, #fffbeb 52%, #fdf2f8 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-display {
+      font-family: "Fredoka", "Noto Sans TC", "Nunito", sans-serif;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+  <script>
+    (function () {
+      "use strict";
+      var h = React.createElement;
+      var useState = React.useState;
+      var BC = window.BibleCommon;
+      var TopBar = BC.TopBar;
+      var Footer = BC.Footer;
+      var SpeakButton = BC.SpeakButton;
+      var speak = BC.speak;
+      var shuffle = BC.shuffle;
+
+      var ANATOMY_PARTS = {
+        book: {
+          title: "① 卷名（書卷名稱與簡稱）",
+          en: "Book Name (66 Books Total)",
+          desc: "寫在最前面的就是書卷名稱！例如「約翰福音」（簡稱「約」）、「詩篇」（簡稱「詩」）、「使徒行傳」（簡稱「徒」）。查經第一步先判斷它屬於「舊約 39 卷」還是「新約 27 卷」，再利用目錄頁找出頁數！"
+        },
+        chapter: {
+          title: "② 章數（大號粗體數字）",
+          en: "Chapter Number (Large Bold Digits)",
+          desc: "寫在卷名後面、冒號（:）前面的數字就是「章數」！例如「約翰福音 3:16」裏的「3」代表第 3 章。翻開聖經找到約翰福音後，先找書頁上特大號粗體字的「3」！"
+        },
+        colon: {
+          title: "③ 冒號「:」與連字符「–」",
+          en: "Colon (:) & Hyphen (–)",
+          desc: "冒號「:」負責分隔「章」與「節」；而連字符「–」表示連續幾節！例如「加拉太書 5:22–23」讀作「加拉太書第 5 章第 22 節至第 23 節」；若是逗號「,」如「詩篇 23:1, 4」，則表示第 1 節和第 4 節。"
+        },
+        verse: {
+          title: "④ 節數（小號上標數字）",
+          en: "Verse Number (Small Numbers)",
+          desc: "寫在冒號（:）後面的數字就是「節數」！例如「約翰福音 3:16」裏的「16」代表第 16 節。找到第 3 章後，順著段落裏的小數字一路數到「16」，就能準確讀到金句！"
+        }
+      };
+
+      var TEACHING_CARDS = [
+        {
+          icon: "📚",
+          title: "聖經共有 66 卷（超好記乘法口訣！）",
+          en: "66 Books: 39 OT + 27 NT",
+          ref: "舊約 39 卷 · 新約 27 卷",
+          body: "記住「3 × 9 ＝ 27」神奇口訣！舊約有 39 卷書（記載上帝創造世界與以色列歷史），新約有 27 卷書（記載主耶穌降生救恩與初期教會），合共 66 卷！",
+          life: "拿到一本新聖經，先翻開最前面的「目錄頁」，一秒就知道舊約與新約各在哪一頁！"
+        },
+        {
+          icon: "🏛️",
+          title: "舊約 39 卷五大書架",
+          en: "5 Sections of the Old Testament",
+          ref: "律法·歷史·詩歌·大先知·小先知",
+          body: "律法書 5 卷（創世記至申命記）、歷史書 12 卷（約書亞記至以斯帖記，含列王紀）、詩歌智慧書 5 卷（約伯記、詩篇、箴言等）、大先知書 5 卷、小先知書 12 卷。",
+          life: "找《詩篇》和《箴言》有個秘訣：直接把整本聖經從正中間翻開，通常就會打開在《詩篇》附近！"
+        },
+        {
+          icon: "✝️",
+          title: "新約 27 卷五大書架",
+          en: "5 Sections of the New Testament",
+          ref: "福音·歷史·保羅·普通·預言",
+          body: "四福音書（馬太、馬可、路加、約翰）、教會歷史 1 卷（使徒行傳）、保羅書信 13 卷（羅馬書、加拉太書、以弗所書等）、普通書信 8 卷、預言書 1 卷（啟示錄）。",
+          life: "把新約排在整本聖經的後半部約四分之三位置，找四福音書超快捷！"
+        },
+        {
+          icon: "🔎",
+          title: "三步快查「書卷 章：節」",
+          en: "3-Step Fast Bible Lookup",
+          ref: "卷名 ➔ 大字章 ➔ 小字節",
+          body: "第一步：看「卷名」找舊約或新約；第二步：看冒號前的大數字找「第幾章」；第三步：看冒號後的小數字找「第幾節」！（例：馬太福音 5:9 ＝ 新約・馬太福音・第 5 章・第 9 節）",
+          life: "每天睡前自己動手翻查一節聖經金句，不用多久就能成為查經小冠軍！"
+        }
+      ];
+
+      // Interactive Bible Explorer Library (real CUV zh-HK verses!)
+      var VERSE_LIBRARY = [
+        { id: "gen1", testament: "舊約", shelf: "律法書", book: "創世記", abbr: "創", ch: 1, v: "1", text: "起初，上帝創造天地。", en: "In the beginning God created the heavens and the earth." },
+        { id: "exo20", testament: "舊約", shelf: "律法書", book: "出埃及記", abbr: "出", ch: 20, v: "12", text: "當孝敬父母，使你的日子在耶和華——你上帝所賜你的地上得以長久。", en: "Honor your father and your mother, so that you may live long in the land the LORD your God is giving you." },
+        { id: "psa119", testament: "舊約", shelf: "詩歌智慧書", book: "詩篇", abbr: "詩", ch: 119, v: "105", text: "你的話是我腳前的燈，是我路上的光。", en: "Your word is a lamp for my feet, a light on my path." },
+        { id: "psa121", testament: "舊約", shelf: "詩歌智慧書", book: "詩篇", abbr: "詩", ch: 121, v: "1–2", text: "我要向山舉目；我的幫助從何而來？我的幫助從造天地的耶和華而來。", en: "I lift up my eyes to the mountains—where does my help come from? My help comes from the LORD, the Maker of heaven and earth." },
+        { id: "pro15", testament: "舊約", shelf: "詩歌智慧書", book: "箴言", abbr: "箴", ch: 15, v: "1", text: "回答柔和，使怒消退；言語暴戾，觸動怒氣。", en: "A gentle answer turns away wrath, but a harsh word stirs up anger." },
+        { id: "dan6", testament: "舊約", shelf: "先知書", book: "但以理書", abbr: "但", ch: 6, v: "10", text: "但以理知道這禁令蓋了玉璽，就到自己家裏（他樓上的窗戶開向耶路撒冷），一日三次，雙膝跪在他上帝面前，禱告感謝，與素常一樣。", en: "Three times a day he got down on his knees and prayed, giving thanks to his God, just as he had done before." },
+        { id: "mat5", testament: "新約", shelf: "四福音書", book: "馬太福音", abbr: "太", ch: 5, v: "9", text: "使人和睦的人有福了！因為他們必稱為上帝的兒子。", en: "Blessed are the peacemakers, for they will be called children of God." },
+        { id: "mrk5", testament: "新約", shelf: "四福音書", book: "馬可福音", abbr: "可", ch: 5, v: "36", text: "耶穌聽見所說的話，就對管會堂的說：「不要怕，只要信！」", en: "Jesus told him, 'Don't be afraid; just believe.'" },
+        { id: "jhn3", testament: "新約", shelf: "四福音書", book: "約翰福音", abbr: "約", ch: 3, v: "16", text: "上帝愛世人，甚至將祂的獨生子賜給他們，叫一切信祂的，不致滅亡，反得永生。", en: "For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life." },
+        { id: "act12", testament: "新約", shelf: "歷史書", book: "使徒行傳", abbr: "徒", ch: 12, v: "5", text: "於是彼得被囚在監裏；教會卻為他切切地禱告上帝。", en: "So Peter was kept in prison, but the church was earnestly praying to God for him." },
+        { id: "gal5", testament: "新約", shelf: "保羅書信", book: "加拉太書", abbr: "加", ch: 5, v: "22–23", text: "聖靈所結的果子，就是仁愛、喜樂、和平、忍耐、恩慈、良善、信實、溫柔、節制。這樣的事沒有律法禁止。", en: "But the fruit of the Spirit is love, joy, peace, forbearance, kindness, goodness, faithfulness, gentleness and self-control." },
+        { id: "eph4", testament: "新約", shelf: "保羅書信", book: "以弗所書", abbr: "弗", ch: 4, v: "29", text: "污穢的言語一句不可出口，只要隨事說造就人的好話，叫聽見的人得益處。", en: "Do not let any unwholesome talk come out of your mouths, but only what is helpful for building others up." }
+      ];
+
+      var DRILL_TARGETS = [
+        { ref: "創世記 1:1", testament: "舊約", ch: "1", v: "1", verse: "起初，上帝創造天地。" },
+        { ref: "詩篇 119:105", testament: "舊約", ch: "119", v: "105", verse: "你的話是我腳前的燈，是我路上的光。" },
+        { ref: "馬太福音 5:9", testament: "新約", ch: "5", v: "9", verse: "使人和睦的人有福了！因為他們必稱為上帝的兒子。" },
+        { ref: "使徒行傳 12:5", testament: "新約", ch: "12", v: "5", verse: "於是彼得被囚在監裏；教會卻為他切切地禱告上帝。" },
+        { ref: "加拉太書 5:22–23", testament: "新約", ch: "5", v: "22–23", verse: "聖靈所結的果子，就是仁愛、喜樂、和平、忍耐、恩慈、良善、信實、溫柔、節制。" },
+        { ref: "箴言 15:1", testament: "舊約", ch: "15", v: "1", verse: "回答柔和，使怒消退；言語暴戾，觸動怒氣。" }
+      ];
+
+      var QUIZ_POOL = [
+        {
+          q: "整本基督教《聖經》由舊約和新約兩大部分組成，合共有多少卷書？",
+          options: ["共 66 卷（舊約 39 卷、新約 27 卷）", "共 50 卷（舊約 25 卷、新約 25 卷）", "共 100 卷（舊約 60 卷、新約 40 卷）", "共 27 卷"],
+          ans: 0,
+          exp: "記憶口訣「3 × 9 ＝ 27」：舊約 39 卷＋新約 27 卷 ＝ 66 卷！"
+        },
+        {
+          q: "在經文出處「約翰福音 3:16」中，冒號前面的「3」和冒號後面的「16」分別代表甚麼？",
+          options: [
+            "「3」代表第 3 章（大字）；「16」代表第 16 節（小字）",
+            "「3」代表第 3 頁；「16」代表第 16 行",
+            "「3」代表第 3 節；「16」代表第 16 章",
+            "「3」代表有 3 本書；「16」代表 16 位作者"
+          ],
+          ans: 0,
+          exp: "聖經查考格式為「書卷名稱 章數:節數」，冒號前面是大號粗體「章數」，冒號後面是小號「節數」。"
+        },
+        {
+          q: "經文出處寫作「加拉太書 5:22–23」，中間的連字符「–」表示應該讀哪裏？",
+          options: [
+            "加拉太書第 5 章，從第 22 節連續讀到第 23 節",
+            "加拉太書第 5 章減去第 22 章",
+            "只讀第 22 節，跳過第 23 節",
+            "從第 5 章讀到第 23 章"
+          ],
+          ans: 0,
+          exp: "連字符「–」表示連續範圍，「5:22–23」即第 5 章第 22 節至第 23 節。"
+        },
+        {
+          q: "舊約聖經第一卷記載上帝創造天地的書卷，正確繁體名稱是甚麼？",
+          options: ["《創世記》", "《出埃及記》", "《馬太福音》", "《啟示錄》"],
+          ans: 0,
+          exp: "《創世記》（注意是「記」而非「紀」）是整本聖經及舊約摩西五經的第一卷書。"
+        },
+        {
+          q: "新約聖經「四福音書」按聖經目錄先後排列，以下哪一個次序完全正確？",
+          options: [
+            "《馬太福音》、《馬可福音》、《路加福音》、《約翰福音》",
+            "《約翰福音》、《路加福音》、《馬可福音》、《馬太福音》",
+            "《創世記》、《詩篇》、《箴言》、《使徒行傳》",
+            "《馬太福音》、《使徒行傳》、《羅馬書》、《啟示錄》"
+          ],
+          ans: 0,
+          exp: "新約最前面的四卷福音書依序為：馬太、馬可、路加、約翰福音！"
+        },
+        {
+          q: "緊接在四福音書之後、記載初期教會和使徒傳福音歷史的新約書卷是哪一卷？",
+          options: ["《使徒行傳》", "《列王紀上》", "《詩篇》", "《創世記》"],
+          ans: 0,
+          exp: "《使徒行傳》緊接《約翰福音》之後，記載主耶穌升天、聖靈降臨及初期教會見證。"
+        },
+        {
+          q: "以下哪一組聖經書卷全部屬於「舊約」？",
+          options: [
+            "《創世記》、《列王紀上》、《詩篇》、《但以理書》",
+            "《馬太福音》、《使徒行傳》、《加拉太書》、《以弗所書》",
+            "《創世記》、《約翰福音》、《詩篇》、《啟示錄》",
+            "《路加福音》、《羅馬書》、《腓立比書》、《雅各書》"
+          ],
+          ans: 0,
+          exp: "《創世記》（律法）、《列王紀上》（歷史）、《詩篇》（詩歌智慧）、《但以理書》（先知）全屬於舊約 39 卷！"
+        },
+        {
+          q: "香港小學聖經科常用簡稱「太 22:37」和「詩 121:2」，分別是指哪兩卷聖經書卷？",
+          options: [
+            "《馬太福音》和《詩篇》",
+            "《提摩太前書》和《使徒行傳》",
+            "《馬可福音》和《箴言》",
+            "《加拉太書》和《以賽亞書》"
+          ],
+          ans: 0,
+          exp: "「太」是《馬太福音》簡稱（《加拉太書》簡稱「加」），「詩」是《詩篇》簡稱！"
+        },
+        {
+          q: "《詩篇》119:105 說：「你的話是我腳前的燈，是我路上的光。」這節金句鼓勵我們怎樣對待聖經？",
+          options: [
+            "常常翻查、閱讀並遵行上帝的話語，讓聖經照亮我們每天的人生腳步",
+            "只在考試前一晚借同學的聖經看一眼",
+            "把聖經當成普通裝飾品收在櫃底",
+            "只背頁數不需要明白經文意思"
+          ],
+          ans: 0,
+          exp: "學會自己翻查聖經，能讓我們每天親近上帝，讓真理成為照亮前路的明燈！"
+        }
+      ];
+
+      function buildQuiz() {
+        return shuffle(QUIZ_POOL).map(function (item) {
+          var tagged = item.options.map(function (txt, idx) {
+            return { txt: txt, isAns: idx === item.ans };
+          });
+          return { q: item.q, options: shuffle(tagged), exp: item.exp };
+        });
+      }
+
+      function BibleAnatomySvg(props) {
+        var sel = props.activePart;
+        return h("svg", { viewBox: "0 0 640 250", className: "w-full max-w-3xl mx-auto rounded-2xl border border-amber-200 bg-gradient-to-b from-amber-50/70 via-white to-rose-50/60 shadow-sm" },
+          h("text", { x: 320, y: 26, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#9f1239" }, "查經地址解剖圖：點擊每個方框認識「卷名・章數・冒號・節數」"),
+          // Big Reference Breakdown Boxes
+          h("g", { className: "cursor-pointer", onClick: function () { props.onSelect("book"); } },
+            h("rect", { x: 36, y: 46, width: 176, height: 68, rx: 16, fill: sel === "book" ? "#ffe4e6" : "#ffffff", stroke: sel === "book" ? "#e11d48" : "#fda4af", strokeWidth: sel === "book" ? 3.5 : 2 }),
+            h("text", { x: 124, y: 80, textAnchor: "middle", fontSize: 22, fontWeight: 900, fill: "#9f1239" }, "約翰福音"),
+            h("text", { x: 124, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#be123c" }, "① 書卷名稱（新約）")
+          ),
+          h("g", { className: "cursor-pointer", onClick: function () { props.onSelect("chapter"); } },
+            h("rect", { x: 230, y: 46, width: 110, height: 68, rx: 16, fill: sel === "chapter" ? "#fef3c7" : "#ffffff", stroke: sel === "chapter" ? "#d97706" : "#fcd34d", strokeWidth: sel === "chapter" ? 3.5 : 2 }),
+            h("text", { x: 285, y: 82, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#b45309" }, "3"),
+            h("text", { x: 285, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#92400e" }, "② 章數（大字）")
+          ),
+          h("g", { className: "cursor-pointer", onClick: function () { props.onSelect("colon"); } },
+            h("rect", { x: 356, y: 46, width: 88, height: 68, rx: 16, fill: sel === "colon" ? "#e0f2fe" : "#ffffff", stroke: sel === "colon" ? "#0284c7" : "#7dd3fc", strokeWidth: sel === "colon" ? 3.5 : 2 }),
+            h("text", { x: 400, y: 82, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#0369a1" }, ":"),
+            h("text", { x: 400, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#075985" }, "③ 分隔冒號")
+          ),
+          h("g", { className: "cursor-pointer", onClick: function () { props.onSelect("verse"); } },
+            h("rect", { x: 460, y: 46, width: 144, height: 68, rx: 16, fill: sel === "verse" ? "#dcfce7" : "#ffffff", stroke: sel === "verse" ? "#16a34a" : "#86efac", strokeWidth: sel === "verse" ? 3.5 : 2 }),
+            h("text", { x: 532, y: 82, textAnchor: "middle", fontSize: 26, fontWeight: 900, fill: "#15803d" }, "16"),
+            h("text", { x: 532, y: 103, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#166534" }, "④ 節數（小字）")
+          ),
+          // Bookshelf Summary Bar: 39 OT + 27 NT = 66 Books
+          h("rect", { x: 36, y: 132, width: 326, height: 96, rx: 16, fill: "#fffbeb", stroke: "#f59e0b", strokeWidth: 2 }),
+          h("text", { x: 199, y: 156, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#92400e" }, "舊約聖經：共 39 卷"),
+          h("text", { x: 199, y: 178, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#475569" }, "律法 5 · 歷史 12 · 詩歌智慧 5 · 先知 17"),
+          h("text", { x: 199, y: 202, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#b45309" }, "例：《創世記》《列王紀》《詩篇》《箴言》"),
+          h("rect", { x: 382, y: 132, width: 222, height: 96, rx: 16, fill: "#fff1f2", stroke: "#e11d48", strokeWidth: 2 }),
+          h("text", { x: 493, y: 156, textAnchor: "middle", fontSize: 13, fontWeight: 900, fill: "#9f1239" }, "新約聖經：共 27 卷"),
+          h("text", { x: 493, y: 178, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: "#475569" }, "福音 4 · 歷史 1 · 書信 21 · 預言 1"),
+          h("text", { x: 493, y: 202, textAnchor: "middle", fontSize: 11, fontWeight: 800, fill: "#be123c" }, "例：《馬太》《使徒行傳》《加拉太書》")
+        );
+      }
+
+      function App() {
+        var _tab = useState("learn");
+        var tab = _tab[0], setTab = _tab[1];
+        var _slow = useState(false);
+        var slowAudio = _slow[0], setSlowAudio = _slow[1];
+        var _en = useState(true);
+        var showEn = _en[0], setShowEn = _en[1];
+        var _part = useState("book");
+        var activePart = _part[0], setActivePart = _part[1];
+
+        // Lab Mode 1: Interactive Bible Reader Explorer
+        var _filterTest = useState("全部");
+        var filterTest = _filterTest[0], setFilterTest = _filterTest[1];
+        var _openVerseId = useState("jhn3");
+        var openVerseId = _openVerseId[0], setOpenVerseId = _openVerseId[1];
+
+        // Lab Mode 2: Bible Lookup Drill Trainer (書卷 章:節)
+        var _drillIdx = useState(0);
+        var drillIdx = _drillIdx[0], setDrillIdx = _drillIdx[1];
+        var _pickTest = useState("");
+        var pickTest = _pickTest[0], setPickTest = _pickTest[1];
+        var _pickCh = useState("");
+        var pickCh = _pickCh[0], setPickCh = _pickCh[1];
+        var _pickV = useState("");
+        var pickV = _pickV[0], setPickV = _pickV[1];
+        var _drillStatus = useState("");
+        var drillStatus = _drillStatus[0], setDrillStatus = _drillStatus[1];
+        var _drillSolved = useState(0);
+        var drillSolved = _drillSolved[0], setDrillSolved = _drillSolved[1];
+
+        // Quiz
+        var _quiz = useState(buildQuiz);
+        var quizList = _quiz[0], setQuizList = _quiz[1];
+        var _qIdx = useState(0);
+        var qIdx = _qIdx[0], setQIdx = _qIdx[1];
+        var _picked = useState(null);
+        var picked = _picked[0], setPicked = _picked[1];
+        var _score = useState(0);
+        var score = _score[0], setScore = _score[1];
+        var _done = useState(false);
+        var quizDone = _done[0], setQuizDone = _done[1];
+
+        var partInfo = ANATOMY_PARTS[activePart] || ANATOMY_PARTS.book;
+        var visibleVerses = filterTest === "全部" ? VERSE_LIBRARY : VERSE_LIBRARY.filter(function (x) { return x.testament === filterTest; });
+        var openVerse = VERSE_LIBRARY.find(function (x) { return x.id === openVerseId; }) || VERSE_LIBRARY[0];
+        var curDrill = DRILL_TARGETS[drillIdx];
+
+        function checkDrill() {
+          var okTest = pickTest === curDrill.testament;
+          var okCh = pickCh.trim() === curDrill.ch;
+          var normV = pickV.trim().replace(/-/g, "–").replace(/~/g, "–");
+          var okV = normV === curDrill.v;
+          if (okTest && okCh && okV) {
+            setDrillStatus("ok");
+            setDrillSolved(function (s) { return s + 1; });
+            speak("查經成功！" + curDrill.ref + "：" + curDrill.verse, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            var tips = [];
+            if (!okTest) tips.push("約別應為「" + curDrill.testament + "」");
+            if (!okCh) tips.push("冒號前的章數是「" + curDrill.ch + "」");
+            if (!okV) tips.push("冒號後的節數是「" + curDrill.v + "」");
+            setDrillStatus("提示：" + tips.join("；") + "，再試一次！");
+            speak("差一點點！" + tips.join("，"), { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextDrill() {
+          setDrillIdx(function (i) { return (i + 1) % DRILL_TARGETS.length; });
+          setPickTest("");
+          setPickCh("");
+          setPickV("");
+          setDrillStatus("");
+        }
+
+        function resetQuiz() {
+          setQuizList(buildQuiz());
+          setQIdx(0);
+          setPicked(null);
+          setScore(0);
+          setQuizDone(false);
+        }
+
+        function pickOption(idx) {
+          if (picked !== null) return;
+          setPicked(idx);
+          var cur = quizList[qIdx];
+          var opt = cur.options[idx];
+          if (opt.isAns) {
+            setScore(function (s) { return s + 1; });
+            speak("答對了！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          } else {
+            speak("再想一想！" + cur.exp, { lang: "zh-HK", slow: slowAudio });
+          }
+        }
+
+        function nextQuestion() {
+          if (qIdx + 1 >= quizList.length) setQuizDone(true);
+          else {
+            setQIdx(function (i) { return i + 1; });
+            setPicked(null);
+          }
+        }
+
+        var TABS = [
+          { id: "learn", label: "📖 重點學習" },
+          { id: "lab", label: "🎮 互動實驗室" },
+          { id: "quiz", label: "🏆 精通測驗" }
+        ];
+
+        return h("div", { className: "min-h-screen flex flex-col pb-16" },
+          h(TopBar, {
+            grade: "P3",
+            strand: "範疇四 · 初期教會與聖經書卷",
+            title: "查經小達人：卷名、章數、節數實習",
+            subtitle: "認識舊約 39 卷與新約 27 卷分類，掌握「卷名 章：節」快速翻查聖經技巧",
+            slowAudio: slowAudio,
+            onToggleSlow: function () { setSlowAudio(function (v) { return !v; }); },
+            showEn: showEn,
+            onToggleEn: function () { setShowEn(function (v) { return !v; }); }
+          }),
+
+          h("main", { className: "flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 space-y-5" },
+            h("div", { className: "flex flex-wrap gap-2 bg-white/92 p-2 rounded-2xl border border-rose-200 shadow-sm" },
+              TABS.map(function (t) {
+                var on = tab === t.id;
+                return h("button", {
+                  key: t.id,
+                  type: "button",
+                  onClick: function () { setTab(t.id); },
+                  className: "flex-1 min-w-[120px] py-2.5 px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer " +
+                    (on ? "bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow" : "text-slate-600 hover:bg-rose-50")
+                }, t.label);
+              })
+            ),
+
+            // LEARN TAB
+            tab === "learn" ? h("div", { className: "space-y-5" },
+              h("div", { className: "bg-white/95 rounded-3xl border border-rose-100 shadow-md p-5 sm:p-6 space-y-4" },
+                h(BibleAnatomySvg, { activePart: activePart, onSelect: setActivePart }),
+                h("div", { className: "p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-white to-rose-50 border border-amber-200 space-y-2" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("div", { className: "flex flex-wrap items-center gap-2" },
+                      h("h2", { className: "text-xl font-black text-slate-800" }, partInfo.title),
+                      showEn ? h("span", { className: "text-xs font-bold text-rose-700" }, partInfo.en) : null
+                    ),
+                    h(SpeakButton, { text: partInfo.title + "。" + partInfo.desc, lang: "zh-HK", slow: slowAudio, label: "粵語講解" })
+                  ),
+                  h("p", { className: "text-sm sm:text-base font-medium text-slate-700 leading-relaxed" }, partInfo.desc)
+                )
+              ),
+
+              // Memory Verse
+              h("div", { className: "rounded-3xl bg-gradient-to-br from-amber-50 via-rose-50/70 to-amber-50 border-2 border-amber-300 shadow-md p-5 sm:p-6 space-y-3" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", { className: "flex items-center gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-black" }, "📖 本課和合本金句"),
+                    h("span", { className: "text-sm font-black text-rose-900" }, "詩篇 119:105")
+                  ),
+                  h("div", { className: "flex flex-wrap gap-2" },
+                    h(SpeakButton, {
+                      text: "詩篇一百一十九篇一百零五節：你的話是我腳前的燈，是我路上的光。",
+                      lang: "zh-HK",
+                      slow: slowAudio,
+                      label: "粵語背誦"
+                    }),
+                    showEn ? h(SpeakButton, {
+                      text: "Your word is a lamp for my feet, a light on my path. Psalm chapter 119 verse 105.",
+                      lang: "en-GB",
+                      slow: slowAudio,
+                      label: "English"
+                    }) : null
+                  )
+                ),
+                h("blockquote", { className: "text-lg sm:text-xl font-black text-slate-800 leading-relaxed" },
+                  "「你的話是我腳前的燈，是我路上的光。」"
+                ),
+                showEn ? h("p", { className: "text-sm font-semibold italic text-rose-900/85 border-t border-amber-200 pt-2.5" },
+                  "\"Your word is a lamp for my feet, a light on my path.\" (Psalm 119:105)"
+                ) : null
+              ),
+
+              // 4 Teaching Cards
+              h("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4" },
+                TEACHING_CARDS.map(function (c, i) {
+                  return h("div", { key: i, className: "bg-white/95 rounded-3xl border border-rose-100 shadow-sm p-5 flex flex-col justify-between gap-3" },
+                    h("div", { className: "space-y-2" },
+                      h("div", { className: "flex items-start justify-between gap-2" },
+                        h("div", { className: "flex items-center gap-2" },
+                          h("span", { className: "text-2xl" }, c.icon),
+                          h("div", null,
+                            h("h3", { className: "text-lg font-black text-slate-800" }, c.title),
+                            showEn ? h("div", { className: "text-xs font-bold text-rose-700" }, c.en) : null
+                          )
+                        ),
+                        h("span", { className: "shrink-0 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-xs font-extrabold" }, c.ref)
+                      ),
+                      h("p", { className: "text-sm font-medium text-slate-700 leading-relaxed" }, c.body)
+                    ),
+                    h("div", { className: "flex items-center justify-between gap-2 pt-2 border-t border-rose-100" },
+                      h("p", { className: "text-xs font-extrabold text-amber-900 bg-amber-50 px-3 py-1.5 rounded-xl flex-1" }, "🌱 查經貼士：" + c.life),
+                      h(SpeakButton, { text: c.title + "。" + c.body + "查經貼士：" + c.life, lang: "zh-HK", slow: slowAudio })
+                    )
+                  );
+                })
+              )
+            ) : null,
+
+            // LAB TAB: Genuine Bible Reference Lookup Trainer (`書卷 章:節`)
+            tab === "lab" ? h("div", { className: "space-y-5" },
+              // Part 1: Hands-On `書卷 章:節` Decoder Drill
+              h("div", { className: "bg-white/95 rounded-3xl border-2 border-amber-300 shadow-md p-5 sm:p-6 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl sm:text-2xl font-black text-slate-800" }, "🔍 「卷名 章：節」查經實戰解碼訓練機"),
+                    h("p", { className: "text-sm font-semibold text-slate-600" }, "細看下方經文地址，選出所屬「約別（舊約／新約）」並輸入正確「章數」與「節數」，翻開金句寶箱！")
+                  ),
+                  h("span", { className: "px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black border border-amber-300" },
+                    "題目 " + (drillIdx + 1) + " / " + DRILL_TARGETS.length + " · 已破關 " + drillSolved + " 次"
+                  )
+                ),
+
+                h("div", { className: "p-5 rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 border-2 border-rose-200 text-center space-y-2" },
+                  h("div", { className: "text-xs font-black text-rose-700" }, "請解碼並翻查以下經文出處："),
+                  h("div", { className: "text-3xl sm:text-4xl font-black text-slate-900 tracking-wide" }, curDrill.ref)
+                ),
+
+                h("div", { className: "grid sm:grid-cols-3 gap-3" },
+                  // Step 1: Testament
+                  h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                    h("div", { className: "text-xs font-black text-slate-700" }, "步驟一：屬於哪一約？"),
+                    h("div", { className: "grid grid-cols-2 gap-2" },
+                      ["舊約", "新約"].map(function (tm) {
+                        var on = pickTest === tm;
+                        return h("button", {
+                          key: tm,
+                          type: "button",
+                          onClick: function () { setPickTest(tm); },
+                          className: "py-2 rounded-xl font-black text-sm border-2 transition cursor-pointer " +
+                            (on ? "bg-rose-600 text-white border-rose-700 shadow" : "bg-white text-slate-700 border-slate-200 hover:bg-rose-50")
+                        }, tm);
+                      })
+                    )
+                  ),
+                  // Step 2: Chapter input
+                  h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                    h("label", { className: "block text-xs font-black text-slate-700" }, "步驟二：第幾章？（大字）"),
+                    h("input", {
+                      type: "text",
+                      value: pickCh,
+                      placeholder: "例如：5",
+                      onChange: function (e) { setPickCh(e.target.value); },
+                      className: "w-full px-3 py-2 rounded-xl border-2 border-amber-300 bg-white font-black text-center text-base text-slate-800"
+                    })
+                  ),
+                  // Step 3: Verse input
+                  h("div", { className: "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2" },
+                    h("label", { className: "block text-xs font-black text-slate-700" }, "步驟三：第幾節？（小字）"),
+                    h("input", {
+                      type: "text",
+                      value: pickV,
+                      placeholder: "例如：9 或 22-23",
+                      onChange: function (e) { setPickV(e.target.value); },
+                      className: "w-full px-3 py-2 rounded-xl border-2 border-emerald-300 bg-white font-black text-center text-base text-slate-800"
+                    })
+                  )
+                ),
+
+                h("div", { className: "flex flex-wrap gap-2.5 justify-center" },
+                  h("button", {
+                    type: "button",
+                    onClick: checkDrill,
+                    className: "px-6 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-black shadow cursor-pointer"
+                  }, "📖 翻開聖經驗證！"),
+                  h("button", {
+                    type: "button",
+                    onClick: nextDrill,
+                    className: "px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black border border-slate-300 cursor-pointer"
+                  }, "換下一條地址 →")
+                ),
+
+                drillStatus === "ok" ? h("div", { className: "p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 space-y-1.5" },
+                  h("div", { className: "text-sm font-black text-emerald-800" }, "🎉 查經完全準確！已翻到【" + curDrill.testament + " · " + curDrill.ref + "】："),
+                  h("p", { className: "text-base sm:text-lg font-black text-slate-900" }, "「" + curDrill.verse + "」")
+                ) : drillStatus ? h("div", { className: "p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-sm font-black text-amber-900 text-center" }, drillStatus) : null
+              ),
+
+              // Part 2: Interactive Open Bible Shelf Reader
+              h("div", { className: "bg-white/95 rounded-3xl border border-rose-100 shadow-md p-5 sm:p-6 space-y-4" },
+                h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("div", null,
+                    h("h2", { className: "text-xl font-black text-slate-800" }, "📚 互動聖經書架翻查模擬器"),
+                    h("p", { className: "text-sm font-semibold text-slate-600" }, "按舊約／新約篩選，點擊任何一卷書卡，即時模擬翻開《和合本》頁面並觀察大字章數與小字節數！")
+                  ),
+                  h("div", { className: "flex gap-1.5" },
+                    ["全部", "舊約", "新約"].map(function (f) {
+                      var on = filterTest === f;
+                      return h("button", {
+                        key: f,
+                        type: "button",
+                        onClick: function () { setFilterTest(f); },
+                        className: "px-3.5 py-1.5 rounded-full text-xs font-black border transition cursor-pointer " +
+                          (on ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-600 border-slate-200 hover:bg-rose-50")
+                      }, f);
+                    })
+                  )
+                ),
+
+                h("div", { className: "flex flex-wrap gap-2" },
+                  visibleVerses.map(function (item) {
+                    var on = item.id === openVerseId;
+                    return h("button", {
+                      key: item.id,
+                      type: "button",
+                      onClick: function () {
+                        setOpenVerseId(item.id);
+                        speak(item.book + "第" + item.ch + "章第" + item.v + "節：" + item.text, { lang: "zh-HK", slow: slowAudio });
+                      },
+                      className: "px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition cursor-pointer " +
+                        (on ? "bg-amber-500 text-white border-amber-600 shadow" : "bg-amber-50/70 text-slate-800 border-amber-200 hover:bg-amber-100")
+                    }, item.book + " " + item.ch + ":" + item.v + "（" + item.abbr + "）");
+                  })
+                ),
+
+                // Simulated Open Bible Page
+                h("div", { className: "p-5 rounded-3xl bg-gradient-to-br from-amber-50 via-white to-amber-50 border-2 border-amber-300 shadow-inner space-y-3" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5" },
+                    h("div", { className: "flex flex-wrap items-center gap-2" },
+                      h("span", { className: "px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black" }, openVerse.testament + " · " + openVerse.shelf),
+                      h("span", { className: "text-lg font-black text-slate-800" }, "《" + openVerse.book + "》"),
+                      h("span", { className: "text-xs font-bold text-slate-500" }, "簡稱：" + openVerse.abbr)
+                    ),
+                    h(SpeakButton, { text: openVerse.book + "第" + openVerse.ch + "章第" + openVerse.v + "節：" + openVerse.text, lang: "zh-HK", slow: slowAudio, label: "朗讀經文" })
+                  ),
+                  h("div", { className: "flex items-start gap-3" },
+                    h("span", { className: "text-4xl font-black text-amber-700 leading-none select-none", title: "大字章數" }, openVerse.ch),
+                    h("div", { className: "space-y-2 flex-1" },
+                      h("p", { className: "text-base sm:text-lg font-black text-slate-800 leading-relaxed" },
+                        h("sup", { className: "text-xs font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded mr-1.5" }, "第" + openVerse.v + "節"),
+                        openVerse.text
+                      ),
+                      showEn ? h("p", { className: "text-xs sm:text-sm italic font-semibold text-rose-900/80" }, openVerse.en) : null
+                    )
+                  )
+                )
+              )
+            ) : null,
+
+            // QUIZ TAB
+            tab === "quiz" ? h("div", { className: "bg-white/95 rounded-3xl border border-rose-100 shadow-md p-5 sm:p-6 space-y-5" },
+              quizDone ? h("div", { className: "text-center py-6 space-y-4" },
+                h("div", { className: "text-5xl" }, score >= 7 ? "🏆" : "📖"),
+                h("h2", { className: "text-2xl font-black text-slate-800" }, "精通測驗完成！"),
+                h("p", { className: "text-lg font-extrabold text-rose-700" }, "你的得分：" + score + " / " + quizList.length + " 題"),
+                h("button", {
+                  type: "button",
+                  onClick: resetQuiz,
+                  className: "px-6 py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 text-white font-black shadow cursor-pointer"
+                }, "🔄 重新隨機出題")
+              ) : (function () {
+                var cur = quizList[qIdx];
+                var pickedOpt = picked !== null ? cur.options[picked] : null;
+                return h("div", { className: "space-y-4" },
+                  h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                    h("span", { className: "px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black" },
+                      "第 " + (qIdx + 1) + " / " + quizList.length + " 題 · 得分 " + score
+                    ),
+                    h(SpeakButton, { text: cur.q, lang: "zh-HK", slow: slowAudio, label: "朗讀題目" })
+                  ),
+                  h("div", { className: "w-full h-2.5 rounded-full bg-rose-100 overflow-hidden" },
+                    h("div", { className: "h-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all", style: { width: Math.round(((qIdx + (picked !== null ? 1 : 0)) / quizList.length) * 100) + "%" } })
+                  ),
+                  h("h3", { className: "text-lg sm:text-xl font-black text-slate-800 leading-snug" }, cur.q),
+                  h("div", { className: "grid gap-2.5" },
+                    cur.options.map(function (opt, idx) {
+                      var cls = "bg-slate-50 hover:bg-rose-50 border-slate-200 text-slate-800";
+                      if (picked !== null) {
+                        if (opt.isAns) cls = "bg-emerald-100 border-emerald-500 text-emerald-900";
+                        else if (idx === picked) cls = "bg-rose-100 border-rose-500 text-rose-900";
+                        else cls = "bg-slate-50 border-slate-200 text-slate-400";
+                      }
+                      return h("button", {
+                        key: idx,
+                        type: "button",
+                        disabled: picked !== null,
+                        onClick: function () { pickOption(idx); },
+                        className: "w-full text-left p-4 rounded-2xl border-2 font-bold text-sm sm:text-base transition cursor-pointer " + cls
+                      }, String.fromCharCode(65 + idx) + ". " + opt.txt);
+                    })
+                  ),
+                  pickedOpt ? h("div", { className: "p-4 rounded-2xl border " + (pickedOpt.isAns ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900") },
+                    h("p", { className: "text-sm font-bold leading-relaxed" }, (pickedOpt.isAns ? "✓ 答對了！" : "✗ 再想一想！") + cur.exp),
+                    h("button", {
+                      type: "button",
+                      onClick: nextQuestion,
+                      className: "mt-3 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-black cursor-pointer"
+                    }, qIdx + 1 >= quizList.length ? "查看成績 →" : "下一題 →")
+                  ) : null
+                );
+              })()
+            ) : null
+          ),
+
+          h(Footer)
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+    })();
+  </script>
+</body>
+</html>

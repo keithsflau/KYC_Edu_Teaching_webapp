@@ -190,6 +190,57 @@ def check_catalogs() -> dict:
             if not (g_dir / d / "index.html").exists():
                 issues.append({"area": f"Humanities/{g}", "type": "missing_index_html", "folder": d})
 
+    # Bible
+    bible_dir = PRIMARY / "Bible"
+    bible_idx_path = bible_dir / "index.html"
+    if not bible_idx_path.exists():
+        issues.append({"area": "Bible", "type": "missing_index_html", "file": "Primary_School/Bible/index.html"})
+    else:
+        bible_idx = bible_idx_path.read_text(encoding="utf-8", errors="replace")
+        for g in ["P1", "P2", "P3", "P4", "P5", "P6"]:
+            if f"./{g}/index.html" not in bible_idx and f"{g}/index.html" not in bible_idx:
+                issues.append({"area": "Bible", "type": "missing_grade_link", "grade": g, "file": "Primary_School/Bible/index.html"})
+        if "../index.html" not in bible_idx:
+            issues.append({"area": "Bible", "type": "missing_back_link", "file": "Primary_School/Bible/index.html"})
+
+    for g in ["P1", "P2", "P3", "P4", "P5", "P6"]:
+        g_dir = bible_dir / g
+        if not g_dir.is_dir():
+            issues.append({"area": f"Bible/{g}", "type": "missing_grade_dir", "folder": g})
+            continue
+        dirs = sorted(p.name for p in g_dir.iterdir() if p.is_dir() and p.name not in SKIP)
+        g_idx_path = g_dir / "index.html"
+        if not g_idx_path.exists():
+            issues.append({"area": f"Bible/{g}", "type": "missing_index_html", "file": f"Primary_School/Bible/{g}/index.html"})
+            continue
+        g_idx = g_idx_path.read_text(encoding="utf-8", errors="replace")
+        if "../index.html" not in g_idx:
+            issues.append({"area": f"Bible/{g}", "type": "missing_back_link", "file": f"Primary_School/Bible/{g}/index.html"})
+        linked_folders = set()
+        for p_match in re.findall(r'(?:path|folder)\s*:\s*["\']([^"\']+)["\']', g_idx):
+            seg = p_match.strip().lstrip("./").split("/")[0]
+            if seg and seg not in {"..", ".", "index.html"} and not seg.startswith(("http:", "https:")):
+                linked_folders.add(seg)
+        for h_match in re.findall(r'href\s*[:=]\s*["\']([^"\']+)["\']', g_idx, re.I):
+            raw_h = unquote(h_match.strip()).split("#", 1)[0].split("?", 1)[0]
+            if not raw_h or raw_h.startswith(("#", "http:", "https:", "//", "data:", "mailto:", "javascript:", "..")):
+                continue
+            clean_h = raw_h[2:] if raw_h.startswith("./") else raw_h
+            parts = [pt for pt in clean_h.split("/") if pt]
+            if len(parts) >= 2 and parts[-1].lower() == "index.html" and parts[0] not in {"common", "dist"}:
+                linked_folders.add(parts[0])
+            elif len(parts) == 1 and re.match(r"^\d+_", parts[0]):
+                linked_folders.add(parts[0])
+        if len(dirs) != 30:
+            issues.append({"area": f"Bible/{g}", "type": "unexpected_app_count", "expected": 30, "actual": len(dirs)})
+        for d in sorted(set(dirs) - linked_folders):
+            issues.append({"area": f"Bible/{g}", "type": "unlinked_app", "folder": d})
+        for d in sorted(linked_folders - set(dirs)):
+            issues.append({"area": f"Bible/{g}", "type": "missing_folder", "folder": d})
+        for d in dirs:
+            if not (g_dir / d / "index.html").exists():
+                issues.append({"area": f"Bible/{g}", "type": "missing_index_html", "folder": d})
+
     # General_Studies
     gs_dir = PRIMARY / "General_Studies"
     gs_idx = (gs_dir / "index.html").read_text(encoding="utf-8", errors="replace")
