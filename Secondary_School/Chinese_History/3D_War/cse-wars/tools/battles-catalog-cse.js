@@ -373,7 +373,7 @@ function buildCatalog(ctx) {
             const F = redBlue("ming", "jin", "明軍", "後金", "Ming Army", "Later Jin");
             return mk("cse-sarhu", "薩爾滸之戰", "BATTLE OF SARHU", "1619年", 124.1, 41.9, [2.5, 2.0, 10], F, ["ming", "jin"], [1619, 3, 1], {
               dist: 650,
-              narr_zh: "努爾哈赤以「五大恨」起兵，在薩爾滸殲滅明軍四路。",
+              narr_zh: "努爾哈赤以「七大恨」起兵，在薩爾滸各個擊破明軍四路。",
               narr_en: "Nurhaci defeats the Ming's four-column army at Sarhu.",
               impact: "後金（清）大敗明軍，掌握遼東戰略主動權，敲響明亡喪鐘",
               points: [
@@ -605,7 +605,7 @@ function buildCatalog(ctx) {
               ],
               hotspots: [{ a: 20, b: 90, lng: 113.58, lat: 37.87, kind: "firefight", i: 0.9 }],
               storyboard: [
-                { day: 25, hold: 9, cam: cam(113.4, 38.0, 680), dateLabel: "1940年8月20日", title_zh: "破襲交通線", title_en: "Railway offensive", narration_zh: "八路軍同時破壞正太、同浦等鐵路。", narration_en: "Coordinated attacks on railways across North China.", focus: ["era_hr"], side: "eighth_route" },
+                { day: 25, hold: 9, cam: cam(113.4, 38.0, 680), dateLabel: "1940年8月20日", title_zh: "破襲交通線", title_en: "Railway offensive", narration_zh: "八路軍同時破壞正太、同蒲等鐵路。", narration_en: "Coordinated attacks on railways across North China.", focus: ["era_hr"], side: "eighth_route" },
                 { day: 80, hold: 10, cam: cam(113.58, 37.87, 640), dateLabel: "1940年冬", title_zh: "敵後最大攻勢", title_en: "Largest guerrilla offensive", narration_zh: "破壞日軍交通，鼓舞敵後民心，亦引日軍報復掃蕩。", narration_en: "Massive sabotage — Japan responds with brutal reprisals.", focus: ["era_hr", "japan_hr"], side: "both" },
               ],
             });
@@ -697,8 +697,8 @@ function buildCatalog(ctx) {
             const F = redBlue("pla", "kmt", "解放軍", "國民黨軍", "PLA", "KMT Forces");
             return mk("cse-pingjin", "平津戰役", "PING-JIN CAMPAIGN", "1948年11月–1949年1月", 116.4, 39.9, [2.5, 2.0, 10], F, ["pla", "kmt"], [1948, 11, 29], {
               dist: 650,
-              narr_zh: "林彪、聶榮臻指揮華北野戰軍圍困平津，傅作義接受改編。",
-              narr_en: "North China Field Army besieges Beiping — Fu Zuoyi surrenders.",
+              narr_zh: "林彪、聶榮臻指揮東北野戰軍與華北軍區部隊圍困平津，傅作義接受改編。",
+              narr_en: "Northeast Field Army and North China forces besiege Beiping — Fu Zuoyi accepts reorganization.",
               impact: "傅作義接受改編，和平解放北平，解放軍確立華北絕對優勢",
               points: [
                 { name_zh: "北平", name_en: "Beiping", type: "city", lng: 116.4, lat: 39.9 },
@@ -732,7 +732,7 @@ function buildCatalog(ctx) {
             return mk("cse-crossing", "渡江戰役", "CROSSING THE YANGTZE", "1949年4月", 118.78, 32.06, [3.0, 2.5, 10], F, ["pla", "kmt"], [1949, 4, 20], {
               dist: 680,
               narr_zh: "百萬雄師過大江，解放軍攻佔南京，國府遷台。",
-              narr_en: "Two million troops cross the Yangtze — Nanjing falls.",
+              narr_en: "One million troops cross the Yangtze — Nanjing falls.",
               impact: "解放軍渡過長江攻佔南京，宣告中華民國政府在大陸的統治終結",
               points: [
                 { name_zh: "南京", name_en: "Nanjing", type: "city", lng: 118.78, lat: 32.06 },

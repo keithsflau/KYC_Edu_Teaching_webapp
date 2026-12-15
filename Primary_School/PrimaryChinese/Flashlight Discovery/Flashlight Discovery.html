@@ -12,7 +12,7 @@
 
     <style>
         body { background-color: #1a1a1a; font-family: 'Noto Sans TC', sans-serif; }
-        .flashlight-cursor { cursor: none; }
+        .flashlight-cursor { cursor: crosshair; }
         /* 增加文字被選中時的微動畫 */
         @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1.1); } }
         .found-anim { animation: pop 0.3s ease-out forwards; }
@@ -106,7 +106,7 @@ const LEVELS = [{
   id: 6,
   title: "遊獅子山",
   instruction: "找出所有 **形容詞**",
-  content: "獅子山雄偉地聳立在九龍塘後。山路崎嶇難行，我們累得氣喘吁吁。登上山頂，涼爽的風吹來，眼前的景色壯麗無比，密密麻麻的高樓大廈盡收眼底。",
+  content: "獅子山雄偉地聳立在九龍塘後方。山路崎嶇難行，我們累得氣喘吁吁。登上山頂，涼爽的風吹來，眼前的景色壯麗無比，密密麻麻的高樓大廈盡收眼底。",
   targets: ["雄偉", "崎嶇", "氣喘吁吁", "涼爽", "壯麗", "密密麻麻"]
 }, {
   id: 7,
@@ -160,7 +160,7 @@ const LEVELS = [{
   id: 15,
   title: "動物園遊記",
   instruction: "找出所有 **名詞 (動物)**",
-  content: "我們參觀了動物園，看到了許多動物。有大象、獅子、老虎、長頸鹿和熊貓。最有趣的是猴子，它們在樹上跳來跳去，非常活潑。",
+  content: "我們參觀了動物園，看到了許多動物。有大象、獅子、老虎、長頸鹿和熊貓。最有趣的是猴子，牠們在樹上跳來跳去，非常活潑。",
   targets: ["大象", "獅子", "老虎", "長頸鹿", "熊貓", "猴子"]
 }, {
   id: 16,
@@ -280,7 +280,7 @@ const LEVELS = [{
   id: 35,
   title: "健康生活",
   instruction: "找出所有 **名詞 (健康相關)**",
-  content: "保持健康的生活方式很重要。我們要均衡飲食，多吃蔬菜水果，多運動鍛鍊身體。還要保證充足的睡眠，保持愉快的心情。",
+  content: "保持健康的生活方式很重要。我們要均衡飲食，多吃蔬菜水果，多運動鍛煉身體。還要保證充足的睡眠，保持愉快的心情。",
   targets: ["健康", "生活方式", "飲食", "蔬菜", "水果", "運動", "身體", "睡眠", "心情"]
 }, {
   id: 36,
@@ -442,6 +442,10 @@ const App = () => {
   const [allLevelsCompleted, setAllLevelsCompleted] = useState(false);
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
+  const isRevealedRef = useRef(false);
+  useEffect(() => {
+    isRevealedRef.current = gameWon || gameOver;
+  }, [gameWon, gameOver]);
 
   // 當關卡改變時，加載新數據
   useEffect(() => {
@@ -493,6 +497,10 @@ const App = () => {
     const ctx = canvas.getContext('2d');
     canvas.width = width;
     canvas.height = height;
+    if (isRevealedRef.current) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -523,13 +531,15 @@ const App = () => {
       window.removeEventListener('resize', resetCanvas);
     };
   }, []);
-  const handleMouseMove = e => {
+  const eraseAt = (clientX, clientY) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || isRevealedRef.current) return;
     const ctx = canvas.getContext('2d');
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const scaleX = rect.width ? canvas.width / rect.width : 1;
+    const scaleY = rect.height ? canvas.height / rect.height : 1;
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
     ctx.globalCompositeOperation = 'destination-out';
     const gradient = ctx.createRadialGradient(x, y, 10, x, y, 60);
     gradient.addColorStop(0, 'rgba(0,0,0,1)');
@@ -540,6 +550,14 @@ const App = () => {
     ctx.fillStyle = gradient;
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
+  };
+  const handleMouseMove = e => {
+    eraseAt(e.clientX, e.clientY);
+  };
+  const handleTouchMove = e => {
+    if (e.touches && e.touches[0]) {
+      eraseAt(e.touches[0].clientX, e.touches[0].clientY);
+    }
   };
   const handleWordClick = index => {
     if (gameOver || gameWon) return;
@@ -662,6 +680,7 @@ const App = () => {
     className: "relative w-full max-w-3xl rounded-xl overflow-hidden shadow-2xl bg-white flashlight-cursor",
     ref: containerRef,
     onMouseMove: handleMouseMove,
+    onTouchMove: handleTouchMove,
     style: {
       minHeight: '500px',
       width: '100%'

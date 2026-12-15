@@ -3,271 +3,1268 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小六數學：比例尺地圖 | Map Scales</title>
+    <title>小六數學：馬鞍山社區比例尺互動地圖 | Ma On Shan Map Scales</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <script src="../../common/i18n.js"></script>
     <style>
       body {
         font-family: "Outfit", "Noto Sans TC", sans-serif;
-        background: #0f172a;
-        color: white;
+        background: radial-gradient(circle at top left, #1e293b 0%, #0f172a 55%, #091020 100%);
+        color: #f8fafc;
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(30, 41, 59, 0.7);
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        background: rgba(30, 41, 59, 0.78);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        box-shadow: 0 10px 36px rgba(0, 0, 0, 0.35);
+      }
+      .mono {
+        font-family: "JetBrains Mono", monospace;
+      }
+      @keyframes pulseRing {
+        0% { transform: scale(0.95); opacity: 0.9; }
+        70% { transform: scale(1.45); opacity: 0; }
+        100% { transform: scale(1.45); opacity: 0; }
+      }
+      .landmark-pulse {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: pulseRing 1.8s ease-out infinite;
+      }
+      @keyframes dashFlow {
+        to { stroke-dashoffset: -24; }
+      }
+      .route-dash {
+        animation: dashFlow 1.2s linear infinite;
+      }
+      .landmark-group {
+        cursor: pointer;
+        transition: filter 0.18s ease;
+      }
+      .landmark-group:hover {
+        filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85));
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <script>
-const {
-  useState,
-  useEffect,
-  useRef
-} = React;
-const {
-  motion
-} = window.Motion;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
-const t = {
-  title: {
-    en: "Scale on Maps",
-    zh: "地圖比例尺",
-    ja: "地図の縮尺",
-    ko: "지도 축척",
-    es: "Escala en Mapas",
-    de: "Maßstab auf Karten",
-    fi: "Karttamittakaava",
-    fr: "Échelle des cartes",
-    ar: "مقياس الرسم في الخرائط",
-    it: "Scala delle Mappe"
+const { useState, useEffect, useMemo } = React;
+const h = React.createElement;
+const { LanguageSelector } = window.MathI18n || { LanguageSelector: () => null };
+
+/* ========== Calibration: Strictly 40 SVG units = 1 cm ========== */
+const PX_PER_CM = 40;
+const MAP_W = 680; // 17.0 cm
+const MAP_H = 520; // 13.0 cm
+const SCALES = [1000, 2000, 5000, 10000, 20000, 25000];
+
+/* ========== 10 Iconic Ma On Shan Landmarks (Accurate Relative Geography) ========== */
+const LANDMARKS = [
+  {
+    id: "mostown",
+    x: 380,
+    y: 224,
+    labelDx: 24,
+    labelDy: 4,
+    anchor: "start",
+    type: "mtr_mall",
+    zh: "馬鞍山站・新港城中心",
+    shortZh: "馬鞍山站・新港城",
+    en: "MTR Ma On Shan Stn & MOSTown",
+    shortEn: "Ma On Shan Stn",
+    factZh: "馬鞍山市中心樞紐！港鐵屯馬綫馬鞍山站與新港城中心商場直接相連，步行約 250 米即可到達海濱的馬鞍山公園。",
+    factEn: "Heart of Ma On Shan town centre! Connected directly to MOSTown shopping mall and about a 250 m walk NW to Ma On Shan Park."
   },
-  scale: {
-    en: "Map Scale",
-    zh: "比例尺",
-    ja: "縮尺",
-    ko: "축척",
-    es: "Escala del Mapa",
-    de: "Kartenmaßstab",
-    fi: "Mittakaava",
-    fr: "Échelle",
-    ar: "مقياس الرسم",
-    it: "Scala Mappa"
+  {
+    id: "mospark",
+    x: 320,
+    y: 144,
+    labelDx: -14,
+    labelDy: -30,
+    anchor: "middle",
+    type: "park",
+    zh: "馬鞍山公園",
+    shortZh: "馬鞍山公園",
+    en: "Ma On Shan Park",
+    shortEn: "Ma On Shan Park",
+    factZh: "佔地約 5.5 公頃的海濱公園，設有歷奇迷宮、觀景台、自然教育徑及風車草坪，可飽覽吐露港及八仙嶺山脈美景。",
+    factEn: "A 5.5-hectare waterfront park featuring a maze garden, lookout pavilion, nature trail, and panoramic views of Tolo Harbour & Pat Sin Leng."
   },
-  mapDist: {
-    en: "Map Distance",
-    zh: "地圖距離",
-    ja: "地図上の距離",
-    ko: "지도 거리",
-    es: "Distancia en Mapa",
-    de: "Kartenentfernung",
-    fi: "Matka kartalla",
-    fr: "Distance sur carte",
-    ar: "المسافة على الخريطة",
-    it: "Distanza su Mappa"
+  {
+    id: "wkspier",
+    x: 512,
+    y: 88,
+    labelDx: -4,
+    labelDy: -32,
+    anchor: "middle",
+    type: "pier",
+    zh: "烏溪沙公眾碼頭",
+    shortZh: "烏溪沙公眾碼頭",
+    en: "Wu Kai Sha Public Pier",
+    shortEn: "Wu Kai Sha Pier",
+    factZh: "延伸入吐露港的經典木棧碼頭，旁邊沙灘的「海之心」石堆與日落晚霞被譽為香港最美打卡勝地之一。",
+    factEn: "Beloved jetty jutting into Tolo Harbour, famous for golden sunsets and the pebble-sculpted 'Heart of Stones' along the shoreline."
   },
-  realDist: {
-    en: "Real Distance",
-    zh: "實際距離",
-    ja: "実際の距離",
-    ko: "실제 거리",
-    es: "Distancia Real",
-    de: "Tatsächliche Entfernung",
-    fi: "Todellinen matka",
-    fr: "Distance réelle",
-    ar: "المسافة الحقيقية",
-    it: "Distanza Reale"
+  {
+    id: "pool",
+    x: 232,
+    y: 196,
+    labelDx: -20,
+    labelDy: -30,
+    anchor: "middle",
+    type: "pool",
+    zh: "馬鞍山游泳池",
+    shortZh: "馬鞍山游泳池",
+    en: "Ma On Shan Swimming Pool",
+    shortEn: "MOS Swimming Pool",
+    factZh: "座落海濱長廊旁，設有 50 米標準主池、4 條大型滑水梯及標誌性的巨型蘑菇嬉水池，是夏日消暑地標！",
+    factEn: "Waterfront complex with a 50 m main pool, 4 thrilling water slides, and its iconic giant mushroom splash pool."
   },
-  calculation: {
-    en: "Calculation",
-    zh: "計算過程",
-    ja: "計算",
-    ko: "계산",
-    es: "Cálculo",
-    de: "Berechnung",
-    fi: "Laskelma",
-    fr: "Calcul",
-    ar: "حساب",
-    it: "Calcolo"
+  {
+    id: "library",
+    x: 296,
+    y: 256,
+    labelDx: 0,
+    labelDy: 32,
+    anchor: "middle",
+    type: "library",
+    zh: "馬鞍山公共圖書館及體育館",
+    shortZh: "圖書館及體育館",
+    en: "MOS Public Library & Sports Centre",
+    shortEn: "Library & Sports Ctr",
+    factZh: "獨特的圓柱形建築設計配落地玻璃幕牆，結合大型公共圖書館、兒童閱讀區及室內多用途體育館。",
+    factEn: "Distinctive cylindrical civic landmark combining a glass-walled public library with an indoor multi-purpose sports arena."
   },
-  school: {
-    en: "School",
-    zh: "學校",
-    ja: "学校",
-    ko: "학교",
-    es: "Escuela",
-    de: "Schule",
-    fi: "Koulu",
-    fr: "École",
-    ar: "مدرسة",
-    it: "Scuola"
+  {
+    id: "sports",
+    x: 168,
+    y: 244,
+    labelDx: -22,
+    labelDy: -30,
+    anchor: "middle",
+    type: "sports",
+    zh: "馬鞍山運動場",
+    shortZh: "馬鞍山運動場",
+    en: "Ma On Shan Sports Ground",
+    shortEn: "MOS Sports Ground",
+    factZh: "配備 400 米八線全天候田徑跑道及 100 m × 64 m 天然草地足球場，是沙田區學界陸運會熱門場地。",
+    factEn: "Features an 8-lane 400 m synthetic athletics track and a 100 m × 64 m grass football pitch for school sports days."
   },
-  park: {
-    en: "Park",
-    zh: "公園",
-    ja: "公園",
-    ko: "공원",
-    es: "Parque",
-    de: "Park",
-    fi: "Puisto",
-    fr: "Parc",
-    ar: "حديقة",
-    it: "Parco"
+  {
+    id: "wksstn",
+    x: 572,
+    y: 152,
+    labelDx: 8,
+    labelDy: 32,
+    anchor: "middle",
+    type: "mtr",
+    zh: "港鐵烏溪沙站",
+    shortZh: "港鐵烏溪沙站",
+    en: "MTR Wu Kai Sha Station",
+    shortEn: "Wu Kai Sha Stn",
+    factZh: "屯馬綫東北端終點站，車站頂蓋採用流線弧形架空設計，鄰近烏溪沙沙灘、青年新村及迎海住宅區。",
+    factEn: "Northeastern terminus of the Tuen Ma Line with a sweeping curved roof, close to Wu Kai Sha beach and youth village."
+  },
+  {
+    id: "hengon",
+    x: 188,
+    y: 368,
+    labelDx: 26,
+    labelDy: 4,
+    anchor: "start",
+    type: "mtr",
+    zh: "港鐵恆安站",
+    shortZh: "港鐵恆安站",
+    en: "MTR Heng On Station",
+    shortEn: "Heng On Stn",
+    factZh: "位於馬鞍山西南部的高架鐵路車站，服務恆安邨、聽濤雅苑及錦泰苑一帶居民，往東北可直達馬鞍山站及烏溪沙站。",
+    factEn: "Elevated viaduct station serving southwest Ma On Shan estates including Heng On Estate and Kam Tai Court."
+  },
+  {
+    id: "ironmine",
+    x: 500,
+    y: 384,
+    labelDx: -26,
+    labelDy: 4,
+    anchor: "end",
+    type: "mine",
+    zh: "鞍山探索館（鐵礦場遺址）",
+    shortZh: "鞍山探索館(鐵礦)",
+    en: "Grace Yard (MOS Iron Mine)",
+    shortEn: "MOS Iron Mine",
+    factZh: "建於馬鞍山半山歷史鐵礦村，曾為香港重要磁鐵礦開採基地；現活化成結合礦業文物展覽與山野步道的探索館。",
+    factEn: "Historic hillside iron-mining heritage site nestled in Ma On Shan foothills, now revitalised as a cultural & mining discovery centre."
+  },
+  {
+    id: "kamtai",
+    x: 88,
+    y: 320,
+    labelDx: 0,
+    labelDy: 32,
+    anchor: "middle",
+    type: "estate",
+    zh: "錦泰苑・海濱長廊起點",
+    shortZh: "錦泰苑(海濱起點)",
+    en: "Kam Tai Court (Promenade Start)",
+    shortEn: "Kam Tai Court",
+    factZh: "馬鞍山海濱長廊西南端起點，沿吐露港海旁單車徑可一直踏單車暢遊至馬鞍山公園及烏溪沙碼頭。",
+    factEn: "Southwestern gateway to the 3.2 km Ma On Shan Promenade and Tolo Harbour cycling track."
   }
+];
+
+const LANDMARK_MAP = Object.fromEntries(LANDMARKS.map(l => [l.id, l]));
+
+const PRESET_ROUTES = [
+  { a: "mostown", b: "mospark", zh: "馬鞍山站 ↔ 馬鞍山公園", en: "Ma On Shan Stn ↔ MOS Park" },
+  { a: "mospark", b: "wkspier", zh: "馬鞍山公園 ↔ 烏溪沙公眾碼頭", en: "MOS Park ↔ Wu Kai Sha Pier" },
+  { a: "hengon", b: "wksstn", zh: "恆安站 ↔ 烏溪沙站", en: "Heng On Stn ↔ Wu Kai Sha Stn" },
+  { a: "mostown", b: "ironmine", zh: "新港城中心 ↔ 鞍山探索館", en: "MOSTown ↔ Iron Mine" },
+  { a: "sports", b: "pool", zh: "馬鞍山運動場 ↔ 馬鞍山游泳池", en: "Sports Ground ↔ Swimming Pool" }
+];
+
+/* ========== Exact Distance & Formatting Helpers (No Floating-Point Drift) ========== */
+function mapDistTenths(aId, bId) {
+  const a = LANDMARK_MAP[aId];
+  const b = LANDMARK_MAP[bId];
+  if (!a || !b || aId === bId) return 0;
+  const px = Math.hypot(b.x - a.x, b.y - a.y);
+  return Math.round((px / PX_PER_CM) * 10); // integer tenths of cm
+}
+function formatNumber(n) {
+  if (Math.abs(n - Math.round(n)) < 1e-9) return Math.round(n).toLocaleString("en-US");
+  const s = Number(n.toFixed(4)).toString();
+  const [i, d] = s.split(".");
+  return Number(i).toLocaleString("en-US") + (d ? "." + d : "");
+}
+function formatActualDistance(tenthsCm, scale, lang) {
+  // actualCm = (tenthsCm / 10) * scale = tenthsCm * (scale / 10) (exact integer since scale >= 1000)
+  const actualCm = tenthsCm * (scale / 10);
+  const actualM = actualCm / 100;
+  const actualKm = actualM / 1000;
+  const isZh = lang === "zh";
+  const mText = `${formatNumber(actualM)} m`;
+  const kmText = `${formatNumber(actualKm)} km`;
+  const primary = actualM >= 1000 ? kmText : mText;
+  const secondary = actualM >= 1000
+    ? (isZh ? `（即 ${formatNumber(actualM)} 米）` : `(${formatNumber(actualM)} m)`)
+    : (isZh ? `（即 ${formatNumber(actualM)} 米）` : `(${formatNumber(actualM)} metres)`);
+  return { actualCm, actualM, actualKm, mText, kmText, primary, secondary };
+}
+function scaleUnitLabel(cmVal, scale) {
+  const m = (cmVal * scale) / 100;
+  if (m === 0) return "0";
+  if (m >= 1000) return `${Number((m / 1000).toFixed(2))}km`;
+  return `${Number(m.toFixed(1))}m`;
+}
+
+/* ========== i18n Dictionary (Default zh-HK, 0 English leaks in zh) ========== */
+const T = {
+  title: { zh: "馬鞍山社區比例尺互動地圖", en: "Ma On Shan Interactive Scale Map", ja: "馬鞍山 地図縮尺インタラクティブマップ", ko: "마온산 지도 축척 인터랙티브 맵", es: "Mapa Interactivo de Escala: Ma On Shan", de: "Interaktive Maßstabskarte: Ma On Shan", fi: "Ma On Shan -mittakaavakartta", fr: "Carte interactive d'échelle : Ma On Shan", ar: "خريطة مقياس الرسم التفاعلية: ما أون شان", it: "Mappa Interattiva in Scala: Ma On Shan" },
+  subtitle: { zh: "點選兩個馬鞍山地標，用厘米直尺實測圖上距離並換算實際距離！", en: "Click any two Ma On Shan landmarks to measure map cm with a live ruler and calculate real distance!" },
+  modeExplore: { zh: "探索量度模式", en: "Explore & Measure" },
+  modeQuiz: { zh: "馬鞍山比例尺挑戰", en: "Scale Map Challenge" },
+  scaleSelect: { zh: "選擇地圖比例尺", en: "Map Scale Ratio" },
+  scaleStmt: { zh: "地圖 1 cm = 實際 {val}", en: "Map 1 cm = Actual {val}" },
+  presetRoutes: { zh: "精選馬鞍山路線", en: "Featured Ma On Shan Routes" },
+  toggleGrid: { zh: "1 cm 方格網", en: "1 cm Grid" },
+  toggleRuler: { zh: "厘米直尺", en: "cm Ruler" },
+  clickTip: { zh: "點擊地圖上任意兩個地標即可切換量度起點（A）與終點（B）", en: "Click any two landmarks on the map to set Start (A) and End (B)" },
+  mapDist: { zh: "圖上距離", en: "Map Distance" },
+  realDist: { zh: "實際距離", en: "Actual Distance" },
+  calcTitle: { zh: "小六比例尺計算步驟", en: "Step-by-Step Scale Calculation" },
+  step1: { zh: "1. 用直尺量度圖上距離", en: "1. Measure map distance with ruler" },
+  step2: { zh: "2. 乘以比例尺分母（單位：cm）", en: "2. Multiply by scale denominator (in cm)" },
+  step3: { zh: "3. 換算成米（m）或公里（km）", en: "3. Convert to metres (m) or kilometres (km)" },
+  landmarkInfo: { zh: "馬鞍山特色地標小知識", en: "Ma On Shan Landmark Spotlight" },
+  pointA: { zh: "起點 A", en: "Point A" },
+  pointB: { zh: "終點 B", en: "Point B" },
+  toloHarbour: { zh: "吐露港", en: "Tolo Harbour" },
+  mosPeak: { zh: "馬鞍山峰", en: "Ma On Shan Peak" },
+  countryPark: { zh: "馬鞍山郊野公園", en: "Ma On Shan Country Park" },
+  promenade: { zh: "海濱長廊", en: "Promenade" },
+  cycling: { zh: "單車徑", en: "Cycling Track" },
+  tmlLine: { zh: "屯馬綫", en: "Tuen Ma Line" },
+  saishaRd: { zh: "西沙路", en: "Sai Sha Rd" },
+  mosRd: { zh: "馬鞍山路", en: "Ma On Shan Rd" },
+  legend: { zh: "圖例", en: "Legend" },
+  legMtr: { zh: "港鐵屯馬綫及車站", en: "Tuen Ma Line & MTR Stn" },
+  legProm: { zh: "海濱長廊 / 單車徑", en: "Promenade / Cycling" },
+  legRoad: { zh: "主要幹道", en: "Main Road" },
+  legContour: { zh: "等高線 / 郊野公園", en: "Contours / Country Park" },
+  scaleBarTitle: { zh: "圖示比例尺", en: "Linear Scale" },
+  north: { zh: "北", en: "N" },
+  quizAll: { zh: "綜合挑戰", en: "Mixed" },
+  quizType1: { zh: "求實際距離", en: "Find Actual Dist" },
+  quizType2: { zh: "求圖上距離", en: "Find Map cm" },
+  quizType3: { zh: "求比例尺", en: "Find Scale 1:X" },
+  score: { zh: "得分", en: "Score" },
+  streak: { zh: "連勝", en: "Streak" },
+  yourAns: { zh: "輸入答案", en: "Your answer" },
+  check: { zh: "核對答案", en: "Check" },
+  nextQ: { zh: "下一題", en: "Next Question" },
+  correctMsg: { zh: "完全正確！你是馬鞍山小地圖專家！", en: "Spot on! You are a Ma On Shan map master!" },
+  wrongMsg: { zh: "再接再厲！看看詳細解題步驟：", en: "Not quite — check the worked solution below:" },
+  badInput: { zh: "請輸入有效數字（例如 250 或 2.5）", en: "Please enter a valid number (e.g. 250 or 2.5)" },
+  workedSol: { zh: "詳細解題步驟", en: "Worked Solution" },
+  hintGrid: { zh: "提示：每一格方格網 = 1 cm，地圖比例尺公式：比例尺 = 圖上距離 : 實際距離（須化為相同單位 cm）", en: "Tip: Each grid square = 1 cm. Formula: Scale = Map Distance : Actual Distance (both in cm)" },
+  calNote: { zh: "精準校準：17 cm × 13 cm（每格 = 1 cm）", en: "Calibrated: 17 cm × 13 cm (1 Grid = 1 cm)" }
 };
-const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
+const tx = (k, lang, vars) => {
+  let s = (T[k] && (T[k][lang] || T[k].en)) || k;
+  if (vars) Object.keys(vars).forEach(v => { s = s.split("{" + v + "}").join(vars[v]); });
+  return s;
+};
+
+/* ========== Bespoke Architectural Mini-SVG Icons for 10 Ma On Shan Landmarks ========== */
+function LandmarkEmblem({ lm, isA, isB, isHighlighted }) {
+  const ringColor = isA ? "#f97316" : isB ? "#06b6d4" : isHighlighted ? "#eab308" : "#334155";
+  const bgFill = isA ? "#fff7ed" : isB ? "#ecfeff" : "#ffffff";
+
+  let icon = null;
+  if (lm.type === "mtr_mall") {
+    // MOSTown multi-tower commercial complex + MTR badge
+    icon = h("g", null,
+      h("rect", { x: -11, y: -4, width: 7, height: 12, rx: 1, fill: "#6366f1" }),
+      h("rect", { x: -4, y: -10, width: 8, height: 18, rx: 1, fill: "#4f46e5" }),
+      h("rect", { x: 4, y: -6, width: 7, height: 14, rx: 1, fill: "#818cf8" }),
+      h("rect", { x: -2, y: -7, width: 2, height: 2, fill: "#fef08a" }),
+      h("rect", { x: 1, y: -7, width: 2, height: 2, fill: "#fef08a" }),
+      h("rect", { x: -2, y: -3, width: 2, height: 2, fill: "#fef08a" }),
+      h("rect", { x: 1, y: -3, width: 2, height: 2, fill: "#fef08a" }),
+      // MTR crimson roundel in corner
+      h("circle", { cx: 10, cy: -10, r: 6.5, fill: "#b91c1c", stroke: "#ffffff", strokeWidth: 1.3 }),
+      h("path", { d: "M7.5,-10 L12.5,-10 M8.5,-12.5 C10,-11 10,-9 8.5,-7.5 M11.5,-12.5 C10,-11 10,-9 11.5,-7.5", stroke: "#ffffff", strokeWidth: 1.2, fill: "none", strokeLinecap: "round" })
+    );
+  } else if (lm.type === "mtr") {
+    // Authentic HK MTR roundel emblem
+    icon = h("g", null,
+      h("circle", { cx: 0, cy: 0, r: 11, fill: "#b91c1c" }),
+      h("path", { d: "M-6.5,0 L6.5,0", stroke: "#ffffff", strokeWidth: 2, strokeLinecap: "round" }),
+      h("path", { d: "M-4.5,-5.5 C-1.5,-3 -1.5,3 -4.5,5.5", stroke: "#ffffff", strokeWidth: 2, fill: "none", strokeLinecap: "round" }),
+      h("path", { d: "M4.5,-5.5 C1.5,-3 1.5,3 4.5,5.5", stroke: "#ffffff", strokeWidth: 2, fill: "none", strokeLinecap: "round" })
+    );
+  } else if (lm.type === "park") {
+    // Windmill / pavilion & lush greenery
+    icon = h("g", null,
+      h("circle", { cx: -5, cy: 3, r: 5, fill: "#22c55e" }),
+      h("circle", { cx: 5, cy: 3, r: 4.5, fill: "#16a34a" }),
+      h("rect", { x: -1.3, y: -3, width: 2.6, height: 11, fill: "#92400e" }),
+      // Windmill blades
+      h("path", { d: "M0,-4 L-7,-10 L-4,-4 Z M0,-4 L7,-10 L4,-4 Z M0,-4 L-7,2 L-4,-4 Z M0,-4 L7,2 L4,-4 Z", fill: "#f59e0b", stroke: "#b45309", strokeWidth: 0.6 }),
+      h("circle", { cx: 0, cy: -4, r: 2, fill: "#fef08a" })
+    );
+  } else if (lm.type === "pier") {
+    // Wooden jetty + sunset + Heart of Stones
+    icon = h("g", null,
+      h("circle", { cx: 0, cy: -5, r: 5, fill: "#fb923c" }),
+      h("path", { d: "M-11,2 L11,2 L11,6 L-11,6 Z", fill: "#92400e" }),
+      h("line", { x1: -8, y1: 6, x2: -8, y2: 10, stroke: "#78350f", strokeWidth: 2 }),
+      h("line", { x1: 0, y1: 6, x2: 0, y2: 10, stroke: "#78350f", strokeWidth: 2 }),
+      h("line", { x1: 8, y1: 6, x2: 8, y2: 10, stroke: "#78350f", strokeWidth: 2 }),
+      h("path", { d: "M-11,9 Q-5,7 0,9 T11,9", stroke: "#0284c7", strokeWidth: 1.8, fill: "none" }),
+      h("path", { d: "M6,-6 C6,-8 9,-8 9,-6 C9,-4 6,-2 6,-2 C6,-2 3,-4 3,-6 C3,-8 6,-8 6,-6 Z", fill: "#ef4444" })
+    );
+  } else if (lm.type === "pool") {
+    // Iconic mushroom water-slide & shimmering blue pool
+    icon = h("g", null,
+      h("rect", { x: -10, y: 1, width: 20, height: 8, rx: 3, fill: "#0ea5e9" }),
+      h("path", { d: "M-7,5 Q-3,3 0,5 T7,5", stroke: "#e0f2fe", strokeWidth: 1.4, fill: "none" }),
+      // Mushroom umbrella fountain
+      h("rect", { x: -2, y: -4, width: 4, height: 6, fill: "#f8fafc", stroke: "#64748b", strokeWidth: 0.7 }),
+      h("path", { d: "M-9,-3 C-9,-11 9,-11 9,-3 Z", fill: "#ef4444" }),
+      h("circle", { cx: -4, cy: -6.5, r: 1.3, fill: "#ffffff" }),
+      h("circle", { cx: 0, cy: -8, r: 1.4, fill: "#ffffff" }),
+      h("circle", { cx: 4, cy: -6.5, r: 1.3, fill: "#ffffff" })
+    );
+  } else if (lm.type === "library") {
+    // Cylindrical civic building + open book
+    icon = h("g", null,
+      h("ellipse", { cx: 0, cy: -7, rx: 9, ry: 3, fill: "#38bdf8", stroke: "#0369a1", strokeWidth: 1 }),
+      h("path", { d: "M-9,-7 L-9,6 A9,3 0 0,0 9,6 L9,-7 Z", fill: "#0284c7", stroke: "#0369a1", strokeWidth: 1 }),
+      // Open book emblem on facade
+      h("path", { d: "M-6,1 Q-3,-1 0,1 Q3,-1 6,1 L6,6 Q3,4 0,6 Q-3,4 -6,6 Z", fill: "#fef9c3", stroke: "#ca8a04", strokeWidth: 0.8 }),
+      h("line", { x1: 0, y1: 1, x2: 0, y2: 6, stroke: "#ca8a04", strokeWidth: 0.8 })
+    );
+  } else if (lm.type === "sports") {
+    // Red oval running track + green football pitch
+    icon = h("g", null,
+      h("rect", { x: -11, y: -7, width: 22, height: 14, rx: 7, fill: "#dc2626", stroke: "#ffffff", strokeWidth: 1 }),
+      h("rect", { x: -7, y: -4, width: 14, height: 8, rx: 3, fill: "#16a34a" }),
+      h("line", { x1: 0, y1: -4, x2: 0, y2: 4, stroke: "#ffffff", strokeWidth: 0.9 }),
+      h("circle", { cx: 0, cy: 0, r: 2, fill: "none", stroke: "#ffffff", strokeWidth: 0.9 })
+    );
+  } else if (lm.type === "mine") {
+    // Stone iron-mine tunnel archway + mine cart
+    icon = h("g", null,
+      h("path", { d: "M-10,8 L-10,-2 A10,10 0 0,1 10,-2 L10,8 Z", fill: "#78716c", stroke: "#44403c", strokeWidth: 1 }),
+      h("path", { d: "M-6,8 L-6,0 A6,6 0 0,1 6,0 L6,8 Z", fill: "#1c1917" }),
+      // Golden mine cart
+      h("path", { d: "M-4.5,2 L4.5,2 L3.5,6.5 L-3.5,6.5 Z", fill: "#d97706" }),
+      h("circle", { cx: -2.2, cy: 7.5, r: 1.3, fill: "#fbbf24" }),
+      h("circle", { cx: 2.2, cy: 7.5, r: 1.3, fill: "#fbbf24" })
+    );
+  } else {
+    // Kam Tai Court residential towers along waterfront
+    icon = h("g", null,
+      h("rect", { x: -9, y: -7, width: 5.5, height: 15, rx: 1, fill: "#0d9488" }),
+      h("rect", { x: -2.5, y: -10, width: 5.5, height: 18, rx: 1, fill: "#0f766e" }),
+      h("rect", { x: 4, y: -6, width: 5.5, height: 14, rx: 1, fill: "#14b8a6" }),
+      h("rect", { x: -1, y: -7, width: 2.5, height: 2, fill: "#ccfbf1" }),
+      h("rect", { x: -1, y: -3, width: 2.5, height: 2, fill: "#ccfbf1" }),
+      h("rect", { x: -1, y: 1, width: 2.5, height: 2, fill: "#ccfbf1" })
+    );
+  }
+
+  return h("g", null,
+    (isA || isB || isHighlighted) && h("circle", {
+      cx: 0, cy: 0, r: 19,
+      fill: "none",
+      stroke: ringColor,
+      strokeWidth: 3,
+      className: "landmark-pulse"
+    }),
+    h("circle", {
+      cx: 0, cy: 0, r: 16,
+      fill: bgFill,
+      stroke: ringColor,
+      strokeWidth: isA || isB ? 3.2 : 2,
+      filter: "drop-shadow(0 2px 3px rgba(15,23,42,0.35))"
+    }),
+    icon,
+    (isA || isB) && h("g", { transform: "translate(-13, -13)" },
+      h("circle", { cx: 0, cy: 0, r: 8.5, fill: isA ? "#ea580c" : "#0891b2", stroke: "#ffffff", strokeWidth: 1.6 }),
+      h("text", { x: 0, y: 3.5, textAnchor: "middle", fill: "#ffffff", fontSize: 10.5, fontWeight: 900 }, isA ? "A" : "B")
+    )
+  );
+}
+
+/* ========== Rotatable Calibrated cm Ruler (40 SVG units = 1 cm) ========== */
+function MapRuler({ a, b, showLabel, lang }) {
+  if (!a || !b || a.id === b.id) return null;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const distPx = Math.hypot(dx, dy);
+  const distCm = Math.round((distPx / PX_PER_CM) * 10) / 10;
+  const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const flipText = angleDeg > 90 || angleDeg < -90;
+  const padPx = 14;
+  const totalCmTicks = Math.ceil(distPx / PX_PER_CM);
+  const rulerLen = Math.max(distPx, totalCmTicks * PX_PER_CM) + padPx * 2;
+  const rulerH = 28;
+  const mmCount = Math.floor((rulerLen - padPx * 2) / 4);
+
+  const ticks = [];
+  for (let m = 0; m <= mmCount; m++) {
+    const txPos = m * 4;
+    const isCm = m % 10 === 0;
+    const isHalf = m % 5 === 0 && !isCm;
+    const th = isCm ? 13 : isHalf ? 9 : 5;
+    ticks.push(h("line", {
+      key: "t" + m,
+      x1: txPos, y1: 0, x2: txPos, y2: th,
+      stroke: isCm ? "#713f12" : "#854d0e",
+      strokeWidth: isCm ? 1.5 : isHalf ? 1.1 : 0.7
+    }));
+    if (isCm) {
+      const cmNum = m / 10;
+      ticks.push(h("text", {
+        key: "n" + m,
+        x: txPos,
+        y: 23,
+        textAnchor: "middle",
+        fill: "#713f12",
+        fontSize: 9.5,
+        fontWeight: 800,
+        transform: flipText ? `rotate(180 ${txPos} 20)` : undefined
+      }, String(cmNum)));
+    }
+  }
+
+  const midX = (a.x + b.x) / 2;
+  const midY = (a.y + b.y) / 2;
+  // Offset badge perpendicular to the ruler (away from ruler body)
+  const rad = (angleDeg * Math.PI) / 180;
+  const nx = Math.sin(rad) * 26;
+  const ny = -Math.cos(rad) * 26;
+  const bx = Math.max(54, Math.min(MAP_W - 54, midX + nx));
+  const by = Math.max(24, Math.min(MAP_H - 24, midY + ny));
+
+  return h("g", { className: "pointer-events-none" },
+    // Animated route line directly between A and B
+    h("line", {
+      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+      stroke: "#ea580c", strokeWidth: 3.5, strokeDasharray: "7 5",
+      className: "route-dash"
+    }),
+    // Translucent cm ruler aligned along A -> B
+    h("g", { transform: `translate(${a.x}, ${a.y}) rotate(${angleDeg})` },
+      h("rect", {
+        x: -padPx, y: 0, width: rulerLen, height: rulerH, rx: 4,
+        fill: "rgba(253, 224, 71, 0.86)",
+        stroke: "#ca8a04",
+        strokeWidth: 1.6,
+        filter: "drop-shadow(0 3px 6px rgba(15,23,42,0.35))"
+      }),
+      ticks,
+      // Exact red indicator line at point B
+      h("line", { x1: distPx, y1: -5, x2: distPx, y2: rulerH + 2, stroke: "#dc2626", strokeWidth: 2 }),
+      h("circle", { cx: 0, cy: 0, r: 3.5, fill: "#ea580c", stroke: "#fff", strokeWidth: 1.2 }),
+      h("circle", { cx: distPx, cy: 0, r: 3.5, fill: "#0891b2", stroke: "#fff", strokeWidth: 1.2 })
+    ),
+    // Floating distance pill
+    h("g", { transform: `translate(${bx}, ${by})` },
+      h("rect", {
+        x: -44, y: -13, width: 88, height: 26, rx: 13,
+        fill: "#0f172a", stroke: "#facc15", strokeWidth: 2,
+        filter: "drop-shadow(0 3px 8px rgba(0,0,0,0.45))"
+      }),
+      h("text", {
+        x: 0, y: 4.5, textAnchor: "middle",
+        fill: "#fde047", fontSize: 13, fontWeight: 900,
+        className: "mono"
+      }, showLabel ? `${distCm.toFixed(1)} cm` : (lang === "zh" ? "? cm" : "? cm"))
+    )
+  );
+}
+
+/* ========== Complete Cartographic SVG Map of Ma On Shan ========== */
+function MaOnShanMap({ lang, scale, pointA, pointB, showGrid, showRuler, hideRulerVal, hideScaleBar, onPickLandmark, hoveredId, setHoveredId }) {
+  const isZh = lang === "zh";
+  const aLm = LANDMARK_MAP[pointA];
+  const bLm = LANDMARK_MAP[pointB];
+
+  // 1 cm grid lines (strictly every 40 SVG units)
+  const gridEls = useMemo(() => {
+    const els = [];
+    for (let x = PX_PER_CM; x < MAP_W; x += PX_PER_CM) {
+      els.push(h("line", { key: "gx" + x, x1: x, y1: 0, x2: x, y2: MAP_H, stroke: "rgba(15,23,42,0.18)", strokeWidth: 0.9, strokeDasharray: "3 3" }));
+      els.push(h("text", { key: "gxt" + x, x: x + 2, y: 11, fill: "rgba(15,23,42,0.55)", fontSize: 8.5, fontWeight: 700, className: "mono" }, String(x / PX_PER_CM)));
+    }
+    for (let y = PX_PER_CM; y < MAP_H; y += PX_PER_CM) {
+      els.push(h("line", { key: "gy" + y, x1: 0, y1: y, x2: MAP_W, y2: y, stroke: "rgba(15,23,42,0.18)", strokeWidth: 0.9, strokeDasharray: "3 3" }));
+      els.push(h("text", { key: "gyt" + y, x: 4, y: y - 2, fill: "rgba(15,23,42,0.55)", fontSize: 8.5, fontWeight: 700, className: "mono" }, String(y / PX_PER_CM)));
+    }
+    return els;
+  }, []);
+
+  // Decorative pines in Ma On Shan Country Park (SE highland)
+  const trees = [
+    [545, 316], [575, 294], [612, 312], [642, 342], [538, 434],
+    [568, 476], [640, 482], [456, 424], [648, 392], [580, 360],
+    [336, 134], [302, 162], [336, 166]
+  ];
+
+  return h("div", { className: "relative w-full rounded-2xl overflow-hidden border-2 border-slate-600/80 shadow-2xl bg-sky-900" },
+    h("svg", {
+      viewBox: `0 0 ${MAP_W} ${MAP_H}`,
+      className: "w-full h-auto block select-none",
+      role: "img",
+      "aria-label": tx("title", lang)
+    },
+      h("defs", null,
+        h("linearGradient", { id: "toloSea", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+          h("stop", { offset: "0%", stopColor: "#0284c7" }),
+          h("stop", { offset: "55%", stopColor: "#38bdf8" }),
+          h("stop", { offset: "100%", stopColor: "#7dd3fc" })
+        ),
+        h("linearGradient", { id: "landGrad", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+          h("stop", { offset: "0%", stopColor: "#f8faf5" }),
+          h("stop", { offset: "55%", stopColor: "#eef5e6" }),
+          h("stop", { offset: "100%", stopColor: "#d9ead0" })
+        ),
+        h("radialGradient", { id: "peakGrad", cx: "80%", cy: "85%", r: "65%" },
+          h("stop", { offset: "0%", stopColor: "#15803d", stopOpacity: 0.42 }),
+          h("stop", { offset: "45%", stopColor: "#22c55e", stopOpacity: 0.25 }),
+          h("stop", { offset: "100%", stopColor: "#86efac", stopOpacity: 0.05 })
+        )
+      ),
+
+      /* ---- Layer 1: Tolo Harbour (NW Sea) ---- */
+      h("rect", { x: 0, y: 0, width: MAP_W, height: MAP_H, fill: "url(#toloSea)" }),
+      // Shimmering sea waves
+      h("g", { stroke: "rgba(255,255,255,0.38)", strokeWidth: 1.6, fill: "none", strokeLinecap: "round" },
+        h("path", { d: "M96,42 Q108,36 120,42 T144,42" }),
+        h("path", { d: "M196,68 Q210,62 224,68 T252,68" }),
+        h("path", { d: "M64,132 Q76,126 88,132 T112,132" }),
+        h("path", { d: "M128,176 Q140,170 152,176 T176,176" }),
+        h("path", { d: "M356,42 Q370,36 384,42 T412,42" }),
+        h("path", { d: "M424,58 Q436,52 448,58 T472,58" }),
+        h("path", { d: "M28,230 Q40,224 52,230 T76,230" })
+      ),
+      // Cute sailboat gliding on Tolo Harbour
+      h("g", { transform: "translate(178, 108)" },
+        h("path", { d: "M-12,5 L12,5 L8,10 L-8,10 Z", fill: "#fef3c7", stroke: "#78350f", strokeWidth: 1 }),
+        h("path", { d: "M0,4 L0,-11 L9,2 Z", fill: "#ffffff", stroke: "#0369a1", strokeWidth: 0.9 }),
+        h("path", { d: "M-1,4 L-1,-8 L-8,3 Z", fill: "#fde047", stroke: "#ca8a04", strokeWidth: 0.8 }),
+        h("path", { d: "M-16,12 Q-8,10 0,12 T16,12", stroke: "rgba(255,255,255,0.7)", strokeWidth: 1.3, fill: "none" })
+      ),
+      // Tolo Harbour label
+      h("text", { x: 158, y: 74, textAnchor: "middle", fill: "rgba(255,255,255,0.92)", fontSize: 17, fontWeight: 900, letterSpacing: 4 }, tx("toloHarbour", lang)),
+      h("text", { x: 158, y: 90, textAnchor: "middle", fill: "rgba(224,242,254,0.85)", fontSize: 10, fontWeight: 700, letterSpacing: 1.5 }, isZh ? "（西北方海域）" : "NW Sea"),
+
+      /* ---- Layer 2: Ma On Shan Landmass & Shoreline ---- */
+      // Shallow coastal shelf glow
+      h("path", {
+        d: "M0,378 Q46,348 84,312 Q128,274 166,240 Q204,208 232,190 Q276,160 318,136 Q372,112 430,104 Q482,94 522,82 Q582,66 680,46 L680,520 L0,520 Z",
+        fill: "#bae6fd",
+        opacity: 0.65
+      }),
+      // Main Land Polygon
+      h("path", {
+        d: "M0,388 Q50,356 88,320 Q130,280 168,246 Q206,214 236,196 Q280,166 322,144 Q376,122 434,114 Q484,104 526,90 Q584,74 680,58 L680,520 L0,520 Z",
+        fill: "url(#landGrad)",
+        stroke: "#94a3b8",
+        strokeWidth: 1.5
+      }),
+
+      /* ---- Layer 3: Ma On Shan Park Green Zone & Country Park Contours (SE) ---- */
+      // Ma On Shan Park coastal green patch
+      h("ellipse", { cx: 320, cy: 150, rx: 42, ry: 26, transform: "rotate(-22 320 150)", fill: "#bbf7d0", stroke: "#4ade80", strokeWidth: 1, opacity: 0.85 }),
+      // Wu Kai Sha Pier wooden jetty extending into Tolo Harbour + Heart of Stones
+      h("g", null,
+        h("line", { x1: 522, y1: 98, x2: 500, y2: 74, stroke: "#92400e", strokeWidth: 7, strokeLinecap: "round" }),
+        h("line", { x1: 522, y1: 98, x2: 500, y2: 74, stroke: "#d97706", strokeWidth: 3.5, strokeDasharray: "3 3" }),
+        h("path", { d: "M486,80 C486,77 490,77 490,80 C490,82.5 486,85 486,85 C486,85 482,82.5 482,80 C482,77 486,77 486,80 Z", fill: "#fca5a5", stroke: "#dc2626", strokeWidth: 0.8 })
+      ),
+      // Country Park Highland Shaded Area (SE)
+      h("path", {
+        d: "M418,520 Q440,425 496,356 Q550,290 618,248 L680,224 L680,520 Z",
+        fill: "url(#peakGrad)"
+      }),
+      // Topographic Contours (200m, 400m, 600m)
+      h("path", { d: "M442,520 Q462,438 514,374 Q566,314 632,276 L680,256", fill: "none", stroke: "#15803d", strokeWidth: 1.3, strokeDasharray: "6 3", opacity: 0.72 }),
+      h("path", { d: "M496,520 Q514,452 558,402 Q604,352 680,318", fill: "none", stroke: "#166534", strokeWidth: 1.4, opacity: 0.75 }),
+      h("path", { d: "M552,520 Q568,468 606,432 Q636,404 680,388", fill: "none", stroke: "#14532d", strokeWidth: 1.5, opacity: 0.8 }),
+      // Contour Labels
+      h("text", { x: 528, y: 344, fill: "#166534", fontSize: 9.5, fontWeight: 800, className: "mono" }, "200m"),
+      h("text", { x: 572, y: 392, fill: "#166534", fontSize: 9.5, fontWeight: 800, className: "mono" }, "400m"),
+      h("text", { x: 618, y: 422, fill: "#14532d", fontSize: 9.5, fontWeight: 800, className: "mono" }, "600m"),
+      // Ma On Shan Peak Summit Triangle (702 m)
+      h("g", { transform: "translate(620, 456)" },
+        h("polygon", { points: "0,-9 8,6 -8,6", fill: "#14532d", stroke: "#fef08a", strokeWidth: 1.5 }),
+        h("text", { x: -6, y: 20, textAnchor: "middle", fill: "#14532d", fontSize: 11, fontWeight: 900 }, `${tx("mosPeak", lang)} 702m`),
+        h("text", { x: -16, y: 34, textAnchor: "middle", fill: "#166534", fontSize: 9.5, fontWeight: 700 }, tx("countryPark", lang))
+      ),
+      // Stylized green trees
+      h("g", null, trees.map(([txp, typ], idx) =>
+        h("g", { key: "tr" + idx, transform: `translate(${txp},${typ})` },
+          h("polygon", { points: "0,-8 5,2 -5,2", fill: "#15803d", opacity: 0.72 }),
+          h("polygon", { points: "0,-4 6,5 -6,5", fill: "#16a34a", opacity: 0.72 })
+        )
+      )),
+
+      /* ---- Layer 4: Waterfront Promenade & Cycling Track (SW -> NE) ---- */
+      h("path", {
+        d: "M12,380 Q54,350 88,320 Q130,280 168,246 Q206,214 236,196 Q280,166 322,144 Q376,122 434,114 Q484,104 512,92",
+        fill: "none", stroke: "#fb923c", strokeWidth: 5.5, strokeLinecap: "round", opacity: 0.85
+      }),
+      h("path", {
+        d: "M16,386 Q58,356 92,326 Q134,286 172,252 Q210,220 240,202 Q284,172 326,150 Q380,128 438,120 Q488,110 516,98",
+        fill: "none", stroke: "#16a34a", strokeWidth: 2.6, strokeDasharray: "6 4", strokeLinecap: "round"
+      }),
+      // Promenade & Cycling Track small label along mid waterfront
+      h("g", { transform: "translate(422, 128) rotate(-10)" },
+        h("rect", { x: -46, y: -9, width: 92, height: 15, rx: 4, fill: "rgba(255,255,255,0.82)" }),
+        h("text", { x: 0, y: 2, textAnchor: "middle", fill: "#15803d", fontSize: 8.5, fontWeight: 800 }, `${tx("promenade", lang)}・${tx("cycling", lang)}`)
+      ),
+
+      /* ---- Layer 5: Major Roads (Ma On Shan Rd & Sai Sha Rd) ---- */
+      // Ma On Shan Road (SW -> Town Centre -> SE)
+      h("path", {
+        d: "M94,520 Q164,430 228,370 Q306,296 382,254 Q468,208 588,176 L680,152",
+        fill: "none", stroke: "#cbd5e1", strokeWidth: 10, strokeLinecap: "round"
+      }),
+      h("path", {
+        d: "M94,520 Q164,430 228,370 Q306,296 382,254 Q468,208 588,176 L680,152",
+        fill: "none", stroke: "#fef08a", strokeWidth: 6.5, strokeLinecap: "round"
+      }),
+      // Sai Sha Road branching east from Town Centre toward Iron Mine & Sai Kung
+      h("path", {
+        d: "M380,224 Q430,278 468,334 Q492,368 504,386",
+        fill: "none", stroke: "#cbd5e1", strokeWidth: 7, strokeLinecap: "round"
+      }),
+      h("path", {
+        d: "M380,224 Q430,278 468,334 Q492,368 504,386",
+        fill: "none", stroke: "#ffffff", strokeWidth: 4.2, strokeLinecap: "round"
+      }),
+      // Road labels
+      h("text", { x: 312, y: 316, fill: "#713f12", fontSize: 9.5, fontWeight: 800, transform: "rotate(-34 312 316)" }, tx("mosRd", lang)),
+      h("text", { x: 438, y: 288, fill: "#475569", fontSize: 9.5, fontWeight: 800, transform: "rotate(52 438 288)" }, tx("saishaRd", lang)),
+
+      /* ---- Layer 6: Tuen Ma Line Viaduct (SW -> NE) ---- */
+      h("path", {
+        d: "M58,470 Q124,418 188,368 Q286,292 380,224 Q478,184 572,152",
+        fill: "none", stroke: "#ffffff", strokeWidth: 7.5, strokeLinecap: "round"
+      }),
+      h("path", {
+        d: "M58,470 Q124,418 188,368 Q286,292 380,224 Q478,184 572,152",
+        fill: "none", stroke: "#9a3412", strokeWidth: 4.5, strokeLinecap: "round"
+      }),
+      h("path", {
+        d: "M58,470 Q124,418 188,368 Q286,292 380,224 Q478,184 572,152",
+        fill: "none", stroke: "#fed7aa", strokeWidth: 2, strokeDasharray: "6 6"
+      }),
+      h("g", { transform: "translate(476, 184) rotate(-20)" },
+        h("rect", { x: -24, y: -9, width: 48, height: 15, rx: 4, fill: "#9a3412" }),
+        h("text", { x: 0, y: 2, textAnchor: "middle", fill: "#ffffff", fontSize: 8.5, fontWeight: 900 }, tx("tmlLine", lang))
+      ),
+
+      /* ---- Layer 7: Calibrated 1 cm Grid Overlay (40 SVG units = 1 cm) ---- */
+      showGrid && h("g", { className: "pointer-events-none" }, gridEls),
+
+      /* ---- Layer 8: Active Rotatable cm Ruler (rendered below pins/labels or above land) ---- */
+      showRuler && h(MapRuler, { a: aLm, b: bLm, showLabel: !hideRulerVal, lang }),
+
+      /* ---- Layer 9: 10 Ma On Shan Landmarks with Bespoke Emblems & Clean Non-Overlapping Labels ---- */
+      LANDMARKS.map(lm => {
+        const isA = pointA === lm.id;
+        const isB = pointB === lm.id;
+        const isHov = hoveredId === lm.id;
+        const labelText = isZh ? lm.shortZh : lm.shortEn;
+        const lx = lm.x + lm.labelDx;
+        const ly = lm.y + lm.labelDy;
+        const estW = isZh ? labelText.length * 9.8 + 10 : labelText.length * 6.3 + 14;
+        const rxBox = lm.anchor === "middle" ? lx - estW / 2 : lm.anchor === "end" ? lx - estW : lx;
+
+        return h("g", {
+          key: lm.id,
+          className: "landmark-group",
+          onClick: () => onPickLandmark && onPickLandmark(lm.id),
+          onMouseEnter: () => setHoveredId && setHoveredId(lm.id),
+          onMouseLeave: () => setHoveredId && setHoveredId(null)
+        },
+          h("g", { transform: `translate(${lm.x}, ${lm.y})` },
+            h(LandmarkEmblem, { lm, isA, isB, isHighlighted: isHov })
+          ),
+          // Crisp pill label
+          h("g", { className: "pointer-events-none" },
+            h("rect", {
+              x: rxBox,
+              y: ly - 10,
+              width: estW,
+              height: 18,
+              rx: 5,
+              fill: isA ? "#ea580c" : isB ? "#0891b2" : isHov ? "#1e293b" : "rgba(15, 23, 42, 0.84)",
+              stroke: isA ? "#fed7aa" : isB ? "#a5f3fc" : "rgba(255,255,255,0.35)",
+              strokeWidth: isA || isB ? 1.4 : 0.9
+            }),
+            h("text", {
+              x: lm.anchor === "middle" ? lx : lm.anchor === "end" ? lx - 6 : lx + 6,
+              y: ly + 2.5,
+              textAnchor: lm.anchor,
+              fill: "#ffffff",
+              fontSize: 10,
+              fontWeight: 800
+            }, labelText)
+          )
+        );
+      }),
+
+      /* ---- Layer 10: Cartographic Apparatus (Compass Rose, Legend, Dynamic Linear Scale Bar) ---- */
+      // 10a. Compass Rose (Top-Left in Tolo Harbour)
+      h("g", { transform: "translate(46, 52)", className: "pointer-events-none" },
+        h("circle", { cx: 0, cy: 0, r: 26, fill: "rgba(15,23,42,0.72)", stroke: "rgba(255,255,255,0.5)", strokeWidth: 1.4 }),
+        h("polygon", { points: "0,-20 5,-3 0,-6 -5,-3", fill: "#ef4444" }),
+        h("polygon", { points: "0,20 5,3 0,6 -5,3", fill: "#e2e8f0" }),
+        h("polygon", { points: "-16,0 -3,-4 -6,0 -3,4", fill: "#cbd5e1" }),
+        h("polygon", { points: "16,0 3,-4 6,0 3,4", fill: "#cbd5e1" }),
+        h("circle", { cx: 0, cy: 0, r: 2.5, fill: "#facc15" }),
+        h("text", { x: 0, y: -29, textAnchor: "middle", fill: "#ffffff", fontSize: 11, fontWeight: 900, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.8))" }, isZh ? "北 N" : "N")
+      ),
+
+      // 10b. Map Legend (Bottom-Left clear margin)
+      h("g", { transform: "translate(12, 422)", className: "pointer-events-none" },
+        h("rect", { x: 0, y: 0, width: 214, height: 86, rx: 10, fill: "rgba(15,23,42,0.84)", stroke: "rgba(255,255,255,0.25)", strokeWidth: 1 }),
+        h("text", { x: 10, y: 16, fill: "#fde047", fontSize: 10.5, fontWeight: 900 }, tx("legend", lang)),
+        // MTR
+        h("line", { x1: 10, y1: 30, x2: 34, y2: 30, stroke: "#9a3412", strokeWidth: 4 }),
+        h("circle", { cx: 22, cy: 30, r: 4, fill: "#b91c1c", stroke: "#fff", strokeWidth: 0.8 }),
+        h("text", { x: 42, y: 33.5, fill: "#f1f5f9", fontSize: 9.5, fontWeight: 700 }, tx("legMtr", lang)),
+        // Promenade + Cycling
+        h("line", { x1: 10, y1: 46, x2: 34, y2: 46, stroke: "#fb923c", strokeWidth: 3.5 }),
+        h("line", { x1: 10, y1: 50, x2: 34, y2: 50, stroke: "#22c55e", strokeWidth: 2, strokeDasharray: "4 2" }),
+        h("text", { x: 42, y: 50, fill: "#f1f5f9", fontSize: 9.5, fontWeight: 700 }, tx("legProm", lang)),
+        // Main road
+        h("line", { x1: 10, y1: 63, x2: 34, y2: 63, stroke: "#fef08a", strokeWidth: 4 }),
+        h("text", { x: 42, y: 66.5, fill: "#f1f5f9", fontSize: 9.5, fontWeight: 700 }, tx("legRoad", lang)),
+        // Contours
+        h("path", { d: "M10,78 Q22,72 34,78", fill: "none", stroke: "#4ade80", strokeWidth: 2, strokeDasharray: "4 2" }),
+        h("text", { x: 42, y: 80.5, fill: "#f1f5f9", fontSize: 9.5, fontWeight: 700 }, tx("legContour", lang))
+      ),
+
+      // 10c. Calibrated Dynamic Linear Scale Bar (4 cm = 160 SVG units exact!)
+      h("g", { transform: "translate(238, 446)", className: "pointer-events-none" },
+        h("rect", { x: 0, y: 0, width: 214, height: 62, rx: 10, fill: "rgba(15,23,42,0.86)", stroke: "rgba(250,204,21,0.55)", strokeWidth: 1.2 }),
+        h("text", { x: 14, y: 16, fill: "#fde047", fontSize: 10, fontWeight: 900 },
+          hideScaleBar
+            ? `${tx("scaleBarTitle", lang)}  1 : ?`
+            : `${tx("scaleBarTitle", lang)}  1 : ${scale.toLocaleString("en-US")}`),
+        // 4 alternating 1 cm (40-unit) bars starting at x = 22
+        [0, 1, 2, 3].map(i => h("rect", {
+          key: "sb" + i,
+          x: 22 + i * PX_PER_CM, y: 23, width: PX_PER_CM, height: 8,
+          fill: i % 2 === 0 ? "#facc15" : "#ffffff",
+          stroke: "#0f172a", strokeWidth: 1
+        })),
+        [0, 1, 2, 3, 4].map(i => h("text", {
+          key: "sbt" + i,
+          x: 22 + i * PX_PER_CM, y: 44, textAnchor: "middle",
+          fill: "#e2e8f0", fontSize: 8, fontWeight: 800, className: "mono"
+        }, hideScaleBar ? (i === 0 ? "0" : "?") : scaleUnitLabel(i, scale))),
+        h("text", { x: 107, y: 56, textAnchor: "middle", fill: "#94a3b8", fontSize: 8.5, fontWeight: 700 },
+          hideScaleBar
+            ? (isZh ? "挑戰題：請推算此地圖比例尺" : "Challenge: Find the map scale")
+            : tx("scaleStmt", lang, { val: scaleUnitLabel(1, scale) }))
+      )
+    )
+  );
+}
+
+/* ========== Quiz Generator (3 Authentic HK P6 Scale Map Question Types) ========== */
+const QUIZ_PAIRS = [
+  { a: "mostown", b: "mospark" },  // 2.5 cm
+  { a: "mospark", b: "wkspier" },  // 5.0 cm
+  { a: "mostown", b: "ironmine" }, // 5.0 cm
+  { a: "sports", b: "pool" },      // 2.0 cm
+  { a: "hengon", b: "wksstn" },    // 11.0 cm
+  { a: "kamtai", b: "sports" },    // 2.8 cm
+  { a: "library", b: "mostown" },  // 2.2 cm
+  { a: "hengon", b: "mostown" }    // 6.0 cm
+];
+
+function makeQuizQuestion(typeFilter) {
+  const qType = typeFilter === 0 ? [1, 2, 3][Math.floor(Math.random() * 3)] : typeFilter;
+  const pair = QUIZ_PAIRS[Math.floor(Math.random() * QUIZ_PAIRS.length)];
+  const scale = SCALES[Math.floor(Math.random() * SCALES.length)];
+  const tenths = mapDistTenths(pair.a, pair.b);
+  const mapCm = tenths / 10;
+  const actualCm = tenths * (scale / 10);
+  const actualM = actualCm / 100;
+  const actualKm = actualM / 1000;
+  // Choose clean unit (km when >= 1000 m and divisible cleanly by 100 m)
+  const useKm = actualM >= 1000 && actualM % 50 === 0;
+
+  let expectedNum, unit;
+  if (qType === 1) {
+    expectedNum = useKm ? actualKm : actualM;
+    unit = useKm ? "km" : "m";
+  } else if (qType === 2) {
+    expectedNum = mapCm;
+    unit = "cm";
+  } else {
+    expectedNum = scale;
+    unit = "";
+  }
+  return { qType, a: pair.a, b: pair.b, scale, tenths, mapCm, actualCm, actualM, actualKm, useKm, expectedNum, unit };
+}
+
+/* ========== Main Application ========== */
 function App() {
   const [lang, setLang] = useState("zh");
-  const [scaleRatio, setScaleRatio] = useState(100); // 1:X
-  const [mapCm, setMapCm] = useState(5);
-  const realMetres = parseFloat((mapCm * scaleRatio / 100).toFixed(4));
+  const [mode, setMode] = useState("explore"); // explore | quiz
+  const [scale, setScale] = useState(10000); // default 1:10000 -> 2.5 cm = 250 m!
+  const [pointA, setPointA] = useState("mostown");
+  const [pointB, setPointB] = useState("mospark");
+  const [pickTurn, setPickTurn] = useState("A"); // next click assigns A or B
+  const [showGrid, setShowGrid] = useState(true);
+  const [showRuler, setShowRuler] = useState(true);
+  const [hoveredId, setHoveredId] = useState(null);
 
-  // Visual Zoom Level (inverse of scale ratio for visual metaphor)
-  // Ratio 100 -> Zoom 1.0
-  // Ratio 500 -> Zoom 0.2
-  const zoomLevel = 100 / scaleRatio;
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4 font-sans bg-slate-900 text-white"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl flex justify-between items-center mb-8"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-black text-violet-400 drop-shadow-[0_0_15px_rgba(139,92,246,0.5)]"
-  }, "🗺️ ", getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "flex bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex-wrap justify-end gap-1 max-w-[50%]"
-  }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
-    key: l,
-    onClick: () => setLang(l),
-    className: `px-3 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-violet-600 text-white shadow-lg scale-105" : "text-slate-400 hover:text-white hover:bg-white/5"}`
-  }, l)))), /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-4 rounded-3xl aspect-square relative overflow-hidden flex items-center justify-center"
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute inset-0 bg-slate-800",
-    style: {
-      backgroundImage: "radial-gradient(#4c1d95 1px, transparent 1px)",
-      backgroundSize: "20px 20px"
-    },
-    animate: {
-      scale: zoomLevel
-    },
-    transition: {
-      type: "spring",
-      stiffness: 50
+  // Quiz state
+  const [quizFilter, setQuizFilter] = useState(0); // 0=all, 1, 2, 3
+  const [quiz, setQuiz] = useState(() => makeQuizQuestion(0));
+  const [userAns, setUserAns] = useState("");
+  const [quizStatus, setQuizStatus] = useState(null); // null | "ok" | "bad" | "invalid"
+  const [score, setScore] = useState({ ok: 0, total: 0, streak: 0 });
+
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-HK" : lang;
+    document.body.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
+
+  const isZh = lang === "zh";
+  const activeA = mode === "explore" ? pointA : quiz.a;
+  const activeB = mode === "explore" ? pointB : quiz.b;
+  const activeScale = mode === "explore" ? scale : quiz.scale;
+  const tenths = mapDistTenths(activeA, activeB);
+  const mapCm = tenths / 10;
+  const distInfo = formatActualDistance(tenths, activeScale, lang);
+
+  const handlePickLandmark = (id) => {
+    if (mode !== "explore") return;
+    if (id === pointA || id === pointB) return;
+    if (pickTurn === "A") {
+      setPointA(id);
+      setPickTurn("B");
+    } else {
+      setPointB(id);
+      setPickTurn("A");
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-0 right-0 h-4 bg-slate-700 -translate-y-1/2"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute left-1/2 top-0 bottom-0 w-4 bg-slate-700 -translate-x-1/2"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-[30%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl"
-  }, "🏫"), /*#__PURE__*/React.createElement("span", {
-    className: "text-white text-xs font-bold bg-slate-900/50 px-1 rounded"
-  }, getText("school", lang)))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 pointer-events-none w-full max-w-[300px] h-12 flex items-center justify-center"
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: "h-8 bg-yellow-400/90 rounded shadow-lg flex items-end px-2",
-    animate: {
-      width: `${mapCm * 20}px`
-    } // visual scaling factor 20px per cm
-    ,
-    transition: {
-      type: "spring"
+  };
+
+  const selectPresetRoute = (a, b) => {
+    setPointA(a);
+    setPointB(b);
+    setPickTurn("A");
+  };
+
+  const newQuiz = (filterVal) => {
+    const f = filterVal !== undefined ? filterVal : quizFilter;
+    setQuiz(makeQuizQuestion(f));
+    setUserAns("");
+    setQuizStatus(null);
+  };
+
+  const checkQuiz = () => {
+    if (quizStatus === "ok" || quizStatus === "bad") return;
+    const cleaned = userAns.trim().replace(/,/g, "");
+    if (!/^\d+(\.\d+)?$/.test(cleaned)) {
+      setQuizStatus("invalid");
+      return;
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full h-full border-b border-black/20 flex justify-between items-end pb-1"
-  }, Array.from({
-    length: Math.floor(mapCm) + 1
-  }).map((_, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "w-px h-3 bg-black/40"
-  })))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute -top-6 text-yellow-400 font-bold drop-shadow-md"
-  }, mapCm, " cm")), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 w-full max-w-[300px] h-0 flex items-center justify-center pointer-events-none"
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: "relative h-0",
-    animate: {
-      width: `${mapCm * 20}px`
+    const val = parseFloat(cleaned);
+    const ok = Math.abs(val - quiz.expectedNum) <= 0.011;
+    setQuizStatus(ok ? "ok" : "bad");
+    setScore(s => ({
+      ok: s.ok + (ok ? 1 : 0),
+      total: s.total + 1,
+      streak: ok ? s.streak + 1 : 0
+    }));
+  };
+
+  const lmA = LANDMARK_MAP[activeA];
+  const lmB = LANDMARK_MAP[activeB];
+  const spotlightLm = hoveredId ? LANDMARK_MAP[hoveredId] : lmB;
+
+  const hideRulerVal = mode === "quiz" && quiz.qType === 2 && quizStatus !== "ok" && quizStatus !== "bad";
+  const quizScaleHidden = mode === "quiz" && quiz.qType === 3 && quizStatus !== "ok" && quizStatus !== "bad";
+
+  // Build quiz prompt text
+  const renderQuizPrompt = () => {
+    const nameA = isZh ? lmA.zh : lmA.en;
+    const nameB = isZh ? lmB.zh : lmB.en;
+    const scaleStr = `1 : ${quiz.scale.toLocaleString("en-US")}`;
+    const realLabel = quiz.useKm ? `${formatNumber(quiz.actualKm)} km` : `${formatNumber(quiz.actualM)} m`;
+    if (quiz.qType === 1) {
+      return isZh
+        ? `在比例尺為 ${scaleStr} 的馬鞍山地圖上，量得「${nameA}」與「${nameB}」的圖上距離是 ${quiz.mapCm.toFixed(1)} cm。它們的實際距離是多少 ${quiz.unit}？`
+        : `On a Ma On Shan map with scale ${scaleStr}, the map distance between ${nameA} and ${nameB} is ${quiz.mapCm.toFixed(1)} cm. What is the actual distance in ${quiz.unit}?`;
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute left-0 -translate-x-1/2 -translate-y-1/2 text-4xl transform -translate-y-8"
-  }, "📍"), /*#__PURE__*/React.createElement("div", {
-    className: "absolute right-0 translate-x-1/2 -translate-y-1/2 text-4xl transform -translate-y-8"
-  }, "🏁")))), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col gap-6"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-6 rounded-3xl"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "text-slate-400 font-bold uppercase mb-4"
-  }, getText("scale", lang), " (1 : X)"), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2"
-  }, [50, 100, 200, 500, 1000].map(s => /*#__PURE__*/React.createElement("button", {
-    key: s,
-    onClick: () => setScaleRatio(s),
-    className: `flex-1 py-3 rounded-xl font-bold transition-all ${scaleRatio === s ? "bg-violet-600 text-white shadow-lg scale-105" : "bg-slate-700 text-slate-300 hover:bg-slate-600"}`
-  }, "1:", s)))), /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-6 rounded-3xl border-l-4 border-yellow-400"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "text-yellow-400 font-bold uppercase mb-4"
-  }, getText("mapDist", lang)), /*#__PURE__*/React.createElement("input", {
-    type: "range",
-    min: "1",
-    max: "15",
-    value: mapCm,
-    onChange: e => setMapCm(parseInt(e.target.value, 10)),
-    className: "w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-yellow-400 mb-2"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-center"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-xs text-slate-500 font-bold"
-  }, "1 cm"), /*#__PURE__*/React.createElement("span", {
-    className: "text-3xl font-black text-white"
-  }, mapCm, " ", /*#__PURE__*/React.createElement("span", {
-    className: "text-sm text-slate-400"
-  }, "cm")), /*#__PURE__*/React.createElement("span", {
-    className: "text-xs text-slate-500 font-bold"
-  }, "15 cm"))), /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-8 rounded-3xl border-l-4 border-violet-500 bg-violet-500/10"
-  }, /*#__PURE__*/React.createElement("h3", {
-    className: "text-violet-400 font-bold uppercase mb-4"
-  }, getText("realDist", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "space-y-2 mb-6 text-sm text-slate-300 font-mono"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between border-b border-white/10 pb-2"
-  }, /*#__PURE__*/React.createElement("span", null, getText("mapDist", lang)), /*#__PURE__*/React.createElement("span", null, mapCm, " cm")), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between border-b border-white/10 pb-2"
-  }, /*#__PURE__*/React.createElement("span", null, getText("scale", lang)), /*#__PURE__*/React.createElement("span", null, "× ", scaleRatio)), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between pt-2 opacity-50"
-  }, /*#__PURE__*/React.createElement("span", null, lang === "zh" ? "實際距離 (cm)" : "Real (cm)"), /*#__PURE__*/React.createElement("span", null, "= ", mapCm * scaleRatio, " cm"))), /*#__PURE__*/React.createElement("div", {
-    className: "text-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-6xl font-black text-white mb-1"
-  }, realMetres, " ", /*#__PURE__*/React.createElement("span", {
-    className: "text-2xl text-violet-300"
-  }, "m")), /*#__PURE__*/React.createElement("div", {
-    className: "text-xs text-slate-400 uppercase tracking-widest font-bold"
-  }, "(", realMetres, " ", lang === "zh" ? "米" : "meters", ")"))))));
+    if (quiz.qType === 2) {
+      return isZh
+        ? `「${nameA}」與「${nameB}」的實際直線距離是 ${realLabel}。如果把這段路繪在比例尺為 ${scaleStr} 的地圖上，圖上距離是多少 cm？`
+        : `The actual straight-line distance between ${nameA} and ${nameB} is ${realLabel}. On a map with scale ${scaleStr}, what is the map distance in cm?`;
+    }
+    return isZh
+      ? `在馬鞍山地圖上，「${nameA}」與「${nameB}」相距 ${quiz.mapCm.toFixed(1)} cm，已知它們的實際距離是 ${realLabel}。求這幅地圖的比例尺（1 : ?）`
+      : `On a Ma On Shan map, ${nameA} and ${nameB} are ${quiz.mapCm.toFixed(1)} cm apart, while their actual distance is ${realLabel}. Find the map scale (1 : ?).`;
+  };
+
+  const renderQuizSolution = () => {
+    const scaleStr = quiz.scale.toLocaleString("en-US");
+    if (quiz.qType === 1) {
+      const steps = [
+        isZh
+          ? `① 實際距離（cm）= ${quiz.mapCm.toFixed(1)} × ${scaleStr} = ${formatNumber(quiz.actualCm)} cm`
+          : `1. Actual (cm) = ${quiz.mapCm.toFixed(1)} × ${scaleStr} = ${formatNumber(quiz.actualCm)} cm`,
+        isZh
+          ? `② 換算為米 = ${formatNumber(quiz.actualCm)} ÷ 100 = ${formatNumber(quiz.actualM)} m`
+          : `2. Convert to m = ${formatNumber(quiz.actualCm)} ÷ 100 = ${formatNumber(quiz.actualM)} m`
+      ];
+      if (quiz.useKm) {
+        steps.push(isZh
+          ? `③ 換算為公里 = ${formatNumber(quiz.actualM)} ÷ 1,000 = ${formatNumber(quiz.actualKm)} km`
+          : `3. Convert to km = ${formatNumber(quiz.actualM)} ÷ 1,000 = ${formatNumber(quiz.actualKm)} km`);
+      }
+      return steps;
+    }
+    if (quiz.qType === 2) {
+      return [
+        isZh
+          ? `① 先將實際距離化為厘米：${quiz.useKm ? `${formatNumber(quiz.actualKm)} km × 100,000` : `${formatNumber(quiz.actualM)} m × 100`} = ${formatNumber(quiz.actualCm)} cm`
+          : `1. Convert actual distance to cm: ${quiz.useKm ? `${formatNumber(quiz.actualKm)} km × 100,000` : `${formatNumber(quiz.actualM)} m × 100`} = ${formatNumber(quiz.actualCm)} cm`,
+        isZh
+          ? `② 圖上距離 = 實際距離 ÷ 比例尺分母 = ${formatNumber(quiz.actualCm)} ÷ ${scaleStr} = ${quiz.mapCm.toFixed(1)} cm`
+          : `2. Map distance = ${formatNumber(quiz.actualCm)} ÷ ${scaleStr} = ${quiz.mapCm.toFixed(1)} cm`
+      ];
+    }
+    return [
+      isZh
+        ? `① 先將實際距離化為厘米：${quiz.useKm ? `${formatNumber(quiz.actualKm)} km × 100,000` : `${formatNumber(quiz.actualM)} m × 100`} = ${formatNumber(quiz.actualCm)} cm`
+        : `1. Convert actual distance to cm: ${quiz.useKm ? `${formatNumber(quiz.actualKm)} km × 100,000` : `${formatNumber(quiz.actualM)} m × 100`} = ${formatNumber(quiz.actualCm)} cm`,
+      isZh
+        ? `② 比例尺 = 圖上距離 : 實際距離 = ${quiz.mapCm.toFixed(1)} : ${formatNumber(quiz.actualCm)}`
+        : `2. Scale = Map : Actual = ${quiz.mapCm.toFixed(1)} : ${formatNumber(quiz.actualCm)}`,
+      isZh
+        ? `③ 同除以 ${quiz.mapCm.toFixed(1)} 得 1 : ${scaleStr}`
+        : `3. Divide both sides by ${quiz.mapCm.toFixed(1)} → 1 : ${scaleStr}`
+    ];
+  };
+
+  return h("div", { className: "min-h-screen flex flex-col items-center px-4 pb-16 pt-16" },
+    h(LanguageSelector, { lang, setLang }),
+
+    /* ---- Header ---- */
+    h("header", { className: "w-full max-w-6xl flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5" },
+      h("div", null,
+        h("h1", { className: "text-3xl md:text-4xl font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300 bg-clip-text text-transparent drop-shadow" },
+          "🗺️ ", tx("title", lang)),
+        h("p", { className: "text-slate-300 text-sm md:text-base font-medium mt-1" }, tx("subtitle", lang))
+      ),
+      // Mode Switcher Tabs
+      h("div", { className: "flex gap-2 bg-slate-800/90 p-1.5 rounded-2xl border border-white/10 shrink-0" },
+        h("button", {
+          onClick: () => setMode("explore"),
+          className: `px-4 py-2 rounded-xl font-bold text-sm transition-all ${mode === "explore" ? "bg-amber-400 text-slate-950 shadow-lg" : "text-slate-300 hover:bg-white/10"}`
+        }, "🧭 ", tx("modeExplore", lang)),
+        h("button", {
+          onClick: () => { setMode("quiz"); newQuiz(); },
+          className: `px-4 py-2 rounded-xl font-bold text-sm transition-all ${mode === "quiz" ? "bg-cyan-400 text-slate-950 shadow-lg" : "text-slate-300 hover:bg-white/10"}`
+        }, "🏆 ", tx("modeQuiz", lang))
+      )
+    ),
+
+    /* ---- Main Two-Column Grid ---- */
+    h("div", { className: "w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" },
+
+      /* ---- Left / Primary: Ma On Shan Cartographic SVG Map (7 cols) ---- */
+      h("div", { className: "lg:col-span-7 flex flex-col gap-3" },
+        h("div", { className: "glass-panel p-3 rounded-3xl" },
+          // Top toolbar over map
+          h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1" },
+            h("div", { className: "flex items-center gap-2 text-xs font-bold text-slate-300" },
+              h("span", { className: "px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30" },
+                tx("calNote", lang))
+            ),
+            h("div", { className: "flex items-center gap-2" },
+              h("button", {
+                onClick: () => setShowGrid(g => !g),
+                className: `px-3 py-1 rounded-lg text-xs font-bold border transition-all ${showGrid ? "bg-sky-500/25 border-sky-400 text-sky-200" : "bg-slate-800 border-slate-600 text-slate-400"}`
+              }, "⊞ ", tx("toggleGrid", lang)),
+              h("button", {
+                onClick: () => setShowRuler(r => !r),
+                className: `px-3 py-1 rounded-lg text-xs font-bold border transition-all ${showRuler ? "bg-yellow-500/25 border-yellow-400 text-yellow-200" : "bg-slate-800 border-slate-600 text-slate-400"}`
+              }, "📏 ", tx("toggleRuler", lang))
+            )
+          ),
+          // The Interactive Map SVG
+          h(MaOnShanMap, {
+            lang,
+            scale: activeScale,
+            pointA: activeA,
+            pointB: activeB,
+            showGrid,
+            showRuler: mode === "quiz" && quiz.qType === 2 && quizStatus !== "ok" && quizStatus !== "bad" ? false : showRuler,
+            hideRulerVal,
+            hideScaleBar: quizScaleHidden,
+            onPickLandmark: handlePickLandmark,
+            hoveredId,
+            setHoveredId
+          }),
+          // Tip line under map
+          h("div", { className: "mt-2 px-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300" },
+            h("span", null, "👆 ", mode === "explore" ? tx("clickTip", lang) : tx("hintGrid", lang)),
+            quizScaleHidden && h("span", { className: "text-amber-300 font-bold" }, isZh ? "（比例尺挑戰中：請根據題目推算比例尺）" : "(Scale hidden during challenge)")
+          )
+        ),
+
+        // Landmark Real-World Fun-Fact Card
+        spotlightLm && h("div", { className: "glass-panel p-4 rounded-2xl border-l-4 border-emerald-400 flex items-start gap-3" },
+          h("div", { className: "text-2xl leading-none mt-0.5" }, "📍"),
+          h("div", { className: "flex-1 min-w-0" },
+            h("div", { className: "flex flex-wrap items-center gap-2 mb-1" },
+              h("span", { className: "text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300" }, tx("landmarkInfo", lang)),
+              h("span", { className: "text-base font-black text-white" }, isZh ? spotlightLm.zh : spotlightLm.en)
+            ),
+            h("p", { className: "text-sm text-slate-300 leading-relaxed" }, isZh ? spotlightLm.factZh : spotlightLm.factEn)
+          )
+        )
+      ),
+
+      /* ---- Right Panel: Controls & Calculations OR P6 Quiz Challenge (5 cols) ---- */
+      h("div", { className: "lg:col-span-5 flex flex-col gap-4" },
+        mode === "explore"
+          ? h(React.Fragment, null,
+              // 1. Scale Selector Card
+              h("div", { className: "glass-panel p-4 rounded-3xl" },
+                h("div", { className: "flex items-center justify-between mb-3" },
+                  h("h2", { className: "text-sm font-black text-violet-300" }, "🔍 ", tx("scaleSelect", lang)),
+                  h("span", { className: "text-xs font-bold px-2.5 py-1 rounded-full bg-violet-500/20 text-violet-200 mono" },
+                    tx("scaleStmt", lang, { val: scaleUnitLabel(1, scale) }))
+                ),
+                h("div", { className: "grid grid-cols-3 gap-2" },
+                  SCALES.map(s => h("button", {
+                    key: s,
+                    onClick: () => setScale(s),
+                    className: `py-2 px-2 rounded-xl font-black text-sm mono transition-all ${scale === s ? "bg-violet-500 text-white shadow-lg ring-2 ring-violet-300" : "bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-white/10"}`
+                  }, "1:", s.toLocaleString("en-US")))
+                )
+              ),
+
+              // 2. Featured Ma On Shan Preset Routes
+              h("div", { className: "glass-panel p-4 rounded-3xl" },
+                h("h2", { className: "text-sm font-black text-amber-300 mb-2.5" }, "🚩 ", tx("presetRoutes", lang)),
+                h("div", { className: "flex flex-col gap-1.5" },
+                  PRESET_ROUTES.map((rt, idx) => {
+                    const isCur = (pointA === rt.a && pointB === rt.b) || (pointA === rt.b && pointB === rt.a);
+                    const rCm = (mapDistTenths(rt.a, rt.b) / 10).toFixed(1);
+                    return h("button", {
+                      key: idx,
+                      onClick: () => selectPresetRoute(rt.a, rt.b),
+                      className: `w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs md:text-sm font-bold transition-all text-left ${isCur ? "bg-amber-400/20 border border-amber-400 text-amber-100" : "bg-slate-800/70 border border-white/5 text-slate-300 hover:bg-slate-700/80"}`
+                    },
+                      h("span", null, isZh ? rt.zh : rt.en),
+                      h("span", { className: "mono text-xs px-2 py-0.5 rounded bg-slate-900/70 text-yellow-300 shrink-0 ml-2" }, `${rCm} cm`)
+                    );
+                  })
+                )
+              ),
+
+              // 3. Selected Endpoints + Step-by-Step Scale Calculation Card
+              h("div", { className: "glass-panel p-5 rounded-3xl border-l-4 border-amber-400" },
+                // A <-> B badges
+                h("div", { className: "grid grid-cols-2 gap-2 mb-4" },
+                  h("div", { className: "bg-orange-500/15 border border-orange-400/40 rounded-xl p-2.5" },
+                    h("div", { className: "text-[11px] font-bold text-orange-300" }, tx("pointA", lang)),
+                    h("div", { className: "text-xs md:text-sm font-black text-white truncate" }, isZh ? lmA.shortZh : lmA.shortEn)
+                  ),
+                  h("div", { className: "bg-cyan-500/15 border border-cyan-400/40 rounded-xl p-2.5" },
+                    h("div", { className: "text-[11px] font-bold text-cyan-300" }, tx("pointB", lang)),
+                    h("div", { className: "text-xs md:text-sm font-black text-white truncate" }, isZh ? lmB.shortZh : lmB.shortEn)
+                  )
+                ),
+
+                // Big KPI Readout
+                h("div", { className: "grid grid-cols-2 gap-3 mb-4" },
+                  h("div", { className: "bg-slate-900/75 rounded-2xl p-3 text-center border border-yellow-400/30" },
+                    h("div", { className: "text-xs font-bold text-yellow-300 mb-0.5" }, tx("mapDist", lang)),
+                    h("div", { dir: "ltr", className: "text-2xl md:text-3xl font-black text-yellow-300 mono" }, `${mapCm.toFixed(1)} cm`)
+                  ),
+                  h("div", { className: "bg-violet-950/60 rounded-2xl p-3 text-center border border-violet-400/40" },
+                    h("div", { className: "text-xs font-bold text-violet-300 mb-0.5" }, tx("realDist", lang)),
+                    h("div", { dir: "ltr", className: "text-2xl md:text-3xl font-black text-white mono" }, distInfo.primary),
+                    h("div", { className: "text-[11px] text-violet-200 font-bold" }, distInfo.secondary)
+                  )
+                ),
+
+                // Worked Steps
+                h("div", { className: "bg-slate-900/60 rounded-2xl p-3.5 space-y-2 text-xs md:text-sm" },
+                  h("div", { className: "font-black text-amber-300 mb-1" }, "📐 ", tx("calcTitle", lang)),
+                  h("div", { className: "flex justify-between gap-2 text-slate-300 border-b border-white/10 pb-1.5" },
+                    h("span", null, tx("step1", lang)),
+                    h("span", { dir: "ltr", className: "mono font-bold text-yellow-300" }, `${mapCm.toFixed(1)} cm`)
+                  ),
+                  h("div", { className: "flex justify-between gap-2 text-slate-300 border-b border-white/10 pb-1.5" },
+                    h("span", null, tx("step2", lang)),
+                    h("span", { dir: "ltr", className: "mono font-bold text-white" }, `${mapCm.toFixed(1)} × ${scale.toLocaleString("en-US")} = ${formatNumber(distInfo.actualCm)} cm`)
+                  ),
+                  h("div", { className: "flex justify-between gap-2 text-slate-200" },
+                    h("span", null, tx("step3", lang)),
+                    h("span", { dir: "ltr", className: "mono font-black text-emerald-300" },
+                      distInfo.actualM >= 1000
+                        ? `${formatNumber(distInfo.actualM)} m = ${distInfo.kmText}`
+                        : `${formatNumber(distInfo.actualCm)} ÷ 100 = ${distInfo.mText}`)
+                  )
+                )
+              )
+            )
+          : /* ---- Quiz Mode Panel ---- */
+            h("div", { className: "flex flex-col gap-4" },
+              // Score & Question-Type Filter
+              h("div", { className: "glass-panel p-4 rounded-3xl space-y-3" },
+                h("div", { className: "flex items-center justify-between" },
+                  h("div", { className: "font-black text-cyan-300 text-base" }, "🏆 ", tx("modeQuiz", lang)),
+                  h("div", { className: "flex gap-3 text-xs md:text-sm font-bold" },
+                    h("span", { className: "text-emerald-300" }, `${tx("score", lang)}${isZh ? "：" : ": "}${score.ok}/${score.total}`),
+                    h("span", { className: "text-amber-300" }, `🔥 ${tx("streak", lang)}${isZh ? "：" : ": "}${score.streak}`)
+                  )
+                ),
+                h("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-1.5" },
+                  [
+                    [0, "quizAll"],
+                    [1, "quizType1"],
+                    [2, "quizType2"],
+                    [3, "quizType3"]
+                  ].map(([fVal, k]) => h("button", {
+                    key: fVal,
+                    onClick: () => { setQuizFilter(fVal); newQuiz(fVal); },
+                    className: `px-2 py-1.5 rounded-xl text-xs font-bold transition-all ${quizFilter === fVal ? "bg-cyan-400 text-slate-950 shadow" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`
+                  }, tx(k, lang)))
+                )
+              ),
+
+              // Question Card
+              h("div", { className: "glass-panel p-5 rounded-3xl border-l-4 border-cyan-400 space-y-4" },
+                h("div", { className: "flex items-center gap-2 text-xs font-bold" },
+                  h("span", { className: "px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/40" },
+                    tx(quiz.qType === 1 ? "quizType1" : quiz.qType === 2 ? "quizType2" : "quizType3", lang)),
+                  quiz.qType !== 3 && h("span", { className: "px-2.5 py-1 rounded-full bg-violet-500/20 text-violet-200 mono" },
+                    `1 : ${quiz.scale.toLocaleString("en-US")}`)
+                ),
+                h("p", { className: "text-base md:text-lg font-bold leading-relaxed text-white" }, renderQuizPrompt()),
+
+                // Answer Input Row
+                h("div", { className: "flex items-center gap-2" },
+                  quiz.qType === 3 && h("span", { className: "text-xl font-black text-amber-300 mono shrink-0" }, "1 :"),
+                  h("input", {
+                    type: "text",
+                    inputMode: "decimal",
+                    value: userAns,
+                    placeholder: tx("yourAns", lang),
+                    disabled: quizStatus === "ok" || quizStatus === "bad",
+                    onChange: e => { setUserAns(e.target.value); if (quizStatus === "invalid") setQuizStatus(null); },
+                    onKeyDown: e => { if (e.key === "Enter") checkQuiz(); },
+                    className: "flex-1 min-w-0 bg-slate-900 border-2 border-cyan-400/60 focus:border-amber-400 rounded-xl px-4 py-2.5 text-xl font-black text-center text-white outline-none mono"
+                  }),
+                  quiz.unit && h("span", { className: "text-lg font-black text-cyan-300 mono shrink-0" }, quiz.unit)
+                ),
+
+                // Submit / Next Button
+                h("div", { className: "flex gap-2" },
+                  quizStatus === "ok" || quizStatus === "bad"
+                    ? h("button", {
+                        onClick: () => newQuiz(),
+                        className: "w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-lg transition-all"
+                      }, tx("nextQ", lang), " ➜")
+                    : h("button", {
+                        onClick: checkQuiz,
+                        className: "w-full py-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-base shadow-lg transition-all"
+                      }, "✓ ", tx("check", lang))
+                ),
+
+                quizStatus === "invalid" && h("div", { className: "text-sm font-bold text-red-300 bg-red-500/15 border border-red-400/40 rounded-xl p-3" },
+                  "⚠️ ", tx("badInput", lang)),
+
+                (quizStatus === "ok" || quizStatus === "bad") && h("div", {
+                  className: `rounded-2xl p-4 space-y-2 border ${quizStatus === "ok" ? "bg-emerald-500/15 border-emerald-400/50" : "bg-rose-500/15 border-rose-400/50"}`
+                },
+                  h("div", { className: `font-black text-base ${quizStatus === "ok" ? "text-emerald-300" : "text-rose-300"}` },
+                    quizStatus === "ok" ? "🎉 " + tx("correctMsg", lang) : "❌ " + tx("wrongMsg", lang)),
+                  h("div", { className: "text-sm font-black text-yellow-300 mono" },
+                    `${isZh ? "正確答案：" : "Correct Answer: "}${quiz.qType === 3 ? "1 : " : ""}${formatNumber(quiz.expectedNum)}${quiz.unit ? " " + quiz.unit : ""}`),
+                  h("div", { className: "pt-2 border-t border-white/15 space-y-1 text-xs md:text-sm text-slate-200" },
+                    h("div", { className: "font-bold text-amber-300" }, tx("workedSol", lang)),
+                    renderQuizSolution().map((line, i) => h("div", { key: i }, line))
+                  )
+                )
+              )
+            )
+      )
+    )
+  );
 }
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
+root.render(h(App, null));
 </script>
+    <script src="../../common/gifted-olympiad.js"></script>
   </body>
 </html>

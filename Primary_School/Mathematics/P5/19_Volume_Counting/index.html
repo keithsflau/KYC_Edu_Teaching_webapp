@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小五數學：體積概念 | Volume Cubes</title>
+    <title>小五數學：體積概念</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -62,8 +62,7 @@
 const {
   useState,
   useEffect,
-  useRef,
-  useLayoutEffect
+  useRef
 } = React;
 const {
   LanguageSelector
@@ -82,6 +81,18 @@ const t = {
     fr: "Explorateur de Volume",
     ar: "مستكشف الحجم",
     it: "Esploratore di Volume"
+  },
+  subtitle: {
+    en: "Interactive 3D Unit Cubes (Drag to Rotate)",
+    zh: "互動 3D 單位方塊（拖曳可旋轉視角）",
+    ja: "インタラクティブ 3D 単位立方体（ドラッグで回転）",
+    ko: "인터랙티브 3D 단위 정육면체 (드래그하여 회전)",
+    es: "Cubos Unitarios 3D (Arrastra para girar)",
+    de: "Interaktive 3D-Einheitswürfel (Ziehen zum Drehen)",
+    fi: "Interaktiiviset 3D-kuutiot (Vedä kiertääksesi)",
+    fr: "Cubes unitaires 3D (Glisser pour pivoter)",
+    ar: "مكعبات ثلاثية الأبعاد تفاعلية (اسحب للتدوير)",
+    it: "Cubi unitari 3D (Trascina per ruotare)"
   },
   length: {
     en: "Length",
@@ -130,190 +141,256 @@ const t = {
     fr: "Total des Cubes",
     ar: "إجمالي المكعبات",
     it: "Totale Cubi"
+  },
+  layerInfo: {
+    en: "1 layer = {per} cubes × {h} layer(s)",
+    zh: "每層 {per} 個 × 共 {h} 層",
+    ja: "1段 {per} 個 × {h} 段",
+    ko: "1층 {per}개 × {h}층",
+    es: "1 capa = {per} cubos × {h} capa(s)",
+    de: "1 Schicht = {per} Würfel × {h} Schicht(en)",
+    fi: "1 kerros = {per} kuutiota × {h} kerros(ta)",
+    fr: "1 couche = {per} cubes × {h} couche(s)",
+    ar: "طبقة واحدة = {per} مكعب × {h} طبقة",
+    it: "1 strato = {per} cubi × {h} strati"
   }
 };
-const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
+const getText = (key, lang, params = {}) => {
+  let str = t[key]?.[lang] || t[key]?.["en"] || key;
+  for (const k in params) {
+    str = str.replace(`{${k}}`, params[k]);
+  }
+  return str;
+};
+const LAYER_PALETTE = [
+  0x6366f1, 0x818cf8, 0x38bdf8, 0x22d3ee, 0x34d399,
+  0xa3e635, 0xfacc15, 0xfb923c, 0xf472b6, 0xc084fc
+];
 function Scene({
   dim
 }) {
   const mountRef = useRef(null);
   const sceneDataRef = useRef({});
-  useLayoutEffect(() => {
-    const w = mountRef.current.clientWidth;
-    const h = mountRef.current.clientHeight;
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el || !window.THREE) return;
+    const getSize = () => ({
+      w: el.clientWidth || window.innerWidth,
+      h: el.clientHeight || Math.max(window.innerHeight, 480)
+    });
+    const {
+      w,
+      h
+    } = getSize();
     const scene = new THREE.Scene();
-    // scene.background = new THREE.Color(0x0f172a); // Let CSS handle BG
-    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
-    camera.position.set(15, 15, 15);
-    camera.lookAt(0, 0, 0);
+    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 120);
+    camera.position.set(14, 13, 16);
+    camera.lookAt(0, 2.5, 0);
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true
     });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
-    renderer.setPixelRatio(window.devicePixelRatio);
     renderer.shadowMap.enabled = true;
-    mountRef.current.appendChild(renderer.domElement);
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    el.appendChild(renderer.domElement);
 
     // Lights
-    const amb = new THREE.AmbientLight(0xffffff, 0.7);
+    const amb = new THREE.AmbientLight(0xffffff, 0.72);
     scene.add(amb);
-    const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-    dir.position.set(5, 12, 8);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    dir.position.set(8, 16, 10);
     dir.castShadow = true;
     dir.shadow.mapSize.width = 1024;
     dir.shadow.mapSize.height = 1024;
     scene.add(dir);
+    const fill = new THREE.DirectionalLight(0x818cf8, 0.45);
+    fill.position.set(-10, 6, -8);
+    scene.add(fill);
 
     // Floor Grid
     const grid = new THREE.GridHelper(20, 20, 0x475569, 0x1e293b);
-    scene.add(grid);
 
-    // Instanced Mesh
+    // Instanced Mesh with per-layer colors
     const maxCount = 1000;
-    const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    const boxGeo = new THREE.BoxGeometry(0.94, 0.94, 0.94);
     const boxMat = new THREE.MeshPhysicalMaterial({
-      color: 0x6366f1,
-      // Indigo-500
-      metalness: 0.1,
-      roughness: 0.2,
-      clearcoat: 0.5,
-      clearcoatRoughness: 0.1
+      color: 0xffffff,
+      metalness: 0.08,
+      roughness: 0.25,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.15
     });
     const instances = new THREE.InstancedMesh(boxGeo, boxMat, maxCount);
     instances.castShadow = true;
     instances.receiveShadow = true;
     instances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    scene.add(instances);
-    sceneDataRef.current = {
-      scene,
-      camera,
-      renderer,
-      instances
-    };
 
-    // Rotation Logic (Orbit controls simulation)
     const pivot = new THREE.Group();
     pivot.add(grid);
     pivot.add(instances);
     scene.add(pivot);
+
+    sceneDataRef.current = {
+      scene,
+      camera,
+      renderer,
+      instances,
+      pivot,
+      frameId: null
+    };
+
+    const updateCubes = d => {
+      let count = 0;
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+      const cx = (d.l - 1) * 0.5;
+      const cz = (d.w - 1) * 0.5;
+      for (let y = 0; y < d.h; y++) {
+        color.setHex(LAYER_PALETTE[y % LAYER_PALETTE.length]);
+        for (let x = 0; x < d.l; x++) {
+          for (let z = 0; z < d.w; z++) {
+            dummy.position.set(x - cx, y + 0.5, z - cz);
+            dummy.updateMatrix();
+            instances.setMatrixAt(count, dummy.matrix);
+            if (instances.setColorAt) instances.setColorAt(count, color);
+            count++;
+          }
+        }
+      }
+      instances.count = count;
+      instances.instanceMatrix.needsUpdate = true;
+      if (instances.instanceColor) instances.instanceColor.needsUpdate = true;
+      const span = Math.max(d.l, d.w, d.h);
+      const dist = Math.max(12, span * 2.1 + 5);
+      camera.position.set(dist * 0.85, dist * 0.78, dist * 0.95);
+      camera.lookAt(0, d.h * 0.45, 0);
+    };
+    sceneDataRef.current.updateCubes = updateCubes;
+    updateCubes(dim);
+
     let isDragging = false;
-    let previousMousePosition = {
+    let previousPos = {
       x: 0,
       y: 0
     };
     const cvs = renderer.domElement;
     const onMouseDown = e => {
       isDragging = true;
-      previousMousePosition = {
+      previousPos = {
         x: e.clientX,
         y: e.clientY
       };
     };
     const onMouseMove = e => {
-      if (isDragging) {
-        const deltaMove = {
-          x: e.clientX - previousMousePosition.x,
-          y: e.clientY - previousMousePosition.y
-        };
-        pivot.rotation.y += deltaMove.x * 0.005;
-        // pivot.rotation.x += deltaMove.y * 0.005; // Optional X rotation
-        previousMousePosition = {
-          x: e.clientX,
-          y: e.clientY
-        };
-      }
+      if (!isDragging) return;
+      const dx = e.clientX - previousPos.x;
+      const dy = e.clientY - previousPos.y;
+      pivot.rotation.y += dx * 0.008;
+      pivot.rotation.x = Math.max(-0.5, Math.min(0.6, pivot.rotation.x + dy * 0.005));
+      previousPos = {
+        x: e.clientX,
+        y: e.clientY
+      };
     };
     const onMouseUp = () => {
       isDragging = false;
     };
-    cvs.addEventListener("mousedown", onMouseDown);
-    cvs.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-
-    // Touch support
     const onTouchStart = e => {
+      if (!e.touches || !e.touches[0]) return;
       isDragging = true;
-      previousMousePosition = {
+      previousPos = {
         x: e.touches[0].clientX,
         y: e.touches[0].clientY
       };
     };
     const onTouchMove = e => {
-      if (isDragging) {
-        const deltaMove = {
-          x: e.touches[0].clientX - previousMousePosition.x,
-          y: e.touches[0].clientY - previousMousePosition.y
-        };
-        pivot.rotation.y += deltaMove.x * 0.005;
-        previousMousePosition = {
-          x: e.touches[0].clientX,
-          y: e.touches[0].clientY
-        };
-      }
+      if (!isDragging || !e.touches || !e.touches[0]) return;
+      e.preventDefault();
+      const dx = e.touches[0].clientX - previousPos.x;
+      const dy = e.touches[0].clientY - previousPos.y;
+      pivot.rotation.y += dx * 0.008;
+      pivot.rotation.x = Math.max(-0.5, Math.min(0.6, pivot.rotation.x + dy * 0.005));
+      previousPos = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY
+      };
     };
     const onTouchEnd = () => {
       isDragging = false;
     };
+    cvs.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
     cvs.addEventListener("touchstart", onTouchStart, {
       passive: false
     });
     cvs.addEventListener("touchmove", onTouchMove, {
       passive: false
     });
-    cvs.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchend", onTouchEnd);
+
+    const handleResize = () => {
+      if (!mountRef.current) return;
+      const mw = mountRef.current.clientWidth || window.innerWidth;
+      const mh = mountRef.current.clientHeight || Math.max(window.innerHeight, 480);
+      if (mw > 0 && mh > 0) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(mw, mh);
+        camera.aspect = mw / mh;
+        camera.updateProjectionMatrix();
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(handleResize);
+      ro.observe(el);
+    }
+
     const animate = () => {
-      requestAnimationFrame(animate);
-      // Gentle auto rotation if not dragging
-      if (!isDragging && Math.abs(pivot.rotation.y) > 0.01) {
-        // pivot.rotation.y += 0.001;
+      sceneDataRef.current.frameId = requestAnimationFrame(animate);
+      if (!isDragging) {
+        pivot.rotation.y += 0.002;
       }
       renderer.render(scene, camera);
     };
     animate();
-    const handleResize = () => {
-      if (!mountRef.current) return;
-      const mw = mountRef.current.clientWidth;
-      const mh = mountRef.current.clientHeight;
-      renderer.setSize(mw, mh);
-      camera.aspect = mw / mh;
-      camera.updateProjectionMatrix();
-    };
-    window.addEventListener("resize", handleResize);
+
     return () => {
+      if (sceneDataRef.current.frameId) cancelAnimationFrame(sceneDataRef.current.frameId);
+      if (ro) ro.disconnect();
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("touchend", onTouchEnd);
       cvs.removeEventListener("mousedown", onMouseDown);
-      cvs.removeEventListener("mousemove", onMouseMove);
-      if (mountRef.current && renderer.domElement) {
-        mountRef.current.removeChild(renderer.domElement);
+      cvs.removeEventListener("touchstart", onTouchStart);
+      cvs.removeEventListener("touchmove", onTouchMove);
+      if (el && renderer.domElement && el.contains(renderer.domElement)) {
+        el.removeChild(renderer.domElement);
       }
+      boxGeo.dispose();
+      boxMat.dispose();
+      renderer.dispose();
     };
   }, []);
   useEffect(() => {
-    const {
-      instances
-    } = sceneDataRef.current;
-    if (!instances) return;
-    let count = 0;
-    const dummy = new THREE.Object3D();
-    const cx = (dim.l - 1) * 0.5;
-    const cz = (dim.w - 1) * 0.5;
-    for (let x = 0; x < dim.l; x++) {
-      for (let y = 0; y < dim.h; y++) {
-        for (let z = 0; z < dim.w; z++) {
-          dummy.position.set(x - cx, y + 0.5, z - cz);
-          dummy.updateMatrix();
-          instances.setMatrixAt(count++, dummy.matrix);
-        }
-      }
+    if (sceneDataRef.current.updateCubes) {
+      sceneDataRef.current.updateCubes(dim);
     }
-    instances.count = count;
-    instances.instanceMatrix.needsUpdate = true;
   }, [dim]);
   return /*#__PURE__*/React.createElement("div", {
     ref: mountRef,
-    className: "w-full h-full"
+    className: "w-full h-full",
+    style: {
+      width: "100%",
+      height: "100%",
+      minHeight: "480px"
+    }
   });
 }
 function App() {
@@ -324,35 +401,50 @@ function App() {
     h: 2
   });
   return /*#__PURE__*/React.createElement("div", {
-    className: "relative w-screen h-screen overflow-hidden bg-slate-900"
+    className: "relative w-screen h-screen overflow-hidden bg-slate-900",
+    style: {
+      position: "relative",
+      width: "100vw",
+      height: "100vh",
+      minHeight: "480px",
+      overflow: "hidden"
+    }
   }, /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 bg-gradient-to-br from-indigo-900/40 via-slate-900 to-black pointer-events-none"
   }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 z-0"
+    className: "absolute inset-0 z-0",
+    style: {
+      position: "absolute",
+      inset: 0,
+      width: "100%",
+      height: "100%",
+      minHeight: "480px",
+      zIndex: 0
+    }
   }, /*#__PURE__*/React.createElement(Scene, {
     dim: dim
   })), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 pointer-events-none p-4 md:p-8 flex flex-col justify-between z-10"
+    className: "absolute inset-0 pointer-events-none pt-16 px-4 pb-4 md:pt-16 md:px-8 md:pb-8 flex flex-col justify-between z-10"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-start pointer-events-auto"
+    className: "flex justify-between items-start pointer-events-auto gap-4"
   }, /*#__PURE__*/React.createElement("div", {
     className: "glass-panel px-6 py-4 rounded-3xl"
   }, /*#__PURE__*/React.createElement("h1", {
     className: "text-3xl font-black text-indigo-400 drop-shadow-md"
   }, getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "text-xs text-slate-400 font-bold tracking-widest uppercase mt-1"
-  }, "Interactive 3D Grid")), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-slate-300 font-bold tracking-wide mt-1"
+  }, getText("subtitle", lang))), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-2 rounded-xl flex gap-1 items-start max-w-[40%] flex-wrap justify-end"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
     className: `px-3 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-indigo-600 text-white shadow-lg" : "text-slate-400 hover:text-white hover:bg-white/10"}`
   }, l)))), /*#__PURE__*/React.createElement("div", {
-    className: "pointer-events-auto self-end md:self-start glass-panel p-6 rounded-3xl w-full md:w-80 flex flex-col gap-6"
+    className: "pointer-events-auto self-end md:self-start glass-panel p-6 rounded-3xl w-full md:w-80 flex flex-col gap-5"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-center pb-4 border-b border-white/10"
   }, /*#__PURE__*/React.createElement("span", {
-    className: "text-slate-400 font-bold uppercase text-xs tracking-widest"
+    className: "text-slate-300 font-bold uppercase text-xs tracking-widest"
   }, getText("total", lang)), /*#__PURE__*/React.createElement("span", {
     className: "text-4xl font-black text-indigo-400"
   }, dim.l * dim.w * dim.h)), /*#__PURE__*/React.createElement(ControlSlider, {
@@ -380,8 +472,15 @@ function App() {
     }),
     color: "text-indigo-300"
   }), /*#__PURE__*/React.createElement("div", {
-    className: "bg-black/30 p-3 rounded-xl border border-white/5 text-center font-mono text-indigo-200"
-  }, dim.l, " × ", dim.w, " × ", dim.h, " = ", dim.l * dim.w * dim.h))));
+    className: "bg-black/30 p-3 rounded-xl border border-white/5 text-center space-y-1"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-mono text-indigo-200 font-bold text-base"
+  }, dim.l, " × ", dim.w, " × ", dim.h, " = ", dim.l * dim.w * dim.h), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-slate-400 font-bold"
+  }, getText("layerInfo", lang, {
+    per: dim.l * dim.w,
+    h: dim.h
+  }))))));
 }
 const ControlSlider = ({
   label,
@@ -403,5 +502,6 @@ const ControlSlider = ({
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(/*#__PURE__*/React.createElement(App, null));
 </script>
+    <script src="../../common/gifted-olympiad.js"></script>
   </body>
 </html>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>常識科：簡單機械 (槓桿) | Simple Machines: Lever</title>
+    <title>常識科：簡單機械（槓桿實驗室） | Simple Machines: Lever Lab</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -14,17 +14,21 @@
     />
     <script src="../../common/i18n.js"></script>
     <style>
+      html,
       body {
         font-family: "Outfit", "Noto Sans TC", sans-serif;
         background: #0f172a;
         color: white;
-        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(30, 41, 59, 0.7);
+        background: rgba(30, 41, 59, 0.78);
         backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       }
     </style>
   </head>
@@ -36,293 +40,733 @@ const {
   useEffect,
   useRef
 } = React;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
+
 const t = {
-  title: {
-    en: "Lever Lab",
-    zh: "槓桿實驗室"
+  title: { en: "Lever Physics Lab", zh: "槓桿原理實驗室" },
+  subtitle: {
+    en: "Drag weights onto the beam or move the fulcrum to verify the Law of Moments: F₁ × d₁ = F₂ × d₂",
+    zh: "把砝碼拖放到橫樑不同刻度上，或移動支點，親手驗證槓桿平衡定律：力 × 力臂相等 (F₁ × d₁ = F₂ × d₂)"
   },
   instruction: {
-    en: "Drag the fulcrum (triangle) to balance the beam!",
-    zh: "拖動支點（三角形）以平衡橫樑！"
+    en: "Tip: Drag any weight block with your mouse/finger and drop it gently onto the beam ticks!",
+    zh: "操作提示：用滑鼠或手指拖動彩色砝碼放到橫樑刻度上，觀察力臂距離如何影響平衡！"
   },
-  reset: {
-    en: "Reset",
-    zh: "重置"
-  },
-  addWeight: {
-    en: "Add Weight",
-    zh: "增加重量"
-  },
-  clear: {
-    en: "Clear Weights",
-    zh: "清除重量"
-  },
-  fulcrumPos: {
-    en: "Fulcrum Position",
-    zh: "支點位置"
-  },
-  left: {
-    en: "Left",
-    zh: "左"
-  },
-  center: {
-    en: "Center",
-    zh: "中"
-  },
-  right: {
-    en: "Right",
-    zh: "右"
-  }
+  fulcrumPos: { en: "Fulcrum Position (Pivot)", zh: "支點位置（三角形支點）" },
+  left: { en: "Left (-2)", zh: "偏左 (-2)" },
+  center: { en: "Center (0)", zh: "中央 (0)" },
+  right: { en: "Right (+2)", zh: "偏右 (+2)" },
+  add10: { en: "+ 10N (1kg)", zh: "+ 10N (1公斤)" },
+  add20: { en: "+ 20N (2kg)", zh: "+ 20N (2公斤)" },
+  add40: { en: "+ 40N (4kg)", zh: "+ 40N (4公斤)" },
+  clear: { en: "Clear Weights", zh: "清除砝碼" },
+  reset: { en: "Reset", zh: "重置" },
+  presetEqual: { en: "Equal Arms (20N×2 = 20N×2)", zh: "等臂平衡 (20N×2 = 20N×2)" },
+  presetEffort: { en: "Force Saving (40N×1 = 20N×2)", zh: "省力平衡 (40N×1 = 20N×2)" },
+  presetShift: { en: "Off-Center Pivot (40N×1 = 10N×4)", zh: "移動支點 (40N×1 = 10N×4)" },
+  leftMoment: { en: "Left Moment (F₁ × d₁)", zh: "左方力矩 (施力／負重 × 距離)" },
+  rightMoment: { en: "Right Moment (F₂ × d₂)", zh: "右方力矩 (施力／負重 × 距離)" },
+  balanced: { en: "⚖️ Balanced! (F₁×d₁ ≈ F₂×d₂)", zh: "⚖️ 達成平衡！(左方力矩 = 右方力矩)" },
+  tiltLeft: { en: "↙ Left Moment Greater", zh: "↙ 左方力矩較大（向左傾）" },
+  tiltRight: { en: "↘ Right Moment Greater", zh: "↘ 右方力矩較大（向右傾）" },
+  noWeights: { en: "Place weights on the beam to test!", zh: "請把砝碼放到橫樑上測試平衡！" },
+  fulcrumCanvas: { en: "Fulcrum", zh: "支點" },
+  loadSideCanvas: { en: "Left Arm", zh: "左力臂" },
+  effortSideCanvas: { en: "Right Arm", zh: "右力臂" },
+  classesTitle: { en: "Three Classes of Levers (HK P6 Science Guide)", zh: "三類槓桿全圖解（小六常識必學重點）" }
 };
+
+const LEVER_CLASSES = [
+  {
+    cls: "1",
+    badge: "bg-amber-500/20 text-amber-300 border-amber-400/40",
+    titleZh: "第一類槓桿（支點在中間）",
+    titleEn: "Class 1 Lever (Fulcrum in Middle)",
+    orderZh: "阻力 ■  ──  ▲ 支點  ──  ↓ 施力",
+    orderEn: "Load ■  ──  ▲ Fulcrum  ──  ↓ Effort",
+    effectZh: "可省力、等力或費力（視乎施力臂與阻力臂長短）",
+    effectEn: "Can save force or increase speed depending on fulcrum position",
+    exZh: "例子：蹺蹺板、剪刀、天平、鐵鎚起釘",
+    exEn: "Examples: Seesaw, Scissors, Balance scale, Crowbar"
+  },
+  {
+    cls: "2",
+    badge: "bg-emerald-500/20 text-emerald-300 border-emerald-400/40",
+    titleZh: "第二類槓桿（阻力在中間）",
+    titleEn: "Class 2 Lever (Load in Middle)",
+    orderZh: "▲ 支點  ──  ■ 阻力  ──  ↑ 施力",
+    orderEn: "▲ Fulcrum  ──  ■ Load  ──  ↑ Effort",
+    effectZh: "施力臂必大於阻力臂 → 必定省力（但費距離）",
+    effectEn: "Effort arm > Load arm → ALWAYS saves force (uses more distance)",
+    exZh: "例子：手推車、開瓶器、核桃夾、裁紙刀",
+    exEn: "Examples: Wheelbarrow, Bottle opener, Nutcracker"
+  },
+  {
+    cls: "3",
+    badge: "bg-sky-500/20 text-sky-300 border-sky-400/40",
+    titleZh: "第三類槓桿（施力在中間）",
+    titleEn: "Class 3 Lever (Effort in Middle)",
+    orderZh: "▲ 支點  ──  ↑ 施力  ──  ■ 阻力",
+    orderEn: "▲ Fulcrum  ──  ↑ Effort  ──  ■ Load",
+    effectZh: "施力臂必小於阻力臂 → 必定費力，但省距離、速度快、更靈活！",
+    effectEn: "Effort arm < Load arm → Needs more force, but gains speed & precision!",
+    exZh: "例子：筷子、魚竿、鑷子、羽毛球拍、人類前臂",
+    exEn: "Examples: Chopsticks, Fishing rod, Tweezers, Human forearm"
+  }
+];
+
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
+
+const UNIT_PX = 68; // 1 distance unit on beam = 68px
+const BEAM_W = UNIT_PX * 8.8; // ~598px covering -4 to +4 cleanly
+const BEAM_H = 22;
+
 function App() {
   const [lang, setLang] = useState("zh");
+  const langRef = useRef("zh");
+  langRef.current = lang;
+
   const sceneRef = useRef(null);
-  const engineRef = useRef(null);
-  const fulcrumRef = useRef(null); // Reference to the fulcrum body
-  const beamRef = useRef(null);
-  const [fulcrumVal, setFulcrumVal] = useState(50);
+  const simRef = useRef({});
+  const [fulcrumUnit, setFulcrumUnit] = useState(0); // -2 to +2 units
+  const fulcrumUnitRef = useRef(0);
+  fulcrumUnitRef.current = fulcrumUnit;
+
+  const [telemetry, setTelemetry] = useState({
+    leftTorque: 0,
+    rightTorque: 0,
+    leftCount: 0,
+    rightCount: 0,
+    angleDeg: 0
+  });
+
+  const spawnWeightBody = (forceN, unitFromCenter) => {
+    const sim = simRef.current;
+    if (!sim.engine || !sim.beam) return;
+    const { Bodies, Composite } = Matter;
+    const cfg = forceN === 40
+      ? { size: 54, color: "#ef4444", stroke: "#fecaca", mass: 4.0 }
+      : forceN === 20
+        ? { size: 46, color: "#3b82f6", stroke: "#bfdbfe", mass: 2.0 }
+        : { size: 38, color: "#10b981", stroke: "#a7f3d0", mass: 1.0 };
+
+    const bx = sim.beam.position.x + unitFromCenter * UNIT_PX;
+    const by = sim.beam.position.y - BEAM_H / 2 - cfg.size / 2 - 14;
+    const box = Bodies.rectangle(bx, Math.max(40, by), cfg.size, cfg.size, {
+      friction: 0.92,
+      frictionStatic: 1.0,
+      restitution: 0.04,
+      chamfer: { radius: 6 },
+      render: {
+        fillStyle: cfg.color,
+        strokeStyle: cfg.stroke,
+        lineWidth: 2.5
+      }
+    });
+    Matter.Body.setMass(box, cfg.mass);
+    box.plugin = { isWeight: true, forceN };
+    Composite.add(sim.engine.world, box);
+  };
+
+  const applyPreset = (type) => {
+    const sim = simRef.current;
+    if (!sim.engine || !sim.beam || !sim.pivotConstraint || !sim.fulcrum) return;
+    const { Composite, Body } = Matter;
+    // Remove existing weights
+    const existing = Composite.allBodies(sim.engine.world).filter(b => b.plugin && b.plugin.isWeight);
+    Composite.remove(sim.engine.world, existing);
+
+    const targetUnit = type === "shift" ? -1 : 0;
+    setFulcrumUnit(targetUnit);
+    fulcrumUnitRef.current = targetUnit;
+    repositionFulcrum(targetUnit);
+
+    // Level beam cleanly
+    const pivotX = sim.centerX + targetUnit * UNIT_PX;
+    const pivotY = sim.pivotY;
+    Body.setPosition(sim.beam, { x: sim.centerX, y: pivotY - BEAM_H / 2 });
+    Body.setAngle(sim.beam, 0);
+    Body.setVelocity(sim.beam, { x: 0, y: 0 });
+    Body.setAngularVelocity(sim.beam, 0);
+
+    if (type === "equal") {
+      spawnWeightBody(20, -2);
+      spawnWeightBody(20, 2);
+    } else if (type === "effort") {
+      spawnWeightBody(40, -1);
+      spawnWeightBody(20, 2);
+    } else if (type === "shift") {
+      // Fulcrum at -1: left weight at -2 (d=1 -> 40*1=40), right weight at +3 (d=4 -> 10*4=40)
+      spawnWeightBody(40, -2);
+      spawnWeightBody(10, 3);
+    }
+  };
+
+  const repositionFulcrum = (u) => {
+    const sim = simRef.current;
+    if (!sim.fulcrum || !sim.pivotConstraint || !sim.beam) return;
+    const offsetPx = u * UNIT_PX;
+    const pivotX = sim.centerX + offsetPx;
+    const pivotY = sim.pivotY;
+    Matter.Body.setPosition(sim.fulcrum, { x: pivotX, y: pivotY + 34 });
+    sim.pivotConstraint.pointA = { x: pivotX, y: pivotY };
+    sim.pivotConstraint.pointB = { x: offsetPx, y: BEAM_H / 2 };
+    // Reset slight velocity so transition is crisp
+    Matter.Body.setAngularVelocity(sim.beam, sim.beam.angularVelocity * 0.2);
+  };
 
   useEffect(() => {
-    const Engine = Matter.Engine,
-      Render = Matter.Render,
-      Runner = Matter.Runner,
-      Bodies = Matter.Bodies,
-      Composite = Matter.Composite,
-      Constraint = Matter.Constraint,
-      Mouse = Matter.Mouse,
-      MouseConstraint = Matter.MouseConstraint;
+    const el = sceneRef.current;
+    if (!el) return;
+    const {
+      Engine,
+      Render,
+      Runner,
+      Bodies,
+      Composite,
+      Constraint,
+      Mouse,
+      MouseConstraint,
+      Events
+    } = Matter;
+
+    const initW = Math.max(el.clientWidth || 0, Math.min(window.innerWidth - 32, 980), 620);
+    const initH = Math.max(el.clientHeight || 0, 500);
+
     const engine = Engine.create();
-    engineRef.current = engine;
-    const w = sceneRef.current.clientWidth;
-    const h = sceneRef.current.clientHeight;
+    engine.gravity.y = 1.0;
+
     const render = Render.create({
-      element: sceneRef.current,
+      element: el,
       engine: engine,
       options: {
-        width: w,
-        height: h,
-        background: "#1e293b",
+        width: initW,
+        height: initH,
+        background: "#131c31",
         wireframes: false,
-        showAngleIndicator: false
+        showAngleIndicator: false,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2)
       }
     });
 
-    // Ground
-    const ground = Bodies.rectangle(w / 2, h - 20, w * 2, 40, {
+    const groundH = 44;
+    const fulcrumH = 82;
+    const pivotY = initH - groundH - fulcrumH;
+    const centerX = initW / 2;
+
+    const ground = Bodies.rectangle(centerX, initH - groundH / 2, initW * 3, groundH, {
       isStatic: true,
+      friction: 0.9,
+      render: { fillStyle: "#334155" }
+    });
+    const leftWall = Bodies.rectangle(-25, initH / 2, 50, initH * 2, {
+      isStatic: true,
+      render: { visible: false }
+    });
+    const rightWall = Bodies.rectangle(initW + 25, initH / 2, 50, initH * 2, {
+      isStatic: true,
+      render: { visible: false }
+    });
+
+    // Fulcrum triangle (visual + static support; collides only with ground, not blocking beam rotation!)
+    const fulcrum = Bodies.fromVertices(
+      centerX,
+      pivotY + 34,
+      [[{ x: 0, y: -46 }, { x: 46, y: 36 }, { x: -46, y: 36 }]],
+      {
+        isStatic: true,
+        collisionFilter: { mask: 0x0000 }, // Pivot constraint handles exact physics cleanly!
+        render: {
+          fillStyle: "#eab308",
+          strokeStyle: "#fef08a",
+          lineWidth: 2
+        }
+      },
+      true
+    );
+
+    // Kinematic lever beam: rotation is driven by the Law of Moments (F₁×d₁ vs F₂×d₂) in beforeUpdate.
+    // (A free Matter.js beam pivoted below its centre of mass is an unstable inverted pendulum and
+    // topples even when balanced, so the weights slid off — that was teaching the wrong science.)
+    const beam = Bodies.rectangle(centerX, pivotY - BEAM_H / 2, BEAM_W, BEAM_H, {
+      isStatic: true,
+      friction: 1.0,
+      frictionStatic: 10,
+      restitution: 0,
+      chamfer: { radius: 6 },
       render: {
-        fillStyle: "#334155"
+        fillStyle: "#d97706",
+        strokeStyle: "#fcd34d",
+        lineWidth: 2
       }
     });
 
-    // Fulcrum (Triangle Polygon)
-    const fulcrum = Bodies.polygon(w / 2, h - 80, 3, 40, {
-      isStatic: true,
-      // We will manually move it using Mouse or Slider, but physics-wise easier if static?
-      // Actually dynamic fulcrum is tricky. Better static and we change its position.
+    const pivotConstraint = Constraint.create({
+      pointA: { x: centerX, y: pivotY },
+      bodyB: beam,
+      pointB: { x: 0, y: BEAM_H / 2 },
+      stiffness: 1,
+      length: 0,
+      // Pivot pin is painted manually in afterRender. NOTE: a length-0 constraint becomes
+      // render.type "pin" in Matter.js, and anchors:true then crashes Render (end is undefined).
       render: {
-        fillStyle: "#eab308"
-      },
-      angle: Math.PI / 6 // Rotate to flat top? No, flat base. Polygon 3 starts pointing right usually.
-    });
-    // Rotate triangle to point UP.
-    Matter.Body.setAngle(fulcrum, -Math.PI / 2); // Point up?
-    // Actually let's just use a chamfered box or better triangle vertices logic if needed.
-    // Standard polygon 3:
-    Matter.Body.setAngle(fulcrum, Math.PI / 6); // Correct flat base?
-    // Trial and error for orientation or define vertices manually.
-    /* Manual Triangle */
-    const tri = Bodies.fromVertices(w / 2, h - 60, [[{
-      x: 0,
-      y: -40
-    }, {
-      x: 40,
-      y: 40
-    }, {
-      x: -40,
-      y: 40
-    }]], {
-      isStatic: true,
-      render: {
-        fillStyle: "#eab308"
+        visible: false,
+        anchors: false
       }
-    }, true);
-    fulcrumRef.current = tri;
-
-    // Lever Beam
-    const beam = Bodies.rectangle(w / 2, h - 120, 600, 20, {
-      render: {
-        fillStyle: "#f59e0b"
-      },
-      chamfer: {
-        radius: 5
-      },
-      density: 0.005
     });
-    beamRef.current = beam;
 
-    // Constraint? No, just rest it on top?
-    // It might slide off.
-    // Better: Constraint attached to Fulcrum? No, fulcrum moves.
-    // Real physics: Beam sits on fulcrum. Friction keeps it.
-    // BUT to prevent falling off, we can add a loose constraint or just high friction.
-    beam.friction = 1;
-    tri.friction = 1;
+    Composite.add(engine.world, [ground, leftWall, rightWall, fulcrum, beam]);
 
-    // Let's create a Constraint Pivot that moves with Fulcrum?
-    // No, real lever just sits.
-    // Let's try just sitting first. If unstable, we add a "Pivot Constraint" that we manually update.
-    // Ideally, the beam is pinned to the fulcrum but can rotate.
-    // If we just rest it, it's a balance board.
-    // Let's do a Balance Board (Seesaw).
-
-    // Initial Weights
-    const weightLeft = Bodies.rectangle(w / 2 - 200, h - 200, 50, 50, {
-      render: {
-        fillStyle: "#ef4444"
-      },
-      density: 0.01
-    });
-    Composite.add(engine.world, [ground, tri, beam, weightLeft]);
-
-    // Interaction
+    // Mouse / Touch dragging for weights only (don't grab static bodies or pull beam off pivot)
     const mouse = Mouse.create(render.canvas);
     const mouseConstraint = MouseConstraint.create(engine, {
       mouse: mouse,
       constraint: {
-        stiffness: 0.2,
-        render: {
-          visible: false
-        }
+        stiffness: 0.25,
+        render: { visible: false }
       }
     });
     Composite.add(engine.world, mouseConstraint);
     render.mouse = mouse;
+
+    simRef.current = {
+      engine,
+      render,
+      ground,
+      leftWall,
+      rightWall,
+      fulcrum,
+      beam,
+      pivotConstraint,
+      centerX,
+      pivotY,
+      width: initW,
+      height: initH
+    };
+
+    // Start with classic Force-Saving Lever demonstration: 40N at d=1 vs 20N at d=2!
+    spawnWeightBody(40, -1);
+    spawnWeightBody(20, 2);
+
+    // Rotate the beam about the fulcrum according to the net moment (Law of Moments)
+    Events.on(engine, "beforeUpdate", () => {
+      const maxAng = 0.22;
+      const sim = simRef.current;
+      if (!sim.beam) return;
+      const fu = fulcrumUnitRef.current;
+      const off = fu * UNIT_PX;
+      const pX = sim.centerX + off;
+      const pY = sim.pivotY;
+      const cosA = Math.cos(-beam.angle);
+      const sinA = Math.sin(-beam.angle);
+      let lt = 0;
+      let rt = 0;
+      const held = mouseConstraint.body;
+      Composite.allBodies(engine.world).forEach(b => {
+        if (!b.plugin || !b.plugin.isWeight) return;
+        if (b === held) { b.plugin.pin = null; return; }
+        const dx = b.position.x - beam.position.x;
+        const dy = b.position.y - beam.position.y;
+        const localX = dx * cosA - dy * sinA;
+        const localY = dx * sinA + dy * cosA;
+        const onBeam = Math.abs(localX) <= BEAM_W / 2 + 12 && localY < 10 && localY > -150;
+        // Once a weight settles on the beam, pin it to its (half-tick snapped) position in the beam frame
+        // so it rides the lever without sliding — like a weight hung on a real balance-beam hook.
+        if (!b.plugin.pin && onBeam && b.speed < 0.8 && localY < 0) {
+          // Only pin when actually touching the beam (or a weight already pinned on it), never mid-air
+          const supports = [beam].concat(Composite.allBodies(engine.world).filter(o => o !== b && o.plugin && o.plugin.pin));
+          if (Matter.Query.collides(b, supports).length > 0) {
+            b.plugin.pin = { lx: Math.round((localX / UNIT_PX) * 2) / 2 * UNIT_PX, ly: localY };
+          }
+        }
+        if (b.plugin.pin || onBeam) {
+          const lxB = b.plugin.pin ? b.plugin.pin.lx : localX;
+          const arm = Math.round((lxB / UNIT_PX - fu) * 2) / 2; // snap to nearest half tick
+          if (arm < -0.05) lt += b.plugin.forceN * -arm;
+          else if (arm > 0.05) rt += b.plugin.forceN * arm;
+        }
+      });
+      const net = rt - lt;
+      // Right side heavier → right end goes down (positive = clockwise on screen)
+      const target = Math.abs(net) <= 3.5 ? 0 : (net > 0 ? maxAng : -maxAng);
+      const step = Math.max(-0.012, Math.min(0.012, (target - beam.angle) * 0.08));
+      const ang = Math.abs(target - beam.angle) < 0.0005 ? target : beam.angle + step;
+      const lx = -off;
+      const ly = -BEAM_H / 2;
+      Matter.Body.setAngle(beam, ang);
+      Matter.Body.setPosition(beam, {
+        x: pX + lx * Math.cos(ang) - ly * Math.sin(ang),
+        y: pY + lx * Math.sin(ang) + ly * Math.cos(ang)
+      });
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      Composite.allBodies(engine.world).forEach(b => {
+        if (!b.plugin || !b.plugin.isWeight || !b.plugin.pin || b === held) return;
+        const { lx: plx, ly: ply } = b.plugin.pin;
+        Matter.Body.setPosition(b, { x: beam.position.x + plx * ca - ply * sa, y: beam.position.y + plx * sa + ply * ca });
+        Matter.Body.setAngle(b, ang);
+        Matter.Body.setVelocity(b, { x: 0, y: 0 });
+        Matter.Body.setAngularVelocity(b, 0);
+      });
+    });
+
+    // Draw graduated ruler ticks, force labels, and fulcrum annotations directly on the Matter canvas!
+    let tickCounter = 0;
+    Events.on(render, "afterRender", () => {
+      const ctx = render.context;
+      const curLang = langRef.current;
+      const curFulc = fulcrumUnitRef.current;
+
+      // Subtle background grid
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      for (let gx = 40; gx < render.options.width; gx += 40) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, render.options.height - groundH);
+        ctx.stroke();
+      }
+      for (let gy = 40; gy < render.options.height - groundH; gy += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(render.options.width, gy);
+        ctx.stroke();
+      }
+
+      // Beam graduated tick marks & distance numbers relative to FULCRUM
+      ctx.translate(beam.position.x, beam.position.y);
+      ctx.rotate(beam.angle);
+      ctx.font = "bold 12px Outfit, Noto Sans TC, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let u = -4; u <= 4; u++) {
+        const tx = u * UNIT_PX;
+        const distFromFulcrum = Math.abs(u - curFulc);
+        ctx.strokeStyle = distFromFulcrum === 0 ? "#fef08a" : "rgba(255,255,255,0.65)";
+        ctx.lineWidth = distFromFulcrum === 0 ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(tx, -BEAM_H / 2);
+        ctx.lineTo(tx, -BEAM_H / 2 + 8);
+        ctx.stroke();
+
+        ctx.fillStyle = distFromFulcrum === 0 ? "#fef08a" : "#ffffff";
+        ctx.fillText(distFromFulcrum === 0 ? "▲" : String(distFromFulcrum), tx, 3);
+      }
+      ctx.restore();
+
+      // Pivot pin circle & Fulcrum label
+      ctx.save();
+      const px = simRef.current.centerX + curFulc * UNIT_PX;
+      const py = simRef.current.pivotY;
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#fef08a";
+      ctx.fill();
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.font = "bold 13px Noto Sans TC, Outfit, sans-serif";
+      ctx.fillStyle = "#fde047";
+      ctx.textAlign = "center";
+      ctx.fillText(`▲ ${getText("fulcrumCanvas", curLang)}`, px, py + 76);
+
+      // Weight labels painted cleanly on each weight block
+      const bodies = Composite.allBodies(engine.world);
+      let leftT = 0;
+      let rightT = 0;
+      let leftC = 0;
+      let rightC = 0;
+
+      const cosA = Math.cos(-beam.angle);
+      const sinA = Math.sin(-beam.angle);
+
+      bodies.forEach(b => {
+        if (!b.plugin || !b.plugin.isWeight) return;
+        ctx.save();
+        ctx.translate(b.position.x, b.position.y);
+        ctx.rotate(b.angle);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 13px Outfit, Noto Sans TC, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${b.plugin.forceN}N`, 0, 0);
+        ctx.restore();
+
+        // Project onto beam local frame to check if resting on beam
+        const dx = b.position.x - beam.position.x;
+        const dy = b.position.y - beam.position.y;
+        const localX = dx * cosA - dy * sinA;
+        const localY = dx * sinA + dy * cosA;
+        if (Math.abs(localX) <= BEAM_W / 2 + 12 && localY < 10 && localY > -150) {
+          const unitPos = localX / UNIT_PX;
+          const armUnits = Math.round((unitPos - curFulc) * 2) / 2; // snap to nearest half tick
+          if (armUnits < -0.05) {
+            leftT += b.plugin.forceN * Math.abs(armUnits);
+            leftC += 1;
+          } else if (armUnits > 0.05) {
+            rightT += b.plugin.forceN * Math.abs(armUnits);
+            rightC += 1;
+          }
+        }
+      });
+      ctx.restore();
+
+      tickCounter++;
+      if (tickCounter % 6 === 0) {
+        setTelemetry({
+          leftTorque: leftT,
+          rightTorque: rightT,
+          leftCount: leftC,
+          rightCount: rightC,
+          angleDeg: Math.round((beam.angle * 180) / Math.PI)
+        });
+      }
+    });
+
     Render.run(render);
     const runner = Runner.create();
     Runner.run(runner, engine);
+
     const handleResize = () => {
+      if (!sceneRef.current) return;
       const nw = sceneRef.current.clientWidth;
       const nh = sceneRef.current.clientHeight;
-      render.canvas.width = nw;
-      render.canvas.height = nh;
-      Matter.Body.setPosition(ground, {
-        x: nw / 2,
-        y: nh - 20
-      });
-      // Reposition Fulcrum if we want it centered?
-      // Matter.Body.setPosition(tri, { x: nw/2, y: nh-60 });
+      if (!nw || !nh || nw < 120 || nh < 120) return;
+
+      const oldCenterX = simRef.current.centerX;
+      const oldPivotY = simRef.current.pivotY;
+      const newCenterX = nw / 2;
+      const newPivotY = nh - groundH - fulcrumH;
+      const dx = newCenterX - oldCenterX;
+      const dy = newPivotY - oldPivotY;
+
+      // Matter.js 0.19 has no Render.setSize → resize via options + setPixelRatio
+      render.options.width = nw;
+      render.options.height = nh;
+      render.bounds.min.x = 0;
+      render.bounds.min.y = 0;
+      render.bounds.max.x = nw;
+      render.bounds.max.y = nh;
+      Render.setPixelRatio(render, Math.min(window.devicePixelRatio || 1, 2));
+
+      Matter.Body.setPosition(ground, { x: newCenterX, y: nh - groundH / 2 });
+      Matter.Body.setPosition(rightWall, { x: nw + 25, y: nh / 2 });
+
+      // Shift dynamic bodies smoothly with resize
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        Composite.allBodies(engine.world).forEach(b => {
+          if (!b.isStatic) {
+            Matter.Body.translate(b, { x: dx, y: dy });
+          }
+        });
+      }
+      simRef.current.centerX = newCenterX;
+      simRef.current.pivotY = newPivotY;
+      simRef.current.width = nw;
+      simRef.current.height = nh;
+      repositionFulcrum(fulcrumUnitRef.current);
     };
+
     window.addEventListener("resize", handleResize);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(handleResize);
+      ro.observe(el);
+    }
+
     return () => {
+      window.removeEventListener("resize", handleResize);
+      if (ro) ro.disconnect();
       Render.stop(render);
       Runner.stop(runner);
-      Composite.clear(engine.world);
+      Composite.clear(engine.world, false);
       Engine.clear(engine);
-      render.canvas.remove();
-      window.removeEventListener("resize", handleResize);
+      if (render.canvas && render.canvas.parentNode) {
+        render.canvas.parentNode.removeChild(render.canvas);
+      }
     };
   }, []);
-  const updateFulcrum = val => {
-    setFulcrumVal(Number(val));
-    if (fulcrumRef.current && sceneRef.current) {
-      const w = sceneRef.current.clientWidth;
-      const h = sceneRef.current.clientHeight;
-      // Map 0-100 to position
-      const x = val / 100 * (w - 200) + 100; // clamp margins
-      Matter.Body.setPosition(fulcrumRef.current, {
-        x: x,
-        y: h - 60
-      });
-    }
+
+  const handleFulcrumSlider = val => {
+    const u = Number(val);
+    setFulcrumUnit(u);
+    fulcrumUnitRef.current = u;
+    repositionFulcrum(u);
   };
-  const resetScene = () => {
-    if (!engineRef.current || !sceneRef.current) return;
-    const w = sceneRef.current.clientWidth;
-    const h = sceneRef.current.clientHeight;
-    setFulcrumVal(50);
-    if (fulcrumRef.current) {
-      Matter.Body.setPosition(fulcrumRef.current, { x: w / 2, y: h - 60 });
-    }
-    if (beamRef.current) {
-      Matter.Body.setPosition(beamRef.current, { x: w / 2, y: h - 120 });
-      Matter.Body.setAngle(beamRef.current, 0);
-      Matter.Body.setVelocity(beamRef.current, { x: 0, y: 0 });
-      Matter.Body.setAngularVelocity(beamRef.current, 0);
-    }
+
+  const clearWeights = () => {
+    const sim = simRef.current;
+    if (!sim.engine) return;
+    const weights = Matter.Composite.allBodies(sim.engine.world).filter(b => b.plugin && b.plugin.isWeight);
+    Matter.Composite.remove(sim.engine.world, weights);
   };
-  const addWeight = () => {
-    if (!engineRef.current) return;
-    const w = sceneRef.current.clientWidth;
-    const size = 30 + Math.random() * 30;
-    const box = Matter.Bodies.rectangle(Math.random() > 0.5 ? w / 2 + 200 : w / 2 - 200, 50, size, size, {
-      render: {
-        fillStyle: "#3b82f6"
-      },
-      density: 0.01
-    });
-    Matter.Composite.add(engineRef.current.world, box);
-  };
-  const clear = () => {
-    // Remove dynamic bodies except beam
-    const bodies = Matter.Composite.allBodies(engineRef.current.world);
-    const removables = bodies.filter(b => !b.isStatic && b.render.fillStyle !== "#f59e0b"); // not beam
-    Matter.Composite.remove(engineRef.current.world, removables);
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl flex justify-between items-center mb-6"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-3xl font-black text-amber-500"
-  }, getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2"
-  }, ["zh", "en"].map(l => /*#__PURE__*/React.createElement("button", {
-    key: l,
-    onClick: () => setLang(l),
-    className: `px-4 py-2 rounded-lg font-bold text-sm ${lang === l ? "bg-slate-700 text-white" : "text-slate-500"}`
-  }, l === "zh" ? "中文" : "ENG")))), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 w-full max-w-5xl relative bg-slate-800 rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700",
-    ref: sceneRef
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl mt-6 flex flex-col md:flex-row gap-6 items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-6 rounded-2xl flex-1 w-full"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "block text-slate-400 font-bold mb-2 uppercase tracking-widest text-xs"
-  }, getText("fulcrumPos", lang)), /*#__PURE__*/React.createElement("input", {
-    type: "range",
-    min: "20",
-    max: "80",
-    value: fulcrumVal,
-    step: "1",
-    className: "w-full accent-amber-500 h-4 bg-slate-700 rounded-lg appearance-none cursor-grab",
-    onChange: e => updateFulcrum(e.target.value)
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between text-xs text-slate-500 mt-2 font-mono"
-  }, /*#__PURE__*/React.createElement("span", null, getText("left", lang)), /*#__PURE__*/React.createElement("span", null, getText("center", lang)), /*#__PURE__*/React.createElement("span", null, getText("right", lang)))), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-3"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: addWeight,
-    className: "bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 px-6 rounded-xl shadow-lg active:scale-95 transition-all"
-  }, "+ ", getText("addWeight", lang)), /*#__PURE__*/React.createElement("button", {
-    onClick: clear,
-    className: "bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 px-5 rounded-xl transition-all"
-  }, getText("clear", lang)), /*#__PURE__*/React.createElement("button", {
-    onClick: resetScene,
-    className: "bg-amber-600 hover:bg-amber-500 text-white font-bold py-4 px-5 rounded-xl transition-all"
-  }, getText("reset", lang)))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 text-slate-500 text-sm"
-  }, getText("instruction", lang)));
+
+  const diff = telemetry.leftTorque - telemetry.rightTorque;
+  const hasWeights = telemetry.leftCount + telemetry.rightCount > 0;
+  const isBalanced = hasWeights && Math.abs(diff) <= 3.5;
+
+  const statusText = !hasWeights
+    ? getText("noWeights", lang)
+    : isBalanced
+      ? getText("balanced", lang)
+      : diff > 0
+        ? getText("tiltLeft", lang)
+        : getText("tiltRight", lang);
+
+  const statusCls = !hasWeights
+    ? "bg-slate-800/80 border-slate-600 text-slate-300"
+    : isBalanced
+      ? "bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.35)]"
+      : "bg-amber-500/20 border-amber-400/60 text-amber-200";
+
+  return React.createElement("div", {
+    className: "min-h-screen flex flex-col items-center px-4 pb-8 pt-16"
+  },
+    // Top Header (pt-16 guarantees complete clearance below top-left #kyc-gs-pill!)
+    React.createElement("div", {
+      className: "w-full max-w-5xl flex justify-between items-start gap-3 flex-wrap mb-4"
+    },
+      React.createElement("div", null,
+        React.createElement("h1", {
+          className: "text-2xl sm:text-3xl font-black text-amber-400 flex items-center gap-2"
+        }, "⚖️ ", getText("title", lang)),
+        React.createElement("p", {
+          className: "text-xs sm:text-sm text-slate-300 mt-1"
+        }, getText("subtitle", lang))
+      ),
+      React.createElement("div", { className: "flex gap-1.5 bg-slate-800/90 p-1 rounded-xl border border-slate-700" },
+        ["zh", "en"].map(l => React.createElement("button", {
+          key: l,
+          onClick: () => setLang(l),
+          className: `px-3.5 py-1.5 rounded-lg font-bold text-xs transition-all ${lang === l ? "bg-amber-500 text-slate-950 shadow" : "text-slate-400 hover:text-white"}`
+        }, l === "zh" ? "中文" : "ENG"))
+      )
+    ),
+
+    // Live Torque Telemetry Banner
+    React.createElement("div", {
+      className: "w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-3 mb-4"
+    },
+      React.createElement("div", { className: "glass-panel px-4 py-3 rounded-2xl flex items-center justify-between" },
+        React.createElement("span", { className: "text-xs font-bold text-rose-300" }, getText("leftMoment", lang)),
+        React.createElement("span", { className: "text-xl font-black font-mono text-white" }, telemetry.leftTorque.toFixed(1), lang === "zh" ? " 牛頓·格" : " N·unit")
+      ),
+      React.createElement("div", { className: `px-4 py-3 rounded-2xl border-2 font-black text-center text-sm flex items-center justify-center transition-all ${statusCls}` },
+        statusText
+      ),
+      React.createElement("div", { className: "glass-panel px-4 py-3 rounded-2xl flex items-center justify-between" },
+        React.createElement("span", { className: "text-xs font-bold text-sky-300" }, getText("rightMoment", lang)),
+        React.createElement("span", { className: "text-xl font-black font-mono text-white" }, telemetry.rightTorque.toFixed(1), lang === "zh" ? " 牛頓·格" : " N·unit")
+      )
+    ),
+
+    // Matter.js Physics Stage with EXPLICIT inline height so canvas NEVER mounts at 0px!
+    React.createElement("div", {
+      ref: sceneRef,
+      className: "w-full max-w-5xl relative bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700 touch-none",
+      style: { width: "100%", height: "60vh", minHeight: "500px", position: "relative" }
+    }),
+
+    // Controls Panel
+    React.createElement("div", {
+      className: "w-full max-w-5xl mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+    },
+      // Fulcrum Slider
+      React.createElement("div", { className: "lg:col-span-5 glass-panel p-4 rounded-2xl flex flex-col justify-center" },
+        React.createElement("div", { className: "flex justify-between items-center mb-2" },
+          React.createElement("label", { className: "text-amber-300 font-bold text-xs tracking-wider" }, getText("fulcrumPos", lang)),
+          React.createElement("span", { className: "font-mono text-xs font-black text-white bg-slate-800 px-2.5 py-0.5 rounded-lg" },
+            fulcrumUnit === 0 ? "0" : (fulcrumUnit > 0 ? `+${fulcrumUnit}` : String(fulcrumUnit))
+          )
+        ),
+        React.createElement("input", {
+          type: "range",
+          min: "-2",
+          max: "2",
+          step: "0.5",
+          value: fulcrumUnit,
+          onChange: e => handleFulcrumSlider(e.target.value),
+          className: "w-full accent-amber-500 h-3 bg-slate-700 rounded-lg cursor-pointer"
+        }),
+        React.createElement("div", { className: "flex justify-between text-[11px] text-slate-400 mt-1.5 font-bold" },
+          React.createElement("span", null, getText("left", lang)),
+          React.createElement("span", null, getText("center", lang)),
+          React.createElement("span", null, getText("right", lang))
+        )
+      ),
+
+      // Add Weight Buttons + Reset
+      React.createElement("div", { className: "lg:col-span-7 glass-panel p-4 rounded-2xl flex flex-col gap-2.5 justify-center" },
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+          React.createElement("button", {
+            onClick: () => spawnWeightBody(10, -2),
+            className: "flex-1 min-w-[100px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow active:scale-95 transition-all"
+          }, getText("add10", lang)),
+          React.createElement("button", {
+            onClick: () => spawnWeightBody(20, 2),
+            className: "flex-1 min-w-[100px] bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow active:scale-95 transition-all"
+          }, getText("add20", lang)),
+          React.createElement("button", {
+            onClick: () => spawnWeightBody(40, -1),
+            className: "flex-1 min-w-[100px] bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm shadow active:scale-95 transition-all"
+          }, getText("add40", lang)),
+          React.createElement("button", {
+            onClick: clearWeights,
+            className: "bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold py-2.5 px-3.5 rounded-xl text-xs sm:text-sm transition-all"
+          }, getText("clear", lang))
+        ),
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+          React.createElement("button", {
+            onClick: () => applyPreset("equal"),
+            className: "flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-bold py-2 px-3 rounded-xl text-xs transition-all"
+          }, "⚖️ ", getText("presetEqual", lang)),
+          React.createElement("button", {
+            onClick: () => applyPreset("effort"),
+            className: "flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-200 font-bold py-2 px-3 rounded-xl text-xs transition-all"
+          }, "💪 ", getText("presetEffort", lang)),
+          React.createElement("button", {
+            onClick: () => applyPreset("shift"),
+            className: "flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 font-bold py-2 px-3 rounded-xl text-xs transition-all"
+          }, "📐 ", getText("presetShift", lang))
+        )
+      )
+    ),
+
+    React.createElement("p", { className: "mt-3 text-slate-400 text-xs sm:text-sm text-center" },
+      getText("instruction", lang)
+    ),
+
+    // Three Classes of Levers HK P6 Curriculum Reference Cards
+    React.createElement("div", { className: "w-full max-w-5xl mt-6" },
+      React.createElement("h2", { className: "text-base sm:text-lg font-black text-amber-300 mb-3" },
+        "📚 ", getText("classesTitle", lang)
+      ),
+      React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+        LEVER_CLASSES.map(item => React.createElement("div", {
+          key: item.cls,
+          className: "glass-panel p-4 rounded-2xl flex flex-col gap-2"
+        },
+          React.createElement("div", { className: `inline-block self-start px-3 py-1 rounded-full border text-xs font-black ${item.badge}` },
+            lang === "zh" ? item.titleZh : item.titleEn
+          ),
+          React.createElement("div", { className: "bg-slate-900/80 border border-slate-700 rounded-xl py-2 px-3 text-center font-mono text-xs font-bold text-white" },
+            lang === "zh" ? item.orderZh : item.orderEn
+          ),
+          React.createElement("p", { className: "text-xs text-slate-200 font-semibold leading-relaxed" },
+            lang === "zh" ? item.effectZh : item.effectEn
+          ),
+          React.createElement("p", { className: "text-xs text-slate-400" },
+            lang === "zh" ? item.exZh : item.exEn
+          )
+        ))
+      )
+    )
+  );
 }
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
-</script>
+root.render(React.createElement(App, null));
+    </script>
   </body>
 </html>

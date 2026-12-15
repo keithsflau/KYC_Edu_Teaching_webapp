@@ -1554,8 +1554,38 @@
     <!-- Babel Standalone for JSX transformation -->
     <script>
 const {
-  useState
+  useState,
+  useEffect
 } = React;
+
+function buildShuffledQuestions(sourceQuestions) {
+  return sourceQuestions.map(q => {
+    const hasAll = q.options.includes('以上皆是');
+    let indexed = q.options.map((text, idx) => ({
+      text,
+      isCorrect: idx === q.correct
+    }));
+    if (hasAll) {
+      const allOpt = indexed.find(o => o.text === '以上皆是');
+      const rest = indexed.filter(o => o.text !== '以上皆是');
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+      }
+      indexed = [...rest, allOpt];
+    } else {
+      for (let i = indexed.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+      }
+    }
+    return {
+      ...q,
+      options: indexed.map(o => o.text),
+      correct: indexed.findIndex(o => o.isCorrect)
+    };
+  });
+}
 
 // Questions data
 const questions = [{
@@ -1798,7 +1828,7 @@ function QuestionPanel({
   questionStake,
   guaranteedPrize,
   onWalkAway,
-  usedLifelines
+  hiddenOptions
 }) {
   const getAnswerClass = index => {
     let className = 'answer-option';
@@ -1814,12 +1844,8 @@ function QuestionPanel({
     return className;
   };
   const getAnswerLabel = index => {
-    if (usedLifelines.fiftyFifty && index !== question.correct) {
-      const wrongAnswers = question.options.map((_, idx) => idx).filter(idx => idx !== question.correct);
-      const hiddenAnswers = wrongAnswers.slice(0, 2);
-      if (hiddenAnswers.includes(index)) {
-        return null;
-      }
+    if (Array.isArray(hiddenOptions) && hiddenOptions.includes(index)) {
+      return null;
     }
     return String.fromCharCode(65 + index);
   };
@@ -1917,10 +1943,15 @@ function Lifelines({
   usedLifelines,
   onUseLifeline,
   currentQuestion,
+  questionIndex,
   selectedAnswer
 }) {
-  const [showPhoneFriend, setShowPhoneFriend] = useState(false);
-  const [showAudience, setShowAudience] = useState(false);
+  const [phoneAdvice, setPhoneAdvice] = useState(null);
+  const [audiencePoll, setAudiencePoll] = useState(null);
+  useEffect(() => {
+    setPhoneAdvice(null);
+    setAudiencePoll(null);
+  }, [questionIndex]);
   const handleFiftyFifty = () => {
     if (!usedLifelines.fiftyFifty) {
       onUseLifeline('fiftyFifty');
@@ -1929,42 +1960,32 @@ function Lifelines({
   const handlePhoneFriend = () => {
     if (!usedLifelines.phoneAFriend) {
       onUseLifeline('phoneAFriend');
-      setShowPhoneFriend(true);
-      setTimeout(() => setShowPhoneFriend(false), 5000);
+      const isCorrect = Math.random() < 0.7;
+      if (isCorrect) {
+        setPhoneAdvice(`我認為答案是 ${String.fromCharCode(65 + currentQuestion.correct)}`);
+      } else {
+        const wrongOptions = currentQuestion.options.map((_, idx) => idx).filter(idx => idx !== currentQuestion.correct);
+        const randomWrong = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
+        setPhoneAdvice(`我認為答案是 ${String.fromCharCode(65 + randomWrong)}`);
+      }
     }
   };
   const handleAskAudience = () => {
     if (!usedLifelines.askAudience) {
       onUseLifeline('askAudience');
-      setShowAudience(true);
-      setTimeout(() => setShowAudience(false), 5000);
-    }
-  };
-  const getPhoneFriendAdvice = () => {
-    const isCorrect = Math.random() < 0.7;
-    if (isCorrect) {
-      return `我認為答案是 ${String.fromCharCode(65 + currentQuestion.correct)}`;
-    } else {
-      const wrongOptions = currentQuestion.options.map((_, idx) => idx).filter(idx => idx !== currentQuestion.correct);
-      const randomWrong = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
-      return `我認為答案是 ${String.fromCharCode(65 + randomWrong)}`;
-    }
-  };
-  const getAudiencePoll = () => {
-    const percentages = [0, 0, 0, 0];
-    const correctIndex = currentQuestion.correct;
-    percentages[correctIndex] = 40 + Math.random() * 20;
-    const remaining = 100 - percentages[correctIndex];
-    for (let i = 0; i < 4; i++) {
-      if (i !== correctIndex) {
-        percentages[i] = remaining / 3 + (Math.random() - 0.5) * 10;
+      const percentages = [0, 0, 0, 0];
+      const correctIndex = currentQuestion.correct;
+      percentages[correctIndex] = 45 + Math.random() * 20;
+      const remaining = 100 - percentages[correctIndex];
+      for (let i = 0; i < 4; i++) {
+        if (i !== correctIndex) {
+          percentages[i] = Math.max(5, remaining / 3 + (Math.random() - 0.5) * 10);
+        }
       }
+      const sum = percentages.reduce((a, b) => a + b, 0);
+      const rounded = percentages.map(v => Math.round(v / sum * 100));
+      setAudiencePoll(rounded);
     }
-    const sum = percentages.reduce((a, b) => a + b, 0);
-    percentages.forEach((_, i) => {
-      percentages[i] = Math.round(percentages[i] / sum * 100);
-    });
-    return percentages;
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "lifelines"
@@ -1994,13 +2015,13 @@ function Lifelines({
     className: "lifeline-label"
   }, "打電話")), usedLifelines.phoneAFriend && /*#__PURE__*/React.createElement("span", {
     className: "used-label"
-  }, "已使用"), showPhoneFriend && /*#__PURE__*/React.createElement("div", {
+  }, "已使用"), phoneAdvice && /*#__PURE__*/React.createElement("div", {
     className: "lifeline-result phone-result"
   }, /*#__PURE__*/React.createElement("div", {
     className: "result-title"
   }, "朋友建議："), /*#__PURE__*/React.createElement("div", {
     className: "result-content"
-  }, getPhoneFriendAdvice()))), /*#__PURE__*/React.createElement("div", {
+  }, phoneAdvice))), /*#__PURE__*/React.createElement("div", {
     className: "lifeline-item"
   }, /*#__PURE__*/React.createElement("button", {
     className: `lifeline-button ${usedLifelines.askAudience ? 'used' : ''}`,
@@ -2012,13 +2033,13 @@ function Lifelines({
     className: "lifeline-label"
   }, "問觀眾")), usedLifelines.askAudience && /*#__PURE__*/React.createElement("span", {
     className: "used-label"
-  }, "已使用"), showAudience && /*#__PURE__*/React.createElement("div", {
+  }, "已使用"), audiencePoll && /*#__PURE__*/React.createElement("div", {
     className: "lifeline-result audience-result"
   }, /*#__PURE__*/React.createElement("div", {
     className: "result-title"
   }, "觀眾投票："), /*#__PURE__*/React.createElement("div", {
     className: "audience-poll"
-  }, getAudiencePoll().map((percentage, index) => /*#__PURE__*/React.createElement("div", {
+  }, audiencePoll.map((percentage, index) => /*#__PURE__*/React.createElement("div", {
     key: index,
     className: "poll-item"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2185,6 +2206,7 @@ function GameOverModal({
 function App() {
   const [gameState, setGameState] = useState('menu');
   const [playerName, setPlayerName] = useState('');
+  const [activeQuestions, setActiveQuestions] = useState(() => buildShuffledQuestions(questions));
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [score, setScore] = useState(0);
   const [health, setHealth] = useState(100);
@@ -2192,6 +2214,10 @@ function App() {
     fiftyFifty: false,
     phoneAFriend: false,
     askAudience: false
+  });
+  const [fiftyFiftyState, setFiftyFiftyState] = useState({
+    questionIndex: -1,
+    hiddenOptions: []
   });
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [showResult, setShowResult] = useState(false);
@@ -2304,6 +2330,7 @@ function App() {
       alert('請輸入你的名字！');
       return;
     }
+    setActiveQuestions(buildShuffledQuestions(questions));
     setGameState('playing');
     setCurrentQuestion(0);
     setScore(0);
@@ -2313,6 +2340,10 @@ function App() {
       phoneAFriend: false,
       askAudience: false
     });
+    setFiftyFiftyState({
+      questionIndex: -1,
+      hiddenOptions: []
+    });
     setSelectedAnswer(null);
     setShowResult(false);
   };
@@ -2321,8 +2352,8 @@ function App() {
     setSelectedAnswer(answerIndex);
   };
   const handleConfirmAnswer = () => {
-    if (selectedAnswer === null) return;
-    const question = questions[currentQuestion];
+    if (selectedAnswer === null || showResult) return;
+    const question = activeQuestions[currentQuestion];
     const correct = selectedAnswer === question.correct;
     setIsCorrect(correct);
     setShowResult(true);
@@ -2332,7 +2363,7 @@ function App() {
       // 答對可以恢復少量生命值
       setHealth(prev => Math.min(100, prev + 5));
       setTimeout(() => {
-        if (currentQuestion === questions.length - 1) {
+        if (currentQuestion === activeQuestions.length - 1) {
           const finalPrize = prizeLevels[currentQuestion].amount;
           saveToLeaderboard(playerName, finalPrize);
           setGameState('gameOver');
@@ -2365,6 +2396,18 @@ function App() {
   };
   const handleLifeline = lifelineType => {
     if (usedLifelines[lifelineType]) return;
+    if (lifelineType === 'fiftyFifty') {
+      const q = activeQuestions[currentQuestion];
+      const wrongIndices = q.options.map((_, idx) => idx).filter(idx => idx !== q.correct);
+      for (let i = wrongIndices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [wrongIndices[i], wrongIndices[j]] = [wrongIndices[j], wrongIndices[i]];
+      }
+      setFiftyFiftyState({
+        questionIndex: currentQuestion,
+        hiddenOptions: wrongIndices.slice(0, 2)
+      });
+    }
     setUsedLifelines(prev => ({
       ...prev,
       [lifelineType]: true
@@ -2445,12 +2488,13 @@ function App() {
   }, /*#__PURE__*/React.createElement(Lifelines, {
     usedLifelines: usedLifelines,
     onUseLifeline: handleLifeline,
-    currentQuestion: questions[currentQuestion],
+    currentQuestion: activeQuestions[currentQuestion],
+    questionIndex: currentQuestion,
     selectedAnswer: selectedAnswer
   }))), /*#__PURE__*/React.createElement("div", {
     className: "bottom-panel"
   }, /*#__PURE__*/React.createElement(QuestionPanel, {
-    question: questions[currentQuestion],
+    question: activeQuestions[currentQuestion],
     selectedAnswer: selectedAnswer,
     onAnswerSelect: handleAnswerSelect,
     onConfirm: handleConfirmAnswer,
@@ -2460,7 +2504,7 @@ function App() {
     questionStake: getQuestionStake(),
     guaranteedPrize: getGuaranteedPrize(),
     onWalkAway: handleWalkAway,
-    usedLifelines: usedLifelines
+    hiddenOptions: fiftyFiftyState.questionIndex === currentQuestion ? fiftyFiftyState.hiddenOptions : []
   }))), gameState === 'gameOver' && /*#__PURE__*/React.createElement(GameOverModal, {
     reason: gameOverReason,
     finalScore: score,
@@ -2470,8 +2514,8 @@ function App() {
       setPlayerName('');
     },
     playerName: playerName,
-    completedLevels: gameOverReason === 'win' ? questions.length : currentQuestion,
-    totalLevels: questions.length
+    completedLevels: gameOverReason === 'win' ? activeQuestions.length : currentQuestion,
+    totalLevels: activeQuestions.length
   }));
 }
 

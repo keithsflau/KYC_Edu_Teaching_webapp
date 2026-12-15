@@ -43,6 +43,49 @@
     }
     return a;
   }
+  function ordEn(n) {
+    var v = n % 100;
+    if (v >= 11 && v <= 13) return n + "th";
+    var last = n % 10;
+    if (last === 1) return n + "st";
+    if (last === 2) return n + "nd";
+    if (last === 3) return n + "rd";
+    return n + "th";
+  }
+  function makeBilingualMCQ(correctZh, wrongsZh, correctEn, wrongsEn) {
+    var pairs = [{ zh: String(correctZh), en: String(correctEn), ok: true }];
+    var seenZh = [String(correctZh)];
+    var seenEn = [String(correctEn)];
+    var len = Math.min(wrongsZh.length, wrongsEn.length);
+    for (var i = 0; i < len && pairs.length < 4; i++) {
+      var wz = String(wrongsZh[i]);
+      var we = String(wrongsEn[i]);
+      if (seenZh.indexOf(wz) === -1 && seenEn.indexOf(we) === -1) {
+        seenZh.push(wz);
+        seenEn.push(we);
+        pairs.push({ zh: wz, en: we, ok: false });
+      }
+    }
+    var guard = 1;
+    while (pairs.length < 4) {
+      var fz = String(correctZh) + " · #" + guard;
+      var fe = String(correctEn) + " · #" + guard;
+      if (seenZh.indexOf(fz) === -1 && seenEn.indexOf(fe) === -1) {
+        seenZh.push(fz);
+        seenEn.push(fe);
+        pairs.push({ zh: fz, en: fe, ok: false });
+      }
+      guard++;
+    }
+    var shuffled = shuffle(pairs);
+    var optsZh = [], optsEn = [], ansIdx = 0;
+    for (var k = 0; k < shuffled.length; k++) {
+      optsZh.push(shuffled[k].zh);
+      optsEn.push(shuffled[k].en);
+      if (shuffled[k].ok) ansIdx = k;
+    }
+    return { optsZh: optsZh, optsEn: optsEn, ansIdx: ansIdx };
+  }
   function makeMCQ(correctVal, wrongs, fmt) {
     var f = fmt || function (v) { return String(v); };
     var cStr = f(correctVal);
@@ -90,7 +133,7 @@
     if (/algebra|equation|word_problems_multi|problem_solving|math_challenge|math_games/.test(d)) return "algebra_equations";
     if (/volume|cylinder|prism|3d_|shapes_3d|nets/.test(d)) return "volume_3d_nets";
     if (/perimeter|area/.test(d)) return "perimeter_area";
-    if (/angle|polygon|quadrilateral|symmetry|shapes_2d|shapes_explorer|shape_properties|lines_|tessellation/.test(d)) return "shapes_angles_sym";
+    if (/angle|polygon|quadrilateral|symmetry|shapes_2d|2d_shapes|shapes_explorer|shape_properties|lines_|tessellation/.test(d)) return "shapes_angles_sym";
     if (/clock|time|calendar|days_week/.test(d)) return "time_calendar_tz";
     if (/coordinate|compass|direction/.test(d)) return "coordinates_compass";
     if (/chart|graph|pictogram|tally|average|mean|median|mode|probabil|sorting_objects/.test(d)) return "statistics_prob";
@@ -140,7 +183,7 @@
         var m = makeMCQ(ans, [L + R, L + R + 1, Math.abs(L - R) + 1]);
         return {
           qZh: "同學排成一列。小明從左數排第 " + L + "，從右數排第 " + R + "。這列共有多少位同學？",
-          qEn: "Students stand in a line. Alex is " + L + "th from the left and " + R + "th from the right. How many students are there in total?",
+          qEn: "Students stand in a line. Alex is " + ordEn(L) + " from the left and " + ordEn(R) + " from the right. How many students are there in total?",
           opts: m.opts, ansIdx: m.ansIdx,
           hintZh: "如果直接算 " + L + " + " + R + "，小明被重複數了多少次？",
           hintEn: "If you add " + L + " + " + R + ", how many times did you count Alex?",
@@ -156,7 +199,7 @@
         var m2 = makeMCQ(ans2, [(rows + 1) * cols, rows * (cols + 1), (rows - 1) * (cols - 1)]);
         return {
           qZh: "禮堂座位排成長方形方陣。小欣從前數第 " + fromF + " 行、從後數第 " + fromB + " 行；從左數第 " + fromL + " 列、從右數第 " + fromR + " 列。方陣共有幾個座位？",
-          qEn: "Seats form a rectangle. Mia is " + fromF + "th from front, " + fromB + "th from back, " + fromL + "th from left, and " + fromR + "th from right. Total seats?",
+          qEn: "Seats form a rectangle. Mia is " + ordEn(fromF) + " from front, " + ordEn(fromB) + " from back, " + ordEn(fromL) + " from left, and " + ordEn(fromR) + " from right. Total seats?",
           opts: m2.opts, ansIdx: m2.ansIdx,
           hintZh: "先用「前+後−1」求總行數，再用「左+右−1」求總列數！",
           hintEn: "Find total rows = front + back − 1, and total columns = left + right − 1!",
@@ -170,7 +213,7 @@
       var m3 = makeMCQ(between, [between + 1, between + 2, between - 1]);
       return {
         qZh: "共有 " + n + " 人排隊。甲從左數排第 " + a + "，乙從右數排第 " + b + "（甲在乙的左邊）。甲和乙「之間」隔了多少人？",
-        qEn: n + " people stand in a row. A is " + a + "th from the left and B is " + b + "th from the right (A is left of B). How many people stand strictly BETWEEN A and B?",
+        qEn: n + " people stand in a row. A is " + ordEn(a) + " from the left and B is " + ordEn(b) + " from the right (A is left of B). How many people stand strictly BETWEEN A and B?",
         opts: m3.opts, ansIdx: m3.ansIdx,
         hintZh: "從總人數減去左邊包含甲的 " + a + " 人，再減去右邊包含乙的 " + b + " 人！",
         hintEn: "Subtract the " + a + " people up to A and the " + b + " people from B to the right!",
@@ -187,7 +230,7 @@
         var sideSum = total;
         // Magic triangle: vertices a,b,c; side sum = S -> midpoints = S-a-b, S-b-c, S-a-c; sum of all 6 = 3S - (a+b+c)
         var all6 = 3 * sideSum - (a + b + c);
-        var m = makeMCQ(all6, [3 * sideSum, 3 * sideSum + a + b + c, 2 * sideSum]);
+        var m = makeMCQ(all6, [3 * sideSum, 3 * sideSum + a + b + c, 2 * sideSum, all6 + a]);
         return {
           qZh: "一個幻方三角形的 3 個頂點分別填上 " + a + "、" + b + "、" + c + "，每條邊上的 3 個數之和都是 " + sideSum + "。這 6 個圓圈內所有數字的總和是多少？",
           qEn: "A magic triangle has corner numbers " + a + ", " + b + ", " + c + ". Each of the 3 sides sums to " + sideSum + ". What is the sum of all 6 numbers?",
@@ -279,14 +322,17 @@
     if (domain === "odd_even_parity") {
       if (tier === 1) {
         var k = ri(5, 11) * 2 + 1; // odd count of odd numbers -> odd sum
-        var m = makeMCQ("單數 (Odd)", ["雙數 (Even)", "一定是 3 的倍數", "無法確定"]);
+        var m = makeBilingualMCQ(
+          "單數", ["雙數", "一定是 3 的倍數", "無法確定"],
+          "Odd", ["Even", "Always a multiple of 3", "Cannot be determined"]
+        );
         return {
           qZh: "把 " + k + " 個任意的「單數」相加，所得的總和必定是單數還是雙數？",
           qEn: "If you add ANY " + k + " odd integers together, is the resulting sum always Odd or Even?",
-          opts: m.opts, ansIdx: m.ansIdx,
+          optsZh: m.optsZh, optsEn: m.optsEn, ansIdx: m.ansIdx,
           hintZh: "每 2 個單數相加會變成 1 個雙數；" + k + " 個單數兩兩配對後會剩下幾個單數？",
           hintEn: "Every pair of odd numbers sums to an even number; how many odd numbers remain unpaired?",
-          expZh: "單數個單數相加，兩兩配對後必餘 1 個單數，故總和永遠是「單數 (Odd)」！",
+          expZh: "單數個單數相加，兩兩配對後必餘 1 個單數，故總和永遠是「單數」！",
           expEn: "Pairing " + (k - 1) + " odds gives an even sum, plus 1 leftover odd → always Odd!"
         };
       }
@@ -309,14 +355,17 @@
       }
       // Tier 3: Light switch toggle parity
       var flips = ri(4, 9) * 2 + 1;
-      var m3 = makeMCQ("熄滅 (Off)", ["亮著 (On)", "閃爍", "取決於拉的速度"]);
+      var m3 = makeBilingualMCQ(
+        "熄滅", ["亮著", "閃爍", "取決於拉的速度"],
+        "Off", ["On", "Blinking", "Depends on pulling speed"]
+      );
       return {
         qZh: "課室的電燈原本是「亮著」的。一位頑皮同學連續拉了開關 " + flips + " 次，最後電燈是亮著還是熄滅？",
         qEn: "A classroom light starts ON. Someone pulls the toggle switch " + flips + " times in a row. Is the light finally ON or OFF?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "拉偶數次（2, 4, 6…）會回到原本狀態；" + flips + " 是單數還是雙數？",
         hintEn: "An even number of flips returns to the original state; is " + flips + " odd or even?",
-        expZh: "每拉 2 次恢復原狀（亮）；" + flips + " 是單數，相當於只拉 1 次，所以電燈變成「熄滅 (Off)」！",
+        expZh: "每拉 2 次恢復原狀（亮）；" + flips + " 是單數，相當於只拉 1 次，所以電燈變成「熄滅」！",
         expEn: "Every 2 pulls restore ON; since " + flips + " is odd, it ends in the opposite state: OFF!"
       };
     }
@@ -396,20 +445,22 @@
         var pos = ri(35, 99);
         var rem = pos % period;
         var idx = rem === 0 ? period - 1 : rem - 1;
-        var opts = [];
-        for (var i = 0; i < period; i++) opts.push(colorsZh[i] + " (" + colorsEn[i] + ")");
-        if (opts.length > 4) opts = opts.slice(0, 4);
-        var ansStr = colorsZh[idx] + " (" + colorsEn[idx] + ")";
-        if (opts.indexOf(ansStr) === -1) opts[3] = ansStr;
-        opts = shuffle(opts);
+        var wZh = [], wEn = [];
+        for (var i = 0; i < period; i++) {
+          if (i !== idx) {
+            wZh.push(colorsZh[i] + "色");
+            wEn.push(colorsEn[i]);
+          }
+        }
+        var mc = makeBilingualMCQ(colorsZh[idx] + "色", wZh, colorsEn[idx], wEn);
         return {
           qZh: "週期規律：彩燈按「" + colorsZh.slice(0, period).join("、") + "」每 " + period + " 盞一組重複排列。第 " + pos + " 盞彩燈是什麼顏色？",
           qEn: "Periodic Cycle: Beads repeat in order [" + colorsEn.slice(0, period).join(", ") + "] (period " + period + "). What color is bead #" + pos + "?",
-          opts: opts, ansIdx: opts.indexOf(ansStr),
+          optsZh: mc.optsZh, optsEn: mc.optsEn, ansIdx: mc.ansIdx,
           hintZh: "計算 " + pos + " ÷ " + period + " 的餘數！（若餘數為 0 代表剛好是一組的最後一盞）",
           hintEn: "Find the remainder of " + pos + " ÷ " + period + " (remainder 0 means the last bead in the cycle)!",
-          expZh: pos + " ÷ " + period + " = " + Math.floor(pos / period) + " 組餘 " + rem + "，對應一組中第 " + (idx + 1) + " 個顏色：" + ansStr + "。",
-          expEn: pos + " ÷ " + period + " leaves remainder " + rem + " → position " + (idx + 1) + " in the cycle: " + ansStr + "."
+          expZh: pos + " ÷ " + period + " = " + Math.floor(pos / period) + " 組餘 " + rem + "，對應一組中第 " + (idx + 1) + " 個顏色：" + colorsZh[idx] + "色。",
+          expEn: pos + " ÷ " + period + " leaves remainder " + rem + " → position " + (idx + 1) + " in the cycle: " + colorsEn[idx] + "."
         };
       }
       // Tier 3: Distributive smart calculation
@@ -634,15 +685,19 @@
         // Successive +p% then -p% trap!
         var p = pick([10, 20, 25, 30]);
         var netPct = (p * p) / 100;
-        var ansStr = "減少 " + netPct + "% (-" + netPct + "%)";
-        var m = makeMCQ(ansStr, ["不變 (0%)", "增加 " + netPct + "% (+" + netPct + "%)", "減少 " + p + "% (-" + p + "%)"]);
+        var m = makeBilingualMCQ(
+          "減少 " + netPct + "%",
+          ["不變（0%）", "增加 " + netPct + "%", "減少 " + p + "%"],
+          "Decrease by " + netPct + "%",
+          ["No change (0%)", "Increase by " + netPct + "%", "Decrease by " + p + "%"]
+        );
         return {
           qZh: "連續百分數陷阱：一件商品先加價 " + p + "%，再按新價減價 " + p + "%。最終售價比原價有何變化？",
           qEn: "Successive % Trap: An item's price rises by " + p + "%, then drops by " + p + "%. What is the net change from the original price?",
-          opts: m.opts, ansIdx: m.ansIdx,
+          optsZh: m.optsZh, optsEn: m.optsEn, ansIdx: m.ansIdx,
           hintZh: "設原價為 $100：加價後變 $" + (100 + p) + "，再扣減這個較大基數的 " + p + "%！",
           hintEn: "Test with $100: it rises to $" + (100 + p) + ", then loses " + p + "% of that LARGER base!",
-          expZh: "(1 + " + p + "%) × (1 − " + p + "%) = 1 − (" + p + "%)² = " + (100 - netPct) + "%，淨「" + ansStr + "」！",
+          expZh: "(1 + " + p + "%) × (1 − " + p + "%) = 1 − (" + p + "%)² = " + (100 - netPct) + "%，淨「減少 " + netPct + "%」！",
           expEn: "(1 + " + p / 100 + ")(1 − " + p / 100 + ") = " + (1 - netPct / 100).toFixed(2) + " → net drop of " + netPct + "%!"
         };
       }
@@ -676,8 +731,8 @@
         opts: m3.opts, ansIdx: m3.ansIdx,
         hintZh: "第二年複利多出來的部分，正好是「第一年利息」再生出的 10% 利息！",
         hintEn: "The extra profit in Year 2 is simply 10% interest earned on Year 1's interest!",
-        expZh: "第一年利息 = $" + (princ * 0.1) + "，第二年這筆利息再生 10% = $" + ans3 + "（複利總額 $" + (princ * 1.21) + " vs 單利 $" + (princ * 1.2) + "）。",
-        expEn: "Year 1 interest = $" + (princ * 0.1) + "; 10% on that in Year 2 = $" + ans3 + " extra!"
+        expZh: "第一年利息 = $" + Math.round(princ * 0.1) + "，第二年這筆利息再生 10% = $" + ans3 + "（複利總額 $" + Math.round(princ * 1.21) + "，單利總額 $" + Math.round(princ * 1.2) + "）。",
+        expEn: "Year 1 interest = $" + Math.round(princ * 0.1) + "; 10% on that in Year 2 = $" + ans3 + " extra!"
       };
     }
 
@@ -704,7 +759,7 @@
         // Constant sum transfer: A:B = 3:2 -> A gives k to B -> A:B = 1:1 (diff of shares = 1/10 of total)
         var k = ri(4, 15);
         var total = k * 10; // A=6k, B=4k -> give k -> 5k:5k
-        var m2 = makeMCQ(total, [k * 5, k * 6, k * 12]);
+        var m2 = makeMCQ("$" + total, ["$" + (k * 5), "$" + (k * 6), "$" + (k * 12)]);
         return {
           qZh: "總和不變比例：甲乙兩人的儲蓄比是 3 : 2。甲給乙 $" + k + " 後，兩人儲蓄剛好變成 1 : 1。兩人共有多少元？",
           qEn: "Constant-Sum Ratio: A and B have savings in ratio 3 : 2. After A gives B $" + k + ", the ratio becomes 1 : 1. What is their combined total?",
@@ -762,11 +817,18 @@
         Lbridge = Math.ceil(Lbridge / v) * v - (Ltrain % v);
         tot = Ltrain + Lbridge;
         var t = tot / v;
-        var m2 = makeMCQ(t + " 秒 (s)", [(Lbridge / v).toFixed(0) + " 秒 (s)", (t + 5) + " 秒 (s)", Math.max(2, t - 4) + " 秒 (s)"]);
+        var trapT = Math.round(Lbridge / v);
+        if (trapT === t) trapT = Math.max(2, t - 2);
+        var m2 = makeBilingualMCQ(
+          t + " 秒",
+          [trapT + " 秒", (t + 5) + " 秒", Math.max(2, t - 4) + " 秒"],
+          t + " s",
+          [trapT + " s", (t + 5) + " s", Math.max(2, t - 4) + " s"]
+        );
         return {
           qZh: "火車過橋問題：一列長 " + Ltrain + " m 的高鐵以 " + v + " m/s 的速率行駛，從車頭上橋到「車尾完全離開」一座長 " + Lbridge + " m 的大橋，共需多少秒？",
           qEn: "Train & Bridge: A " + Ltrain + " m train moves at " + v + " m/s. How long from the front entering a " + Lbridge + " m bridge until the TAIL fully exits?",
-          opts: m2.opts, ansIdx: m2.ansIdx,
+          optsZh: m2.optsZh, optsEn: m2.optsEn, ansIdx: m2.ansIdx,
           hintZh: "從車頭進橋到車尾出橋，車頭總共行駛了「橋長 + 車長」！",
           hintEn: "Total distance traveled = bridge length + train length!",
           expZh: "總路程 = " + Lbridge + " + " + Ltrain + " = " + tot + " m；時間 = " + tot + " ÷ " + v + " = " + t + " 秒。",
@@ -776,11 +838,18 @@
       // Tier 3: Catch-up chase
       var vSlow = ri(4, 7), vFast = vSlow + ri(2, 4), headStart = (vFast - vSlow) * ri(4, 9);
       var tCatch = headStart / (vFast - vSlow);
-      var m3 = makeMCQ(tCatch + " 分鐘 (min)", [Math.round(headStart / vFast) + " 分鐘 (min)", (tCatch + 3) + " 分鐘 (min)", (tCatch * 2) + " 分鐘 (min)"]);
+      var trapC = Math.round(headStart / vFast);
+      if (trapC === tCatch) trapC = tCatch + 1;
+      var m3 = makeBilingualMCQ(
+        tCatch + " 分鐘",
+        [trapC + " 分鐘", (tCatch + 3) + " 分鐘", (tCatch * 2) + " 分鐘"],
+        tCatch + " min",
+        [trapC + " min", (tCatch + 3) + " min", (tCatch * 2) + " min"]
+      );
       return {
         qZh: "追及問題：弟弟先跑出 " + headStart + " 米，速率 " + vSlow + " m/分；哥哥在後面以 " + vFast + " m/分追趕。幾分鐘後哥哥剛好追上弟弟？",
         qEn: "Catch-Up Problem: Sam has a " + headStart + " m head start running at " + vSlow + " m/min. Alex chases at " + vFast + " m/min. In how many minutes does Alex catch Sam?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "哥哥每分鐘縮短兩人之間的距離 (" + vFast + " − " + vSlow + ") = " + (vFast - vSlow) + " 米！",
         hintEn: "Relative closing speed = " + vFast + " − " + vSlow + " = " + (vFast - vSlow) + " m/min!",
         expZh: "追及時間 = 距離差 ÷ 速度差 = " + headStart + " ÷ (" + vFast + " − " + vSlow + ") = " + tCatch + " 分鐘。",
@@ -843,20 +912,20 @@
       if (tier === 1) {
         // Modulo-7 calendar
         var daysZh = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-        var daysEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        var daysEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
         var start = ri(0, 6), addD = pick([50, 100, 120, 365]);
         var end = (start + addD) % 7;
-        var ansStr = daysZh[end] + " (" + daysEn[end] + ")";
-        var w = [1, 2, 4].map(function (o) { var k = (end + o) % 7; return daysZh[k] + " (" + daysEn[k] + ")"; });
-        var m = makeMCQ(ansStr, w);
+        var wZh = [1, 2, 4].map(function (o) { return daysZh[(end + o) % 7]; });
+        var wEn = [1, 2, 4].map(function (o) { return daysEn[(end + o) % 7]; });
+        var m = makeBilingualMCQ(daysZh[end], wZh, daysEn[end], wEn);
         return {
           qZh: "星期同餘奧數：如果今天是 " + daysZh[start] + "，那麼 " + addD + " 天後是星期幾？",
           qEn: "Calendar Modulo: If today is " + daysEn[start] + ", what day of the week will it be " + addD + " days from now?",
-          opts: m.opts, ansIdx: m.ansIdx,
+          optsZh: m.optsZh, optsEn: m.optsEn, ansIdx: m.ansIdx,
           hintZh: "每 7 天循環一次！計算 " + addD + " ÷ 7 的餘數！",
           hintEn: "Days repeat every 7 days — find the remainder of " + addD + " ÷ 7!",
-          expZh: addD + " ÷ 7 = " + Math.floor(addD / 7) + " 週餘 " + (addD % 7) + " 天；從" + daysZh[start] + "往後數 " + (addD % 7) + " 天是" + ansStr + "。",
-          expEn: addD + " ≡ " + (addD % 7) + " (mod 7); advancing " + (addD % 7) + " days from " + daysEn[start] + " gives " + ansStr + "."
+          expZh: addD + " ÷ 7 = " + Math.floor(addD / 7) + " 週餘 " + (addD % 7) + " 天；從" + daysZh[start] + "往後數 " + (addD % 7) + " 天是" + daysZh[end] + "。",
+          expEn: addD + " ≡ " + (addD % 7) + " (mod 7); advancing " + (addD % 7) + " days from " + daysEn[start] + " gives " + daysEn[end] + "."
         };
       }
       if (tier === 2) {
@@ -881,11 +950,16 @@
         };
       }
       // Tier 3: How many Fridays/Mondays in a 31-day month?
-      var m3 = makeMCQ("星期五、六、日 (Fri/Sat/Sun)", ["只可能是星期日 (Sun only)", "星期一、二 (Mon/Tue)", "任何一天都可以"]);
+      var m3 = makeBilingualMCQ(
+        "星期五、六、日",
+        ["只可能是星期日", "星期一、二", "任何一天都可以"],
+        "Fri, Sat, or Sun",
+        ["Sunday only", "Mon or Tue", "Any day of the week"]
+      );
       return {
         qZh: "月曆推理：一個 31 天的大月裡，若果「星期日」剛好出現了 5 次，那麼這個月的 1 號可以是星期幾？",
         qEn: "Calendar Logic: If a 31-day month has FIVE Sundays, which day of the week can the 1st of the month be?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "31 = 4×7 + 3，只有 1 號、2 號、3 號所屬的星期會出現 5 次！",
         hintEn: "31 = 4×7 + 3, so only the weekdays of the 1st, 2nd, and 3rd appear 5 times!",
         expZh: "31 天中只有 1、2、3 號會出現 5 次，因此星期日必須落在 1、2 或 3 號 → 1 號必為星期五、六或日！",
@@ -973,11 +1047,16 @@
       // Tier 3: Triangle median / parallel-line equal area!
       var rectA = pick([48, 60, 72, 84, 96]);
       var triA = rectA / 2;
-      var m3 = makeMCQ(triA + " cm²", [(rectA / 4) + " cm²", (rectA / 3) + " cm²", "取決於點 P 的位置"]);
+      var m3 = makeBilingualMCQ(
+        triA + " cm²",
+        [(rectA / 4) + " cm²", (rectA / 3) + " cm²", "取決於點 P 的位置"],
+        triA + " cm²",
+        [(rectA / 4) + " cm²", (rectA / 3) + " cm²", "Depends on where P is"]
+      );
       return {
         qZh: "等底等高「一半模型」：長方形 ABCD 的面積是 " + rectA + " cm²，點 P 是邊 AB 上「任意」一點。三角形 PCD 的面積是多少？",
         qEn: "Half-Area Model: Rectangle ABCD has area " + rectA + " cm². Point P lies ANYWHERE on side AB. What is the area of triangle PCD?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "無論 P 移到哪裡，△PCD 的底永遠是 CD，高永遠等於長方形的闊！",
         hintEn: "No matter where P moves, △PCD keeps base CD and height equal to the rectangle's width!",
         expZh: "△PCD 面積 = ½ × 底(CD) × 高(BC) = ½ × 長方形面積 = " + triA + " cm²（不隨 P 位置改變）！",
@@ -1018,11 +1097,14 @@
         };
       }
       // Tier 3: Square inside circle vs circle inside square ratio = 1 : 2!
-      var m3 = makeMCQ("2 倍 (2×)", ["4 倍 (4×)", "π 倍 (π×)", "1.5 倍 (1.5×)"]);
+      var m3 = makeBilingualMCQ(
+        "2 倍", ["4 倍", "π 倍", "1.5 倍"],
+        "2×", ["4×", "π×", "1.5×"]
+      );
       return {
         qZh: "🏆 方中圓與圓中方：一個圓的「外切正方形」面積，是這個圓的「內接正方形」面積的幾倍？",
         qEn: "🏆 Circumscribed vs Inscribed Square: The square OUTSIDE a circle has how many times the area of the square INSIDE the same circle?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "設圓半徑為 r：外切正方形邊長是 2r；內接正方形的對角線是 2r（面積 = ½ × 對角線²）！",
         hintEn: "Let radius = r: outer square side = 2r (area 4r²); inner square diagonal = 2r (area = ½(2r)² = 2r²)!",
         expZh: "外切正方形面積 = (2r)² = 4r²；內接正方形面積 = ½ × (2r)² = 2r²；比例恆為 4r² ÷ 2r² = 2 倍！",
@@ -1063,14 +1145,14 @@
       }
       // Tier 3: Euler's polyhedron formula V - E + F = 2
       var poly = pick([
-        { nameZh: "六角柱 (Hexagonal Prism)", V: 12, F: 8, E: 18 },
-        { nameZh: "五角錐 (Pentagonal Pyramid)", V: 6, F: 6, E: 10 },
-        { nameZh: "正八面體 (Octahedron)", V: 6, F: 8, E: 12 }
+        { nameZh: "六角柱", nameEn: "Hexagonal Prism", V: 12, F: 8, E: 18 },
+        { nameZh: "五角錐", nameEn: "Pentagonal Pyramid", V: 6, F: 6, E: 10 },
+        { nameZh: "正八面體", nameEn: "Regular Octahedron", V: 6, F: 8, E: 12 }
       ]);
       var m3 = makeMCQ(poly.E, [poly.E + 2, poly.E - 2, poly.V + poly.F]);
       return {
         qZh: "歐拉多面體定理 (V − E + F = 2)：已知「" + poly.nameZh + "」有 " + poly.V + " 個頂點 (V) 和 " + poly.F + " 個面 (F)，它必定有多少條稜 (E)？",
-        qEn: "Euler's Formula (V − E + F = 2): A " + poly.nameZh + " has V = " + poly.V + " vertices and F = " + poly.F + " faces. How many edges (E) must it have?",
+        qEn: "Euler's Formula (V − E + F = 2): A " + poly.nameEn + " has V = " + poly.V + " vertices and F = " + poly.F + " faces. How many edges (E) must it have?",
         opts: m3.opts, ansIdx: m3.ansIdx,
         hintZh: "套用歐拉公式：E = V + F − 2！",
         hintEn: "Rearrange Euler's formula: E = V + F − 2!",
@@ -1102,11 +1184,16 @@
         var pieces = cuts + 1;
         var totalT = cuts * minsPerCut;
         var trap = pieces * minsPerCut;
-        var m2 = makeMCQ(totalT + " 分鐘 (min)", [trap + " 分鐘 (min)", ((cuts - 1) * minsPerCut) + " 分鐘 (min)", (totalT + 2) + " 分鐘 (min)"]);
+        var m2 = makeBilingualMCQ(
+          totalT + " 分鐘",
+          [trap + " 分鐘", ((cuts - 1) * minsPerCut) + " 分鐘", (totalT + 2) + " 分鐘"],
+          totalT + " min",
+          [trap + " min", ((cuts - 1) * minsPerCut) + " min", (totalT + 2) + " min"]
+        );
         return {
           qZh: "鋸木頭陷阱：把一根長木頭鋸成 " + pieces + " 段，每鋸一刀需要 " + minsPerCut + " 分鐘。一共需要多少分鐘？",
           qEn: "Sawing Log Trap: Cutting a log takes " + minsPerCut + " minutes per cut. How long does it take to cut it into " + pieces + " pieces?",
-          opts: m2.opts, ansIdx: m2.ansIdx,
+          optsZh: m2.optsZh, optsEn: m2.optsEn, ansIdx: m2.ansIdx,
           hintZh: "鋸成 " + pieces + " 段只需要鋸幾刀？（不是 " + pieces + " 刀！）",
           hintEn: "How many cuts produce " + pieces + " pieces? (Hint: fewer than " + pieces + "!)",
           expZh: "鋸成 " + pieces + " 段只需鋸 " + cuts + " 刀，總時間 = " + cuts + " × " + minsPerCut + " = " + totalT + " 分鐘。",
@@ -1114,11 +1201,16 @@
         };
       }
       // Tier 3: Bachet's Weighing Problem (1, 3, 9 g measure up to 13 g!)
-      var m3 = makeMCQ("3 個 (1g, 3g, 9g)", ["4 個 (1g, 2g, 4g, 8g)", "6 個", "13 個"]);
+      var m3 = makeBilingualMCQ(
+        "3 個（1g、3g、9g）",
+        ["4 個（1g、2g、4g、8g）", "6 個", "13 個"],
+        "3 weights (1g, 3g, 9g)",
+        ["4 weights (1g, 2g, 4g, 8g)", "6 weights", "13 weights"]
+      );
       return {
         qZh: "🏆 天平砝碼奧數：如果砝碼可以放在天平的「左右兩盤」，最少需要幾個砝碼就能稱出 1g 至 13g 的所有整數重量？",
         qEn: "🏆 Two-Pan Balance Olympiad: If weights may be placed on EITHER pan of a balance, what is the MINIMUM number of weights to measure every integer from 1g to 13g?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "兩盤都可放代表每個砝碼有「+、−、不用」3 種狀態（三進制 1, 3, 9）！例如 2g = 3g − 1g！",
         hintEn: "Each weight can add (+), subtract (−), or sit out (0) — powers of 3: 1g, 3g, 9g!",
         expZh: "只需 3 個三進制砝碼 (1g, 3g, 9g)！因為 1+3+9 = 13，例如 5g = 9 − 3 − 1，7g = 9 + 1 − 3！",
@@ -1129,34 +1221,39 @@
     if (domain === "coordinates_compass") {
       if (tier === 1) {
         // 8-compass angular turn
-        var dirsZh = ["北 (N)", "東北 (NE)", "東 (E)", "東南 (SE)", "南 (S)", "西南 (SW)", "西 (W)", "西北 (NW)"];
+        var dirsZh = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
+        var dirsEn = ["North (N)", "Northeast (NE)", "East (E)", "Southeast (SE)", "South (S)", "Southwest (SW)", "West (W)", "Northwest (NW)"];
         var start = ri(0, 7), steps = pick([3, 5]);
         var deg = steps * 45;
         var end = (start + steps) % 8;
-        var w = [1, 2, 4].map(function (o) { return dirsZh[(end + o) % 8]; });
-        var m = makeMCQ(dirsZh[end], w);
+        var wZh = [1, 2, 4].map(function (o) { return dirsZh[(end + o) % 8]; });
+        var wEn = [1, 2, 4].map(function (o) { return dirsEn[(end + o) % 8]; });
+        var m = makeBilingualMCQ(dirsZh[end], wZh, dirsEn[end], wEn);
         return {
           qZh: "方位角旋轉：你原本面向「" + dirsZh[start] + "」，順時針旋轉 " + deg + "° 後，現在面向哪個方向？",
-          qEn: "Compass Rotation: Facing " + dirsZh[start] + ", you rotate " + deg + "° clockwise. Which direction do you face now?",
-          opts: m.opts, ansIdx: m.ansIdx,
+          qEn: "Compass Rotation: Facing " + dirsEn[start] + ", you rotate " + deg + "° clockwise. Which direction do you face now?",
+          optsZh: m.optsZh, optsEn: m.optsEn, ansIdx: m.ansIdx,
           hintZh: "八個主方位每相鄰一格是 45°，" + deg + "° 相當於順時針轉動 " + steps + " 格！",
           hintEn: "Each of the 8 compass steps is 45°, so " + deg + "° is " + steps + " steps clockwise!",
-          expZh: deg + "° ÷ 45° = " + steps + " 格；從 " + dirsZh[start] + " 順時針走 " + steps + " 格即面向 " + dirsZh[end] + "。",
-          expEn: steps + " steps of 45° clockwise from " + dirsZh[start] + " lands on " + dirsZh[end] + "."
+          expZh: deg + "° ÷ 45° = " + steps + " 格；從「" + dirsZh[start] + "」順時針走 " + steps + " 格即面向「" + dirsZh[end] + "」。",
+          expEn: steps + " steps of 45° clockwise from " + dirsEn[start] + " lands on " + dirsEn[end] + "."
         };
       }
       if (tier === 2) {
         // Grid lattice triangle area via bounding box
-        var x1 = 1, y1 = 1, x2 = 5, y2 = 2, x3 = 2, y3 = 6;
-        // Area = 0.5 * |(5-1)(6-1) - (2-1)(2-1)| = 0.5 * |20 - 1| = 9.5 -> make even!
-        x2 = 5; y2 = 3; x3 = 3; y3 = 7;
+        var x1 = 1, y1 = 1, x2 = 5, y2 = 3, x3 = 3, y3 = 7;
         // |(4)(6) - (2)(2)| / 2 = |24 - 4|/2 = 10
         var area = 10;
-        var m2 = makeMCQ(area + " 平方單位", ["12 平方單位", "8 平方單位", "20 平方單位"]);
+        var m2 = makeBilingualMCQ(
+          area + " 平方單位",
+          ["12 平方單位", "8 平方單位", "20 平方單位"],
+          area + " sq units",
+          ["12 sq units", "8 sq units", "20 sq units"]
+        );
         return {
           qZh: "坐標格點面積（補形法）：三角形三個頂點在坐標平面上的位置是 A(1,1)、B(5,3)、C(3,7)。這個三角形的面積是多少？",
           qEn: "Coordinate Triangle Area: Find the area of △ABC with vertices A(1,1), B(5,3), and C(3,7).",
-          opts: m2.opts, ansIdx: m2.ansIdx,
+          optsZh: m2.optsZh, optsEn: m2.optsEn, ansIdx: m2.ansIdx,
           hintZh: "畫一個包住 A、B、C 的 4×6 長方形（面積 24），再減去周圍 3 個直角三角形的面積！",
           hintEn: "Enclose △ABC in a 4×6 rectangle (area 24) and subtract the 3 surrounding right triangles!",
           expZh: "外框面積 4×6 = 24；減去三個角三角形 (½×4×2 = 4)、(½×2×4 = 4)、(½×2×6 = 6)，得 24 − 14 = 10 平方單位！",
@@ -1186,11 +1283,16 @@
         // Reverse mean: 4 tests avg 86, what 5th score raises avg to 88?
         var nTests = 4, oldAvg = ri(80, 88), newAvg = oldAvg + 2;
         var need = newAvg * (nTests + 1) - oldAvg * nTests;
-        var m = makeMCQ(need + " 分", [(newAvg + 2) + " 分", (need - 2) + " 分", (need + 4) + " 分"]);
+        var m = makeBilingualMCQ(
+          need + " 分",
+          [(newAvg + 2) + " 分", (need - 2) + " 分", (need + 4) + " 分"],
+          need + " pts",
+          [(newAvg + 2) + " pts", (need - 2) + " pts", (need + 4) + " pts"]
+        );
         return {
           qZh: "平均數反推：小晴前 " + nTests + " 次數學測驗平均分是 " + oldAvg + " 分。她第 5 次測驗要考多少分，才能把 5 次總平均拉高到 " + newAvg + " 分？",
           qEn: "Reverse Mean: Chloe averaged " + oldAvg + " across " + nTests + " quizzes. What must she score on the 5th quiz to raise her average to " + newAvg + "?",
-          opts: m.opts, ansIdx: m.ansIdx,
+          optsZh: m.optsZh, optsEn: m.optsEn, ansIdx: m.ansIdx,
           hintZh: "移多補少法：第 5 次除了要拿 " + newAvg + " 分，還要替前 " + nTests + " 次各補上 2 分！",
           hintEn: "The 5th quiz must score " + newAvg + " PLUS +2 extra points for each of the previous " + nTests + " quizzes!",
           expZh: "目標總分 = 5 × " + newAvg + " = " + (5 * newAvg) + "；原總分 = 4 × " + oldAvg + " = " + (4 * oldAvg) + "；差 = " + need + " 分。",
@@ -1201,11 +1303,16 @@
         // Pigeonhole Principle (抽屜原理)
         var colors = pick([3, 4, 5]);
         var ans2 = colors + 1;
-        var m2 = makeMCQ(ans2 + " 隻", [(colors * 2) + " 隻", colors + " 隻", (colors * 2 + 1) + " 隻"]);
+        var m2 = makeBilingualMCQ(
+          ans2 + " 隻",
+          [(colors * 2) + " 隻", colors + " 隻", (colors * 2 + 1) + " 隻"],
+          ans2 + " socks",
+          [(colors * 2) + " socks", colors + " socks", (colors * 2 + 1) + " socks"]
+        );
         return {
           qZh: "抽屜原理 (Pigeonhole Principle)：黑漆漆的抽屜裡混放了 " + colors + " 種不同顏色的襪子（每種各 10 隻）。閉上眼睛最少要摸出多少隻，才能「必定」配成一雙同色襪子？",
           qEn: "Pigeonhole Principle: A dark drawer has 10 socks of each of " + colors + " colors. What is the MINIMUM number to pull blindly to GUARANTEE one matching pair?",
-          opts: m2.opts, ansIdx: m2.ansIdx,
+          optsZh: m2.optsZh, optsEn: m2.optsEn, ansIdx: m2.ansIdx,
           hintZh: "考慮「最倒楣的情況」：前 " + colors + " 隻剛好每種顏色各抽 1 隻……再多抽 1 隻會怎樣？",
           hintEn: "Worst-case scenario: the first " + colors + " socks are all different colors. What happens on the next sock?",
           expZh: "最壞情況摸出 " + colors + " 隻不同色，第 " + ans2 + " 隻必定與其中一隻同色！故最少摸 " + ans2 + " 隻。",
@@ -1213,11 +1320,14 @@
         };
       }
       // Tier 3: Two dice sum = 7 probability!
-      var m3 = makeMCQ("1/6 (6/36)", ["1/12 (3/36)", "7/36", "1/11"]);
+      var m3 = makeBilingualMCQ(
+        "1/6（即 6/36）", ["1/12（即 3/36）", "7/36", "1/11"],
+        "1/6 (6/36)", ["1/12 (3/36)", "7/36", "1/11"]
+      );
       return {
         qZh: "雙骰子古典概率：同時擲兩顆均勻的六面骰子，兩顆點數之和恰好等於 7 的概率是多少？",
         qEn: "Two-Dice Probability: When rolling two fair 6-sided dice, what is the exact probability that their sum is 7?",
-        opts: m3.opts, ansIdx: m3.ansIdx,
+        optsZh: m3.optsZh, optsEn: m3.optsEn, ansIdx: m3.ansIdx,
         hintZh: "兩顆骰子共有 6 × 6 = 36 種等可能有序結果；列出和為 7 的所有配對：(1,6), (2,5)…",
         hintEn: "There are 6 × 6 = 36 equally likely ordered pairs; list all pairs summing to 7!",
         expZh: "共有 6 種配對：(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)；概率 = 6/36 = 1/6（也是兩骰子最容易出現的點數和！）。",
@@ -1229,7 +1339,8 @@
     if (tier === 1) {
       var low = -ri(5, 14), high = ri(4, 15);
       var diff = high - low;
-      var m = makeMCQ(diff + "°C", [(high + low) + "°C", (diff - 2) + "°C", (diff + 2) + "°C", (Math.abs(low) + 1) + "°C"]);
+      var trapDiff = Math.abs(high + low) || Math.abs(high);
+      var m = makeMCQ(diff + "°C", [trapDiff + "°C", (diff - 2) + "°C", (diff + 2) + "°C", (Math.abs(low) + 1) + "°C"]);
       return {
         qZh: "有向數溫差：哈爾濱清晨氣溫是 " + low + "°C，中午升至 " + high + "°C。這半天溫差（最高減最低）是多少度？",
         qEn: "Signed Range: Morning temperature was " + low + "°C and noon reached " + high + "°C. What was the temperature rise?",
@@ -1291,9 +1402,14 @@
     var st = document.createElement("style");
     st.id = "kyc-gifted-math-style";
     st.textContent = [
-      "#kyc-gifted-pill{position:fixed;top:14px;left:14px;z-index:9998;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9999px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 13px/1.2 'Noto Sans TC','Segoe UI',sans-serif;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(79,70,229,.35);cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;}",
+      "#kyc-gifted-pill{position:fixed;top:12px;left:12px;z-index:9998;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9999px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 13px/1.2 'Noto Sans TC','Segoe UI',sans-serif;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(79,70,229,.35);cursor:pointer;white-space:nowrap;transition:transform .15s ease,box-shadow .15s ease;}",
+      "#kyc-gifted-pill.kyc-pill-compact{padding:5px 10px;font-size:11.5px;border-width:1.5px;box-shadow:0 4px 14px rgba(79,70,229,.28);}",
       "#kyc-gifted-pill:hover{transform:translateY(-1px) scale(1.03);box-shadow:0 12px 28px rgba(79,70,229,.45);}",
       "#kyc-gifted-wrap{max-width:920px;margin:28px auto 16px;padding:0 16px;font-family:'Noto Sans TC','Segoe UI',system-ui,sans-serif;box-sizing:border-box;color:#0f172a;}",
+      "#kyc-gifted-wrap.kyc-gm-modal-open{position:fixed;inset:0;z-index:10000;max-width:none;margin:0;padding:24px 16px;background:rgba(2,6,23,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;}",
+      "#kyc-gifted-wrap.kyc-gm-modal-open .kyc-gm-card{width:100%;max-width:900px;margin:auto 0;}",
+      ".kyc-gm-close{display:none;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#f8fafc;font-size:12px;font-weight:800;cursor:pointer;}",
+      "#kyc-gifted-wrap.kyc-gm-modal-open .kyc-gm-close{display:inline-flex;align-items:center;gap:4px;}",
       ".kyc-gm-card{background:linear-gradient(145deg,#0f172a 0%,#1e1b4b 55%,#172554 100%);color:#f8fafc;border-radius:24px;padding:24px;border:2px solid rgba(129,140,248,.4);box-shadow:0 20px 45px rgba(15,23,42,.28);}",
       ".kyc-gm-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;}",
       ".kyc-gm-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:9999px;background:rgba(251,191,36,.16);color:#fde68a;border:1px solid rgba(251,191,36,.4);font-size:12px;font-weight:800;}",
@@ -1322,6 +1438,266 @@
     document.head.appendChild(st);
   }
 
+  function createAntiOverlapController(badgeEl, wrapEl) {
+    var busy = false;
+    var timer = null;
+
+    function isVisibleObstacle(el, vw, vh) {
+      if (!el || el === badgeEl || badgeEl.contains(el)) return false;
+      if (wrapEl && (el === wrapEl || wrapEl.contains(el))) return false;
+      var tag = el.tagName;
+      if (
+        tag === "HTML" || tag === "BODY" || tag === "HEAD" ||
+        tag === "SCRIPT" || tag === "STYLE" || tag === "CANVAS" ||
+        tag === "BR" || tag === "HR" || tag === "META" || tag === "LINK"
+      ) return false;
+      if (el.id === "root" || el.id === "app") return false;
+
+      var st = window.getComputedStyle(el);
+      if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) < 0.05) {
+        return false;
+      }
+      var r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return false;
+      if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return false;
+      if (r.width >= vw * 0.85 && r.height >= vh * 0.55) return false;
+
+      if (
+        tag === "H1" || tag === "H2" || tag === "H3" || tag === "H4" ||
+        tag === "BUTTON" || tag === "A" || tag === "SELECT" || tag === "INPUT" ||
+        tag === "TEXTAREA" || tag === "LABEL" || tag === "P" || tag === "LI" ||
+        tag === "IMG" || tag === "SUMMARY" || tag === "BLOCKQUOTE" ||
+        el.getAttribute("role") === "button" ||
+        (el.classList && el.classList.contains("back-btn"))
+      ) {
+        if (tag === "IMG" && r.width > vw * 0.6 && r.height > vh * 0.5) return false;
+        return true;
+      }
+      if (tag === "SVG") {
+        return r.width <= 140 && r.height <= 140;
+      }
+
+      for (var n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3 && n.nodeValue && n.nodeValue.trim().length > 0) {
+          return true;
+        }
+      }
+
+      if (r.height <= 120 && r.width <= vw * 0.7) {
+        var bg = st.backgroundColor;
+        var hasBg = bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)";
+        var hasBorder = parseFloat(st.borderTopWidth) > 0 || parseFloat(st.borderBottomWidth) > 0;
+        if ((hasBg || hasBorder) && (r.top < 110 || r.bottom > vh - 110)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function collectObstacles(vw, vh) {
+      var list = [];
+      var nodes = document.querySelectorAll(
+        "h1,h2,h3,h4,button,a,select,input,textarea,label,p,li,img,svg,span,div,header,nav,footer,[role='button'],.back-btn"
+      );
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!isVisibleObstacle(el, vw, vh)) continue;
+        var r = el.getBoundingClientRect();
+        var tag = el.tagName;
+        var isHeading = tag === "H1" || tag === "H2";
+        var priority = (isHeading || tag === "BUTTON" || tag === "A" || tag === "SELECT" || tag === "INPUT") ? 12 : 1;
+        list.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, priority: priority, isHeading: isHeading });
+      }
+      return list;
+    }
+
+    function scoreRect(cand, obstacles, pad) {
+      var rawArea = 0;
+      var weighted = 0;
+      var hitsHeading = false;
+      var cL = cand.left - pad, cT = cand.top - pad, cR = cand.right + pad, cB = cand.bottom + pad;
+      for (var i = 0; i < obstacles.length; i++) {
+        var o = obstacles[i];
+        var rx = Math.max(0, Math.min(cand.right, o.right) - Math.max(cand.left, o.left));
+        var ry = Math.max(0, Math.min(cand.bottom, o.bottom) - Math.max(cand.top, o.top));
+        if (rx > 0 && ry > 0) {
+          rawArea += rx * ry;
+          if (o.isHeading) hitsHeading = true;
+        }
+        var px = Math.max(0, Math.min(cR, o.right) - Math.max(cL, o.left));
+        var py = Math.max(0, Math.min(cB, o.bottom) - Math.max(cT, o.top));
+        if (px > 0 && py > 0) {
+          weighted += px * py * o.priority;
+          if (o.isHeading) hitsHeading = true;
+        }
+      }
+      return { rawArea: rawArea, weighted: weighted, hitsHeading: hitsHeading };
+    }
+
+    function candidateRect(dockName, w, h, vw, vh) {
+      if (dockName === "top-left") return { left: 12, top: 12, right: 12 + w, bottom: 12 + h };
+      if (dockName === "bottom-left") return { left: 14, top: vh - 14 - h, right: 14 + w, bottom: vh - 14 };
+      if (dockName === "bottom-right") return { left: vw - 14 - w, top: vh - 14 - h, right: vw - 14, bottom: vh - 14 };
+      if (dockName === "bottom-center") return { left: Math.round((vw - w) / 2), top: vh - 14 - h, right: Math.round((vw + w) / 2), bottom: vh - 14 };
+      if (dockName === "top-center") return { left: Math.round((vw - w) / 2), top: 12, right: Math.round((vw + w) / 2), bottom: 12 + h };
+      if (dockName === "top-right") return { left: vw - 14 - w, top: 12, right: vw - 14, bottom: 12 + h };
+      if (dockName === "mid-left") return { left: 10, top: Math.round((vh - h) / 2), right: 10 + w, bottom: Math.round((vh + h) / 2) };
+      return { left: vw - 10 - w, top: Math.round((vh - h) / 2), right: vw - 10, bottom: Math.round((vh + h) / 2) };
+    }
+
+    function applyDock(dockName, compact, w, h, vw, vh) {
+      badgeEl.classList.toggle("kyc-pill-compact", !!compact);
+      badgeEl.dataset.kycDock = dockName + (compact ? "-compact" : "");
+      badgeEl.style.top = "auto";
+      badgeEl.style.bottom = "auto";
+      badgeEl.style.left = "auto";
+      badgeEl.style.right = "auto";
+      if (dockName === "top-left") {
+        badgeEl.style.top = "12px";
+        badgeEl.style.left = "12px";
+      } else if (dockName === "bottom-left") {
+        badgeEl.style.bottom = "14px";
+        badgeEl.style.left = "14px";
+      } else if (dockName === "bottom-right") {
+        badgeEl.style.bottom = "14px";
+        badgeEl.style.right = "14px";
+      } else if (dockName === "bottom-center") {
+        badgeEl.style.bottom = "14px";
+        badgeEl.style.left = Math.max(10, Math.round((vw - w) / 2)) + "px";
+      } else if (dockName === "top-center") {
+        badgeEl.style.top = "12px";
+        badgeEl.style.left = Math.max(10, Math.round((vw - w) / 2)) + "px";
+      } else if (dockName === "top-right") {
+        badgeEl.style.top = "12px";
+        badgeEl.style.right = "14px";
+      } else if (dockName === "mid-left") {
+        badgeEl.style.top = Math.max(10, Math.round((vh - h) / 2)) + "px";
+        badgeEl.style.left = "10px";
+      } else {
+        badgeEl.style.top = Math.max(10, Math.round((vh - h) / 2)) + "px";
+        badgeEl.style.right = "10px";
+      }
+    }
+
+    function ensureNoBadgeOverlap() {
+      if (busy || !badgeEl || !badgeEl.isConnected) return;
+      busy = true;
+      try {
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+        badgeEl.classList.remove("kyc-pill-compact");
+        var rectFull = badgeEl.getBoundingClientRect();
+        var wFull = Math.ceil(rectFull.width || 176);
+        var hFull = Math.ceil(rectFull.height || 36);
+
+        var obstacles = collectObstacles(vw, vh);
+        var order = [
+          "top-left",
+          "bottom-left",
+          "bottom-right",
+          "bottom-center",
+          "top-center",
+          "top-right",
+          "mid-left",
+          "mid-right"
+        ];
+
+        var best = null;
+        for (var i = 0; i < order.length; i++) {
+          var dock = order[i];
+          var sc = scoreRect(candidateRect(dock, wFull, hFull, vw, vh), obstacles, 6);
+          if (sc.weighted === 0 && sc.rawArea === 0) {
+            applyDock(dock, false, wFull, hFull, vw, vh);
+            return;
+          }
+          var tieBias = (dock === "top-left" && sc.hitsHeading) ? 50000 : (i * 0.01);
+          var totalScore = sc.weighted + tieBias;
+          if (!best || totalScore < best.score) {
+            best = { dock: dock, compact: false, w: wFull, h: hFull, score: totalScore, rawArea: sc.rawArea };
+          }
+        }
+
+        for (var j = 0; j < order.length; j++) {
+          var dock0 = order[j];
+          var sc0 = scoreRect(candidateRect(dock0, wFull, hFull, vw, vh), obstacles, 0);
+          if (sc0.rawArea === 0) {
+            applyDock(dock0, false, wFull, hFull, vw, vh);
+            return;
+          }
+        }
+
+        badgeEl.classList.add("kyc-pill-compact");
+        var rectCmp = badgeEl.getBoundingClientRect();
+        var wCmp = Math.ceil(rectCmp.width || 132);
+        var hCmp = Math.ceil(rectCmp.height || 28);
+        for (var k = 0; k < order.length; k++) {
+          var dockC = order[k];
+          var scC = scoreRect(candidateRect(dockC, wCmp, hCmp, vw, vh), obstacles, 4);
+          if (scC.weighted === 0 && scC.rawArea === 0) {
+            applyDock(dockC, true, wCmp, hCmp, vw, vh);
+            return;
+          }
+          var tieBiasC = (dockC === "top-left" && scC.hitsHeading) ? 50000 : (k * 0.01);
+          var totalScoreC = scC.weighted + tieBiasC;
+          if (scC.rawArea === 0 || totalScoreC < best.score) {
+            best = { dock: dockC, compact: true, w: wCmp, h: hCmp, score: totalScoreC, rawArea: scC.rawArea };
+            if (scC.rawArea === 0) break;
+          }
+        }
+
+        if (best) {
+          applyDock(best.dock, best.compact, best.w, best.h, vw, vh);
+        } else {
+          applyDock("bottom-left", true, wCmp, hCmp, vw, vh);
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    function scheduleCheck(delay) {
+      clearTimeout(timer);
+      timer = setTimeout(ensureNoBadgeOverlap, delay == null ? 140 : delay);
+    }
+
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      var obs = new MutationObserver(function (mutations) {
+        if (busy) return;
+        for (var i = 0; i < mutations.length; i++) {
+          var t = mutations[i].target;
+          if (t === badgeEl || badgeEl.contains(t)) continue;
+          if (wrapEl && (t === wrapEl || wrapEl.contains(t))) continue;
+          scheduleCheck(180);
+          break;
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+
+    window.addEventListener("resize", function () { scheduleCheck(120); });
+    window.addEventListener("load", function () {
+      ensureNoBadgeOverlap();
+      setTimeout(ensureNoBadgeOverlap, 450);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { scheduleCheck(60); });
+    }
+
+    requestAnimationFrame(ensureNoBadgeOverlap);
+    setTimeout(ensureNoBadgeOverlap, 180);
+    setTimeout(ensureNoBadgeOverlap, 600);
+    setTimeout(ensureNoBadgeOverlap, 1350);
+
+    return { reposition: ensureNoBadgeOverlap };
+  }
+
+  function isLockedViewport() {
+    var bs = window.getComputedStyle(document.body);
+    var hs = window.getComputedStyle(document.documentElement);
+    return (bs && bs.overflowY === "hidden") || (hs && hs.overflowY === "hidden");
+  }
+
   function mountWidget() {
     if (document.getElementById("kyc-gifted-wrap")) return;
     injectStyles();
@@ -1333,15 +1709,11 @@
     var picked = null;
     var showHint = false;
 
-    // Floating jump button (top-left, opposite to right-side LanguageSelector)
+    // Floating jump button (auto-repositioned if top-left collides with app title/buttons)
     var pill = document.createElement("button");
     pill.id = "kyc-gifted-pill";
     pill.type = "button";
     pill.textContent = "🏆 資優拔尖・奧數挑戰";
-    pill.addEventListener("click", function () {
-      var el = document.getElementById("kyc-gifted-wrap");
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
     document.body.appendChild(pill);
 
     var wrap = document.createElement("section");
@@ -1353,6 +1725,26 @@
     } else {
       document.body.appendChild(wrap);
     }
+
+    var antiOverlap = createAntiOverlapController(pill, wrap);
+
+    pill.addEventListener("click", function () {
+      if (isLockedViewport()) {
+        wrap.classList.toggle("kyc-gm-modal-open");
+      } else {
+        wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    wrap.addEventListener("click", function (ev) {
+      if (ev.target === wrap && wrap.classList.contains("kyc-gm-modal-open")) {
+        wrap.classList.remove("kyc-gm-modal-open");
+      }
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && wrap.classList.contains("kyc-gm-modal-open")) {
+        wrap.classList.remove("kyc-gm-modal-open");
+      }
+    });
 
     function render() {
       var isZh = lang === "zh";
@@ -1388,8 +1780,16 @@
       var s2 = document.createElement("span");
       s2.className = "kyc-gm-stat";
       s2.textContent = (isZh ? "🔥 連勝：" : "🔥 Streak: ") + prog.streak;
+      var closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "kyc-gm-close";
+      closeBtn.textContent = isZh ? "✕ 關閉" : "✕ Close";
+      closeBtn.addEventListener("click", function () {
+        wrap.classList.remove("kyc-gm-modal-open");
+      });
       stats.appendChild(s1);
       stats.appendChild(s2);
+      stats.appendChild(closeBtn);
 
       top.appendChild(left);
       top.appendChild(stats);
@@ -1424,7 +1824,8 @@
       var optGrid = document.createElement("div");
       optGrid.className = "kyc-gm-opts";
       var letters = ["A", "B", "C", "D"];
-      prob.opts.forEach(function (optText, idx) {
+      var optList = isZh ? (prob.optsZh || prob.opts) : (prob.optsEn || prob.opts);
+      optList.forEach(function (optText, idx) {
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "kyc-gm-opt";
@@ -1514,6 +1915,7 @@
       }
 
       wrap.appendChild(card);
+      antiOverlap.reposition();
     }
 
     render();

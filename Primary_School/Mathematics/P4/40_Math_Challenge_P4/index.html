@@ -25,7 +25,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useRef
 } = React;
 const {
   motion,
@@ -107,6 +108,30 @@ const t = {
     fr: "Retour au menu",
     ar: "العودة للقائمة",
     it: "Torna al menu"
+  },
+  feedbackCorrect: {
+    en: "✓ Correct! +100",
+    zh: "✓ 答對了！+100 分",
+    ja: "✓ 正解！+100",
+    ko: "✓ 정답! +100",
+    es: "✓ ¡Correcto! +100",
+    de: "✓ Richtig! +100",
+    fi: "✓ Oikein! +100",
+    fr: "✓ Correct ! +100",
+    ar: "✓ صحيح! +100",
+    it: "✓ Corretto! +100"
+  },
+  feedbackWrong: {
+    en: "✗ Correct answer: {ans}",
+    zh: "✗ 正確答案是：{ans}",
+    ja: "✗ 正解：{ans}",
+    ko: "✗ 정답: {ans}",
+    es: "✗ Respuesta correcta: {ans}",
+    de: "✗ Richtige Antwort: {ans}",
+    fi: "✗ Oikea vastaus: {ans}",
+    fr: "✗ Bonne réponse : {ans}",
+    ar: "✗ الإجابة الصحيحة: {ans}",
+    it: "✗ Risposta corretta: {ans}"
   }
 };
 const questionsData = [{
@@ -141,7 +166,7 @@ const questionsData = [{
   ans: "60"
 }, {
   q: {
-    en: "Square perimeter is 36cm, side length?",
+    en: "A square has perimeter 36 cm. What is its side length?",
     zh: "正方形周界是 36cm，邊長是？",
     ja: "正方形の周囲は36cmです、辺の長さは？",
     ko: "정사각형 둘레가 36cm일 때, 한 변의 길이는?",
@@ -201,7 +226,7 @@ const questionsData = [{
   ans: "17"
 }, {
   q: {
-    en: "Rectangle area 40cm², length 8cm, width?",
+    en: "A rectangle has area 40 cm² and length 8 cm. What is its width?",
     zh: "長方形面積 40cm²，長 8cm，闊是？",
     ja: "長方形の面積40cm²、長さ8cm、幅は？",
     ko: "직사각형 면적 40cm², 길이 8cm, 너비는?",
@@ -266,29 +291,41 @@ function App() {
   const [gameState, setGameState] = useState("menu"); // menu, playing, end
   const [score, setScore] = useState(0);
   const [qIdx, setQIdx] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const timerRef = useRef(null);
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
   const handleAnswer = opt => {
-    if (opt === questionsData[qIdx].ans) {
+    if (picked !== null) return;
+    const isCorrect = opt === questionsData[qIdx].ans;
+    setPicked(opt);
+    if (isCorrect) {
       setScore(s => s + 100);
     }
-    if (qIdx < questionsData.length - 1) {
-      setQIdx(prev => prev + 1);
-    } else {
-      setGameState("end");
-    }
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setPicked(null);
+      if (qIdx < questionsData.length - 1) {
+        setQIdx(prev => prev + 1);
+      } else {
+        setGameState("end");
+      }
+    }, 950);
   };
   const startGame = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setScore(0);
     setQIdx(0);
+    setPicked(null);
     setGameState("playing");
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "min-h-screen p-8 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 right-4 z-50"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
-  })), gameState === "menu" && /*#__PURE__*/React.createElement("div", {
+  }), gameState === "menu" && /*#__PURE__*/React.createElement("div", {
     className: "text-center mt-20"
   }, /*#__PURE__*/React.createElement("h1", {
     className: "text-6xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-pink-500 mb-8 drop-shadow-lg p-4"
@@ -296,7 +333,7 @@ function App() {
     onClick: startGame,
     className: "bg-gradient-to-r from-purple-500 to-pink-500 text-white px-12 py-6 rounded-full text-4xl font-black hover:scale-110 transition-transform shadow-2xl ring-4 ring-white/20"
   }, getText("start"))), gameState === "playing" && /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-2xl bg-white/10 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-white/20 mt-12 text-white"
+    className: "w-full max-w-2xl bg-white/10 backdrop-blur-xl rounded-3xl p-8 md:p-12 border border-white/20 mt-14 text-white"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-center mb-8"
   }, /*#__PURE__*/React.createElement("div", {
@@ -304,20 +341,30 @@ function App() {
   }, getText("question"), " ", qIdx + 1, "/", questionsData.length), /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-yellow-400"
   }, score, " ", getText("points"))), /*#__PURE__*/React.createElement("h2", {
-    className: "text-3xl md:text-4xl font-black mb-12 text-center min-h-32 flex items-center justify-center"
+    className: "text-3xl md:text-4xl font-black mb-10 text-center min-h-28 flex items-center justify-center"
   }, questionsData[qIdx].q[lang] || questionsData[qIdx].q["en"]), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-cols-2 gap-6"
-  }, questionsData[qIdx].options.map((opt, i) => /*#__PURE__*/React.createElement(motion.button, {
-    key: i,
-    whileHover: {
-      scale: 1.05
-    },
-    whileTap: {
-      scale: 0.95
-    },
-    onClick: () => handleAnswer(opt),
-    className: "bg-white/20 hover:bg-white/30 p-6 rounded-2xl text-2xl font-bold border-2 border-white/10 transition-colors"
-  }, opt)))), gameState === "end" && /*#__PURE__*/React.createElement("div", {
+  }, questionsData[qIdx].options.map((opt, i) => {
+    const isAns = opt === questionsData[qIdx].ans;
+    let btnCls = "bg-white/20 hover:bg-white/30 border-white/10";
+    if (picked !== null) {
+      if (isAns) btnCls = "bg-emerald-500 border-emerald-300";else if (opt === picked) btnCls = "bg-rose-500 border-rose-300";else btnCls = "bg-white/10 opacity-50 border-white/10";
+    }
+    return /*#__PURE__*/React.createElement(motion.button, {
+      key: i,
+      whileHover: picked === null ? {
+        scale: 1.05
+      } : undefined,
+      whileTap: picked === null ? {
+        scale: 0.95
+      } : undefined,
+      onClick: () => handleAnswer(opt),
+      disabled: picked !== null,
+      className: `p-6 rounded-2xl text-2xl font-bold border-2 transition-colors ${btnCls}`
+    }, opt);
+  })), picked !== null && /*#__PURE__*/React.createElement("div", {
+    className: `mt-6 p-3 rounded-xl text-center font-black text-xl ${picked === questionsData[qIdx].ans ? "bg-emerald-500/30 text-emerald-200" : "bg-rose-500/30 text-rose-200"}`
+  }, picked === questionsData[qIdx].ans ? getText("feedbackCorrect") : getText("feedbackWrong").replace("{ans}", questionsData[qIdx].ans))), gameState === "end" && /*#__PURE__*/React.createElement("div", {
     className: "text-center bg-white/10 backdrop-blur-xl p-12 rounded-3xl border border-white/20 mt-20 text-white"
   }, /*#__PURE__*/React.createElement("h2", {
     className: "text-5xl font-black mb-4"

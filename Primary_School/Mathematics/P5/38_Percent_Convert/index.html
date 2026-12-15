@@ -21,7 +21,7 @@
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(180, 83, 9, 0.2); /* Amber 700 alpha */
+        background: rgba(180, 83, 9, 0.2);
         backdrop-filter: blur(12px);
         border: 1px solid rgba(251, 191, 36, 0.1);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -32,18 +32,12 @@
     <div id="root"></div>
     <script>
 const {
-  useState,
-  useEffect
+  useState
 } = React;
 const {
   motion,
   AnimatePresence
 } = window.Motion;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
 const t = {
   title: {
     en: "Percentage Conversion",
@@ -82,16 +76,16 @@ const t = {
     it: "% → Frazione/Decimale"
   },
   fraction: {
-    en: "Fraction",
-    zh: "分數",
-    ja: "分数",
-    ko: "분수",
-    es: "Fracción",
-    de: "Bruch",
-    fi: "Murtoluku",
-    fr: "Fraction",
-    ar: "كسر",
-    it: "Frazione"
+    en: "Fraction (Lowest Terms)",
+    zh: "最簡分數",
+    ja: "既約分数",
+    ko: "기약분수",
+    es: "Fracción irreductible",
+    de: "Gekürzter Bruch",
+    fi: "Supistettu murtoluku",
+    fr: "Fraction irréductible",
+    ar: "أبسط كسر",
+    it: "Frazione ridotta"
   },
   decimal: {
     en: "Decimal",
@@ -105,42 +99,106 @@ const t = {
     ar: "عشري",
     it: "Decimale"
   },
-  calcStep: {
-    en: "{n} ÷ {d} × 100 = {res}%",
-    zh: "{n} ÷ {d} × 100 = {res}%",
-    ja: "{n} ÷ {d} × 100 = {res}%",
-    ko: "{n} ÷ {d} × 100 = {res}%",
-    es: "{n} ÷ {d} × 100 = {res}%",
-    de: "{n} ÷ {d} × 100 = {res}%",
-    fi: "{n} ÷ {d} × 100 = {res}%",
-    fr: "{n} ÷ {d} × 100 = {res}%",
-    ar: "{n} ÷ {d} × 100 = {res}%",
-    it: "{n} ÷ {d} × 100 = {res}%"
+  approxNote: {
+    en: "Rounded to 2 decimal places",
+    zh: "四捨五入準確至小數點後兩位",
+    ja: "小数第2位まで四捨五入",
+    ko: "소수 둘째 자리까지 반올림",
+    es: "Redondeado a 2 decimales",
+    de: "Auf 2 Dezimalstellen gerundet",
+    fi: "Pyöristetty 2 desimaaliin",
+    fr: "Arrondi à 2 décimales",
+    ar: "مقرّب إلى منزلتين عشريتين",
+    it: "Arrotondato a 2 decimali"
   }
 };
-const getText = (key, lang, params = {}) => {
-  let text = t[key]?.[lang] || t[key]?.["en"] || key;
-  for (const k in params) {
-    text = text.replace(`{${k}}`, params[k]);
+const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
+function gcdBig(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b !== 0n) {
+    const tmp = b;
+    b = a % b;
+    a = tmp;
   }
-  return text;
-};
+  return a || 1n;
+}
+/** Exact fraction -> percentage (to 2 d.p. half-up if non-terminating). */
+function fractionToPercentExact(nInt, dInt) {
+  if (dInt <= 0n || nInt < 0n) return {
+    str: "—",
+    exact: true
+  };
+  // Compute (nInt * 100) / dInt to 2 decimal places with exact BigInt half-up rounding
+  const scaled100 = nInt * 10000n; // hundredths of a percent
+  const rem = scaled100 % dInt;
+  const exact = rem === 0n;
+  let hundredths = scaled100 / dInt;
+  if (rem * 2n >= dInt) hundredths += 1n;
+  const intPart = hundredths / 100n;
+  const fracPart = (hundredths % 100n).toString().padStart(2, "0");
+  const full = `${intPart}.${fracPart}`;
+  const str = exact ? full.replace(/\.?0+$/, "") : full;
+  return {
+    str: str === "" ? "0" : str,
+    exact
+  };
+}
+/** Exact percent string -> simplified fraction + exact decimal string. */
+function convertPercentExact(rawStr) {
+  const s = String(rawStr ?? "").trim();
+  const m = s.match(/^(\d*)(?:\.(\d*))?$/);
+  if (!m || (m[1] === "" && (!m[2] || m[2] === ""))) return null;
+  const intPart = (m[1] || "0").replace(/^0+(?=\d)/, "");
+  const fracPart = m[2] || "";
+  const decPlaces = fracPart.length;
+  const digits = (intPart + fracPart).replace(/^0+(?=\d)/, "") || "0";
+  const numRaw = BigInt(digits);
+  const denRaw = 100n * 10n ** BigInt(decPlaces);
+  const g = gcdBig(numRaw, denRaw);
+  const simpN = numRaw / g;
+  const simpD = denRaw / g;
+  const rawFracStr = `${numRaw}/${denRaw}`;
+  const simpFracStr = numRaw === 0n ? "0" : simpD === 1n ? simpN.toString() : `${simpN}/${simpD}`;
+  // Shift decimal left by 2 for exact decimal value
+  const allDigits = intPart + fracPart;
+  const newDotPos = intPart.length - 2;
+  let decOut;
+  if (newDotPos <= 0) {
+    decOut = "0." + "0".repeat(-newDotPos) + allDigits;
+  } else {
+    decOut = allDigits.slice(0, newDotPos) + "." + allDigits.slice(newDotPos);
+  }
+  decOut = decOut.replace(/\.?0+$/, "").replace(/^0+(?=\d)/, "") || "0";
+  return {
+    rawFracStr,
+    simpFracStr,
+    wasReduced: g > 1n && numRaw !== 0n,
+    decOut
+  };
+}
 function App() {
   const [lang, setLang] = useState("zh");
   const [mode, setMode] = useState("toPercent");
-  const [num, setNum] = useState(3);
-  const [denom, setDenom] = useState(4);
-  const [percent, setPercent] = useState(75);
-  const fracToPercent = parseFloat((num / denom * 100).toFixed(2)).toString();
-  const percentToFrac = parseFloat((percent / 100).toFixed(4));
+  const [numStr, setNumStr] = useState("3");
+  const [denomStr, setDenomStr] = useState("4");
+  const [percentStr, setPercentStr] = useState("75");
+  const numValid = /^\d+$/.test(numStr.trim());
+  const denValid = /^\d+$/.test(denomStr.trim()) && parseInt(denomStr.trim(), 10) > 0;
+  const fracRes = numValid && denValid ? fractionToPercentExact(BigInt(numStr.trim()), BigInt(denomStr.trim())) : {
+    str: "—",
+    exact: true
+  };
+  const eqSign = fracRes.exact ? "=" : "≈";
+  const pctConv = convertPercentExact(percentStr);
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-4xl flex justify-between items-center mb-10"
+    className: "w-full max-w-4xl flex flex-wrap justify-between items-center gap-4 mb-10"
   }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-black text-amber-400 drop-shadow-[0_0_15px_rgba(251,191,36,0.5)]"
+    className: "text-3xl md:text-4xl font-black text-amber-400 drop-shadow-[0_0_15px_rgba(251,191,36,0.5)]"
   }, "🔄 ", getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1 max-w-[50%]"
+    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
@@ -179,32 +237,36 @@ function App() {
     },
     className: "flex flex-col items-center gap-8 w-full"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-4 text-white"
+    className: "flex flex-wrap items-center justify-center gap-4 text-white"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex flex-col items-center gap-2"
   }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: num,
-    onChange: e => setNum(Number(e.target.value)),
-    className: "w-24 bg-transparent border-b-2 border-amber-400 text-4xl font-black text-center outline-none focus:border-amber-200"
+    type: "text",
+    inputMode: "numeric",
+    value: numStr,
+    onChange: e => {
+      if (/^\d{0,4}$/.test(e.target.value)) setNumStr(e.target.value);
+    },
+    className: "w-24 bg-transparent border-b-2 border-amber-400 text-4xl font-black text-center outline-none focus:border-amber-200 font-mono"
   }), /*#__PURE__*/React.createElement("div", {
     className: "w-full h-1 bg-white/20 rounded-full"
   }), /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: denom,
-    onChange: e => setDenom(Number(e.target.value) || 1),
-    className: "w-24 bg-transparent border-b-2 border-amber-400 text-4xl font-black text-center outline-none focus:border-amber-200"
+    type: "text",
+    inputMode: "numeric",
+    value: denomStr,
+    onChange: e => {
+      if (/^\d{0,4}$/.test(e.target.value)) setDenomStr(e.target.value);
+    },
+    className: "w-24 bg-transparent border-b-2 border-amber-400 text-4xl font-black text-center outline-none focus:border-amber-200 font-mono"
   })), /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl text-amber-200/50 font-black"
-  }, "="), /*#__PURE__*/React.createElement("div", {
-    className: "text-6xl font-black text-amber-400 font-mono drop-shadow-[0_0_20px_rgba(251,191,36,0.3)]"
-  }, fracToPercent, "%")), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-900/40 p-4 rounded-xl text-amber-100 font-mono text-lg border border-white/5"
-  }, getText("calcStep", lang, {
-    n: num,
-    d: denom,
-    res: fracToPercent
-  }))) : /*#__PURE__*/React.createElement(motion.div, {
+    className: "text-4xl text-amber-200/70 font-black"
+  }, eqSign), /*#__PURE__*/React.createElement("div", {
+    className: "text-5xl md:text-6xl font-black text-amber-400 font-mono drop-shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+  }, fracRes.str, fracRes.str !== "—" ? "%" : "")), /*#__PURE__*/React.createElement("div", {
+    className: "bg-slate-900/40 px-6 py-4 rounded-xl text-amber-100 font-mono text-lg border border-white/5 text-center"
+  }, numValid && denValid ? `${numStr} ÷ ${denomStr} × 100% ${eqSign} ${fracRes.str}%` : "—"), !fracRes.exact && /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-amber-200/80 font-bold"
+  }, "※ ", getText("approxNote", lang))) : /*#__PURE__*/React.createElement(motion.div, {
     key: "fromPercent",
     initial: {
       opacity: 0,
@@ -222,27 +284,32 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-2"
   }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: percent,
-    onChange: e => setPercent(Number(e.target.value)),
-    className: "w-40 bg-slate-900/50 border-2 border-amber-500/50 rounded-2xl p-4 text-5xl font-black text-center text-white outline-none focus:border-amber-400"
+    type: "text",
+    inputMode: "decimal",
+    value: percentStr,
+    onChange: e => {
+      if (/^\d*\.?\d{0,4}$/.test(e.target.value)) setPercentStr(e.target.value);
+    },
+    className: "w-44 bg-slate-900/50 border-2 border-amber-500/50 rounded-2xl p-4 text-4xl md:text-5xl font-black font-mono text-center text-white outline-none focus:border-amber-400"
   }), /*#__PURE__*/React.createElement("span", {
-    className: "text-6xl font-black text-amber-400"
+    className: "text-5xl md:text-6xl font-black text-amber-400"
   }, "%")), /*#__PURE__*/React.createElement("div", {
     className: "grid md:grid-cols-2 gap-4 w-full"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "bg-amber-900/40 border border-amber-500/20 p-6 rounded-2xl flex flex-col items-center"
+    className: "bg-amber-900/40 border border-amber-500/20 p-6 rounded-2xl flex flex-col items-center text-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-amber-200/60 font-bold uppercase text-xs mb-2"
+    className: "text-amber-200/80 font-bold uppercase text-xs mb-2"
   }, getText("fraction", lang)), /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-white font-mono"
-  }, percent, "/100")), /*#__PURE__*/React.createElement("div", {
-    className: "bg-emerald-900/40 border border-emerald-500/20 p-6 rounded-2xl flex flex-col items-center"
+  }, pctConv ? pctConv.simpFracStr : "—"), pctConv && pctConv.wasReduced && /*#__PURE__*/React.createElement("div", {
+    className: "text-sm text-amber-200/70 font-mono mt-2"
+  }, `(${pctConv.rawFracStr} = ${pctConv.simpFracStr})`)), /*#__PURE__*/React.createElement("div", {
+    className: "bg-emerald-900/40 border border-emerald-500/20 p-6 rounded-2xl flex flex-col items-center text-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-emerald-200/60 font-bold uppercase text-xs mb-2"
+    className: "text-emerald-200/80 font-bold uppercase text-xs mb-2"
   }, getText("decimal", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "text-4xl font-black text-white font-mono"
-  }, percentToFrac.toString()))))))));
+    className: "text-4xl font-black text-white font-mono break-all"
+  }, pctConv ? pctConv.decOut : "—"))))))));
 }
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(/*#__PURE__*/React.createElement(App, null));

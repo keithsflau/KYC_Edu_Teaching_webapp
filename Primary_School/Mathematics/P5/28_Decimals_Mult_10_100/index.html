@@ -3,11 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小五數學：小數乘法視像化 | Decimal Multiplication Visualizer</title>
+    <title>小五數學：小數乘以 10、100、1000</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap"
       rel="stylesheet"
@@ -19,203 +18,365 @@
         background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
         color: white;
         overflow-x: hidden;
+        margin: 0;
+        min-height: 100vh;
       }
       .glass-panel {
         background: rgba(255, 255, 255, 0.05);
         backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
         border: 1px solid rgba(255, 255, 255, 0.1);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
       }
-      .digit-box {
-        font-family: "JetBrains Mono", monospace;
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+      }
+      .arc-path {
+        stroke-dasharray: 220;
+        stroke-dashoffset: 220;
+        animation: arc-draw 0.35s ease-out forwards;
+      }
+      .arc-head {
+        opacity: 0;
+        animation: arc-fade 0.15s ease-out forwards;
+      }
+      @keyframes arc-draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes arc-fade {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes pop-in {
+        0% {
+          transform: scale(0.6);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      .pop-in {
+        animation: pop-in 0.35s ease-out both;
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <script>
-const {
-  useState,
-  useEffect
-} = React;
-const {
-  motion,
-  AnimatePresence
-} = window.Motion;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
+const { useState, useEffect, useMemo } = React;
+const h = React.createElement;
+
+const LANGS = ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"];
+const LANG_LABEL = { zh: "中", en: "EN", ja: "日", ko: "한", es: "ES", de: "DE", fi: "FI", fr: "FR", ar: "ع", it: "IT" };
+
 const t = {
   title: {
-    en: "Decimal Jump",
-    zh: "小數跳跳變",
-    ja: "小数ジャンプ",
-    ko: "소수 점프",
-    es: "Salto Decimal",
-    de: "Dezimalsprung",
-    fi: "Desimaaliloukkaus",
-    fr: "Saut Décimal",
-    ar: "قفزة عشرية",
-    it: "Salto Decimale"
+    zh: "小數乘以 10、100、1000", en: "Decimals × 10, 100, 1000", ja: "小数 × 10・100・1000", ko: "소수 × 10, 100, 1000",
+    es: "Decimales × 10, 100, 1000", de: "Dezimalzahlen × 10, 100, 1000", fi: "Desimaaliluvut × 10, 100, 1000",
+    fr: "Décimaux × 10, 100, 1000", ar: "الأعداد العشرية × 10، 100، 1000", it: "Decimali × 10, 100, 1000"
   },
-  instruction: {
-    en: "Observe how x10, x100 moves the decimal point!",
-    zh: "觀察 x10, x100 如何移動小數點！",
-    ja: "x10、x100で小数点がどう動くか観察しよう！",
-    ko: "x10, x100이 소수점을 어떻게 이동시키는지 관찰하세요!",
-    es: "¡Observa cómo x10, x100 mueven el punto decimal!",
-    de: "Beobachte, wie x10, x100 das Dezimalkomma verschiebt!",
-    fi: "Katso miten x10, x100 siirtää desimaalipilkkua!",
-    fr: "Observez comment x10, x100 déplacent le point décimal !",
-    ar: "لاحظ كيف يحرك x10, x100 العلامة العشرية!",
-    it: "Osserva come x10, x100 spostano il punto decimale!"
+  rule: {
+    zh: "乘以 10、100、1000，小數點分別向右移 1、2、3 位。",
+    en: "× 10, × 100, × 1000 move the decimal point 1, 2, 3 places to the right.",
+    ja: "× 10、× 100、× 1000 で小数点はそれぞれ右へ 1、2、3 けた移ります。",
+    ko: "× 10, × 100, × 1000 하면 소수점이 오른쪽으로 각각 1, 2, 3자리 이동합니다.",
+    es: "× 10, × 100, × 1000 mueven la coma decimal 1, 2, 3 lugares a la derecha.",
+    de: "× 10, × 100, × 1000 verschieben das Komma um 1, 2, 3 Stellen nach rechts.",
+    fi: "× 10, × 100, × 1000 siirtävät desimaalipilkkua 1, 2, 3 paikkaa oikealle.",
+    fr: "× 10, × 100, × 1000 déplacent la virgule de 1, 2, 3 rangs vers la droite.",
+    ar: "× 10 و × 100 و × 1000 تنقل الفاصلة العشرية 1 و 2 و 3 منازل إلى اليمين.",
+    it: "× 10, × 100, × 1000 spostano la virgola di 1, 2, 3 posti a destra."
   },
-  multiply: {
-    en: "Multiply by",
-    zh: "乘以",
-    ja: "掛ける",
-    ko: "곱하기",
-    es: "Multiplicar por",
-    de: "Multiplizieren mit",
-    fi: "Kerro",
-    fr: "Multiplier par",
-    ar: "ضرب في",
-    it: "Moltiplica per"
-  },
-  reset: {
-    en: "Reset",
-    zh: "重置",
-    ja: "リセット",
-    ko: "초기화",
-    es: "Reiniciar",
-    de: "Zurücksetzen",
-    fi: "Nollaa",
-    fr: "Réinitialiser",
-    ar: "إعادة ضبط",
-    it: "Reimposta"
-  },
-  result: {
-    en: "Result",
-    zh: "結果",
-    ja: "結果",
-    ko: "결과",
-    es: "Resultado",
-    de: "Ergebnis",
-    fi: "Tulos",
-    fr: "Résultat",
-    ar: "النتيجة",
-    it: "Risultato"
-  },
+  explore: { zh: "探索模式", en: "Explore", ja: "たんけん", ko: "탐구", es: "Explorar", de: "Erkunden", fi: "Tutki", fr: "Explorer", ar: "استكشاف", it: "Esplora" },
+  quiz: { zh: "測驗模式", en: "Quiz", ja: "クイズ", ko: "퀴즈", es: "Prueba", de: "Quiz", fi: "Visa", fr: "Quiz", ar: "اختبار", it: "Quiz" },
+  number: { zh: "輸入一個數", en: "Enter a number", ja: "数を入力", ko: "수를 입력하세요", es: "Escribe un número", de: "Zahl eingeben", fi: "Kirjoita luku", fr: "Saisis un nombre", ar: "أدخل عددًا", it: "Inserisci un numero" },
+  examples: { zh: "例子", en: "Examples", ja: "例", ko: "예시", es: "Ejemplos", de: "Beispiele", fi: "Esimerkit", fr: "Exemples", ar: "أمثلة", it: "Esempi" },
+  multiplyBy: { zh: "乘以", en: "Multiply by", ja: "かける数", ko: "곱하는 수", es: "Multiplicar por", de: "Multiplizieren mit", fi: "Kerro luvulla", fr: "Multiplier par", ar: "اضرب في", it: "Moltiplica per" },
   moveRight: {
-    en: "Decimal point moves {n} place(s) right",
-    zh: "小數點向右移 {n} 位",
-    ja: "小数点が右に {n} 桁移動",
-    ko: "소수점이 오른쪽으로 {n} 자리 이동",
-    es: "El punto decimal se mueve {n} lugar(es) a la derecha",
-    de: "Dezimalkomma verschiebt sich um {n} Stelle(n) nach rechts",
-    fi: "Desimaalipilkku siirtyy {n} askel(ta) oikealle",
-    fr: "Le point décimal se déplace de {n} rang(s) vers la droite",
-    ar: "تتحرك العلامة العشرية {n} منزلة (منازل) لليمين",
-    it: "Il punto decimale si sposta di {n} posto(i) a destra"
+    zh: "小數點向右移 {n} 位", en: "The decimal point moves {n} place(s) to the right", ja: "小数点を右へ {n} けた移す",
+    ko: "소수점을 오른쪽으로 {n}자리 옮겨요", es: "La coma se mueve {n} lugar(es) a la derecha", de: "Das Komma rückt {n} Stelle(n) nach rechts",
+    fi: "Desimaalipilkku siirtyy {n} paikkaa oikealle", fr: "La virgule se déplace de {n} rang(s) vers la droite",
+    ar: "تنتقل الفاصلة العشرية {n} منزلة إلى اليمين", it: "La virgola si sposta di {n} posto/i a destra"
   },
-  original: {
-    en: "Original",
-    zh: "原本",
-    ja: "元",
-    ko: "원래",
-    es: "Original",
-    de: "Original",
-    fi: "Alkuperäinen",
-    fr: "Original",
-    ar: "أصلي",
-    it: "Originale"
-  }
+  answer: { zh: "答案", en: "Answer", ja: "答え", ko: "답", es: "Respuesta", de: "Ergebnis", fi: "Vastaus", fr: "Réponse", ar: "الجواب", it: "Risposta" },
+  ghost: { zh: "原本的小數點", en: "original decimal point", ja: "もとの小数点", ko: "원래 소수점", es: "coma original", de: "ursprüngliches Komma", fi: "alkuperäinen pilkku", fr: "virgule d'origine", ar: "الفاصلة الأصلية", it: "virgola originale" },
+  newDot: { zh: "新的小數點", en: "new decimal point", ja: "新しい小数点", ko: "새 소수점", es: "coma nueva", de: "neues Komma", fi: "uusi pilkku", fr: "nouvelle virgule", ar: "الفاصلة الجديدة", it: "nuova virgola" },
+  placeholder: {
+    zh: "數位不夠時，要補上 0 作佔位。", en: "Not enough digits? Add 0 as a placeholder.", ja: "けたが足りないときは 0 をおぎないます。",
+    ko: "자리가 모자라면 0을 채워요.", es: "Si faltan cifras, añade 0 para ocupar el lugar.", de: "Fehlen Stellen, füllt man mit 0 auf.",
+    fi: "Jos numeroita puuttuu, lisää 0 paikanpitäjäksi.", fr: "S'il manque des chiffres, on ajoute des 0.",
+    ar: "إذا نقصت الأرقام، نضيف 0 لحجز المنزلة.", it: "Se mancano cifre, si aggiunge 0 come segnaposto."
+  },
+  leadingZero: {
+    zh: "整數部分最前面多餘的 0 可以略去。", en: "Extra zeros at the front of the whole-number part are dropped.", ja: "整数部分の先頭の余分な 0 は書きません。",
+    ko: "정수 부분 맨 앞의 불필요한 0은 쓰지 않아요.", es: "Los ceros sobrantes delante de la parte entera se quitan.", de: "Überflüssige Nullen vorne fallen weg.",
+    fi: "Kokonaisosan alun ylimääräiset nollat jätetään pois.", fr: "Les zéros inutiles devant la partie entière disparaissent.",
+    ar: "تُحذف الأصفار الزائدة في بداية الجزء الصحيح.", it: "Gli zeri inutili all'inizio della parte intera si tolgono."
+  },
+  trailingZero: {
+    zh: "小數部分末尾的 0 可以略去。", en: "Zeros at the end of the decimal part can be dropped.", ja: "小数部分の末尾の 0 は書かなくてよいです。",
+    ko: "소수 부분 끝의 0은 생략할 수 있어요.", es: "Los ceros al final de la parte decimal se pueden quitar.", de: "Nullen am Ende der Nachkommastellen können wegfallen.",
+    fi: "Desimaaliosan lopun nollat voi jättää pois.", fr: "Les zéros à la fin de la partie décimale peuvent être supprimés.",
+    ar: "يمكن حذف الأصفار في نهاية الجزء العشري.", it: "Gli zeri alla fine della parte decimale si possono togliere."
+  },
+  noDotAfter: {
+    zh: "答案是整數，所以小數點不用寫出來。", en: "The answer is a whole number, so the decimal point is not written.", ja: "答えは整数なので小数点は書きません。",
+    ko: "답이 자연수이므로 소수점을 쓰지 않아요.", es: "La respuesta es un número entero: no se escribe la coma.", de: "Das Ergebnis ist ganzzahlig, also kein Komma.",
+    fi: "Vastaus on kokonaisluku, joten pilkkua ei kirjoiteta.", fr: "Le résultat est entier : on n'écrit pas la virgule.",
+    ar: "الجواب عدد صحيح، لذلك لا نكتب الفاصلة.", it: "Il risultato è intero: la virgola non si scrive."
+  },
+  integerDot: {
+    zh: "整數的小數點在個位的右邊，平時不寫出來。", en: "A whole number's decimal point sits right after the ones digit (usually not written).",
+    ja: "整数の小数点は一の位の右にあります（ふつうは書きません）。", ko: "자연수의 소수점은 일의 자리 오른쪽에 있어요(보통 쓰지 않음).",
+    es: "En un número entero la coma está tras las unidades (no se escribe).", de: "Bei ganzen Zahlen steht das Komma nach den Einern (meist unsichtbar).",
+    fi: "Kokonaisluvun pilkku on ykkösten jälkeen (yleensä ei kirjoiteta).", fr: "Pour un entier, la virgule est après les unités (on ne l'écrit pas).",
+    ar: "في العدد الصحيح تقع الفاصلة بعد منزلة الآحاد (لا تُكتب عادة).", it: "In un numero intero la virgola è dopo le unità (di solito non si scrive)."
+  },
+  invalid: {
+    zh: "請輸入正確的數（最多 4 位整數、3 位小數）。", en: "Please enter a valid number (up to 4 whole-number digits and 3 decimal places).",
+    ja: "正しい数を入力してください（整数 4 けた・小数 3 けたまで）。", ko: "올바른 수를 입력하세요(정수 4자리, 소수 3자리까지).",
+    es: "Escribe un número válido (hasta 4 cifras enteras y 3 decimales).", de: "Bitte gültige Zahl eingeben (max. 4 Vor- und 3 Nachkommastellen).",
+    fi: "Kirjoita kelvollinen luku (enintään 4 kokonais- ja 3 desimaalinumeroa).", fr: "Saisis un nombre valide (4 chiffres entiers et 3 décimales au plus).",
+    ar: "أدخل عددًا صحيحًا (حتى 4 أرقام صحيحة و 3 منازل عشرية).", it: "Inserisci un numero valido (max 4 cifre intere e 3 decimali)."
+  },
+  question: { zh: "題目", en: "Question", ja: "問題", ko: "문제", es: "Pregunta", de: "Aufgabe", fi: "Tehtävä", fr: "Question", ar: "السؤال", it: "Domanda" },
+  yourAnswer: { zh: "你的答案", en: "Your answer", ja: "あなたの答え", ko: "나의 답", es: "Tu respuesta", de: "Deine Antwort", fi: "Vastauksesi", fr: "Ta réponse", ar: "إجابتك", it: "La tua risposta" },
+  check: { zh: "核對答案", en: "Check", ja: "答え合わせ", ko: "확인", es: "Comprobar", de: "Prüfen", fi: "Tarkista", fr: "Vérifier", ar: "تحقق", it: "Verifica" },
+  next: { zh: "下一題", en: "Next", ja: "次の問題", ko: "다음 문제", es: "Siguiente", de: "Weiter", fi: "Seuraava", fr: "Suivant", ar: "التالي", it: "Avanti" },
+  correct: { zh: "答對了！", en: "Correct!", ja: "せいかい！", ko: "정답!", es: "¡Correcto!", de: "Richtig!", fi: "Oikein!", fr: "Bravo !", ar: "صحيح!", it: "Esatto!" },
+  wrong: {
+    zh: "再想想！正確答案是 {a}。", en: "Not quite! The correct answer is {a}.", ja: "おしい！正しい答えは {a} です。", ko: "아쉬워요! 정답은 {a}입니다.",
+    es: "¡Casi! La respuesta correcta es {a}.", de: "Fast! Richtig ist {a}.", fi: "Melkein! Oikea vastaus on {a}.", fr: "Presque ! La bonne réponse est {a}.",
+    ar: "ليس تمامًا! الجواب الصحيح هو {a}.", it: "Quasi! La risposta giusta è {a}."
+  },
+  score: { zh: "得分", en: "Score", ja: "得点", ko: "점수", es: "Puntos", de: "Punkte", fi: "Pisteet", fr: "Score", ar: "النقاط", it: "Punti" },
+  enterAnswer: { zh: "請先輸入答案。", en: "Please type an answer first.", ja: "先に答えを入力してください。", ko: "먼저 답을 입력하세요.", es: "Escribe primero una respuesta.", de: "Bitte zuerst eine Antwort eingeben.", fi: "Kirjoita ensin vastaus.", fr: "Écris d'abord une réponse.", ar: "اكتب إجابة أولاً.", it: "Scrivi prima una risposta." }
 };
-const getText = (key, lang, params = {}) => {
-  let text = t[key]?.[lang] || t[key]?.["en"] || key;
-  for (const param in params) {
-    text = text.replace(`{${param}}`, params[param]);
-  }
-  return text;
+const tx = (key, lang, params) => {
+  let s = (t[key] && (t[key][lang] || t[key].en)) || key;
+  if (params) for (const k in params) s = s.split("{" + k + "}").join(String(params[k]));
+  return s;
 };
+
+// Place-value header names, indexed by power of ten (6 .. -3)
+const PLACE_ZH = { 6: "百萬位", 5: "十萬位", 4: "萬位", 3: "千位", 2: "百位", 1: "十位", 0: "個位", "-1": "十分位", "-2": "百分位", "-3": "千分位" };
+const PLACE_EN = { 6: "Millions", 5: "Hundred thousands", 4: "Ten thousands", 3: "Thousands", 2: "Hundreds", 1: "Tens", 0: "Ones", "-1": "Tenths", "-2": "Hundredths", "-3": "Thousandths" };
+const PLACE_NUM = { 6: "1000000", 5: "100000", 4: "10000", 3: "1000", 2: "100", 1: "10", 0: "1", "-1": "0.1", "-2": "0.01", "-3": "0.001" };
+const placeName = (p, lang) => (lang === "zh" ? PLACE_ZH[p] : lang === "en" ? PLACE_EN[p] : PLACE_NUM[p]) || "";
+
+// ---------- Exact string digit-slot maths (no floating point) ----------
+const VALID_RE = /^(\d{0,4})(?:\.(\d{0,3}))?$/;
+function parseNum(str) {
+  const s = String(str).trim();
+  const m = s.match(VALID_RE);
+  if (!m || !/\d/.test(s)) return null;
+  const intP = (m[1] || "").replace(/^0+(?=\d)/, "") || "0";
+  const fracP = m[2] || "";
+  return { intP, fracP, text: fracP ? intP + "." + fracP : intP };
+}
+// Canonical form of any non-negative decimal string (used for answer checking)
+function canonical(str) {
+  const s = String(str).trim().replace(/\s+/g, "");
+  const m = s.match(/^(\d*)(?:\.(\d*))?$/);
+  if (!m || !/\d/.test(s)) return null;
+  const i = (m[1] || "").replace(/^0+/, "") || "0";
+  const f = (m[2] || "").replace(/0+$/, "");
+  return f ? i + "." + f : i;
+}
+function computeShift(intP, fracP, steps) {
+  const slots = (intP + fracP).split("").map(d => ({ d, kind: "orig", drop: false }));
+  const dotIdx = intP.length; // dot sits after this many slots
+  const newDot = dotIdx + steps;
+  while (slots.length < newDot) slots.push({ d: "0", kind: "ph", drop: false });
+  let lead = 0;
+  while (lead < newDot - 1 && slots[lead].d === "0") lead++;
+  let end = slots.length;
+  while (end > newDot && slots[end - 1].d === "0") end--;
+  slots.forEach((s, j) => { if (j < lead || j >= end) s.drop = true; });
+  const intOut = slots.slice(lead, newDot).map(s => s.d).join("");
+  const fracOut = slots.slice(newDot, end).map(s => s.d).join("");
+  return {
+    slots, dotIdx, newDot,
+    answer: fracOut ? intOut + "." + fracOut : intOut,
+    finalDot: fracOut.length > 0,
+    hasLeadDrop: lead > 0,
+    hasTrailDrop: end < slots.length,
+    hasPlaceholder: slots.some(s => s.kind === "ph")
+  };
+}
+window.__decShift = (str, steps) => { const p = parseNum(str); return p ? computeShift(p.intP, p.fracP, steps).answer : null; };
+
+// ---------- Visual stage ----------
+function Stage({ num, steps, lang }) {
+  const p = parseNum(num);
+  const res = useMemo(() => (p ? computeShift(p.intP, p.fracP, steps) : null), [num, steps]);
+  const [anim, setAnim] = useState({ pos: res ? res.newDot : 0, moving: false, done: true });
+  useEffect(() => {
+    if (!res) return;
+    setAnim({ pos: res.dotIdx, moving: false, done: false });
+    const a = setTimeout(() => setAnim({ pos: res.newDot, moving: true, done: false }), 80);
+    const b = setTimeout(() => setAnim({ pos: res.newDot, moving: true, done: true }), 80 + steps * 380 + 150);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [num, steps]);
+  if (!res) return null;
+  const n = res.slots.length;
+  const W = n > 9 ? 44 : n > 7 ? 54 : 64;
+  const totalW = n * W;
+  const arcs = [];
+  for (let k = 0; k < steps; k++) {
+    const x0 = (res.dotIdx + k) * W, x1 = (res.dotIdx + k + 1) * W;
+    const delay = 0.1 + k * 0.38;
+    arcs.push(h("path", { key: "a" + k, className: "arc-path", d: `M ${x0} 52 Q ${(x0 + x1) / 2} 0 ${x1 - 3} 50`, fill: "none", stroke: "#fbbf24", strokeWidth: 3, strokeLinecap: "round", style: { animationDelay: delay + "s" } }));
+    arcs.push(h("path", { key: "h" + k, className: "arc-head", d: `M ${x1 - 11} 44 L ${x1 - 2} 53 L ${x1 + 2} 41`, fill: "none", stroke: "#fbbf24", strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round", style: { animationDelay: delay + 0.3 + "s" } }));
+    arcs.push(h("text", { key: "n" + k, className: "arc-head", x: (x0 + x1) / 2, y: 14, textAnchor: "middle", fill: "#fde68a", fontSize: 13, fontWeight: 800, style: { animationDelay: delay + "s" } }, String(k + 1)));
+  }
+  const hideFinalDot = anim.done && !res.finalDot;
+  const notes = [];
+  if (p.fracP === "") notes.push(tx("integerDot", lang));
+  if (res.hasPlaceholder) notes.push(tx("placeholder", lang));
+  if (res.hasLeadDrop) notes.push(tx("leadingZero", lang));
+  if (res.hasTrailDrop) notes.push(tx("trailingZero", lang));
+  if (!res.finalDot) notes.push(tx("noDotAfter", lang));
+  return h("div", { className: "w-full flex flex-col items-center gap-5" },
+    h("div", { className: "text-lg md:text-xl font-bold text-amber-200 bg-amber-500/10 border border-amber-400/30 px-5 py-2 rounded-full", "data-testid": "move-text" }, tx("moveRight", lang, { n: steps })),
+    h("div", { className: "w-full overflow-x-auto pb-2" },
+      h("div", { className: "relative mx-auto", style: { width: totalW + "px", paddingTop: "8px" } },
+        // place-value headers (of the result)
+        h("div", { className: "flex", style: { width: totalW + "px" } },
+          res.slots.map((s, j) => {
+            const pv = res.newDot - 1 - j;
+            return h("div", { key: j, className: `text-center font-bold leading-tight ${pv >= 0 ? "text-sky-300" : "text-pink-300"}`, style: { width: W + "px", fontSize: lang === "zh" ? "12px" : "10px", minHeight: "30px" } }, placeName(pv, lang));
+          })),
+        // arcs
+        h("svg", { key: num + "|" + steps, width: totalW, height: 56, style: { display: "block", overflow: "visible" } }, arcs),
+        // digits row
+        h("div", { className: "relative flex mono", style: { width: totalW + "px", height: "84px" } },
+          res.slots.map((s, j) => h("div", { key: j, className: "flex items-center justify-center", style: { width: W + "px" } },
+            h("div", {
+              className: `w-[88%] h-[76px] flex items-center justify-center rounded-xl text-4xl md:text-5xl font-black transition-all duration-500 ${s.kind === "ph" ? "border-2 border-dashed border-amber-300 bg-amber-400/20 text-amber-200" : "bg-white/10 border border-white/10 text-white"} ${s.drop && anim.done ? "opacity-25 line-through" : ""}`,
+              title: s.kind === "ph" ? tx("placeholder", lang) : ""
+            }, s.d))),
+          // ghost original dot
+          h("div", { title: tx("ghost", lang), className: "absolute rounded-full border-2 border-dashed border-white/60", style: { width: "14px", height: "14px", left: res.dotIdx * W - 7 + "px", bottom: "0px" } }),
+          // moving dot
+          h("div", {
+            "data-testid": "new-dot",
+            className: "absolute rounded-full bg-yellow-400 shadow-[0_0_18px_#facc15]",
+            style: {
+              width: "16px", height: "16px", left: anim.pos * W - 8 + "px", bottom: "-1px",
+              transition: anim.moving ? `left ${steps * 0.38}s ease-in-out, opacity 0.4s ease` : "none",
+              opacity: hideFinalDot ? 0 : 1
+            }
+          }))),
+      h("div", { className: "flex justify-center gap-6 text-xs text-slate-300 mt-3" },
+        h("span", { className: "flex items-center gap-2" }, h("span", { className: "inline-block w-3 h-3 rounded-full border-2 border-dashed border-white/60" }), tx("ghost", lang)),
+        h("span", { className: "flex items-center gap-2" }, h("span", { className: "inline-block w-3 h-3 rounded-full bg-yellow-400" }), tx("newDot", lang)))),
+    h("div", { key: "eq" + num + steps, className: "pop-in mono text-3xl md:text-5xl font-black text-center", style: { animationDelay: steps * 0.38 + 0.2 + "s" } },
+      h("span", { className: "text-white" }, p.text), h("span", { className: "text-amber-300" }, " × " + Math.pow(10, steps) + " = "),
+      h("span", { className: "text-emerald-300", "data-testid": "answer" }, res.answer)),
+    h("div", { className: "text-sm text-slate-300 font-bold" }, tx("answer", lang) + "：" , h("span", { className: "mono text-emerald-300 text-lg" }, res.answer)),
+    notes.length > 0 && h("ul", { className: "text-sm text-slate-200 bg-black/20 rounded-2xl px-5 py-3 space-y-1 border border-white/5 max-w-2xl" },
+      notes.map((x, i) => h("li", { key: i }, "• " + x))));
+}
+
+// ---------- Quiz ----------
+function makeQuestion() {
+  const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const steps = r(1, 3);
+  const kind = r(0, 9);
+  let intP, fracP = "";
+  if (kind === 0) { intP = String(r(1, 99)); }
+  else {
+    intP = kind <= 4 ? "0" : String(r(1, 99));
+    const fl = r(1, 3);
+    for (let i = 0; i < fl; i++) fracP += String(i === fl - 1 ? r(1, 9) : r(0, 9));
+  }
+  const q = fracP ? intP + "." + fracP : intP;
+  return { q, steps, answer: computeShift(intP, fracP, steps).answer };
+}
+function Quiz({ lang }) {
+  const [qq, setQq] = useState(makeQuestion);
+  const [val, setVal] = useState("");
+  const [state, setState] = useState(null); // null | "ok" | "bad" | "empty"
+  const [score, setScore] = useState({ right: 0, total: 0 });
+  const check = () => {
+    if (state === "ok" || state === "bad") return;
+    const c = canonical(val);
+    if (c === null) { setState("empty"); return; }
+    const ok = c === qq.answer;
+    setState(ok ? "ok" : "bad");
+    setScore(s => ({ right: s.right + (ok ? 1 : 0), total: s.total + 1 }));
+  };
+  const next = () => { setQq(makeQuestion()); setVal(""); setState(null); };
+  const answered = state === "ok" || state === "bad";
+  return h("div", { className: "w-full flex flex-col items-center gap-6" },
+    h("div", { className: "self-end text-sm font-bold text-slate-300" }, tx("score", lang) + "：" + score.right + " / " + score.total),
+    h("div", { className: "text-slate-300 font-bold" }, tx("question", lang)),
+    h("div", { className: "mono text-4xl md:text-6xl font-black", "data-testid": "quiz-q" }, qq.q, h("span", { className: "text-amber-300" }, " × " + Math.pow(10, qq.steps) + " = ?")),
+    h("div", { className: "flex flex-wrap gap-3 items-center justify-center" },
+      h("input", {
+        value: val, inputMode: "decimal", placeholder: tx("yourAnswer", lang), disabled: answered,
+        onChange: e => { setVal(e.target.value.replace(/[^\d.]/g, "")); if (state === "empty") setState(null); },
+        onKeyDown: e => { if (e.key === "Enter") (answered ? next() : check()); },
+        className: "mono bg-black/30 border-2 border-white/20 focus:border-amber-400 outline-none rounded-xl px-4 py-3 text-3xl text-center w-56"
+      }),
+      answered
+        ? h("button", { onClick: next, className: "px-6 py-3 rounded-xl font-black text-lg bg-emerald-500 text-black hover:bg-emerald-400" }, tx("next", lang))
+        : h("button", { onClick: check, className: "px-6 py-3 rounded-xl font-black text-lg bg-amber-400 text-black hover:bg-amber-300" }, tx("check", lang))),
+    state === "empty" && h("div", { className: "text-rose-300 font-bold" }, tx("enterAnswer", lang)),
+    state === "ok" && h("div", { className: "text-emerald-300 font-black text-2xl" }, tx("correct", lang)),
+    state === "bad" && h("div", { className: "text-rose-300 font-black text-xl" }, tx("wrong", lang, { a: qq.answer })),
+    answered && h("div", { className: "w-full border-t border-white/10 pt-6" }, h(Stage, { num: qq.q, steps: qq.steps, lang })));
+}
+
+// ---------- App ----------
 function App() {
   const [lang, setLang] = useState("zh");
-  const [baseNumber, setBaseNumber] = useState("12.345");
-  const [multiplier, setMultiplier] = useState(1);
-  const jumps = Math.log10(multiplier);
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 md:p-8 flex flex-col items-center justify-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-4xl flex justify-between items-center mb-12"
-  }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black bg-clip-text text-transparent bg-gradient-to-r from-yellow-300 to-orange-400"
-  }, getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-1.5 rounded-xl flex flex-wrap justify-center gap-1 backdrop-blur-md border border-white/10 max-w-[40%]"
-  }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
-    key: l,
-    onClick: () => setLang(l),
-    className: `px-3 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-yellow-500 text-black shadow-lg scale-105" : "text-white/60 hover:text-white hover:bg-white/5"}`
-  }, l)))), /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl glass-panel rounded-3xl p-8 md:p-16 flex flex-col items-center gap-12 relative overflow-hidden"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-yellow-500 to-orange-600"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center gap-4 z-10 w-full"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    value: baseNumber,
-    onChange: e => {
-      if (e.target.value.length < 12) setBaseNumber(e.target.value);
-    },
-    className: "bg-transparent border-b-4 border-yellow-500/50 text-center text-5xl font-black text-white outline-none focus:border-yellow-400 w-full max-w-md pb-2 font-mono"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-center gap-2 font-mono text-6xl md:text-8xl font-bold bg-black/30 p-8 rounded-2xl shadow-inner relative w-full overflow-x-auto min-h-[160px]"
-  }, (() => {
-    const parts = baseNumber.split(".");
-    const integer = parts[0] || "0";
-    const fraction = parts[1] || "";
-    const fullStr = integer + fraction + "000"; // Pad zeros for jumps
-
-    // Where is the dot initially? After integer.length digits.
-    const initialDotPos = integer.length;
-    const currentDotPos = initialDotPos + jumps;
-
-    // Render digits
-    return /*#__PURE__*/React.createElement("div", {
-      className: "flex items-end gap-1 relative"
-    }, fullStr.split("").map((d, i) => {
-      return /*#__PURE__*/React.createElement("div", {
-        key: i,
-        className: `flex items-end transition-all duration-500 ${i >= integer.length + fraction.length + jumps ? "opacity-0 w-0" : "opacity-100 w-auto"}`
-      }, /*#__PURE__*/React.createElement("span", {
-        className: "digit-box px-1 relative"
-      }, d), i === currentDotPos - 1 && /*#__PURE__*/React.createElement(motion.div, {
-        layoutId: "decimal-dot",
-        className: "w-4 h-4 rounded-full bg-yellow-400 mb-4 mx-1 shadow-[0_0_20px_#facc15]",
-        transition: {
-          type: "spring",
-          stiffness: 300,
-          damping: 20
-        }
-      }));
-    }));
-  })()), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-4 gap-4 w-full max-w-2xl z-10"
-  }, [1, 10, 100, 1000].map(m => /*#__PURE__*/React.createElement("button", {
-    key: m,
-    onClick: () => setMultiplier(m),
-    className: `py-4 rounded-xl font-black text-xl transition-all border-2
-                            ${multiplier === m ? "bg-yellow-500 text-black border-yellow-400 shadow-[0_0_20px_rgba(234,179,8,0.5)] transform scale-105" : "bg-white/5 border-white/10 hover:bg-white/10 text-slate-400"}`
-  }, m === 1 ? getText("original", lang) : `× ${m}`))), /*#__PURE__*/React.createElement("div", {
-    className: "text-slate-400 text-sm font-bold bg-black/20 px-6 py-3 rounded-full border border-white/5"
-  }, jumps === 0 ? getText("instruction", lang) : getText("moveRight", lang, {
-    n: jumps
-  }))));
+  const [mode, setMode] = useState("explore");
+  const [input, setInput] = useState("0.35");
+  const [steps, setSteps] = useState(2);
+  const valid = parseNum(input) !== null;
+  useEffect(() => { document.documentElement.lang = lang === "zh" ? "zh-HK" : lang; document.title = tx("title", lang); }, [lang]);
+  const tabBtn = (id, label) => h("button", { onClick: () => setMode(id), className: `px-5 py-2 rounded-xl font-black transition-all ${mode === id ? "bg-amber-400 text-black" : "bg-white/5 text-slate-300 hover:bg-white/10"}` }, label);
+  return h("div", { className: "min-h-screen pt-16 px-4 pb-10 md:px-8 flex flex-col items-center", dir: lang === "ar" ? "rtl" : "ltr" },
+    h("div", { className: "w-full max-w-5xl flex flex-wrap gap-4 justify-between items-start mb-6" },
+      h("div", null,
+        h("h1", { className: "text-3xl md:text-5xl font-black bg-clip-text text-transparent bg-gradient-to-r from-yellow-300 to-orange-400 py-1" }, tx("title", lang)),
+        h("p", { className: "text-slate-300 font-bold mt-2" }, tx("rule", lang))),
+      h("div", { className: "bg-slate-800/80 p-1.5 rounded-xl flex flex-wrap justify-center gap-1 border border-white/10 max-w-[260px]" },
+        LANGS.map(l => h("button", { key: l, onClick: () => setLang(l), className: `px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${lang === l ? "bg-yellow-500 text-black" : "text-white/60 hover:text-white hover:bg-white/5"}` }, LANG_LABEL[l])))),
+    h("div", { className: "flex gap-3 mb-6" }, tabBtn("explore", tx("explore", lang)), tabBtn("quiz", tx("quiz", lang))),
+    h("div", { className: "w-full max-w-5xl glass-panel rounded-3xl p-6 md:p-10 flex flex-col items-center gap-8 relative overflow-hidden", dir: "ltr" },
+      h("div", { className: "absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-yellow-500 to-orange-600" }),
+      mode === "explore"
+        ? h(React.Fragment, null,
+          h("div", { className: "w-full flex flex-col md:flex-row gap-6 items-center justify-center" },
+            h("label", { className: "flex flex-col items-center gap-2" },
+              h("span", { className: "text-sm font-bold text-slate-300" }, tx("number", lang)),
+              h("input", {
+                value: input, inputMode: "decimal", "data-testid": "num-input",
+                onChange: e => setInput(e.target.value.replace(/[^\d.]/g, "").slice(0, 9)),
+                className: `mono bg-transparent border-b-4 ${valid ? "border-yellow-500/60 focus:border-yellow-400" : "border-rose-500"} text-center text-4xl font-black text-white outline-none w-56 pb-1`
+              })),
+            h("div", { className: "flex flex-col items-center gap-2" },
+              h("span", { className: "text-sm font-bold text-slate-300" }, tx("multiplyBy", lang)),
+              h("div", { className: "flex gap-2" }, [1, 2, 3].map(s => h("button", {
+                key: s, onClick: () => setSteps(s), "data-steps": s,
+                className: `mono px-4 py-2 rounded-xl font-black text-xl border-2 transition-all ${steps === s ? "bg-yellow-500 text-black border-yellow-300" : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"}`
+              }, "× " + Math.pow(10, s)))))),
+          h("div", { className: "flex flex-wrap gap-2 items-center justify-center text-sm" },
+            h("span", { className: "text-slate-400 font-bold" }, tx("examples", lang) + "："),
+            ["0.35", "4.5", "12.345", "0.006", "0", "3.07"].map(x => h("button", { key: x, onClick: () => setInput(x), className: "mono px-3 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10" }, x))),
+          valid ? h(Stage, { num: input, steps, lang }) : h("div", { className: "text-rose-300 font-bold" }, tx("invalid", lang)))
+        : h(Quiz, { lang })));
 }
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
 </script>
+    <script src="../../common/gifted-olympiad.js"></script>
   </body>
 </html>

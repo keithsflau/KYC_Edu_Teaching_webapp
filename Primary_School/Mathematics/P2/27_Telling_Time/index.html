@@ -17,6 +17,14 @@
         font-family: "Outfit", "Noto Sans TC", sans-serif;
         background: linear-gradient(135deg, #f0f9ff 0%, #0284c7 100%);
       }
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        75% { transform: translateX(6px); }
+      }
+      .animate-shake {
+        animation: shake 0.3s ease-in-out;
+      }
     </style>
   </head>
   <body>
@@ -67,6 +75,30 @@ const t = {
     ar: "د",
     it: "m"
   },
+  mode1Min: {
+    en: "To the Minute (1 min)",
+    zh: "準確至分鐘 (1分)",
+    ja: "1分単位",
+    ko: "1분 단위",
+    es: "Al minuto",
+    de: "Auf die Minute",
+    fi: "Minuutin tarkkuus",
+    fr: "À la minute",
+    ar: "بالدقيقة",
+    it: "Al minuto"
+  },
+  mode5Min: {
+    en: "5-Min Intervals",
+    zh: "5分鐘間隔",
+    ja: "5分単位",
+    ko: "5분 단위",
+    es: "Cada 5 min",
+    de: "5-Minuten-Schritte",
+    fi: "5 min välein",
+    fr: "Par 5 minutes",
+    ar: "كل 5 دقائق",
+    it: "Ogni 5 minuti"
+  },
   check: {
     en: "Check",
     zh: "檢查",
@@ -80,82 +112,175 @@ const t = {
     it: "Controlla"
   }
 };
+
+function AnalogClockSVG({ h, m }) {
+  // Exact fractional hour hand progression: 30 deg/hour + 0.5 deg/minute
+  const hourDeg = (h % 12) * 30 + m * 0.5;
+  const minDeg = m * 6;
+  const ticks = [];
+  for (let i = 0; i < 60; i++) {
+    const isHour = i % 5 === 0;
+    const rad = (i * 6 - 90) * Math.PI / 180;
+    const rOuter = 112;
+    const rInner = isHour ? 100 : 105;
+    ticks.push(
+      React.createElement("line", {
+        key: `tick-${i}`,
+        x1: (130 + rInner * Math.cos(rad)).toFixed(2),
+        y1: (130 + rInner * Math.sin(rad)).toFixed(2),
+        x2: (130 + rOuter * Math.cos(rad)).toFixed(2),
+        y2: (130 + rOuter * Math.sin(rad)).toFixed(2),
+        stroke: isHour ? "#1e293b" : "#94a3b8",
+        strokeWidth: isHour ? "3" : "1.5",
+        strokeLinecap: "round"
+      })
+    );
+  }
+  const numerals = [];
+  for (let n = 1; n <= 12; n++) {
+    const rad = (n * 30 - 90) * Math.PI / 180;
+    const rNum = 84;
+    numerals.push(
+      React.createElement("text", {
+        key: `num-${n}`,
+        x: (130 + rNum * Math.cos(rad)).toFixed(2),
+        y: (130 + rNum * Math.sin(rad)).toFixed(2),
+        textAnchor: "middle",
+        dominantBaseline: "central",
+        fontSize: "20",
+        fontWeight: "800",
+        fill: "#334155"
+      }, n)
+    );
+  }
+  return React.createElement("svg", {
+    viewBox: "0 0 260 260",
+    className: "w-64 h-64 sm:w-72 sm:h-72 mx-auto drop-shadow-xl select-none"
+  },
+    React.createElement("circle", { cx: "130", cy: "130", r: "122", fill: "#ffffff", stroke: "#334155", strokeWidth: "10" }),
+    React.createElement("circle", { cx: "130", cy: "130", r: "115", fill: "none", stroke: "#e2e8f0", strokeWidth: "1.5" }),
+    ticks,
+    numerals,
+    React.createElement("g", {
+      style: {
+        transformOrigin: "130px 130px",
+        transform: `rotate(${hourDeg}deg)`,
+        transition: "transform 0.5s ease-out"
+      }
+    },
+      React.createElement("line", {
+        x1: "130",
+        y1: "136",
+        x2: "130",
+        y2: "72",
+        stroke: "#0f172a",
+        strokeWidth: "7",
+        strokeLinecap: "round"
+      })
+    ),
+    React.createElement("g", {
+      style: {
+        transformOrigin: "130px 130px",
+        transform: `rotate(${minDeg}deg)`,
+        transition: "transform 0.5s ease-out"
+      }
+    },
+      React.createElement("line", {
+        x1: "130",
+        y1: "140",
+        x2: "130",
+        y2: "36",
+        stroke: "#ef4444",
+        strokeWidth: "4.5",
+        strokeLinecap: "round"
+      })
+    ),
+    React.createElement("circle", { cx: "130", cy: "130", r: "8", fill: "#0f172a", stroke: "#ffffff", strokeWidth: "2.5" })
+  );
+}
+
 function App() {
   const [lang, setLang] = useState("zh");
+  const [mode, setMode] = useState("1min"); // "1min" (to the minute) or "5min"
   const [h, setH] = useState(10);
-  const [m, setM] = useState(10);
+  const [m, setM] = useState(17);
   const [inputH, setInputH] = useState("");
   const [inputM, setInputM] = useState("");
   const [feedback, setFeedback] = useState("");
-  const newProb = () => {
+  const newProb = (nextMode = mode) => {
     setH(Math.floor(Math.random() * 12) + 1);
-    setM(Math.floor(Math.random() * 12) * 5); // 5 min intervals for P2
+    setM(nextMode === "5min" ? Math.floor(Math.random() * 12) * 5 : Math.floor(Math.random() * 60));
     setInputH("");
     setInputM("");
     setFeedback("");
   };
-  useEffect(newProb, []);
+  useEffect(() => newProb("1min"), []);
+  const switchMode = nextMode => {
+    setMode(nextMode);
+    newProb(nextMode);
+  };
   const check = () => {
     if (feedback === "CORRECT") return;
-    if (parseInt(inputH, 10) === h && parseInt(inputM, 10) === m) {
+    if (inputH.trim() === "" || inputM.trim() === "") {
+      setFeedback("WRONG");
+      return;
+    }
+    const uh = parseInt(inputH, 10);
+    const um = parseInt(inputM, 10);
+    if (Number.isInteger(uh) && Number.isInteger(um) && uh === h && um === m) {
       setFeedback("CORRECT");
-      setTimeout(newProb, 2000);
+      setTimeout(() => newProb(mode), 2000);
     } else {
       setFeedback("WRONG");
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center justify-center"
+    className: "min-h-screen px-4 sm:px-8 pt-16 pb-8 md:py-8 flex flex-col items-center justify-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-sky-900 mb-8 max-w-2xl text-center"
+    className: "text-3xl sm:text-4xl md:text-5xl font-black text-sky-900 mb-6 max-w-2xl text-center"
   }, t.title[lang] || t.title["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-xl text-center border-4 border-sky-300"
+    className: "bg-white/95 rounded-3xl p-6 md:p-8 shadow-2xl w-full max-w-xl text-center border-4 border-sky-300"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-64 h-64 mx-auto bg-white rounded-full border-[8px] border-slate-700 shadow-xl mb-8"
-  }, [...Array(12)].map((_, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "absolute font-bold text-slate-400",
-    style: {
-      left: "50%",
-      top: "50%",
-      transform: `rotate(${i * 30}deg) translate(0, -100px) rotate(-${i * 30}deg)`,
-      width: "20px",
-      height: "20px",
-      marginLeft: "-10px",
-      marginTop: "-10px",
-      textAlign: "center"
-    }
-  }, i === 0 ? 12 : i)), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 w-1.5 h-16 bg-slate-800 origin-bottom rounded-full transition-transform duration-500",
-    style: {
-      transform: `translate(-50%, -100%) rotate(${h % 12 * 30 + m * 0.5}deg)`
-    }
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 w-1 h-24 bg-red-500 origin-bottom rounded-full transition-transform duration-500",
-    style: {
-      transform: `translate(-50%, -100%) rotate(${m * 6}deg)`
-    }
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-1/2 w-4 h-4 bg-slate-900 rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-white"
+    className: "flex justify-center gap-3 mb-6 flex-wrap"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => switchMode("1min"),
+    className: `px-4 py-1.5 rounded-full font-bold text-sm transition-colors ${mode === "1min" ? "bg-sky-600 text-white shadow" : "bg-sky-100 text-sky-700 hover:bg-sky-200"}`
+  }, t.mode1Min[lang] || t.mode1Min["en"]), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => switchMode("5min"),
+    className: `px-4 py-1.5 rounded-full font-bold text-sm transition-colors ${mode === "5min" ? "bg-sky-600 text-white shadow" : "bg-sky-100 text-sky-700 hover:bg-sky-200"}`
+  }, t.mode5Min[lang] || t.mode5Min["en"])), /*#__PURE__*/React.createElement("div", {
+    className: "mb-8"
+  }, /*#__PURE__*/React.createElement(AnalogClockSVG, {
+    h: h,
+    m: m
   })), /*#__PURE__*/React.createElement("div", {
     dir: "ltr",
     className: "flex items-center justify-center gap-4 text-5xl font-black text-slate-700 mb-8"
   }, /*#__PURE__*/React.createElement("input", {
     type: "number",
+    min: "1",
+    max: "12",
     value: inputH,
     onChange: e => setInputH(e.target.value),
-    className: "w-24 text-center border-4 border-slate-300 rounded-xl focus:border-sky-500 outline-none",
+    onKeyDown: e => e.key === "Enter" && check(),
+    className: "w-24 text-center border-4 border-slate-300 rounded-xl focus:border-sky-500 outline-none py-1",
     placeholder: t.h[lang] || t.h["en"]
   }), /*#__PURE__*/React.createElement("span", null, ":"), /*#__PURE__*/React.createElement("input", {
     type: "number",
+    min: "0",
+    max: "59",
     value: inputM,
     onChange: e => setInputM(e.target.value),
-    className: "w-24 text-center border-4 border-slate-300 rounded-xl focus:border-sky-500 outline-none",
+    onKeyDown: e => e.key === "Enter" && check(),
+    className: "w-24 text-center border-4 border-slate-300 rounded-xl focus:border-sky-500 outline-none py-1",
     placeholder: t.m[lang] || t.m["en"]
   })), /*#__PURE__*/React.createElement("button", {
+    type: "button",
     onClick: check,
     className: "px-10 py-3 bg-sky-500 text-white rounded-full font-black text-2xl shadow-xl hover:bg-sky-600 active:scale-95 transition-transform"
   }, t.check[lang] || t.check["en"]), /*#__PURE__*/React.createElement("div", {

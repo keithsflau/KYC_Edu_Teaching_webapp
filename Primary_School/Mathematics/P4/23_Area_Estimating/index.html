@@ -23,12 +23,14 @@
     <div id="root"></div>
     <script>
 const {
-  useState
+  useState,
+  useMemo
 } = React;
 const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
+  LanguageSelector
+} = window.MathI18n || {
+  LanguageSelector: () => null
+};
 const t = {
   title: {
     en: "Area Estimation",
@@ -53,6 +55,66 @@ const t = {
     fr: "Changer de forme",
     ar: "تبديل الشكل",
     it: "Cambia forma"
+  },
+  showRef: {
+    en: "Show Reference Count",
+    zh: "顯示參考估算",
+    ja: "参考見積もりを表示",
+    ko: "참고 추정 보기",
+    es: "Mostrar referencia",
+    de: "Referenz anzeigen",
+    fi: "Näytä viitearvio",
+    fr: "Afficher la référence",
+    ar: "إظهار المرجع",
+    it: "Mostra riferimento"
+  },
+  clearMarks: {
+    en: "Clear Marks",
+    zh: "清除標記",
+    ja: "マークを消去",
+    ko: "표시 지우기",
+    es: "Borrar marcas",
+    de: "Markierungen löschen",
+    fi: "Tyhjennä merkinnät",
+    fr: "Effacer les marques",
+    ar: "مسح العلامات",
+    it: "Cancella segni"
+  },
+  clickHint: {
+    en: "Click grid squares to mark: ✓ (full) → △ (≥ half) → empty",
+    zh: "點擊方格作標記：✓（完整）→ △（≥半格）→ 清除",
+    ja: "マスをクリック：✓（完全）→ △（半分以上）→ 消去",
+    ko: "칸을 클릭하세요: ✓ (완전) → △ (절반 이상) → 지우기",
+    es: "Haz clic en los cuadros: ✓ (lleno) → △ (≥ mitad) → vacío",
+    de: "Klicke Quadrate: ✓ (voll) → △ (≥ halb) → leer",
+    fi: "Napsauta ruutuja: ✓ (täysi) → △ (≥ puoli) → tyhjä",
+    fr: "Cliquez sur les cases : ✓ (plein) → △ (≥ moitié) → vide",
+    ar: "انقر على المربعات: ✓ (كامل) → △ (≥ نصف) → فارغ",
+    it: "Clicca sui quadrati: ✓ (intero) → △ (≥ metà) → vuoto"
+  },
+  yourEstimate: {
+    en: "Your Count",
+    zh: "你的估算",
+    ja: "あなたの見積もり",
+    ko: "내 추정",
+    es: "Tu conteo",
+    de: "Deine Schätzung",
+    fi: "Oma arviosi",
+    fr: "Votre estimation",
+    ar: "تقديرك",
+    it: "La tua stima"
+  },
+  refEstimate: {
+    en: "Reference Estimate",
+    zh: "參考估算",
+    ja: "参考見積もり",
+    ko: "참고 추정",
+    es: "Estimación de referencia",
+    de: "Referenzschätzung",
+    fi: "Viitearvio",
+    fr: "Estimation de référence",
+    ar: "التقدير المرجعي",
+    it: "Stima di riferimento"
   },
   rulesTitle: {
     en: "Estimation Rules:",
@@ -139,61 +201,171 @@ const t = {
     it: "Luna"
   }
 };
+const SHAPES = [{
+  id: 1,
+  path: "M 120,80 Q 280,40 320,160 T 160,320 T 40,200 Z",
+  nameKey: "leaf"
+}, {
+  id: 2,
+  path: "M 100,100 L 300,100 L 250,300 L 50,250 Z",
+  nameKey: "quadrilateral"
+}, {
+  id: 3,
+  path: "M 200,40 A 160,160 0 1,1 200,360 A 240,240 0 0,0 200,40 Z",
+  nameKey: "moon"
+}];
+
+// Exact high-resolution offscreen canvas coverage measurement per 40x40 grid cell
+function computeCellCoverage(pathStr) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 400;
+    const ctx = canvas.getContext("2d");
+    const p2d = new Path2D(pathStr);
+    const cellStatus = [];
+    let full = 0;
+    let halfPlus = 0;
+    let totalSamples = 0;
+    const step = 4; // 10x10 = 100 sample points per 40x40 cell
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        let inside = 0;
+        for (let sy = 0; sy < 10; sy++) {
+          for (let sx = 0; sx < 10; sx++) {
+            const x = c * 40 + sx * step + 2;
+            const y = r * 40 + sy * step + 2;
+            if (ctx.isPointInPath(p2d, x, y)) inside++;
+          }
+        }
+        totalSamples += inside;
+        if (inside >= 98) {
+          cellStatus.push("full");
+          full++;
+        } else if (inside >= 50) {
+          cellStatus.push("half");
+          halfPlus++;
+        } else {
+          cellStatus.push("none");
+        }
+      }
+    }
+    return {
+      cellStatus,
+      full,
+      halfPlus,
+      estimate: full + halfPlus,
+      exactArea: (totalSamples / 100).toFixed(1)
+    };
+  } catch (e) {
+    return {
+      cellStatus: Array(100).fill("none"),
+      full: 0,
+      halfPlus: 0,
+      estimate: 0,
+      exactArea: "0.0"
+    };
+  }
+}
+
 function App() {
   const [lang, setLang] = useState("zh");
   const getText = key => t[key][lang] || t[key]["en"];
-
-  // Pre-defined irregular shape path on 10x10 grid (400x400px)
-  // Each cell 40x40px
-  const shapes = [{
-    id: 1,
-    path: "M 120,80 Q 280,40 320,160 T 160,320 T 40,200 Z",
-    nameKey: "leaf"
-  }, {
-    id: 2,
-    path: "M 100,100 L 300,100 L 250,300 L 50,250 Z",
-    nameKey: "quadrilateral"
-  }, {
-    id: 3,
-    path: "M 200,40 A 160,160 0 1,1 200,360 A 240,240 0 0,0 200,40 Z",
-    nameKey: "moon"
-  }];
   const [currentS, setCurrentS] = useState(0);
-  const shape = shapes[currentS];
+  const [marks, setMarks] = useState(() => Array(100).fill(""));
+  const [showRef, setShowRef] = useState(false);
+
+  const shape = SHAPES[currentS];
+  const refData = useMemo(() => computeCellCoverage(shape.path), [shape.path]);
+
+  const toggleCell = idx => {
+    setMarks(prev => {
+      const next = [...prev];
+      next[idx] = prev[idx] === "" ? "✓" : prev[idx] === "✓" ? "△" : "";
+      return next;
+    });
+  };
+  const switchShape = () => {
+    setCurrentS((currentS + 1) % SHAPES.length);
+    setMarks(Array(100).fill(""));
+    setShowRef(false);
+  };
+  const applyReference = () => {
+    setShowRef(prev => !prev);
+  };
+
+  const userFull = marks.filter(m => m === "✓").length;
+  const userHalf = marks.filter(m => m === "△").length;
+  const userTotal = userFull + userHalf;
+
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center"
+    className: "min-h-screen p-6 md:p-8 flex flex-col items-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-green-900 mb-8 mt-8"
+    className: "text-4xl md:text-5xl font-black text-green-900 mb-8 mt-10"
   }, "🌿 ", getText("title")), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/95 backdrop-blur-md rounded-3xl p-8 shadow-2xl flex flex-col md:flex-row gap-12 items-center"
+    className: "bg-white/95 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-2xl flex flex-col md:flex-row gap-10 items-center max-w-4xl w-full justify-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-[300px] h-[300px] md:w-[400px] md:h-[400px] bg-white border-2 border-slate-300"
+    className: "flex flex-col items-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 grid grid-cols-10 grid-rows-10 pointer-events-none"
-  }, [...Array(100)].map((_, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "border border-slate-100"
-  }))), /*#__PURE__*/React.createElement("svg", {
+    className: "relative w-[300px] h-[300px] md:w-[400px] md:h-[400px] bg-white border-2 border-slate-400 select-none"
+  }, /*#__PURE__*/React.createElement("svg", {
     width: "100%",
     height: "100%",
     viewBox: "0 0 400 400",
-    className: "absolute top-0 left-0 bg-transparent opacity-70"
+    className: "absolute top-0 left-0 bg-transparent opacity-70 pointer-events-none"
   }, /*#__PURE__*/React.createElement("path", {
     d: shape.path,
     fill: "#4ade80",
     stroke: "#16a34a",
     strokeWidth: "4"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "absolute inset-0 grid grid-cols-10 grid-rows-10"
+  }, [...Array(100)].map((_, i) => {
+    const refMark = refData.cellStatus[i] === "full" ? "✓" : refData.cellStatus[i] === "half" ? "△" : "";
+    const displayMark = showRef ? refMark : marks[i];
+    return /*#__PURE__*/React.createElement("button", {
+      key: i,
+      type: "button",
+      onClick: () => {
+        if (showRef) setShowRef(false);
+        toggleCell(i);
+      },
+      className: `border border-slate-300/80 flex items-center justify-center font-black text-sm md:text-base transition-colors ${displayMark === "✓" ? "bg-emerald-600/25 text-emerald-900" : displayMark === "△" ? "bg-amber-400/30 text-amber-900" : "hover:bg-slate-200/40"}`
+    }, displayMark);
   }))), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col gap-6 w-full md:w-64"
+    className: "mt-3 text-xs font-bold text-slate-500 text-center"
+  }, getText("clickHint"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col gap-4 w-full md:w-72"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "text-2xl font-black text-green-800 text-center md:text-left"
-  }, getText(shape.nameKey)), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setCurrentS((currentS + 1) % shapes.length),
-    className: "px-6 py-3 bg-green-500 text-white rounded-xl font-bold hover:bg-green-600 shadow-lg"
+  }, getText(shape.nameKey)), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: switchShape,
+    className: "px-5 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 shadow-md"
   }, getText("switchShape")), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: applyReference,
+    className: `flex-1 px-3 py-2.5 rounded-xl font-bold text-sm transition-colors ${showRef ? "bg-amber-500 text-white" : "bg-amber-100 text-amber-900 hover:bg-amber-200"}`
+  }, getText("showRef")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setMarks(Array(100).fill(""));
+      setShowRef(false);
+    },
+    className: "px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm"
+  }, getText("clearMarks")))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-emerald-50 p-4 rounded-xl border-2 border-emerald-200 text-center"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-emerald-700"
+  }, showRef ? getText("refEstimate") : getText("yourEstimate")), /*#__PURE__*/React.createElement("div", {
+    className: "text-3xl font-black text-emerald-800 my-1"
+  }, "≈ ", showRef ? refData.estimate : userTotal, " cm²"), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-slate-600"
+  }, "✓ ", showRef ? refData.full : userFull, " + △ ", showRef ? refData.halfPlus : userHalf)), /*#__PURE__*/React.createElement("div", {
     className: "bg-green-50 p-4 rounded-xl text-green-900 text-sm font-bold border border-green-200 leading-relaxed"
   }, getText("rulesTitle"), /*#__PURE__*/React.createElement("br", null), getText("rule1"), /*#__PURE__*/React.createElement("br", null), getText("rule2"), /*#__PURE__*/React.createElement("br", null), getText("rule3")))));
 }

@@ -188,17 +188,59 @@ const t = {
     ar: "فبراير (كبيسة) = ? يوماً",
     it: "Feb (bisestile) = ? giorni"
   },
-  moneyQ: {
-    en: "10x $1 = $?",
+  secUnit: {
+    en: "s",
+    zh: "秒",
+    ja: "秒",
+    ko: "초",
+    es: "s",
+    de: "s",
+    fi: "s",
+    fr: "s",
+    ar: "ث",
+    it: "s"
+  },
+  moneyQ1: {
+    en: "10 × $1 = $?",
     zh: "10個 $1 = $?",
     ja: "10個の $1 = $?",
-    ko: "10개의 $1 = $?",
-    es: "10x $1 = $?",
-    de: "10x $1 = $?",
-    fi: "10x $1 = $?",
-    fr: "10x $1 = $?",
-    ar: "10x $1 = $?",
-    it: "10x $1 = $?"
+    ko: "10개의 $1 = $?"
+  },
+  moneyQ2: {
+    en: "5 × $2 = $?",
+    zh: "5個 $2 = $?",
+    ja: "5個の $2 = $?",
+    ko: "5개의 $2 = $?"
+  },
+  moneyQ3: {
+    en: "2 × $5 = $?",
+    zh: "2個 $5 = $?",
+    ja: "2個の $5 = $?",
+    ko: "2개의 $5 = $?"
+  },
+  moneyQ4: {
+    en: "2 × $10 = $?",
+    zh: "2個 $10 = $?",
+    ja: "2個の $10 = $?",
+    ko: "2개의 $10 = $?"
+  },
+  moneyQ5: {
+    en: "5 × $10 = $?",
+    zh: "5張 $10 = $?",
+    ja: "5枚の $10 = $?",
+    ko: "5장의 $10 = $?"
+  },
+  moneyQ6: {
+    en: "2 × $50 = $?",
+    zh: "2張 $50 = $?",
+    ja: "2枚の $50 = $?",
+    ko: "2장의 $50 = $?"
+  },
+  moneyQ7: {
+    en: "2 × 50¢ = $?",
+    zh: "2個 5毫 = $?",
+    ja: "2個の 50¢ = $?",
+    ko: "2개의 50¢ = $?"
   },
   cube: {
     zh: "正方體",
@@ -225,15 +267,26 @@ function App() {
   const [timeLeft, setTimeLeft] = useState(60);
   const [q, setQ] = useState(null);
   const [feedback, setFeedback] = useState("");
+  const feedbackTimerRef = React.useRef(null);
   useEffect(() => {
-    let timer;
-    if (state === "play" && timeLeft > 0) {
-      timer = setInterval(() => setTimeLeft(t => t - 1), 1000);
-    } else if (timeLeft === 0 && state === "play") {
-      setState("end");
-    }
+    if (state !== "play") return;
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          setState("end");
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
     return () => clearInterval(timer);
-  }, [state, timeLeft]);
+  }, [state]);
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
   const getShapeName = n => t[n] ? t[n][lang] || t[n]["en"] : n;
   const genQ = () => {
     const type = qTypes[Math.floor(Math.random() * qTypes.length)];
@@ -249,7 +302,7 @@ function App() {
       qText = `${a} - ${b} = ?`;
       qAns = a - b;
     } else if (type === "mul") {
-      const a = [2, 5, 10][Math.floor(Math.random() * 3)];
+      const a = Math.floor(Math.random() * 9) + 2; // 2..10 times tables
       const b = Math.floor(Math.random() * 9) + 1;
       qText = `${a} × ${b} = ?`;
       qAns = a * b;
@@ -306,9 +359,20 @@ function App() {
       qAns = tq.ans;
       customOpts = [...tq.choices];
     } else {
-      // Money
-      qText = t.moneyQ[lang] || t.moneyQ["en"];
-      qAns = 10;
+      // Varied HK P2 Money questions
+      const moneyQs = [
+        { key: "moneyQ1", ans: 10, choices: [5, 10, 20] },
+        { key: "moneyQ2", ans: 10, choices: [5, 10, 12] },
+        { key: "moneyQ3", ans: 10, choices: [7, 10, 15] },
+        { key: "moneyQ4", ans: 20, choices: [12, 20, 30] },
+        { key: "moneyQ5", ans: 50, choices: [20, 50, 100] },
+        { key: "moneyQ6", ans: 100, choices: [50, 100, 150] },
+        { key: "moneyQ7", ans: 1, choices: [1, 2, 5] }
+      ];
+      const mq = moneyQs[Math.floor(Math.random() * moneyQs.length)];
+      qText = t[mq.key][lang] || t[mq.key]["en"];
+      qAns = mq.ans;
+      customOpts = [...mq.choices];
     }
 
     // Generate options
@@ -337,6 +401,11 @@ function App() {
     }
   }, [lang]);
   const startGame = () => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+    setFeedback("");
     setScore(0);
     setTimeLeft(60);
     setState("play");
@@ -347,26 +416,24 @@ function App() {
     if (val === q.ans) {
       setScore(s => s + 10);
       setFeedback("CORRECT");
-      setTimeout(() => {
+      feedbackTimerRef.current = setTimeout(() => {
         setFeedback("");
         genQ();
       }, 500);
     } else {
       setScore(s => Math.max(0, s - 5));
       setFeedback("WRONG");
-      setTimeout(() => {
+      feedbackTimerRef.current = setTimeout(() => {
         setFeedback("");
       }, 500);
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center justify-center bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] relative"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 right-4 z-50"
+    className: "min-h-screen px-4 sm:px-8 pt-16 pb-8 md:py-8 flex flex-col items-center justify-center bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] relative"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
-  })), state === "menu" && /*#__PURE__*/React.createElement("div", {
+  }), state === "menu" && /*#__PURE__*/React.createElement("div", {
     className: "bg-white/10 backdrop-blur-md p-12 rounded-3xl border-4 border-white/20 text-center animate-fade-in"
   }, /*#__PURE__*/React.createElement("h1", {
     className: "text-6xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-pink-500"
@@ -381,7 +448,7 @@ function App() {
     className: "bg-white/20 px-6 py-2 rounded-full"
   }, t.score[lang] || t.score["en"], ": ", score), /*#__PURE__*/React.createElement("div", {
     className: `bg-white/20 px-6 py-2 rounded-full ${timeLeft < 10 ? "text-red-400 animate-pulse" : ""}`
-  }, t.time[lang] || t.time["en"], ": ", timeLeft, "s")), /*#__PURE__*/React.createElement("div", {
+  }, t.time[lang] || t.time["en"], ": ", timeLeft, " ", t.secUnit[lang] || t.secUnit["en"])), /*#__PURE__*/React.createElement("div", {
     className: "bg-white text-slate-800 p-12 rounded-3xl shadow-2xl text-center mb-8 min-h-[300px] flex flex-col justify-center relative"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-5xl font-black mb-8"

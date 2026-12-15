@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>General Studies - Coding Logic</title>
+    <title>小五常識 - 機械人編程員 | Robot Coder</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -19,17 +19,10 @@
   <body>
     <div id="root"></div>
     <script>
-const {
-  useState,
-  useEffect
-} = React;
-const {
-  motion
-} = window.Motion;
-const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
+const { useState, useRef, useEffect } = React;
+const { motion } = window.Motion;
+const { LanguageSelector } = window.MathI18n || { LanguageSelector: () => null };
+
 const t = {
   title: {
     en: "Robot Coder",
@@ -44,217 +37,264 @@ const t = {
     it: "Programmatore Robot"
   },
   instruction: {
-    en: "Guide the robot to the star!",
-    zh: "引導機械人到達星星！",
-    ja: "ロボットを星に導いてください！",
-    ko: "로봇을 별까지 안내하세요!",
-    es: "¡Guía al robot hacia la estrella!",
-    de: "Führe den Roboter zum Stern!",
-    fi: "Ohjaa robotti tähden luo!",
-    fr: "Guidez le robot vers l'étoile !",
-    ar: "وجه الروبوت إلى النجمة!",
-    it: "Guida il robot verso la stella!"
+    en: "Build a sequence of commands to guide the robot (notice the yellow arrow showing where it faces!) around the walls to the star!",
+    zh: "編寫指令序列，避開深色障礙牆，引導機械人（留意黃色箭頭所示朝向）抵達星星！",
+    ja: "壁を避けてロボットを星まで導くプログラムを作ろう！",
+    ko: "벽을 피해 로봇을 별까지 안내하는 명령을 작성하세요!"
   },
-  forward: {
-    en: "Forward",
-    zh: "前進",
-    ja: "前進",
-    ko: "전진"
-  },
-  left: {
-    en: "Turn Left",
-    zh: "左轉",
-    ja: "左折",
-    ko: "좌회전"
-  },
-  right: {
-    en: "Turn Right",
-    zh: "右轉",
-    ja: "右折",
-    ko: "우회전"
-  },
-  run: {
-    en: "RUN CODE",
-    zh: "執行代碼",
-    ja: "コード実行",
-    ko: "코드 실행"
-  },
-  reset: {
-    en: "Reset",
-    zh: "重置",
-    ja: "リセット",
-    ko: "재설정"
-  },
-  win: {
-    en: "Mission Complete!",
-    zh: "任務完成！",
-    ja: "ミッション完了！",
-    ko: "미션 완료!"
-  },
-  fail: {
-    en: "Crashed!",
-    zh: "撞車了！",
-    ja: "クラッシュ！",
-    ko: "충돌!"
-  },
-  noCommands: {
-    en: "No commands yet — tap buttons below",
-    zh: "未加入指令（請點擊下方按鈕）",
-    ja: "コマンドがありません",
-    ko: "명령이 없습니다"
-  }
+  forward: { en: "Forward", zh: "前進一格", ja: "前進", ko: "전진" },
+  left: { en: "Turn Left 90°", zh: "原地左轉", ja: "左回転", ko: "좌회전" },
+  right: { en: "Turn Right 90°", zh: "原地右轉", ja: "右回転", ko: "우회전" },
+  run: { en: "RUN CODE", zh: "執行程式", ja: "コード実行", ko: "코드 실행" },
+  undo: { en: "Undo", zh: "撤銷", ja: "戻す", ko: "취소" },
+  retry: { en: "Edit & Retry", zh: "修改指令", ja: "再挑戦", ko: "다시 시도" },
+  reset: { en: "Clear All", zh: "全部重置", ja: "リセット", ko: "초기화" },
+  win: { en: "Mission Complete! Great algorithm!", zh: "任務完成！演算法完全正確！", ja: "ミッション完了！", ko: "미션 완료!" },
+  crash: { en: "Crashed into a wall or boundary! Debug your commands.", zh: "撞到障礙牆或超出邊界！請檢查並修正（除錯）指令。", ja: "壁に衝突しました！修正しよう。", ko: "벽에 부딪혔습니다! 명령을 수정하세요." },
+  short: { en: "Didn't reach the star yet — add or adjust commands!", zh: "尚未到達星星！請補充或調整指令序列。", ja: "まだ星に届いていません！", ko: "아직 별에 도착하지 않았습니다!" },
+  noCommands: { en: "No commands yet — tap the coding blocks below", zh: "尚未加入指令（請點擊下方編程積木）", ja: "コマンドがありません", ko: "명령이 없습니다" },
+  facing: { en: "Facing:", zh: "目前朝向：" },
+  dir0: { en: "Up ↑", zh: "向上 ↑" },
+  dir90: { en: "Right →", zh: "向右 →" },
+  dir180: { en: "Down ↓", zh: "向下 ↓" },
+  dir270: { en: "Left ←", zh: "向左 ←" }
 };
+
+const target = { x: 3, y: 3 };
+const walls = [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 1 }];
+
 function App() {
   const [lang, setLang] = useState("zh");
   const [commands, setCommands] = useState([]);
-  const [robot, setRobot] = useState({
-    x: 0,
-    y: 0,
-    dir: 90
-  }); // 0,0 top-left? grid 5x5
-  const [status, setStatus] = useState("idle"); // idle, running, win, fail
+  const [robot, setRobot] = useState({ x: 0, y: 0, dir: 90 });
+  const [status, setStatus] = useState("idle"); // idle | running | win | crash | short
+  const [activeStep, setActiveStep] = useState(-1);
+  const runIdRef = useRef(0);
 
-  // Target at 3,3 (Bottom right area of 4x4)
-  const target = {
-    x: 3,
-    y: 3
-  };
-  const walls = [{
-    x: 1,
-    y: 1
-  }, {
-    x: 2,
-    y: 2
-  }, {
-    x: 2,
-    y: 1
-  }];
-  const getText = key => t[key][lang] || t[key]["en"];
+  const getText = key => (t[key] && (t[key][lang] || t[key].en)) || key;
+
+  useEffect(() => {
+    return () => { runIdRef.current += 1; };
+  }, []);
+
   const addCmd = type => {
-    if (status !== "idle") return;
-    setCommands([...commands, type]);
+    if (status === "running") return;
+    if (status !== "idle") {
+      setRobot({ x: 0, y: 0, dir: 90 });
+      setStatus("idle");
+      setActiveStep(-1);
+    }
+    setCommands(prev => [...prev, type]);
   };
+
+  const undoCmd = () => {
+    if (status === "running" || commands.length === 0) return;
+    setCommands(prev => prev.slice(0, -1));
+    setRobot({ x: 0, y: 0, dir: 90 });
+    setStatus("idle");
+    setActiveStep(-1);
+  };
+
   const runCode = async () => {
+    if (commands.length === 0 || status === "running") return;
+    const myRunId = ++runIdRef.current;
     setStatus("running");
-    let curr = {
-      x: 0,
-      y: 0,
-      dir: 90
-    }; // Start
-    setRobot(curr);
-    for (let cmd of commands) {
-      await new Promise(r => setTimeout(r, 500));
+    setActiveStep(-1);
+    let curr = { x: 0, y: 0, dir: 90 };
+    setRobot({ ...curr });
+
+    for (let i = 0; i < commands.length; i++) {
+      await new Promise(r => setTimeout(r, 420));
+      if (runIdRef.current !== myRunId) return; // Aborted by Reset/Unmount!
+
+      setActiveStep(i);
+      const cmd = commands[i];
+      let nextX = curr.x;
+      let nextY = curr.y;
+      let nextDir = curr.dir;
+
       if (cmd === "fwd") {
-        if (curr.dir === 0) curr.y -= 1;
-        if (curr.dir === 90) curr.x += 1;
-        if (curr.dir === 180) curr.y += 1;
-        if (curr.dir === 270) curr.x -= 1;
+        if (curr.dir === 0) nextY -= 1;
+        if (curr.dir === 90) nextX += 1;
+        if (curr.dir === 180) nextY += 1;
+        if (curr.dir === 270) nextX -= 1;
       } else if (cmd === "left") {
-        curr.dir = (curr.dir - 90 + 360) % 360;
+        nextDir = (curr.dir - 90 + 360) % 360;
       } else if (cmd === "right") {
-        curr.dir = (curr.dir + 90) % 360;
+        nextDir = (curr.dir + 90) % 360;
       }
 
-      // Check walls/bounds
-      if (curr.x < 0 || curr.x > 3 || curr.y < 0 || curr.y > 3 || walls.some(w => w.x === curr.x && w.y === curr.y)) {
-        setRobot({
-          ...curr
-        });
-        setStatus("fail");
+      if (nextX < 0 || nextX > 3 || nextY < 0 || nextY > 3 || walls.some(w => w.x === nextX && w.y === nextY)) {
+        setStatus("crash");
         return;
       }
-      setRobot({
-        ...curr
-      });
+
+      curr = { x: nextX, y: nextY, dir: nextDir };
+      setRobot({ ...curr });
     }
+
+    if (runIdRef.current !== myRunId) return;
     if (curr.x === target.x && curr.y === target.y) {
       setStatus("win");
     } else {
-      setStatus("fail");
+      setStatus("short");
     }
   };
-  const reset = () => {
-    setCommands([]);
-    setRobot({
-      x: 0,
-      y: 0,
-      dir: 90
-    });
+
+  const retryKeepCmds = () => {
+    runIdRef.current += 1;
+    setRobot({ x: 0, y: 0, dir: 90 });
     setStatus("idle");
+    setActiveStep(-1);
   };
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
-    lang: lang,
-    setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-bold mb-8 text-indigo-800"
-  }, getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "mb-4 font-bold text-slate-500"
-  }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col md:flex-row gap-8 w-full max-w-4xl"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "relative w-[320px] h-[320px] bg-white rounded-xl shadow-xl grid grid-cols-4 grid-rows-4 border-2 border-indigo-200"
-  }, Array.from({
-    length: 16
-  }).map((_, i) => {
-    const gx = i % 4;
-    const gy = Math.floor(i / 4);
-    const isWall = walls.some(w => w.x === gx && w.y === gy);
-    const isTarget = target.x === gx && target.y === gy;
-    return /*#__PURE__*/React.createElement("div", {
-      key: i,
-      className: `border border-indigo-50 flex items-center justify-center ${isWall ? "bg-slate-700" : ""}`
-    }, isTarget && /*#__PURE__*/React.createElement("div", {
-      className: "text-4xl animate-pulse"
-    }, "⭐"));
-  }), /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute w-[80px] h-[80px] flex items-center justify-center text-5xl transition-all",
-    animate: {
-      left: robot.x * 80,
-      top: robot.y * 80,
-      rotate: robot.dir - 90
-    }
-  }, "🤖")), /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 bg-white p-6 rounded-2xl shadow-xl flex flex-col"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex-1 mb-4 p-4 bg-slate-100 rounded-xl overflow-y-auto min-h-[100px] flex flex-wrap gap-2 content-start"
-  }, commands.map((c, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "px-3 py-1 bg-indigo-500 text-white rounded text-sm font-mono"
-  }, c === "fwd" ? "⬆️" : c === "left" ? "⬅️" : "➡️")), commands.length === 0 && /*#__PURE__*/React.createElement("div", {
-    className: "text-slate-400 italic text-sm"
-  }, getText("noCommands"))), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-3 gap-2 mb-4"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => addCmd("left"),
-    className: "p-3 bg-indigo-100 rounded-xl hover:bg-indigo-200 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("span", { className: "text-2xl" }, "↺"), /*#__PURE__*/React.createElement("span", { className: "text-xs font-bold text-indigo-800" }, getText("left"))), /*#__PURE__*/React.createElement("button", {
-    onClick: () => addCmd("fwd"),
-    className: "p-3 bg-indigo-100 rounded-xl hover:bg-indigo-200 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("span", { className: "text-2xl" }, "⬆️"), /*#__PURE__*/React.createElement("span", { className: "text-xs font-bold text-indigo-800" }, getText("forward"))), /*#__PURE__*/React.createElement("button", {
-    onClick: () => addCmd("right"),
-    className: "p-3 bg-indigo-100 rounded-xl hover:bg-indigo-200 flex flex-col items-center"
-  }, /*#__PURE__*/React.createElement("span", { className: "text-2xl" }, "↻"), /*#__PURE__*/React.createElement("span", { className: "text-xs font-bold text-indigo-800" }, getText("right")))), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: reset,
-    className: "flex-1 py-3 bg-slate-200 rounded-xl font-bold text-slate-700"
-  }, getText("reset")), /*#__PURE__*/React.createElement("button", {
-    onClick: runCode,
-    disabled: status !== "idle",
-    className: "flex-1 py-3 bg-green-500 text-white rounded-xl font-bold shadow-lg disabled:opacity-50"
-  }, getText("run"))), status === "win" && /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 text-center font-black text-green-600 text-xl animate-bounce"
-  }, getText("win")), status === "fail" && /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 text-center font-black text-red-500 text-xl"
-  }, getText("fail")))));
+
+  const reset = () => {
+    runIdRef.current += 1;
+    setCommands([]);
+    setRobot({ x: 0, y: 0, dir: 90 });
+    setStatus("idle");
+    setActiveStep(-1);
+  };
+
+  const cmdIcon = c => c === "fwd" ? "⬆️" : c === "left" ? "↺" : "↻";
+  const cmdLabel = c => c === "fwd" ? getText("forward") : c === "left" ? getText("left") : getText("right");
+
+  return React.createElement("div", {
+    className: "min-h-screen flex flex-col items-center pt-16 pb-6 px-4"
+  },
+    React.createElement(LanguageSelector, { lang: lang, setLang: setLang }),
+    React.createElement("h1", {
+      className: "text-3xl md:text-4xl font-black mb-2 text-indigo-800 text-center"
+    }, "🤖 ", getText("title")),
+    React.createElement("p", {
+      className: "mb-5 font-bold text-slate-600 text-center max-w-2xl text-sm md:text-base"
+    }, getText("instruction")),
+
+    React.createElement("div", {
+      className: "flex flex-col md:flex-row gap-6 w-full max-w-4xl items-center md:items-stretch justify-center"
+    },
+      // 4x4 Grid Board
+      React.createElement("div", { className: "flex flex-col items-center gap-2 shrink-0" },
+        React.createElement("div", {
+          className: "relative w-[320px] h-[320px] bg-white rounded-2xl shadow-xl grid grid-cols-4 grid-rows-4 border-4 border-indigo-200 overflow-hidden"
+        },
+          Array.from({ length: 16 }).map((_, i) => {
+            const gx = i % 4;
+            const gy = Math.floor(i / 4);
+            const isWall = walls.some(w => w.x === gx && w.y === gy);
+            const isTarget = target.x === gx && target.y === gy;
+            return React.createElement("div", {
+              key: i,
+              className: `border border-indigo-100 flex items-center justify-center ${isWall ? "bg-slate-700" : ""}`
+            },
+              isWall && React.createElement("span", { className: "text-2xl opacity-80" }, "🧱"),
+              isTarget && React.createElement("div", { className: "text-4xl animate-pulse" }, "⭐")
+            );
+          }),
+          // Robot with Unmistakable Directional Arrow Pointer!
+          React.createElement(motion.div, {
+            className: "absolute w-[80px] h-[80px] flex items-center justify-center pointer-events-none",
+            animate: { left: robot.x * 80, top: robot.y * 80 },
+            transition: { type: "spring", stiffness: 260, damping: 24 }
+          },
+            React.createElement("div", {
+              className: "relative w-14 h-14 flex items-center justify-center rounded-2xl bg-indigo-100 border-2 border-indigo-400 shadow"
+            },
+              React.createElement("span", { className: "text-3xl leading-none" }, status === "crash" ? "💥" : "🤖"),
+              React.createElement("div", {
+                className: "absolute inset-0 flex items-center justify-end pr-0.5 transition-transform duration-300",
+                style: { transform: `rotate(${robot.dir - 90}deg)` }
+              },
+                React.createElement("span", {
+                  className: "translate-x-2.5 w-5 h-5 rounded-full bg-amber-400 border-2 border-amber-700 text-amber-950 text-[10px] font-black flex items-center justify-center shadow"
+                }, "▶")
+              )
+            )
+          )
+        ),
+        React.createElement("div", { className: "text-xs font-bold text-indigo-800 bg-white px-4 py-1.5 rounded-full shadow border border-indigo-200" },
+          getText("facing"), " ", getText("dir" + robot.dir)
+        )
+      ),
+
+      // Command Builder Panel
+      React.createElement("div", { className: "flex-1 w-full bg-white p-5 rounded-3xl shadow-xl border-2 border-indigo-100 flex flex-col" },
+        React.createElement("div", {
+          className: "flex-1 mb-4 p-3.5 bg-slate-100 rounded-2xl overflow-y-auto min-h-[115px] max-h-[180px] flex flex-wrap gap-2 content-start"
+        },
+          commands.map((c, i) => React.createElement("div", {
+            key: i,
+            className: `px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+              activeStep === i ? "bg-amber-400 text-slate-950 scale-110 ring-2 ring-amber-600 shadow" : "bg-indigo-600 text-white"
+            }`
+          },
+            React.createElement("span", { className: "opacity-75 font-mono" }, `${i + 1}.`),
+            React.createElement("span", null, cmdIcon(c)),
+            React.createElement("span", null, cmdLabel(c))
+          )),
+          commands.length === 0 && React.createElement("div", {
+            className: "text-slate-400 italic text-sm"
+          }, getText("noCommands"))
+        ),
+
+        React.createElement("div", { className: "grid grid-cols-3 gap-2.5 mb-4" },
+          React.createElement("button", {
+            onClick: () => addCmd("left"),
+            disabled: status === "running",
+            className: "p-3 bg-indigo-100 rounded-xl hover:bg-indigo-200 flex flex-col items-center gap-1 border-b-4 border-indigo-300 active:translate-y-0.5 disabled:opacity-50"
+          }, React.createElement("span", { className: "text-2xl font-black text-indigo-800" }, "↺"), React.createElement("span", { className: "text-xs font-bold text-indigo-900" }, getText("left"))),
+          React.createElement("button", {
+            onClick: () => addCmd("fwd"),
+            disabled: status === "running",
+            className: "p-3 bg-indigo-100 rounded-xl hover:bg-indigo-200 flex flex-col items-center gap-1 border-b-4 border-indigo-300 active:translate-y-0.5 disabled:opacity-50"
+          }, React.createElement("span", { className: "text-2xl" }, "⬆️"), React.createElement("span", { className: "text-xs font-bold text-indigo-900" }, getText("forward"))),
+          React.createElement("button", {
+            onClick: () => addCmd("right"),
+            disabled: status === "running",
+            className: "p-3 bg-indigo-100 rounded-xl hover:bg-indigo-200 flex flex-col items-center gap-1 border-b-4 border-indigo-300 active:translate-y-0.5 disabled:opacity-50"
+          }, React.createElement("span", { className: "text-2xl font-black text-indigo-800" }, "↻"), React.createElement("span", { className: "text-xs font-bold text-indigo-900" }, getText("right")))
+        ),
+
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+          React.createElement("button", {
+            onClick: undoCmd,
+            disabled: status === "running" || commands.length === 0,
+            className: "px-4 py-3 bg-amber-100 hover:bg-amber-200 rounded-xl font-bold text-amber-900 text-sm disabled:opacity-50"
+          }, getText("undo")),
+          React.createElement("button", {
+            onClick: reset,
+            className: "px-4 py-3 bg-slate-200 hover:bg-slate-300 rounded-xl font-bold text-slate-700 text-sm"
+          }, getText("reset")),
+          (status === "crash" || status === "short")
+            ? React.createElement("button", {
+                onClick: retryKeepCmds,
+                className: "flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black shadow-lg"
+              }, "🔧 ", getText("retry"))
+            : React.createElement("button", {
+                onClick: runCode,
+                disabled: status !== "idle" || commands.length === 0,
+                className: "flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-black shadow-lg disabled:opacity-50"
+              }, "▶ ", getText("run"))
+        ),
+
+        status === "win" && React.createElement("div", {
+          className: "mt-4 p-3 rounded-xl bg-emerald-100 text-center font-black text-emerald-700 text-base md:text-lg"
+        }, "🎉 ", getText("win")),
+        status === "crash" && React.createElement("div", {
+          className: "mt-4 p-3 rounded-xl bg-rose-100 text-center font-bold text-rose-700 text-sm"
+        }, "💥 ", getText("crash")),
+        status === "short" && React.createElement("div", {
+          className: "mt-4 p-3 rounded-xl bg-amber-100 text-center font-bold text-amber-800 text-sm"
+        }, "📍 ", getText("short"))
+      )
+    )
+  );
 }
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(/*#__PURE__*/React.createElement(App, null));
+root.render(React.createElement(App, null));
 </script>
-  
-      
+
       <!-- Footer -->
       <footer class="text-center py-4 text-slate-500 text-sm">
         <p class="italic mb-1">
@@ -268,5 +308,5 @@ root.render(/*#__PURE__*/React.createElement(App, null));
           @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
         </p>
       </footer>
-</body>
+  </body>
 </html>

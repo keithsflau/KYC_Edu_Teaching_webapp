@@ -41,18 +41,18 @@
       fact: "1980s–",
     },
     shamwan: {
-      id: "shamwan", name: "深灣道 1972", region: "港島半山",
+      id: "shamwan", name: "深灣道 1995", region: "港島南區（香港仔）",
       layer: "landslide", caseKey: "shamwan",
-      lat: 22.2578, lng: 114.1476, zoom: 15,
-      detail: "6·18 暴雨後半山深灣道大型山泥傾瀉，促成斜坡監管及《建築物（斜坡）規例》。",
-      fact: "DSE 指定個案",
+      lat: 22.2442, lng: 114.1656, zoom: 15,
+      detail: "1995年8月13日颱風海倫暴雨後，南朗山深灣道斜坡大規模滑坡並壓毀船廠，凸顯風化火山岩弱面與排水維修的重要性。",
+      fact: "1995.8.13 · DSE 個案",
     },
     poshan: {
-      id: "poshan", name: "寶珊道 1994", region: "港島西",
+      id: "poshan", name: "寶珊道 1972", region: "港島西半山",
       layer: "landslide", caseKey: "shamwan",
-      lat: 22.2815, lng: 114.1330, zoom: 15,
-      detail: "暴雨觸發滑坡，加強排水與岩土評估標準。",
-      fact: "1994",
+      lat: 22.2815, lng: 114.1380, zoom: 15,
+      detail: "1972年6月18日（六一八雨災）連日暴雨觸發西半山寶珊道特大山泥傾瀉（旭龢大廈倒塌），與秀茂坪滑坡共同促成1977年成立土力工程處。",
+      fact: "1972.6.18 · 政策轉捩點",
     },
     sau: {
       id: "sau", name: "秀茂坪 1976", region: "九龍東",
@@ -79,7 +79,7 @@
 
   const GROUPS = [
     { layer: "reclamation", title: "填海工程", desc: "DSE 個案：赤鱲角機場填海" },
-    { layer: "landslide", title: "山泥傾瀉", desc: "DSE 個案：深灣 1972" },
+    { layer: "landslide", title: "山泥傾瀉", desc: "DSE 個案：1972 寶珊道 · 1995 深灣道" },
     { layer: "slope", title: "斜坡管理", desc: "註冊斜坡與監管制度" },
     { layer: "resource", title: "地質資源", desc: "石礦場與填料供應" },
   ];

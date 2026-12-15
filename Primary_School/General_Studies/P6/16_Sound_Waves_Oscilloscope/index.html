@@ -20,7 +20,7 @@
         font-family: "Outfit", "Noto Sans TC", sans-serif;
         background: #0f172a; /* Slate 900 */
         color: white;
-        overflow: hidden;
+        overflow-x: hidden;
       }
       .glass-panel {
         background: rgba(30, 41, 59, 0.7);
@@ -108,6 +108,10 @@ const t = {
   waveLegend: {
     en: "Higher Pitch = Higher Frequency (Denser Waves) · Louder = Larger Amplitude (Taller Peaks)",
     zh: "聲學規律：高音＝頻率高（波更密）· 大聲＝振幅大（波峰更高）"
+  },
+  scopeTag: {
+    en: "OSCILLOSCOPE PRO",
+    zh: "即時聲波示波器"
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
@@ -121,16 +125,20 @@ function App() {
   const canvasRef = useRef(null);
   const p5Ref = useRef(null);
   const micRef = useRef(null);
-  const stateRef = useRef({ simFreq, simAmp, mode, isMicActive });
-  stateRef.current = { simFreq, simAmp, mode, isMicActive };
+  const stateRef = useRef({ simFreq, simAmp, mode, isMicActive, lang });
+  stateRef.current = { simFreq, simAmp, mode, isMicActive, lang };
 
   useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
     // Initialize p5 instance
     const sketch = p => {
       let mic, fft;
       p.setup = () => {
-        const canvas = p.createCanvas(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
-        canvas.parent(canvasRef.current);
+        const w = Math.max(el.clientWidth || 800, 320);
+        const h = Math.max(el.clientHeight || 380, 320);
+        const canvas = p.createCanvas(w, h);
+        canvas.parent(el);
         p.background(15, 23, 42); // Slate 900
 
         mic = new p5.AudioIn();
@@ -139,7 +147,7 @@ function App() {
         fft.setInput(mic);
       };
       p.draw = () => {
-        const { simFreq: curFreq, simAmp: curAmp, mode: curMode, isMicActive: curMic } = stateRef.current;
+        const { simFreq: curFreq, simAmp: curAmp, mode: curMode, isMicActive: curMic, lang: curLang } = stateRef.current;
         p.background(15, 23, 42, 70); // Smooth oscilloscope trail
 
         // Draw Grid + Center equilibrium axis
@@ -178,23 +186,37 @@ function App() {
         // Analysis Text
         p.noStroke();
         p.fill(148, 163, 184);
-        p.textFont("JetBrains Mono");
+        p.textFont("Noto Sans TC, JetBrains Mono, sans-serif");
         p.textSize(13);
         if (curMode === "mic" && curMic) {
           let level = mic.getLevel();
-          p.text(`Vol: ${(level * 100).toFixed(1)}%`, 12, 24);
+          p.text(curLang === "zh" ? `音量：${(level * 100).toFixed(1)}%` : `Vol: ${(level * 100).toFixed(1)}%`, 12, 24);
         } else {
-          p.text(`${curFreq} Hz  |  Amp: ${(curAmp * 100).toFixed(0)}%`, 12, 24);
+          p.text(curLang === "zh" ? `頻率：${curFreq} Hz  |  振幅：${(curAmp * 100).toFixed(0)}%` : `${curFreq} Hz  |  Amp: ${(curAmp * 100).toFixed(0)}%`, 12, 24);
         }
       };
       p.windowResized = () => {
         if (canvasRef.current) {
-          p.resizeCanvas(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+          const nw = canvasRef.current.clientWidth;
+          const nh = canvasRef.current.clientHeight;
+          if (nw > 100 && nh > 100) p.resizeCanvas(nw, nh);
         }
       };
     };
     p5Ref.current = new p5(sketch);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => {
+        if (p5Ref.current && canvasRef.current) {
+          const nw = canvasRef.current.clientWidth;
+          const nh = canvasRef.current.clientHeight;
+          if (nw > 100 && nh > 100) p5Ref.current.resizeCanvas(nw, nh);
+        }
+      });
+      ro.observe(el);
+    }
     return () => {
+      if (ro) ro.disconnect();
       if (p5Ref.current) p5Ref.current.remove();
       if (micRef.current) micRef.current.stop();
     };
@@ -215,7 +237,7 @@ function App() {
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-5xl flex justify-between items-center mb-6"
   }, /*#__PURE__*/React.createElement("div", {
@@ -239,13 +261,15 @@ function App() {
     onClick: () => setMode("mic"),
     className: `flex-1 py-3 rounded-xl font-bold border-2 transition-all ${mode === "mic" ? "border-green-500 bg-green-500/20 text-green-300" : "border-slate-700 bg-slate-800 text-slate-400"}`
   }, getText("mic", lang))), /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl aspect-[2/1] bg-black rounded-3xl border-4 border-slate-700 overflow-hidden relative shadow-2xl"
+    className: "w-full max-w-5xl bg-black rounded-3xl border-4 border-slate-700 overflow-hidden relative shadow-2xl",
+    style: { height: "380px", minHeight: "340px" }
   }, /*#__PURE__*/React.createElement("div", {
     ref: canvasRef,
-    className: "w-full h-full"
+    className: "w-full h-full",
+    style: { width: "100%", height: "100%" }
   }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 right-4 font-mono text-teal-500 text-xs tracking-widest opacity-50 pointer-events-none"
-  }, "OSCILLOSCOPE PRO")), /*#__PURE__*/React.createElement("div", {
+    className: "absolute top-4 right-4 font-mono text-teal-400 text-xs tracking-widest opacity-60 pointer-events-none"
+  }, getText("scopeTag", lang))), /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-5xl mt-6 flex flex-col md:flex-row gap-6"
   }, mode === "sim" ? /*#__PURE__*/React.createElement("div", {
     className: "flex-1 glass-panel p-6 rounded-2xl flex flex-col gap-6"

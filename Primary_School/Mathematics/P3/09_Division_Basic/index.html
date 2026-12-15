@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小三數學：除法基礎訓練 | Division Basic Training</title>
+    <title>小三數學：除法基礎與直式訓練 | Division & Long Division</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -18,18 +18,13 @@
         font-family: "Fredoka", "Noto Sans TC", sans-serif;
         background: linear-gradient(135deg, #ddd6fe 0%, #c4b5fd 100%);
       }
-      .item {
-        width: 40px;
-        height: 40px;
-      }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <script>
 const {
-  useState,
-  useEffect
+  useState
 } = React;
 const {
   motion
@@ -40,8 +35,8 @@ const {
 } = window.MathI18n;
 const t = {
   title: {
-    en: "Division Training",
-    zh: "除法基礎訓練",
+    en: "Division & Long Division",
+    zh: "除法基礎與直式訓練",
     ja: "割り算の練習",
     ko: "나눗셈 훈련",
     es: "Entrenamiento de división",
@@ -50,6 +45,14 @@ const t = {
     fr: "Entraînement à la division",
     ar: "تدريب القسمة",
     it: "Allenamento alla divisione"
+  },
+  tabVisual: {
+    en: "Visual Grouping",
+    zh: "視覺分組（基礎）"
+  },
+  tabLong: {
+    en: "Long Division",
+    zh: "直式除法（商與餘數對齊）"
   },
   quotient: {
     en: "Quotient",
@@ -64,8 +67,8 @@ const t = {
     it: "Quoziente"
   },
   remainder: {
-    en: "Remainder",
-    zh: "餘數",
+    en: "Remainder (0 if exact)",
+    zh: "餘數（整除可填 0 或留空）",
     ja: "余り",
     ko: "나머지",
     es: "Resto",
@@ -99,6 +102,14 @@ const t = {
     ar: "التالي",
     it: "Avanti"
   },
+  showSteps: {
+    en: "Show Long Division Steps",
+    zh: "顯示直式步驟"
+  },
+  hideSteps: {
+    en: "Hide Steps",
+    zh: "隱藏步驟"
+  },
   correct: {
     en: "Correct! Score:",
     zh: "答對了！得分：",
@@ -123,74 +134,231 @@ const t = {
     ar: "حاول مرة أخرى! تحقق من الناتج والباقي.",
     it: "Riprova! Controlla quoziente e resto."
   },
-  rem: {
-    en: "R",
-    zh: "餘",
-    ja: "余り",
-    ko: "나머지",
-    es: "R",
-    de: "R",
-    fi: "jäännös",
-    fr: "R",
-    ar: "الباقي",
-    it: "R"
+  exactNote: {
+    en: "(Exact division, no remainder)",
+    zh: "（整除，沒有餘數）"
   },
   formula: {
-    en: "Formula: Dividend ÷ Divisor = Quotient ... Remainder",
-    zh: "公式：被除數 ÷ 除數 = 商數 ... 餘數",
+    en: "Formula: Dividend ÷ Divisor = Quotient ... Remainder (Remainder < Divisor)",
+    zh: "公式：被除數 ÷ 除數 = 商數 ... 餘數（餘數必須小於除數，整除時不寫餘數）",
     ja: "公式：被除数 ÷ 除数 = 商 ... 余り",
-    ko: "공식: 피제수 ÷ 제수 = 몫 ... 나머지",
-    es: "Fórmula: Dividendo ÷ Divisor = Cociente ... Resto",
-    de: "Formel: Dividend ÷ Divisor = Quotient ... Rest",
-    fi: "Kaava: Jaettava ÷ Jakaja = Osamäärä ... Jäännös",
-    fr: "Formule : Dividende ÷ Diviseur = Quotient ... Reste",
-    ar: "الصيغة: المقسوم ÷ المقسوم عليه = الناتج ... الباقي",
-    it: "Formula: Dividendo ÷ Divisore = Quoziente ... Resto"
+    ko: "공식: 피제수 ÷ 제수 = 몫 ... 나머지"
+  },
+  alignTip: {
+    en: "Alignment Rule: Write each quotient digit directly above the place value being divided. If a middle digit is smaller than the divisor, write 0 to hold its place!",
+    zh: "直式對齊要訣：除到哪一位，商就寫在該數位的正上方；中間不夠除時，記得在商的該數位補「0」佔位！"
   }
 };
+
+// Compute exact column-aligned long division steps for any positive integer dividend & 1-digit divisor
+function computeLongDivision(dividend, divisor) {
+  const digits = String(dividend).split("").map(d => parseInt(d, 10));
+  const L = digits.length;
+  const quotientCols = Array(L).fill("");
+  const steps = [];
+  let rem = 0;
+  let started = false;
+  for (let i = 0; i < L; i++) {
+    const cur = rem * 10 + digits[i];
+    const qDigit = Math.floor(cur / divisor);
+    const prod = qDigit * divisor;
+    const nextRem = cur - prod;
+    if (!started && qDigit === 0 && i < L - 1) {
+      rem = cur;
+      continue;
+    }
+    started = true;
+    quotientCols[i] = String(qDigit);
+    steps.push({
+      endCol: i,
+      cur,
+      qDigit,
+      prod,
+      nextRem,
+      isFirst: steps.length === 0
+    });
+    rem = nextRem;
+  }
+  return { digits, L, quotientCols, steps, finalRem: rem };
+}
+
+// Render an integer right-aligned so its units digit sits in column `endCol` (0-indexed among dividend digits)
+function placeNumberInCols(num, endCol, L) {
+  const cells = Array(L).fill("");
+  const s = String(num);
+  for (let k = 0; k < s.length; k++) {
+    const col = endCol - (s.length - 1 - k);
+    if (col >= 0 && col < L) cells[col] = s[k];
+  }
+  return cells;
+}
+
+function LongDivisionDisplay({ dividend, divisor, revealed }) {
+  const { digits, L, quotientCols, steps, finalRem } = computeLongDivision(dividend, divisor);
+  const gridStyle = {
+    gridTemplateColumns: `2.4rem 1.2rem repeat(${L}, 2.6rem)`
+  };
+  const placeNames = L === 3 ? ["百", "十", "個"] : ["十", "個"];
+
+  return /*#__PURE__*/React.createElement("div", {
+    className: "inline-block bg-purple-50/90 border-2 border-purple-200 rounded-2xl px-6 py-5 font-mono"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid items-center text-center text-xs font-bold text-purple-400 mb-1",
+    style: gridStyle
+  }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null), placeNames.map((p, idx) => /*#__PURE__*/React.createElement("div", {
+    key: idx
+  }, p))),
+  // Quotient row (strictly aligned over dividend columns)
+  /*#__PURE__*/React.createElement("div", {
+    className: "grid items-center text-center text-3xl font-black text-emerald-600 h-10",
+    style: gridStyle
+  }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null), quotientCols.map((q, idx) => /*#__PURE__*/React.createElement("div", {
+    key: idx
+  }, revealed ? q : q !== "" ? "?" : ""))),
+  // Divisor ) Dividend row with vinculum bar strictly over dividend digits
+  /*#__PURE__*/React.createElement("div", {
+    className: "grid items-center text-center text-3xl font-black text-slate-800",
+    style: gridStyle
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-purple-700"
+  }, divisor), /*#__PURE__*/React.createElement("div", {
+    className: "text-purple-700 font-normal text-4xl leading-none"
+  }, ")"), digits.map((d, idx) => /*#__PURE__*/React.createElement("div", {
+    key: idx,
+    className: "border-t-4 border-purple-700 pt-1"
+  }, d))),
+  // Subtraction steps when revealed
+  revealed && steps.map((st, sIdx) => {
+    const curCells = placeNumberInCols(st.cur, st.endCol, L);
+    const prodCells = placeNumberInCols(st.prod, st.endCol, L);
+    const prodStrLen = String(st.prod).length;
+    const prodStartCol = st.endCol - prodStrLen + 1;
+    return /*#__PURE__*/React.createElement("div", {
+      key: sIdx,
+      className: "mt-0.5"
+    }, !st.isFirst && /*#__PURE__*/React.createElement("div", {
+      className: "grid items-center text-center text-2xl font-black text-slate-700",
+      style: gridStyle
+    }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null), curCells.map((c, idx) => /*#__PURE__*/React.createElement("div", {
+      key: idx
+    }, c))), /*#__PURE__*/React.createElement("div", {
+      className: "grid items-center text-center text-2xl font-bold text-rose-600",
+      style: gridStyle
+    }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", {
+      className: "text-lg"
+    }, "−"), prodCells.map((c, idx) => /*#__PURE__*/React.createElement("div", {
+      key: idx,
+      className: idx >= prodStartCol && idx <= st.endCol ? "border-b-2 border-slate-600 pb-0.5" : ""
+    }, c))));
+  }),
+  // Final remainder strictly aligned in units column (L - 1)
+  revealed && /*#__PURE__*/React.createElement("div", {
+    className: "grid items-center text-center text-2xl font-black text-amber-600 mt-1",
+    style: gridStyle
+  }, /*#__PURE__*/React.createElement("div", null), /*#__PURE__*/React.createElement("div", null), placeNumberInCols(finalRem, L - 1, L).map((c, idx) => /*#__PURE__*/React.createElement("div", {
+    key: idx
+  }, c))));
+}
+
 function App() {
   const [lang, setLang] = useState("zh");
-  const [dividend, setDividend] = useState(12);
+  const [mode, setMode] = useState("visual");
+  const [dividend, setDividend] = useState(14);
   const [divisor, setDivisor] = useState(3);
   const [userQuotient, setUserQuotient] = useState("");
   const [userRemainder, setUserRemainder] = useState("");
   const [feedback, setFeedback] = useState(null);
+  const [showLongSteps, setShowLongSteps] = useState(false);
   const [score, setScore] = useState(0);
+
   const quotient = Math.floor(dividend / divisor);
   const remainder = dividend % divisor;
+
+  const generateNew = targetMode => {
+    const active = targetMode || mode;
+    if (active === "long") {
+      const div = Math.floor(Math.random() * 8) + 2;
+      // Mix of 2-digit and 3-digit dividends (including interior-zero quotients like 412 ÷ 4)
+      const roll = Math.random();
+      let dvd;
+      if (roll < 0.25) {
+        // Interior zero quotient (e.g. 102..209 * div)
+        const q = (Math.floor(Math.random() * 2) + 1) * 100 + (Math.floor(Math.random() * 8) + 1);
+        dvd = q * div + Math.floor(Math.random() * div);
+        if (dvd > 999) dvd = Math.floor(Math.random() * 85) + 15;
+      } else if (roll < 0.65) {
+        dvd = Math.floor(Math.random() * 85) + 15;
+      } else {
+        dvd = Math.floor(Math.random() * 350) + 100;
+      }
+      setDividend(dvd);
+      setDivisor(div);
+    } else {
+      setDividend(Math.floor(Math.random() * 30) + 10);
+      setDivisor(Math.floor(Math.random() * 8) + 2);
+    }
+    setUserQuotient("");
+    setUserRemainder("");
+    setFeedback(null);
+    setShowLongSteps(false);
+  };
+
+  const switchMode = nextMode => {
+    setMode(nextMode);
+    generateNew(nextMode);
+  };
+
   const checkAnswer = () => {
     if (feedback === "correct") return;
-    const qVal = parseInt(userQuotient, 10);
-    const rVal = userRemainder.trim() === "" ? 0 : parseInt(userRemainder, 10);
-    if (!isNaN(qVal) && !isNaN(rVal) && qVal === quotient && rVal === remainder) {
+    const qTrim = userQuotient.trim();
+    const rTrim = userRemainder.trim();
+    const qValid = /^\d+$/.test(qTrim);
+    const rValid = rTrim === "" || /^\d+$/.test(rTrim);
+    if (!qValid || !rValid) {
+      setFeedback("incorrect");
+      return;
+    }
+    const qVal = Number(qTrim);
+    const rVal = rTrim === "" ? 0 : Number(rTrim);
+    if (qVal === quotient && rVal === remainder) {
       setFeedback("correct");
+      setShowLongSteps(true);
       setScore(s => s + 10);
     } else {
       setFeedback("incorrect");
     }
   };
-  const generateNew = () => {
-    setDividend(Math.floor(Math.random() * 30) + 10);
-    setDivisor(Math.floor(Math.random() * 8) + 2);
-    setUserQuotient("");
-    setUserRemainder("");
-    setFeedback(null);
+
+  const formatResultEquation = () => {
+    if (remainder === 0) {
+      return `${dividend} ÷ ${divisor} = ${quotient} ${t.exactNote[lang] || t.exactNote["en"]}`;
+    }
+    return `${dividend} ÷ ${divisor} = ${quotient} ... ${remainder}`;
   };
+
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center"
+    className: "min-h-screen p-6 md:p-8 flex flex-col items-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-6xl font-black text-purple-900 mb-8 mt-8 text-center"
+    className: "text-4xl md:text-6xl font-black text-purple-900 mb-6 mt-8 text-center"
   }, "➗ ", t.title[lang] || t.title["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 backdrop-blur-md rounded-3xl p-8 shadow-2xl max-w-4xl w-full"
+    className: "flex gap-3 mb-6 flex-wrap justify-center"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => switchMode("visual"),
+    className: `px-6 py-3 rounded-2xl font-black text-lg transition-all ${mode === "visual" ? "bg-purple-600 text-white shadow-lg scale-105" : "bg-white/80 text-purple-900 hover:bg-white"}`
+  }, "🧩 ", t.tabVisual[lang] || t.tabVisual["en"]), /*#__PURE__*/React.createElement("button", {
+    onClick: () => switchMode("long"),
+    className: `px-6 py-3 rounded-2xl font-black text-lg transition-all ${mode === "long" ? "bg-indigo-600 text-white shadow-lg scale-105" : "bg-white/80 text-indigo-900 hover:bg-white"}`
+  }, "📝 ", t.tabLong[lang] || t.tabLong["en"])), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white/95 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-2xl max-w-4xl w-full"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-center mb-8"
+    className: "text-center mb-6"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-5xl font-black text-purple-600 mb-4"
-  }, dividend, " ÷ ", divisor, " = ?"), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-wrap gap-3 justify-center mb-6 p-4 bg-purple-50 rounded-2xl"
+    className: "text-5xl font-black text-purple-600 mb-5"
+  }, dividend, " ÷ ", divisor, " = ?"), mode === "visual" ? /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap gap-3 justify-center mb-4 p-4 bg-purple-50 rounded-2xl"
   }, [...Array(quotient)].map((_, gIdx) => /*#__PURE__*/React.createElement("div", {
     key: "g-" + gIdx,
     className: "flex gap-1 p-2 bg-white rounded-xl border-2 border-purple-200 shadow-sm"
@@ -202,12 +370,22 @@ function App() {
   }, [...Array(remainder)].map((_, rIdx) => /*#__PURE__*/React.createElement("div", {
     key: rIdx,
     className: "w-7 h-7 rounded-md bg-amber-400 shadow-inner"
-  }))))), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-2 gap-6 mb-6"
+  })))) : /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col items-center gap-3 mb-4"
+  }, /*#__PURE__*/React.createElement(LongDivisionDisplay, {
+    dividend: dividend,
+    divisor: divisor,
+    revealed: showLongSteps || feedback === "correct"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setShowLongSteps(v => !v),
+    className: "px-5 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 rounded-xl font-bold text-sm"
+  }, showLongSteps || feedback === "correct" ? t.hideSteps[lang] || t.hideSteps["en"] : t.showSteps[lang] || t.showSteps["en"]))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-6 mb-6"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
     className: "block text-lg font-bold text-purple-800 mb-2"
   }, t.quotient[lang] || t.quotient["en"]), /*#__PURE__*/React.createElement("input", {
     type: "number",
+    min: "0",
     value: userQuotient,
     onChange: e => setUserQuotient(e.target.value),
     className: "w-full px-6 py-4 text-3xl font-black text-center rounded-2xl border-4 border-purple-300 focus:border-purple-600 outline-none",
@@ -217,10 +395,11 @@ function App() {
     className: "block text-lg font-bold text-purple-800 mb-2"
   }, t.remainder[lang] || t.remainder["en"]), /*#__PURE__*/React.createElement("input", {
     type: "number",
+    min: "0",
     value: userRemainder,
     onChange: e => setUserRemainder(e.target.value),
     className: "w-full px-6 py-4 text-3xl font-black text-center rounded-2xl border-4 border-purple-300 focus:border-purple-600 outline-none",
-    placeholder: "?",
+    placeholder: "0",
     onKeyDown: e => e.key === "Enter" && checkAnswer()
   }))), /*#__PURE__*/React.createElement("button", {
     onClick: checkAnswer,
@@ -228,17 +407,19 @@ function App() {
   }, t.check[lang] || t.check["en"]), feedback === "correct" && /*#__PURE__*/React.createElement("div", {
     className: "bg-green-100 text-green-700 p-4 rounded-xl text-center font-bold text-xl mb-4"
   }, "✓ ", t.correct[lang] || t.correct["en"], " ", score, /*#__PURE__*/React.createElement("button", {
-    onClick: generateNew,
+    onClick: () => generateNew(),
     className: "ml-4 px-6 py-2 bg-green-600 text-white rounded-lg"
   }, t.next[lang] || t.next["en"])), feedback === "incorrect" && /*#__PURE__*/React.createElement("div", {
-    className: "bg-red-100 text-red-700 p-4 rounded-xl text-center font-bold text-xl"
+    className: "bg-red-100 text-red-700 p-4 rounded-xl text-center font-bold text-xl mb-4"
   }, "✗ ", t.incorrect[lang] || t.incorrect["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "mt-6 bg-blue-50 p-4 rounded-xl"
+    className: "mt-4 bg-blue-50 p-4 rounded-xl space-y-2"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "font-bold text-blue-800 mb-2"
-  }, "💡 ", t.formula[lang] || t.formula["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "text-blue-700"
-  }, feedback === "correct" ? dividend + " ÷ " + divisor + " = " + quotient + " " + (t.rem[lang] || t.rem["en"]) + " " + remainder : dividend + " ÷ " + divisor + " = ? ... ?"))));
+    className: "font-bold text-blue-800"
+  }, "💡 ", t.formula[lang] || t.formula["en"]), mode === "long" && /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-bold text-indigo-700"
+  }, t.alignTip[lang] || t.alignTip["en"]), /*#__PURE__*/React.createElement("div", {
+    className: "text-blue-700 font-black text-lg"
+  }, feedback === "correct" ? formatResultEquation() : `${dividend} ÷ ${divisor} = ?`))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

@@ -21,7 +21,7 @@
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(16, 185, 129, 0.15); /* Emerald 500 alpha */
+        background: rgba(16, 185, 129, 0.15);
         backdrop-filter: blur(12px);
         border: 1px solid rgba(52, 211, 153, 0.2);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -39,11 +39,6 @@ const {
 const {
   motion
 } = window.Motion;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
 const t = {
   title: {
     en: "Introduction to Percentage",
@@ -80,6 +75,18 @@ const t = {
     fr: "Fraction",
     ar: "الكسر",
     it: "Frazione"
+  },
+  decimal: {
+    en: "Decimal",
+    zh: "小數",
+    ja: "小数",
+    ko: "소수",
+    es: "Decimal",
+    de: "Dezimalzahl",
+    fi: "Desimaali",
+    fr: "Décimal",
+    ar: "عشري",
+    it: "Decimale"
   },
   instruction: {
     en: "Click or Drag to Select",
@@ -119,46 +126,62 @@ const t = {
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
+const gcd = (a, b) => !b ? a : gcd(b, a % b);
 function App() {
   const [lang, setLang] = useState("zh");
   const [selected, setSelected] = useState(new Set());
-  const [isDragging, setIsDragging] = useState(false);
+  const isDraggingRef = useRef(false);
   const isDrawModeRef = useRef(true);
-  const toggleCell = idx => {
-    const next = new Set(selected);
-    if (next.has(idx)) next.delete(idx);else next.add(idx);
-    setSelected(next);
+  const applyCell = idx => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (isDrawModeRef.current) next.add(idx);
+      else next.delete(idx);
+      return next;
+    });
   };
-  const handleMouseDown = idx => {
-    setIsDragging(true);
+  const handlePointerDown = (e, idx) => {
+    e.preventDefault();
+    isDraggingRef.current = true;
     const has = selected.has(idx);
     isDrawModeRef.current = !has;
-    const next = new Set(selected);
-    if (has) next.delete(idx);else next.add(idx);
-    setSelected(next);
+    applyCell(idx);
   };
-  const handleMouseEnter = idx => {
-    if (!isDragging) return;
-    const next = new Set(selected);
-    if (isDrawModeRef.current) next.add(idx);else next.delete(idx);
-    setSelected(next);
+  const handlePointerMove = e => {
+    if (!isDraggingRef.current) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.dataset && el.dataset.cellIdx !== undefined) {
+      const idx = parseInt(el.dataset.cellIdx, 10);
+      if (!Number.isNaN(idx)) applyCell(idx);
+    }
   };
-  const handleMouseUp = () => setIsDragging(false);
   useEffect(() => {
-    window.addEventListener("mouseup", handleMouseUp);
-    return () => window.removeEventListener("mouseup", handleMouseUp);
+    const endDrag = () => {
+      isDraggingRef.current = false;
+    };
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+    return () => {
+      window.removeEventListener("pointerup", endDrag);
+      window.removeEventListener("pointercancel", endDrag);
+    };
   }, []);
   const count = selected.size;
-  const total = 100;
-  const percentage = Math.round(count / total * 100);
+  const percentage = count;
+  const g = gcd(count, 100);
+  const simpN = count / g;
+  const simpD = 100 / g;
+  const simplifiedFrac = count === 0 ? "0" : simpD === 1 ? String(simpN) : `${simpN}/${simpD}`;
+  const rawDec = count === 100 ? "1.00" : `0.${String(count).padStart(2, "0")}`;
+  const cleanDec = rawDec.replace(/\.?0+$/, "") || "0";
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4 select-none"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16 select-none"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-5xl flex justify-between items-center mb-10"
+    className: "w-full max-w-5xl flex flex-wrap justify-between items-center gap-4 mb-10"
   }, /*#__PURE__*/React.createElement("h1", {
     className: "text-3xl md:text-5xl font-black text-emerald-400 drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]"
   }, "% ", getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1 max-w-[50%]"
+    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
@@ -166,17 +189,18 @@ function App() {
   }, l)))), /*#__PURE__*/React.createElement("main", {
     className: "w-full max-w-5xl grid lg:grid-cols-2 gap-8"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-8 rounded-3xl flex flex-col items-center"
+    className: "glass-panel p-6 md:p-8 rounded-3xl flex flex-col items-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between w-full mb-4 px-2"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-sm font-bold text-slate-400 flex items-center gap-2"
+    className: "text-sm font-bold text-slate-300 flex items-center gap-2"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-base"
   }, "📊"), " ", getText("instruction", lang)), /*#__PURE__*/React.createElement("button", {
     onClick: () => setSelected(new Set()),
     className: "text-xs font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 transition-colors"
   }, /*#__PURE__*/React.createElement("span", null, "🧹"), " ", getText("clear", lang))), /*#__PURE__*/React.createElement("div", {
+    onPointerMove: handlePointerMove,
     className: "grid grid-cols-10 gap-1 bg-slate-900/50 p-2 rounded-xl border border-white/10 shadow-2xl touch-none",
     style: {
       width: "fit-content"
@@ -185,13 +209,13 @@ function App() {
     length: 100
   }).map((_, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
-    onMouseDown: () => handleMouseDown(i),
-    onMouseEnter: () => handleMouseEnter(i),
+    "data-cell-idx": i,
+    onPointerDown: e => handlePointerDown(e, i),
     className: `w-6 h-6 sm:w-8 sm:h-8 rounded-sm cursor-pointer transition-all duration-100 ${selected.has(i) ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] scale-105" : "bg-slate-700/30 hover:bg-slate-600/50"}`
   })))), /*#__PURE__*/React.createElement("div", {
     className: "flex flex-col gap-6"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-8 rounded-3xl flex items-center justify-between"
+    className: "glass-panel p-6 md:p-8 rounded-3xl flex items-center justify-between gap-4"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-4"
   }, /*#__PURE__*/React.createElement("div", {
@@ -199,39 +223,39 @@ function App() {
   }, "%"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
     className: "text-2xl font-bold text-white"
   }, getText("percentage", lang)), /*#__PURE__*/React.createElement("p", {
-    className: "text-slate-400 text-sm"
+    className: "text-slate-300 text-sm"
   }, getText("meaning", lang)))), /*#__PURE__*/React.createElement("div", {
-    className: "text-6xl font-black text-emerald-400 drop-shadow-[0_0_10px_rgba(52,211,153,0.5)]"
+    className: "text-5xl md:text-6xl font-black font-mono text-emerald-400 drop-shadow-[0_0_10px_rgba(52,211,153,0.5)]"
   }, percentage, "%")), /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-8 rounded-3xl flex items-center justify-between"
+    className: "glass-panel p-6 md:p-8 rounded-3xl flex items-center justify-between gap-4"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-4"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "p-4 bg-indigo-500/20 rounded-2xl text-indigo-400"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl font-black"
-  }, "1/x")), /*#__PURE__*/React.createElement("h2", {
+    className: "p-4 bg-indigo-500/20 rounded-2xl text-indigo-400 text-3xl font-black"
+  }, "½"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
     className: "text-2xl font-bold text-white"
-  }, getText("fraction", lang))), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center text-4xl font-black font-mono"
+  }, getText("fraction", lang)), /*#__PURE__*/React.createElement("p", {
+    className: "text-slate-300 text-sm font-mono"
+  }, getText("decimal", lang), " = ", cleanDec))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-4 font-mono font-black"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col items-center text-3xl md:text-4xl"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-emerald-400"
   }, count), /*#__PURE__*/React.createElement("div", {
-    className: "w-16 h-1 bg-slate-500 my-1 rounded-full"
+    className: "w-14 h-1 bg-slate-500 my-1 rounded-full"
   }), /*#__PURE__*/React.createElement("span", {
     className: "text-slate-400"
-  }, "100"))), /*#__PURE__*/React.createElement("div", {
+  }, "100")), count > 0 && g > 1 && /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl md:text-3xl text-indigo-300"
+  }, "= ", simplifiedFrac))), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-6 rounded-3xl"
   }, /*#__PURE__*/React.createElement("div", {
     className: "h-4 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5 relative"
   }, /*#__PURE__*/React.createElement(motion.div, {
     className: "h-full bg-gradient-to-r from-emerald-500 to-cyan-500",
-    initial: {
-      width: 0
-    },
-    animate: {
-      width: `${percentage}%`
-    }
+    initial: { width: 0 },
+    animate: { width: `${percentage}%` }
   }))))));
 }
 const root = ReactDOM.createRoot(document.getElementById("root"));

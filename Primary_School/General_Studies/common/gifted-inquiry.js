@@ -24,7 +24,7 @@
     if (/save_water|save_energy|recycl|4r_|pollution|water_treatment|water_filtration|water_use|air_quality|renewable|green_energy|solar_energy|carbon|energy_forms|green_manager/.test(d)) return "energy_sustainability";
     if (/plant|photosynthesis|animal|food_chain|living_nonliving|ecosystem|endangered|evolution/.test(d)) return "plants_ecosystems";
     if (/five_senses|teeth|posture|digestive|body_systems|circulatory|respiratory|skeletal|muscular|reproduction|dna_traits/.test(d)) return "human_body_genetics";
-    if (/healthy_plate|food_pyramid|lunchbox|food_label|nutrition|food_preserv|exercise|hand_washing|hygiene|eye_care|germ|disease|mosquito|immune|first_aid/.test(d)) return "nutrition_health_disease";
+    if (/healthy_plate|food_pyramid|lunchbox|food_label|nutri|food_preserv|exercise|hand_washing|hygiene|eye_care|germ|disease|mosquito|immune|first_aid/.test(d)) return "nutrition_health_disease";
     if (/feeling|emotion|conflict|puberty|adolescence|stress|mental_|drug|safe_body|privacy|gender_equality/.test(d)) return "puberty_mental_wellness";
     if (/password|cyber|netiquette|media_|coding|ai_classifier|info_timeline|tech_evolution|ip_rights/.test(d)) return "digital_ai_media";
     if (/community|transport|tunnel|traffic|mtr|park_rules|museum|hk_|old_hong_kong|then_and_now|traditional_snacks|helping_professions|emergency|post_office/.test(d)) return "hk_community_transport";
@@ -57,7 +57,7 @@
           stageZh: "② 變因控制：電磁鐵磁力實驗", stageEn: "2. Fair Test: Electromagnet Strength",
           qZh: "學生想驗證「線圈匝數越多，電磁鐵磁力越強」。他做兩組實驗：A 組 30 圈配 1 節電池＋鐵釘；B 組 60 圈配 2 節電池＋鋼釘。這項實驗的致命缺陷是什麼？",
           qEn: "To test if more coil turns make a stronger electromagnet, Setup A uses 30 turns + 1 cell + iron nail, while Setup B uses 60 turns + 2 cells + steel nail. What is the critical flaw?",
-          optsZh: ["同時改變了線圈數、電池數與鐵芯材質，違反「單一變因控制法」(Fair Test)", "線圈數應該少於 10 圈才安全", "應該用塑膠棒代替鐵釘做鐵芯", "電磁鐵無法吸引迴紋針"],
+          optsZh: ["同時改變了線圈數、電池數與鐵芯材質，違反「單一變因控制法」(Fair Test)", "線圈數應該少於 10 圈才安全", "應該用塑膠棒代替鐵釘做鐵芯", "電磁鐵無法吸引萬字夾"],
           optsEn: ["It changed turns, voltage, AND core material at once — violating Fair Test variable control", "Coils should have fewer than 10 turns", "A plastic rod should replace the iron nail", "Electromagnets cannot lift paperclips"],
           ans: 0,
           expZh: "公平測試每次只能改變一個「自變項」(線圈匝數)，其餘「控制變項」(電池電壓、導線規格、鐵芯材質) 必須保持完全一致，才能確立因果關係！",
@@ -321,7 +321,7 @@
         },
         {
           stageZh: "② 實證推理：生物放大效應 (Biomagnification)", stageEn: "2. Investigation: Food Chain Biomagnification",
-          qZh: "如果海域受到微量不可分解的重金屬（如汞）污染，食物鏈為「浮游藻類 → 小蝦 → 鮪魚 → 鯊魚」。哪種生物體內的重金屬濃度最高？",
+          qZh: "如果海域受到微量不可分解的重金屬（如汞）污染，食物鏈為「浮游藻類 → 小蝦 → 吞拿魚 → 鯊魚」。哪種生物體內的重金屬濃度最高？",
           qEn: "Non-degradable mercury enters an ocean food chain: Plankton → Shrimp → Tuna → Shark. Which organism accumulates the HIGHEST toxin concentration?",
           optsZh: ["頂級捕食者「鯊魚」（每一營養級大量攝食下層生物，毒素無法排出而逐級濃縮）", "最底層的「浮游藻類」（最先接觸海水）", "四種生物體內濃度完全相同", "只有小蝦會中毒，大魚能自動分解重金屬"],
           optsEn: ["Top predator Shark — toxins cannot be broken down and concentrate exponentially up each trophic level", "Plankton, since they touch water first", "All four have identical concentrations", "Large fish neutralize heavy metals"],
@@ -344,7 +344,7 @@
 
     human_body_genetics: {
       nameZh: "人體生理系統與遺傳科學探究", nameEn: "Human Physiology & Genetics Inquiry",
-      promptZh: "追蹤一個紅血球從「左心室」出發，流經全身組織、右心房、右心室、肺部毛細血管再回到「左心房」的雙循環路線，標出哪一段含氧血變缺氧血！",
+      promptZh: "追蹤一個紅血球從「左心室」出發，流經全身組織、右心房、右心室、肺部微血管再回到「左心房」的雙循環路線，標出哪一段含氧血變缺氧血！",
       promptEn: "Trace one red blood cell through the full double-circulation loop (Left Ventricle → Body → Right Heart → Lungs → Left Atrium) marking gas exchange!",
       cases: [
         {
@@ -359,9 +359,9 @@
         },
         {
           stageZh: "② 實證推理：小腸絨毛的表面積幾何", stageEn: "2. Investigation: Surface Area Optimization",
-          qZh: "人類小腸內壁布滿數百萬個微小指狀突起（小腸絨毛 Villi）。這種微結構設計運用了哪條生物工程原理？",
+          qZh: "人類小腸內壁佈滿數百萬個微小指狀突起（小腸絨毛 Villi）。這種微結構設計運用了哪條生物工程原理？",
           qEn: "The small intestine is lined with millions of microscopic finger-like Villi. What bio-engineering principle does this maximize?",
-          optsZh: ["在有限腹腔體積內把吸收「表面積」放大數百倍，同時壁極薄且密布微血管以加速養分擴散", "讓食物移動速度加快十倍迅速排出", "用來把食物嚼碎成粉末", "儲存多餘水分防止脫水"],
+          optsZh: ["在有限腹腔體積內把吸收「表面積」放大數百倍，同時壁極薄且密佈微血管以加速養分擴散", "讓食物移動速度加快十倍迅速排出", "用來把食物嚼碎成粉末", "儲存多餘水分防止脫水"],
           optsEn: ["Massively multiplies surface-area-to-volume ratio with one-cell-thick walls and rich capillaries for rapid nutrient absorption", "Speeds food out of the body 10× faster", "Physically chews food into powder", "Stores reserve water like a canteen"],
           ans: 0,
           expZh: "高表面積體積比 (SA:V) 是生物學大一統設計原則：小腸絨毛、肺泡、樹葉氣孔與植物根毛全靠此原理極大化物質交換效率！",
@@ -648,7 +648,7 @@
 
     school_family_growth: {
       nameZh: "自主學習、時間管理與生涯規劃探究", nameEn: "Metacognition, Self-Regulation & Growth Inquiry",
-      promptZh: "運用「費曼學習法」(Feynman Technique)：把你本週學過最難的一個概念，用 3 句連小一學生都聽得懂的白話講解出來，找出自己卡殼的知識盲點！",
+      promptZh: "運用「費曼學習法」(Feynman Technique)：把你本週學過最難的一個概念，用 3 句連小一學生都聽得懂的白話講解出來，找出自己卡住的知識盲點！",
       promptEn: "Apply the Feynman Technique: explain the hardest concept you learned this week in 3 plain sentences to reveal any hidden gaps!",
       cases: [
         {
@@ -705,11 +705,17 @@
     var st = document.createElement("style");
     st.id = "kyc-gifted-gs-style";
     st.textContent = [
-      "#kyc-gs-pill{position:fixed;top:14px;left:14px;z-index:9998;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9999px;background:linear-gradient(135deg,#0d9488,#0284c7);color:#fff;font:700 13px/1.2 'Noto Sans TC','Segoe UI',sans-serif;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(2,132,199,.32);cursor:pointer;transition:transform .15s ease;}",
-      "#kyc-gs-pill:hover{transform:translateY(-1px) scale(1.03);}",
+      "#kyc-gs-pill{position:fixed;top:12px;left:12px;z-index:9998;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9999px;background:linear-gradient(135deg,#0d9488,#0284c7);color:#fff;font:700 13px/1.2 'Noto Sans TC','Segoe UI',sans-serif;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(2,132,199,.32);cursor:pointer;white-space:nowrap;transition:transform .15s ease,box-shadow .15s ease;}",
+      "#kyc-gs-pill.kyc-pill-compact{padding:5px 10px;font-size:11.5px;border-width:1.5px;box-shadow:0 4px 14px rgba(2,132,199,.28);}",
+      "#kyc-gs-pill:hover{transform:translateY(-1px) scale(1.03);box-shadow:0 12px 28px rgba(2,132,199,.42);}",
       "#kyc-gs-wrap{max-width:920px;margin:28px auto 16px;padding:0 16px;font-family:'Noto Sans TC','Segoe UI',system-ui,sans-serif;box-sizing:border-box;}",
+      "#kyc-gs-wrap.kyc-gs-modal-open{position:fixed;inset:0;z-index:10000;max-width:none;margin:0;padding:24px 16px;background:rgba(2,6,23,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;}",
+      "#kyc-gs-wrap.kyc-gs-modal-open .kyc-gs-card{width:100%;max-width:900px;margin:auto 0;}",
+      ".kyc-gs-close{display:none;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#f8fafc;font-size:13px;font-weight:800;cursor:pointer;}",
+      "#kyc-gs-wrap.kyc-gs-modal-open .kyc-gs-close{display:inline-flex;align-items:center;gap:4px;}",
       ".kyc-gs-card{background:linear-gradient(145deg,#042f2e 0%,#0f172a 55%,#0c4a6e 100%);color:#f8fafc;border-radius:24px;padding:24px;border:2px solid rgba(45,212,191,.38);box-shadow:0 20px 45px rgba(15,23,42,.26);}",
       ".kyc-gs-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;}",
+      ".kyc-gs-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}",
       ".kyc-gs-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:9999px;background:rgba(45,212,191,.16);color:#99f6e4;border:1px solid rgba(45,212,191,.42);font-size:12px;font-weight:800;}",
       ".kyc-gs-title{font-size:20px;font-weight:900;margin:6px 0 0;background:linear-gradient(90deg,#5eead4,#7dd3fc,#fde68a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}",
       ".kyc-gs-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}",
@@ -731,6 +737,266 @@
     document.head.appendChild(st);
   }
 
+  function createAntiOverlapController(badgeEl, wrapEl) {
+    var busy = false;
+    var timer = null;
+
+    function isVisibleObstacle(el, vw, vh) {
+      if (!el || el === badgeEl || badgeEl.contains(el)) return false;
+      if (wrapEl && (el === wrapEl || wrapEl.contains(el))) return false;
+      var tag = el.tagName;
+      if (
+        tag === "HTML" || tag === "BODY" || tag === "HEAD" ||
+        tag === "SCRIPT" || tag === "STYLE" || tag === "CANVAS" ||
+        tag === "BR" || tag === "HR" || tag === "META" || tag === "LINK"
+      ) return false;
+      if (el.id === "root" || el.id === "app") return false;
+
+      var st = window.getComputedStyle(el);
+      if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) < 0.05) {
+        return false;
+      }
+      var r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return false;
+      if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return false;
+      if (r.width >= vw * 0.85 && r.height >= vh * 0.55) return false;
+
+      if (
+        tag === "H1" || tag === "H2" || tag === "H3" || tag === "H4" ||
+        tag === "BUTTON" || tag === "A" || tag === "SELECT" || tag === "INPUT" ||
+        tag === "TEXTAREA" || tag === "LABEL" || tag === "P" || tag === "LI" ||
+        tag === "IMG" || tag === "SUMMARY" || tag === "BLOCKQUOTE" ||
+        el.getAttribute("role") === "button" ||
+        (el.classList && el.classList.contains("back-btn"))
+      ) {
+        if (tag === "IMG" && r.width > vw * 0.6 && r.height > vh * 0.5) return false;
+        return true;
+      }
+      if (tag === "SVG") {
+        return r.width <= 140 && r.height <= 140;
+      }
+
+      for (var n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3 && n.nodeValue && n.nodeValue.trim().length > 0) {
+          return true;
+        }
+      }
+
+      if (r.height <= 120 && r.width <= vw * 0.7) {
+        var bg = st.backgroundColor;
+        var hasBg = bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)";
+        var hasBorder = parseFloat(st.borderTopWidth) > 0 || parseFloat(st.borderBottomWidth) > 0;
+        if ((hasBg || hasBorder) && (r.top < 110 || r.bottom > vh - 110)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function collectObstacles(vw, vh) {
+      var list = [];
+      var nodes = document.querySelectorAll(
+        "h1,h2,h3,h4,button,a,select,input,textarea,label,p,li,img,svg,span,div,header,nav,footer,[role='button'],.back-btn"
+      );
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!isVisibleObstacle(el, vw, vh)) continue;
+        var r = el.getBoundingClientRect();
+        var tag = el.tagName;
+        var isHeading = tag === "H1" || tag === "H2";
+        var priority = (isHeading || tag === "BUTTON" || tag === "A" || tag === "SELECT" || tag === "INPUT") ? 12 : 1;
+        list.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, priority: priority, isHeading: isHeading });
+      }
+      return list;
+    }
+
+    function scoreRect(cand, obstacles, pad) {
+      var rawArea = 0;
+      var weighted = 0;
+      var hitsHeading = false;
+      var cL = cand.left - pad, cT = cand.top - pad, cR = cand.right + pad, cB = cand.bottom + pad;
+      for (var i = 0; i < obstacles.length; i++) {
+        var o = obstacles[i];
+        var rx = Math.max(0, Math.min(cand.right, o.right) - Math.max(cand.left, o.left));
+        var ry = Math.max(0, Math.min(cand.bottom, o.bottom) - Math.max(cand.top, o.top));
+        if (rx > 0 && ry > 0) {
+          rawArea += rx * ry;
+          if (o.isHeading) hitsHeading = true;
+        }
+        var px = Math.max(0, Math.min(cR, o.right) - Math.max(cL, o.left));
+        var py = Math.max(0, Math.min(cB, o.bottom) - Math.max(cT, o.top));
+        if (px > 0 && py > 0) {
+          weighted += px * py * o.priority;
+          if (o.isHeading) hitsHeading = true;
+        }
+      }
+      return { rawArea: rawArea, weighted: weighted, hitsHeading: hitsHeading };
+    }
+
+    function candidateRect(dockName, w, h, vw, vh) {
+      if (dockName === "top-left") return { left: 12, top: 12, right: 12 + w, bottom: 12 + h };
+      if (dockName === "bottom-left") return { left: 14, top: vh - 14 - h, right: 14 + w, bottom: vh - 14 };
+      if (dockName === "bottom-right") return { left: vw - 14 - w, top: vh - 14 - h, right: vw - 14, bottom: vh - 14 };
+      if (dockName === "bottom-center") return { left: Math.round((vw - w) / 2), top: vh - 14 - h, right: Math.round((vw + w) / 2), bottom: vh - 14 };
+      if (dockName === "top-center") return { left: Math.round((vw - w) / 2), top: 12, right: Math.round((vw + w) / 2), bottom: 12 + h };
+      if (dockName === "top-right") return { left: vw - 14 - w, top: 12, right: vw - 14, bottom: 12 + h };
+      if (dockName === "mid-left") return { left: 10, top: Math.round((vh - h) / 2), right: 10 + w, bottom: Math.round((vh + h) / 2) };
+      return { left: vw - 10 - w, top: Math.round((vh - h) / 2), right: vw - 10, bottom: Math.round((vh + h) / 2) };
+    }
+
+    function applyDock(dockName, compact, w, h, vw, vh) {
+      badgeEl.classList.toggle("kyc-pill-compact", !!compact);
+      badgeEl.dataset.kycDock = dockName + (compact ? "-compact" : "");
+      badgeEl.style.top = "auto";
+      badgeEl.style.bottom = "auto";
+      badgeEl.style.left = "auto";
+      badgeEl.style.right = "auto";
+      if (dockName === "top-left") {
+        badgeEl.style.top = "12px";
+        badgeEl.style.left = "12px";
+      } else if (dockName === "bottom-left") {
+        badgeEl.style.bottom = "14px";
+        badgeEl.style.left = "14px";
+      } else if (dockName === "bottom-right") {
+        badgeEl.style.bottom = "14px";
+        badgeEl.style.right = "14px";
+      } else if (dockName === "bottom-center") {
+        badgeEl.style.bottom = "14px";
+        badgeEl.style.left = Math.max(10, Math.round((vw - w) / 2)) + "px";
+      } else if (dockName === "top-center") {
+        badgeEl.style.top = "12px";
+        badgeEl.style.left = Math.max(10, Math.round((vw - w) / 2)) + "px";
+      } else if (dockName === "top-right") {
+        badgeEl.style.top = "12px";
+        badgeEl.style.right = "14px";
+      } else if (dockName === "mid-left") {
+        badgeEl.style.top = Math.max(10, Math.round((vh - h) / 2)) + "px";
+        badgeEl.style.left = "10px";
+      } else {
+        badgeEl.style.top = Math.max(10, Math.round((vh - h) / 2)) + "px";
+        badgeEl.style.right = "10px";
+      }
+    }
+
+    function ensureNoBadgeOverlap() {
+      if (busy || !badgeEl || !badgeEl.isConnected) return;
+      busy = true;
+      try {
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+        badgeEl.classList.remove("kyc-pill-compact");
+        var rectFull = badgeEl.getBoundingClientRect();
+        var wFull = Math.ceil(rectFull.width || 168);
+        var hFull = Math.ceil(rectFull.height || 36);
+
+        var obstacles = collectObstacles(vw, vh);
+        var order = [
+          "top-left",
+          "bottom-left",
+          "bottom-right",
+          "bottom-center",
+          "top-center",
+          "top-right",
+          "mid-left",
+          "mid-right"
+        ];
+
+        var best = null;
+        for (var i = 0; i < order.length; i++) {
+          var dock = order[i];
+          var sc = scoreRect(candidateRect(dock, wFull, hFull, vw, vh), obstacles, 6);
+          if (sc.weighted === 0 && sc.rawArea === 0) {
+            applyDock(dock, false, wFull, hFull, vw, vh);
+            return;
+          }
+          var tieBias = (dock === "top-left" && sc.hitsHeading) ? 50000 : (i * 0.01);
+          var totalScore = sc.weighted + tieBias;
+          if (!best || totalScore < best.score) {
+            best = { dock: dock, compact: false, w: wFull, h: hFull, score: totalScore, rawArea: sc.rawArea };
+          }
+        }
+
+        for (var j = 0; j < order.length; j++) {
+          var dock0 = order[j];
+          var sc0 = scoreRect(candidateRect(dock0, wFull, hFull, vw, vh), obstacles, 0);
+          if (sc0.rawArea === 0) {
+            applyDock(dock0, false, wFull, hFull, vw, vh);
+            return;
+          }
+        }
+
+        badgeEl.classList.add("kyc-pill-compact");
+        var rectCmp = badgeEl.getBoundingClientRect();
+        var wCmp = Math.ceil(rectCmp.width || 128);
+        var hCmp = Math.ceil(rectCmp.height || 28);
+        for (var k = 0; k < order.length; k++) {
+          var dockC = order[k];
+          var scC = scoreRect(candidateRect(dockC, wCmp, hCmp, vw, vh), obstacles, 4);
+          if (scC.weighted === 0 && scC.rawArea === 0) {
+            applyDock(dockC, true, wCmp, hCmp, vw, vh);
+            return;
+          }
+          var tieBiasC = (dockC === "top-left" && scC.hitsHeading) ? 50000 : (k * 0.01);
+          var totalScoreC = scC.weighted + tieBiasC;
+          if (scC.rawArea === 0 || totalScoreC < best.score) {
+            best = { dock: dockC, compact: true, w: wCmp, h: hCmp, score: totalScoreC, rawArea: scC.rawArea };
+            if (scC.rawArea === 0) break;
+          }
+        }
+
+        if (best) {
+          applyDock(best.dock, best.compact, best.w, best.h, vw, vh);
+        } else {
+          applyDock("bottom-left", true, wCmp, hCmp, vw, vh);
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    function scheduleCheck(delay) {
+      clearTimeout(timer);
+      timer = setTimeout(ensureNoBadgeOverlap, delay == null ? 140 : delay);
+    }
+
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      var obs = new MutationObserver(function (mutations) {
+        if (busy) return;
+        for (var i = 0; i < mutations.length; i++) {
+          var t = mutations[i].target;
+          if (t === badgeEl || badgeEl.contains(t)) continue;
+          if (wrapEl && (t === wrapEl || wrapEl.contains(t))) continue;
+          scheduleCheck(180);
+          break;
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+
+    window.addEventListener("resize", function () { scheduleCheck(120); });
+    window.addEventListener("load", function () {
+      ensureNoBadgeOverlap();
+      setTimeout(ensureNoBadgeOverlap, 450);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { scheduleCheck(60); });
+    }
+
+    requestAnimationFrame(ensureNoBadgeOverlap);
+    setTimeout(ensureNoBadgeOverlap, 180);
+    setTimeout(ensureNoBadgeOverlap, 600);
+    setTimeout(ensureNoBadgeOverlap, 1350);
+
+    return { reposition: ensureNoBadgeOverlap };
+  }
+
+  function isLockedViewport() {
+    var bs = window.getComputedStyle(document.body);
+    var hs = window.getComputedStyle(document.documentElement);
+    return (bs && bs.overflowY === "hidden") || (hs && hs.overflowY === "hidden");
+  }
+
   function mountWidget() {
     if (document.getElementById("kyc-gs-wrap")) return;
     injectStyles();
@@ -744,10 +1010,6 @@
     pill.id = "kyc-gs-pill";
     pill.type = "button";
     pill.textContent = "🔬 資優高階探究";
-    pill.addEventListener("click", function () {
-      var el = document.getElementById("kyc-gs-wrap");
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
     document.body.appendChild(pill);
 
     var wrap = document.createElement("section");
@@ -759,6 +1021,26 @@
     } else {
       document.body.appendChild(wrap);
     }
+
+    var antiOverlap = createAntiOverlapController(pill, wrap);
+
+    pill.addEventListener("click", function () {
+      if (isLockedViewport()) {
+        wrap.classList.toggle("kyc-gs-modal-open");
+      } else {
+        wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    wrap.addEventListener("click", function (ev) {
+      if (ev.target === wrap && wrap.classList.contains("kyc-gs-modal-open")) {
+        wrap.classList.remove("kyc-gs-modal-open");
+      }
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && wrap.classList.contains("kyc-gs-modal-open")) {
+        wrap.classList.remove("kyc-gs-modal-open");
+      }
+    });
 
     function render() {
       var isZh = lang === "zh";
@@ -784,6 +1066,8 @@
       left.appendChild(badge);
       left.appendChild(title);
 
+      var actions = document.createElement("div");
+      actions.className = "kyc-gs-top-actions";
       var langBtn = document.createElement("button");
       langBtn.type = "button";
       langBtn.className = "kyc-gs-btn";
@@ -794,9 +1078,18 @@
         lang = isZh ? "en" : "zh";
         render();
       });
+      var closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "kyc-gs-close";
+      closeBtn.textContent = isZh ? "✕ 關閉" : "✕ Close";
+      closeBtn.addEventListener("click", function () {
+        wrap.classList.remove("kyc-gs-modal-open");
+      });
+      actions.appendChild(langBtn);
+      actions.appendChild(closeBtn);
 
       top.appendChild(left);
-      top.appendChild(langBtn);
+      top.appendChild(actions);
       card.appendChild(top);
 
       // Stage tabs
@@ -908,6 +1201,7 @@
       card.appendChild(bar);
 
       wrap.appendChild(card);
+      antiOverlap.reposition();
     }
 
     render();

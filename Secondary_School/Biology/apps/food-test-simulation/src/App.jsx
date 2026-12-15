@@ -40,17 +40,22 @@ function App() {
       return;
     }
 
-    setTestTubes(prev => prev.map(tube => {
-      if (tube.id === selectedTube) {
-        const newContents = [...tube.contents, reagentId];
-        const newColor = calculateColor(newContents, tube.temperature, tube.isShaking, tube.hasBeenShakenWithEthanol);
-        return { ...tube, contents: newContents, color: newColor };
-      }
-      return tube;
-    }));
+    const currentTube = testTubes.find(t => t.id === selectedTube);
+    if (!currentTube) return;
 
-    // Check for reactions
-    checkReaction(selectedTube, reagentId);
+    const newContents = currentTube.contents.includes(reagentId)
+      ? currentTube.contents
+      : [...currentTube.contents, reagentId];
+    const newColor = calculateColor(
+      newContents,
+      currentTube.temperature,
+      currentTube.isShaking,
+      currentTube.hasBeenShakenWithEthanol
+    );
+    const updatedTube = { ...currentTube, contents: newContents, color: newColor };
+
+    setTestTubes(prev => prev.map(tube => (tube.id === selectedTube ? updatedTube : tube)));
+    checkReaction(updatedTube);
   };
 
   // Handle heating
@@ -60,17 +65,20 @@ function App() {
       return;
     }
 
-    setTestTubes(prev => prev.map(tube => {
-      if (tube.id === selectedTube) {
-        const newTemp = tube.temperature === 'room' ? 'hot' : tube.temperature;
-        const newColor = calculateColor(tube.contents, newTemp, tube.isShaking, tube.hasBeenShakenWithEthanol);
-        return { ...tube, temperature: newTemp, color: newColor };
-      }
-      return tube;
-    }));
+    const currentTube = testTubes.find(t => t.id === selectedTube);
+    if (!currentTube) return;
 
-    // Check for reactions after heating
-    checkReaction(selectedTube);
+    const newTemp = 'hot';
+    const newColor = calculateColor(
+      currentTube.contents,
+      newTemp,
+      currentTube.isShaking,
+      currentTube.hasBeenShakenWithEthanol
+    );
+    const updatedTube = { ...currentTube, temperature: newTemp, color: newColor };
+
+    setTestTubes(prev => prev.map(tube => (tube.id === selectedTube ? updatedTube : tube)));
+    checkReaction(updatedTube);
   };
 
   // Handle shaking
@@ -80,26 +88,44 @@ function App() {
       return;
     }
 
-    setTestTubes(prev => prev.map(tube => {
-      if (tube.id === selectedTube) {
-         // Mark as shaken with ethanol if ethanol is present
-         const shakenWithEthanol = tube.contents.includes('ethanol') ? true : tube.hasBeenShakenWithEthanol;
-         return { ...tube, isShaking: !tube.isShaking, hasBeenShakenWithEthanol: shakenWithEthanol };
-      }
-      return tube;
-    }));
+    const tubeId = selectedTube;
+    const currentTube = testTubes.find(t => t.id === tubeId);
+    if (!currentTube) return;
 
-    // Reset shaking after animation but KEEP the state
+    const shakenWithEthanol = currentTube.contents.includes('ethanol')
+      ? true
+      : currentTube.hasBeenShakenWithEthanol;
+    const shakingTube = {
+      ...currentTube,
+      isShaking: true,
+      hasBeenShakenWithEthanol: shakenWithEthanol,
+      color: calculateColor(currentTube.contents, currentTube.temperature, true, shakenWithEthanol)
+    };
+
+    setTestTubes(prev => prev.map(tube => (tube.id === tubeId ? shakingTube : tube)));
+
+    // Reset shaking after animation and evaluate reactions with fresh state
     setTimeout(() => {
+      let settledTube = null;
       setTestTubes(prev => prev.map(tube => {
-        if (tube.id === selectedTube) {
-          // Re-calculate color after shaking completes (crucial for lipid test step 1)
-          const newColor = calculateColor(tube.contents, tube.temperature, false, tube.hasBeenShakenWithEthanol);
-          return { ...tube, isShaking: false, color: newColor };
+        if (tube.id === tubeId) {
+          const finalShaken = tube.contents.includes('ethanol') ? true : tube.hasBeenShakenWithEthanol;
+          const newColor = calculateColor(tube.contents, tube.temperature, false, finalShaken);
+          settledTube = { ...tube, isShaking: false, hasBeenShakenWithEthanol: finalShaken, color: newColor };
+          return settledTube;
         }
         return tube;
       }));
-       checkReaction(selectedTube);
+      if (settledTube) {
+        checkReaction(settledTube);
+      } else {
+        const fallbackTube = {
+          ...shakingTube,
+          isShaking: false,
+          color: calculateColor(shakingTube.contents, shakingTube.temperature, false, shakenWithEthanol)
+        };
+        checkReaction(fallbackTube);
+      }
     }, 1000);
   };
 
@@ -180,31 +206,28 @@ function App() {
     return '#f0e68c';
   };
 
-  // Check for reactions and update results
-  const checkReaction = (tubeId, newReagent = null) => {
-    const tube = testTubes.find(t => t.id === tubeId);
+  // Check for reactions and update results using the freshly updated tube state
+  const checkReaction = (tube) => {
     if (!tube) return;
 
-    // Use internal ID (sample-a, sample-b) for logic, and Display Name for report
-    const sampleId = tube.contents[0]; 
+    const sampleId = tube.contents[0];
     const sampleName = tube.sample;
-    const { temperature, hasBeenShakenWithEthanol } = tube;
+    const { temperature, hasBeenShakenWithEthanol, contents: effectiveContents } = tube;
 
-    // Construct effective contents to account for the just-added reagent
-    // (React state updates are async, so 'tube.contents' might be stale)
-    let effectiveContents = [...tube.contents];
-    if (newReagent && !effectiveContents.includes(newReagent)) {
-      effectiveContents.push(newReagent);
-    }
-    
     // Benedict's Test (Reducing Sugar)
     if (effectiveContents.includes('benedicts') && temperature === 'hot') {
       if (sampleId === 'sample-a') {
-        addResult(sampleName, 'Reducing Sugar (Benedict\'s)', 'Positive', 'Brick Red Precipitate', 
+        addResult(sampleName, "Reducing Sugar (Benedict's)", 'Positive', 'Brick Red Precipitate',
           'Sample A contains reducing sugars (e.g., glucose).');
+      } else if (sampleId === 'sample-b') {
+        addResult(sampleName, "Reducing Sugar (Benedict's)", 'Negative', 'Stays Blue',
+          'Sample B does not contain reducing sugars (starch is a polysaccharide and non-reducing).');
       } else if (sampleId === 'sample-c' && !effectiveContents.includes('hcl')) {
-        addResult(sampleName, 'Reducing Sugar (Benedict\'s)', 'Negative', 'Stays Blue', 
-          'Sample C does not contain reducing sugars initially. It may contain non-reducing sugars.');
+        addResult(sampleName, "Reducing Sugar (Benedict's)", 'Negative', 'Stays Blue',
+          'Sample C does not contain reducing sugars initially. It may contain non-reducing sugars (e.g., sucrose).');
+      } else if (sampleId === 'sample-c' && effectiveContents.includes('hcl') && !effectiveContents.includes('nahco3')) {
+        addResult(sampleName, "Non-Reducing Sugar (Acid Hydrolysis + Benedict's)", 'Negative', 'Stays Blue',
+          "Acidic conditions prevent Benedict's reaction. Neutralize the HCl with NaHCO₃ (alkali) before testing with Benedict's solution!");
       }
     }
     
@@ -301,7 +324,7 @@ function App() {
   };
 
   return (
-    <div className="h-screen w-screen bg-slate-900 text-white overflow-hidden flex flex-col items-center">
+    <div className="min-h-screen w-full bg-slate-900 text-white overflow-x-hidden flex flex-col items-center">
       {/* Compact Header */}
       <motion.div 
         initial={{ opacity: 0, y: -20 }}

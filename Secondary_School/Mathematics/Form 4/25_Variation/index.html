@@ -79,21 +79,32 @@ const App = () => {
     y: originY - y * scaleY
   });
 
-  // Generate Path
+  // Generate Path (separate continuous branches so asymptote x=0 never joins)
   const pathData = useMemo(() => {
-    let d = "";
+    const segments = [];
+    let current = "";
     const step = 0.1;
-    for (let px = -xRange; px <= xRange; px += step) {
+    for (let px = -xRange; px <= xRange + 1e-6; px += step) {
       if (type === "inverse" && Math.abs(px) < 0.2) {
-        if (d) d += " "; // Break path near asymptote
+        if (current) {
+          segments.push(current);
+          current = "";
+        }
         continue;
       }
       const y = type === "direct" ? k * px : k / px;
-      if (Math.abs(y) > yRange * 2) continue;
+      if (Math.abs(y) > yRange * 2) {
+        if (current) {
+          segments.push(current);
+          current = "";
+        }
+        continue;
+      }
       const pt = toScreen(px, y);
-      d += (d.endsWith(" ") || !d ? "M" : "L") + `${pt.x.toFixed(1)},${pt.y.toFixed(1)} `;
+      current += (current ? " L" : "M") + `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
     }
-    return d;
+    if (current) segments.push(current);
+    return segments.join(" ");
   }, [type, k]);
   return /*#__PURE__*/React.createElement("div", {
     className: "p-8 max-w-5xl mx-auto min-h-screen flex flex-col items-center select-none"
@@ -117,7 +128,8 @@ const App = () => {
   }, /*#__PURE__*/React.createElement("svg", {
     width: w,
     height: ht,
-    className: "bg-slate-50 rounded-xl"
+    viewBox: `0 0 ${w} ${ht}`,
+    className: "bg-slate-50 rounded-xl w-full max-w-[500px] h-auto"
   }, Array.from({
     length: 21
   }).map((_, i) => {

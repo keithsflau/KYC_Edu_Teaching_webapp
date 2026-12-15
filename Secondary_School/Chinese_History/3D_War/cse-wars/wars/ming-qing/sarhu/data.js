@@ -33,7 +33,7 @@ window.BATTLE_DATA = (function () {
       "titleCard": {
           "zh": "薩爾滸之戰",
           "en": "BATTLE OF SARHU · 1619年",
-          "narr_zh": "努爾哈赤以「五大恨」起兵，在薩爾滸殲滅明軍四路。",
+          "narr_zh": "努爾哈赤以「七大恨」起兵，在薩爾滸各個擊破明軍四路。",
           "narr_en": "Nurhaci defeats the Ming's four-column army at Sarhu."
       },
       "outroCam": {

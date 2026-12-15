@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -243,6 +243,8 @@ function App() {
   const [showToast, setShowToast] = useState(null);
   const [showExplanation, setShowExplanation] = useState(null);
   const [score, setScore] = useState(0);
+  const [showScanHint, setShowScanHint] = useState(false);
+  const [shuffledOptions, setShuffledOptions] = useState([]);
   const level = levels[currentLevel];
   const remainingTypos = level.typos.filter(t => !fixedTypos.has(t.charIndex));
   const isComplete = remainingTypos.length === 0;
@@ -255,11 +257,19 @@ function App() {
     setSelectedCharIndex(null);
     setShowToast(null);
     setShowExplanation(null);
+    setShowScanHint(false);
+    setShuffledOptions([]);
   }, [currentLevel]);
   const handleCharClick = index => {
-    if (isComplete || isGameOver) return;
+    if (isComplete || isGameOver || showExplanation) return;
     const typo = level.typos.find(t => t.charIndex === index);
     if (typo && !fixedTypos.has(index)) {
+      const opts = [...typo.options];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      setShuffledOptions(opts);
       setSelectedCharIndex(index);
     } else {
       // Clicked on correct character
@@ -272,7 +282,9 @@ function App() {
     }
   };
   const handleChoiceSelect = choice => {
+    if (showExplanation) return;
     const typo = level.typos.find(t => t.charIndex === selectedCharIndex);
+    if (!typo) return;
     if (choice === typo.correctChar) {
       // Correct choice
       setFixedTypos(prev => new Set([...prev, selectedCharIndex]));
@@ -406,14 +418,16 @@ function App() {
       className: `
                           inline-block cursor-pointer transition-all duration-200
                           ${isSelected ? 'bg-teal-500/30 scale-110' : ''}
-                          ${isTypo ? 'bg-red-500/20 hover:bg-red-500/40 text-red-300' : ''}
+                          ${isTypo && showScanHint ? 'bg-red-500/20 hover:bg-red-500/40 text-red-300' : ''}
                           ${isFixed ? 'text-green-400 font-semibold' : ''}
-                          ${!isTypo && !isFixed ? 'hover:bg-slate-700/50' : ''}
+                          ${!(isTypo && showScanHint) && !isFixed ? 'hover:bg-slate-700/50' : ''}
                           px-1 py-0.5 rounded
                         `
     }, isFixed && typo ? typo.correctChar : char);
   }))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 flex items-center gap-4"
+    className: "mt-4 flex flex-wrap items-center justify-between gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
   }, /*#__PURE__*/React.createElement(ActivityIcon, {
     className: "w-5 h-5 text-teal-400"
   }), /*#__PURE__*/React.createElement("span", {
@@ -422,7 +436,11 @@ function App() {
     className: "text-green-400 font-semibold"
   }, fixedTypos.size), " /", /*#__PURE__*/React.createElement("span", {
     className: "text-slate-400"
-  }, " ", level.typos.length), " 處錯誤"))), selectedCharIndex !== null && !isComplete && !isGameOver && /*#__PURE__*/React.createElement("div", {
+  }, " ", level.typos.length), " 處錯誤（請細閱文章並點擊錯別字）")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => setShowScanHint(h => !h),
+    className: `text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${showScanHint ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-700/70 border-slate-600 text-slate-300 hover:text-white'}`
+  }, showScanHint ? '🔍 關閉掃描提示' : '🔍 掃描提示'))), selectedCharIndex !== null && !isComplete && !isGameOver && /*#__PURE__*/React.createElement("div", {
     className: "fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
   }, /*#__PURE__*/React.createElement("div", {
     className: "bg-slate-800 rounded-xl p-8 max-w-md w-full mx-4 border-2 border-teal-500 shadow-2xl"
@@ -446,7 +464,7 @@ function App() {
     className: "text-slate-300 mb-3"
   }, "請選擇正確的治療方案："), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-cols-3 gap-3"
-  }, level.typos.find(t => t.charIndex === selectedCharIndex)?.options.map((option, idx) => /*#__PURE__*/React.createElement("button", {
+  }, (shuffledOptions.length ? shuffledOptions : (level.typos.find(t => t.charIndex === selectedCharIndex)?.options || [])).map((option, idx) => /*#__PURE__*/React.createElement("button", {
     key: idx,
     onClick: () => handleChoiceSelect(option),
     className: "bg-teal-600 hover:bg-teal-500 text-white font-semibold py-3 px-4 rounded-lg transition-all duration-200 hover:scale-105 text-xl"

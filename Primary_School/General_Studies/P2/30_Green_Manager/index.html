@@ -25,7 +25,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useRef
 } = React;
 const {
   motion,
@@ -169,16 +170,16 @@ const t = {
     it: "Scatola di Cartone"
   },
   bag: {
-    en: "Plastic Bag",
-    zh: "膠袋",
-    ja: "ビニール袋",
-    ko: "비닐 봉투",
-    es: "Bolsa de Plástico",
-    de: "Plastiktüte",
-    fi: "Muovipussi",
-    fr: "Sac en plastique",
-    ar: "كيس بلاستيكي",
-    it: "Sacchetto di Plastica"
+    en: "Clean Plastic Bag",
+    zh: "乾淨膠袋",
+    ja: "きれいなレジ袋",
+    ko: "깨끗한 비닐봉투",
+    es: "Bolsa de Plástico Limpia",
+    de: "Saubere Plastiktüte",
+    fi: "Puhdas muovipussi",
+    fr: "Sac en plastique propre",
+    ar: "كيس بلاستيكي نظيف",
+    it: "Sacchetto di Plastica Pulito"
   },
   correct: {
     en: "Great Recycling!",
@@ -239,6 +240,30 @@ const t = {
     fr: "Les mouchoirs usagés ne se recyclent pas : direction la poubelle ordinaire !",
     ar: "المناديل المستعملة غير قابلة لإعادة التدوير وتوضع في القمامة العامة!",
     it: "I fazzoletti usati non si riciclano: vanno nei rifiuti indifferenziati!"
+  },
+  score: {
+    en: "Score",
+    zh: "分數",
+    ja: "スコア",
+    ko: "점수",
+    es: "Puntuación",
+    de: "Punktzahl",
+    fi: "Pisteet",
+    fr: "Score",
+    ar: "النتيجة",
+    it: "Punteggio"
+  },
+  cleanRecycleTip: {
+    en: "HK 3-Colour Recycling Bins: Blue = Paper, Yellow = Metal, Brown = Plastic. Remember Clean Recycling — empty & rinse first!",
+    zh: "香港三色回收箱口訣：「藍廢紙、黃鋁罐（金屬）、啡膠樽（塑膠）」；記得「乾淨回收」，回收前先清空沖洗乾淨！",
+    ja: "香港の3色リサイクル箱：青＝紙、黄＝金属、茶＝プラスチック。洗ってからリサイクルしよう！",
+    ko: "홍콩 3색 분리수거함: 파랑=종이, 노랑=금속, 갈색=플라스틱. 깨끗이 씻어서 배출해요!",
+    es: "Contenedores de HK: Azul=Papel, Amarillo=Metal, Marrón=Plástico. ¡Limpia antes de reciclar!",
+    de: "HK-Recycling: Blau=Papier, Gelb=Metall, Braun=Plastik. Bitte sauber recyceln!",
+    fi: "HK-kierrätys: Sininen=Paperi, Keltainen=Metalli, Ruskea=Muovi.",
+    fr: "Tri à HK : Bleu=Papier, Jaune=Métal, Marron=Plastique. Pensez à rincer avant !",
+    ar: "صناديق إعادة التدوير في هونغ كونغ: أزرق=ورق، أصفر=معدن، بني=بلاستيك. نظفها قبل التدوير!",
+    it: "Raccolta differenziata HK: Blu=Carta, Giallo=Metallo, Marrone=Plastica."
   }
 };
 function renderWasteSVG(id) {
@@ -472,48 +497,60 @@ const bins = [{
 
 function App() {
   const [lang, setLang] = useState("zh");
-  const [queue, setQueue] = useState([]);
-  const [currentItem, setCurrentItem] = useState(null);
+  const [queue, setQueue] = useState(() => [...items].sort(() => Math.random() - 0.5));
+  const [curIdx, setCurIdx] = useState(0);
+  const [score, setScore] = useState(0);
   const [feedback, setFeedback] = useState(null);
+  const timerRef = useRef(null);
   const getText = key => t[key][lang] || t[key]["en"];
+  const currentItem = curIdx < queue.length ? queue[curIdx] : null;
   useEffect(() => {
-    initGame();
+    return () => clearTimeout(timerRef.current);
   }, []);
   const initGame = () => {
+    clearTimeout(timerRef.current);
     const q = [...items].sort(() => Math.random() - 0.5);
     setQueue(q);
-    setCurrentItem(q[0]);
+    setCurIdx(0);
+    setScore(0);
     setFeedback(null);
   };
   const handleSort = binType => {
-    if (feedback) return;
+    if (feedback || !currentItem) return;
     if (currentItem.type === binType) {
       setFeedback("correct");
-      setTimeout(() => {
+      setScore(s => s + 10);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         setFeedback(null);
-        const nextIdx = queue.indexOf(currentItem) + 1;
-        if (nextIdx < queue.length) setCurrentItem(queue[nextIdx]);else setCurrentItem(null);
+        setCurIdx(i => i + 1);
       }, 800);
     } else {
       setFeedback("wrong");
-      setTimeout(() => setFeedback(null), 800);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setFeedback(null), 800);
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center select-none overflow-hidden"
+    className: "min-h-screen p-4 flex flex-col items-center select-none overflow-x-hidden pb-12"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-lime-800 mb-4 mt-8 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full z-10"
-  }, "♻️ ", getText("title")), currentItem ? /*#__PURE__*/React.createElement("div", {
-    className: "w-full flex-1 flex flex-col items-center justify-between py-4 max-w-4xl"
+    className: "text-4xl md:text-5xl font-black text-lime-800 mb-3 mt-14 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full z-10 text-center"
+  }, "♻️ ", getText("title")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 mb-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-lime-900 bg-white px-4 py-1 rounded-full shadow-sm"
+  }, getText("score"), ": ", score, " / ", items.length * 10), currentItem && /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-slate-600 bg-white/80 px-3 py-1 rounded-full shadow-sm text-sm"
+  }, curIdx + 1, " / ", queue.length)), currentItem ? /*#__PURE__*/React.createElement("div", {
+    className: "relative w-full flex-1 flex flex-col items-center justify-between py-4 max-w-4xl"
   }, /*#__PURE__*/React.createElement(motion.div, {
-    key: currentItem.id // Re-anim on change
-    ,
+    key: currentItem.id,
     initial: {
       scale: 0,
-      y: -100
+      y: -60
     },
     animate: {
       scale: 1,
@@ -528,6 +565,7 @@ function App() {
     className: "grid grid-cols-2 md:grid-cols-4 gap-4 w-full"
   }, bins.map(bin => /*#__PURE__*/React.createElement("button", {
     key: bin.type,
+    disabled: !!feedback,
     onClick: () => handleSort(bin.type),
     className: `flex flex-col items-center justify-end h-48 md:h-64 rounded-t-3xl ${bin.color} border-x-4 border-t-4 ${bin.border} shadow-xl relative group transform hover:scale-105 transition-transform active:scale-95 overflow-hidden`
   }, /*#__PURE__*/React.createElement("div", {
@@ -538,20 +576,22 @@ function App() {
     className: "absolute top-0 w-full h-4 bg-black/20"
   })))), feedback && /*#__PURE__*/React.createElement("div", {
     className: `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-6 rounded-2xl font-black text-3xl shadow-2xl z-30 whitespace-nowrap ${feedback === "correct" ? "bg-green-500 text-white" : "bg-red-500 text-white"}`
-  }, getText(feedback))) : /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 p-12 rounded-3xl shadow-xl text-center mt-20"
+  }, feedback === "correct" ? "✅ " : "❌ ", getText(feedback))) : /*#__PURE__*/React.createElement("div", {
+    className: "bg-white/90 p-12 rounded-3xl shadow-xl text-center mt-10"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-8xl mb-4"
   }, "🌍"), /*#__PURE__*/React.createElement("h2", {
-    className: "text-3xl font-black text-lime-800 mb-6"
-  }, getText("completed")), /*#__PURE__*/React.createElement("button", {
+    className: "text-3xl font-black text-lime-800 mb-3"
+  }, getText("completed")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xl font-bold text-slate-600 mb-6"
+  }, getText("score"), ": ", score, " / ", items.length * 10), /*#__PURE__*/React.createElement("button", {
     onClick: initGame,
     className: "bg-lime-600 text-white px-10 py-4 rounded-full font-black text-xl hover:bg-lime-700 shadow-xl"
-  }, getText("reset"), " 🔄")), !currentItem && /*#__PURE__*/React.createElement("div", {
-    className: "flex-1"
-  }), /*#__PURE__*/React.createElement("p", {
-    className: "mt-4 font-bold text-lime-800 text-lg mb-8"
-  }, getText("instruction")));
+  }, getText("reset"), " 🔄")), /*#__PURE__*/React.createElement("p", {
+    className: "mt-4 font-bold text-lime-900 text-base text-center"
+  }, getText("instruction")), /*#__PURE__*/React.createElement("p", {
+    className: "mt-3 bg-white/80 border border-lime-300 text-lime-900 font-bold text-xs md:text-sm px-5 py-2.5 rounded-2xl shadow-sm text-center max-w-2xl"
+  }, "♻️ ", getText("cleanRecycleTip")));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

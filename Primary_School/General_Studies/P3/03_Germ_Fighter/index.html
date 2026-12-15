@@ -142,6 +142,10 @@ const t = {
     fr: "Laver à nouveau",
     ar: "اغسل مرة أخرى",
     it: "Lava di Nuovo"
+  },
+  hygieneTip: {
+    en: "Handwashing Tip: Rub hands with liquid soap and water for at least 20 seconds — especially before eating and after using the toilet!",
+    zh: "潔手小貼士：用梘液和清水搓洗雙手最少 20 秒（包括指縫與指尖），餐前便後緊記洗手！"
   }
 };
 function App() {
@@ -154,66 +158,35 @@ function App() {
 
   const timerRef = useRef(null);
   const spawnRateRef = useRef(1500);
-  const getText = key => t[key][lang] || t[key]["en"];
+  const germsRef = useRef([]);
+  germsRef.current = germs;
+  const getText = key => (t[key] && (t[key][lang] || t[key]["en"])) || key;
 
-  const germCountRef = useRef(0);
-  germCountRef.current = germs.length;
-
-  // Game Loop — keep spawn interval stable; read germ count via ref
   useEffect(() => {
     if (gameState === "playing") {
       const interval = setInterval(() => {
         spawnGerm();
-      }, spawnRateRef.current);
+      }, 1050);
       const healthCheck = setInterval(() => {
-        setCleanliness(prev => Math.max(0, prev - (germCountRef.current > 3 ? 1 : 0)));
-      }, 500);
-      timerRef.current = {
-        interval,
-        healthCheck
-      };
+        const list = germsRef.current;
+        const huge = list.filter(g => g.size > 75).length;
+        const drain = (list.length > 3 ? 1.5 : 0) + huge * 1.5;
+        if (drain > 0) {
+          setCleanliness(prev => Math.max(0, prev - drain));
+        }
+      }, 450);
+      const growth = setInterval(() => {
+        setGerms(prev => prev.map(g => ({ ...g, size: Math.min(95, g.size + 1.2) })));
+      }, 120);
+      timerRef.current = { interval, healthCheck, growth };
       return () => {
         clearInterval(interval);
         clearInterval(healthCheck);
+        clearInterval(growth);
       };
     }
   }, [gameState]);
 
-  // Speed up over time
-  useEffect(() => {
-    if (gameState === "playing" && score > 0 && score % 50 === 0) {
-      spawnRateRef.current = Math.max(500, spawnRateRef.current - 100);
-      // Need to restart interval to apply speed (simplified here: just let next tick happen)
-      // Or we could use a useInterval hook. For now, it speeds up on next re-render basically or stays static.
-      // Actually this logic is flawed for dynamic interval updates without clearing.
-      // Let's simpler: use a recursive timeout pattern or just ignore dynamic speed for P3 simple game.
-      // Let's just make it spawn faster based on score in the spawn function recursion if we used that.
-      // For now, let's keep constant speed to be safe or use simple math.
-    }
-  }, [score]);
-
-  // Simple Game Loop using requestAnimationFrame is overkill. Let's stick to intervals but clear/set for speed up.
-  // Actually, for simplicity, let's just make germs grow. If they get too big, they hurt cleanliness.
-
-  useEffect(() => {
-    if (gameState === "playing") {
-      const growth = setInterval(() => {
-        setGerms(prev => {
-          const next = prev.map(g => ({
-            ...g,
-            size: g.size + 1
-          }));
-          // Check if any grew too big (size 100)
-          const hugeGerms = next.filter(g => g.size > 80).length;
-          if (hugeGerms > 0) {
-            setCleanliness(c => Math.max(0, c - 0.5 * hugeGerms));
-          }
-          return next;
-        });
-      }, 100);
-      return () => clearInterval(growth);
-    }
-  }, [gameState]);
   useEffect(() => {
     if (cleanliness <= 0) {
       setGameState("gameover");
@@ -222,16 +195,16 @@ function App() {
   }, [cleanliness]);
   const spawnGerm = () => {
     const id = Date.now() + Math.random();
-    const x = Math.random() * 80 + 10; // 10-90%
-    const y = Math.random() * 80 + 10;
-    const type = Math.random() > 0.5 ? "🦠" : "🟢";
-    setGerms(prev => [...prev, {
+    const x = Math.random() * 76 + 12;
+    const y = Math.random() * 68 + 20;
+    const type = Math.random() > 0.45 ? "🦠" : "🧫";
+    setGerms(prev => prev.length < 14 ? [...prev, {
       id,
       x,
       y,
       size: 20,
       type
-    }]);
+    }] : prev);
   };
   const hitGerm = (id, x, y) => {
     setScore(s => s + 10);
@@ -284,8 +257,10 @@ function App() {
     onClick: startGame,
     className: "bg-green-500 text-white text-3xl font-black px-12 py-6 rounded-full hover:bg-green-600 shadow-xl border-b-8 border-green-700 active:translate-y-2 active:border-b-0"
   }, getText("start")), /*#__PURE__*/React.createElement("p", {
-    className: "mt-8 text-xl font-bold text-slate-500"
-  }, getText("instruction"))), gameState === "playing" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "mt-6 text-xl font-bold text-slate-600"
+  }, getText("instruction")), /*#__PURE__*/React.createElement("p", {
+    className: "mt-4 max-w-md text-sm font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-2xl"
+  }, "🧼 ", getText("hygieneTip"))), gameState === "playing" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "absolute top-4 left-4 z-20 flex gap-4"
   }, /*#__PURE__*/React.createElement("div", {
     className: "bg-white px-6 py-2 rounded-full font-black text-2xl shadow border-2 border-slate-100 text-green-600"
@@ -341,7 +316,9 @@ function App() {
     className: "text-4xl font-black text-red-600 mb-6"
   }, getText("game_over")), /*#__PURE__*/React.createElement("p", {
     className: "text-2xl font-bold text-slate-600 mb-8"
-  }, getText("final_score"), ": ", score), /*#__PURE__*/React.createElement("button", {
+  }, getText("final_score"), ": ", score), /*#__PURE__*/React.createElement("p", {
+    className: "max-w-md text-sm font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-2xl mb-6"
+  }, "🧼 ", getText("hygieneTip")), /*#__PURE__*/React.createElement("button", {
     onClick: startGame,
     className: "bg-blue-500 text-white text-2xl font-black px-10 py-4 rounded-full hover:bg-blue-600 shadow-xl"
   }, getText("retry"), " 🔄")));

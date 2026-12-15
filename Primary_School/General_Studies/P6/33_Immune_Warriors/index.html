@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-HK">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -45,12 +45,12 @@ const t = {
     it: "Guerrieri Immunitari"
   },
   instruction: {
-    en: "Tap viruses to destroy them!",
-    zh: "點擊病毒消滅它們！",
-    ja: "ウイルスをタップして破壊しましょう！",
-    ko: "바이러스를 탭하여 파괴하세요!",
-    es: "¡Toca los virus para destruirlos!",
-    de: "Tippe auf Viren, um sie zu zerstören!",
+    en: "Act as white blood cells: tap invading viruses before they breach the body!",
+    zh: "化身白血球防線：在病毒入侵身體前點擊消滅它們！",
+    ja: "白血球になって、体内に侵入する前にウイルスをタップして破壊しましょう！",
+    ko: "백혈구가 되어 바이러스가 침투하기 전에 탭하여 파괴하세요!",
+    es: "¡Toca los virus para destruirlos antes de que infecten el cuerpo!",
+    de: "Tippe auf Viren, um sie als weiße Blutkörperchen zu zerstören!",
     fi: "Napauta viruksia tuhotaksesi ne!",
     fr: "Tapez sur les virus pour les détruire !",
     ar: "اضغط على الفيروسات لتدميرها!",
@@ -62,18 +62,32 @@ const t = {
     ja: "スコア",
     ko: "점수"
   },
+  health: {
+    en: "Immunity",
+    zh: "防線",
+    ja: "免疫",
+    ko: "면역"
+  },
   start: {
     en: "Start Defending",
     zh: "開始防禦",
     ja: "防御開始",
     ko: "방어 시작"
+  },
+  gameOver: {
+    en: "Viruses breached the defense! Wash hands & boost immunity — try again!",
+    zh: "病毒突破了防線！緊記勤洗手、均衡飲食與接種疫苗增強免疫力，再挑戰一次！",
+    ja: "ウイルスが侵入しました！再挑戦しよう！",
+    ko: "바이러스가 방어선을 뚫었습니다! 다시 도전하세요!"
   }
 };
 function App() {
   const [lang, setLang] = useState("zh");
   const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(5);
   const [enemies, setEnemies] = useState([]);
   const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
   const idRef = React.useRef(0);
   const bgCells = useMemo(() => Array.from({ length: 20 }, (_, i) => ({
     id: i,
@@ -88,19 +102,40 @@ function App() {
       const id = idRef.current;
       setEnemies(prev => [...prev, {
         id,
-        x: Math.random() * 90,
-        y: -10
+        x: 6 + Math.random() * 78,
+        y: -8
       }]);
-    }, 1000);
+    }, 950);
     return () => clearInterval(interval);
   }, [playing]);
   useEffect(() => {
     if (!playing) return;
     const loop = setInterval(() => {
-      setEnemies(prev => prev.map(e => ({
-        ...e,
-        y: e.y + 1
-      })).filter(e => e.y < 100));
+      setEnemies(prev => {
+        const next = [];
+        let breached = 0;
+        for (const e of prev) {
+          const ny = e.y + 1.1;
+          if (ny >= 94) {
+            breached += 1;
+          } else {
+            next.push({ ...e, y: ny });
+          }
+        }
+        if (breached > 0) {
+          queueMicrotask(() => {
+            setLives(l => {
+              const rem = Math.max(0, l - breached);
+              if (rem === 0) {
+                setPlaying(false);
+                setEnded(true);
+              }
+              return rem;
+            });
+          });
+        }
+        return next;
+      });
     }, 50);
     return () => clearInterval(loop);
   }, [playing]);
@@ -110,18 +145,20 @@ function App() {
   };
   const startGame = () => {
     setScore(0);
+    setLives(5);
     setEnemies([]);
+    setEnded(false);
     setPlaying(true);
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-bold mb-4 text-red-600"
+    className: "text-4xl font-bold mb-3 text-red-600 text-center"
   }, getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "mb-4 font-bold text-slate-500"
+    className: "mb-4 font-bold text-slate-600 text-center max-w-lg"
   }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
     className: "relative w-full max-w-lg h-[500px] bg-red-50 rounded-xl border-4 border-red-300 overflow-hidden shadow-2xl"
   }, /*#__PURE__*/React.createElement("div", {
@@ -135,7 +172,7 @@ function App() {
     }
   }))), enemies.map(e => /*#__PURE__*/React.createElement(motion.button, {
     key: e.id,
-    className: "absolute text-4xl",
+    className: "absolute text-4xl cursor-pointer",
     style: {
       left: `${e.x}%`,
       top: `${e.y}%`
@@ -146,12 +183,16 @@ function App() {
       opacity: 0
     }
   }, "🦠")), !playing && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 flex items-center justify-center bg-black/40"
-  }, /*#__PURE__*/React.createElement("button", {
+    className: "absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/50 p-6 text-center"
+  }, ended && /*#__PURE__*/React.createElement("div", {
+    className: "bg-white/95 text-red-700 font-bold px-5 py-3 rounded-xl shadow text-sm max-w-sm"
+  }, getText("gameOver")), /*#__PURE__*/React.createElement("button", {
     onClick: startGame,
     className: "px-8 py-4 bg-white text-red-600 font-black rounded-xl shadow-xl text-xl hover:scale-105 transition-transform"
   }, getText("start"))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-4 right-4 text-2xl font-black text-red-800"
+    className: "absolute top-3 left-3 bg-white/85 px-3 py-1 rounded-full text-sm font-black text-rose-700 shadow"
+  }, getText("health"), ": ", "❤️".repeat(lives)), /*#__PURE__*/React.createElement("div", {
+    className: "absolute top-3 right-3 bg-white/85 px-3 py-1 rounded-full text-sm font-black text-red-800 shadow"
   }, getText("score"), ": ", score)));
 }
 const root = ReactDOM.createRoot(document.getElementById("root"));

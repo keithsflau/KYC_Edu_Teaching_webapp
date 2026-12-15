@@ -12,8 +12,11 @@ function battleIndexHtml(depth) {
   const p = "../".repeat(depth);
   return fs
     .readFileSync(path.join(SHARED, "war-page.html"), "utf8")
-    .replace(/\.\.\/\.\.\/lib\//g, `${p}lib/`)
-    .replace('src="../../shared/app.js"', `src="${p}shared/app.js"`);
+    .replace('href="../index.html"', 'href="../"')
+    .replace("← 返回中史戰爭總目錄 · Back to wars", "← 返回時代目錄 · Back to era")
+    .replace(/\.\.\/lib\//g, `${p}lib/`)
+    .replace('src="../wars/weijin/chibi/data.js"', 'src="data.js"')
+    .replace('src="app.js"', `src="${p}shared/app.js"`);
 }
 
 function geoBox(lng, lat, dLng, dLat, Z) {
@@ -297,7 +300,7 @@ const mainCards = CATALOG.map(
       <h2>${w.title_zh}</h2>
       <div class="en">${w.title_en} · ${w.period}</div>
       <p>${w.battles.length} 個 DSE 中史戰役地圖</p>
-      <div class="places">${w.battles.map((b) => b.title_zh.replace(/戰役|之戰|會戰|海戰|大捷/g, "")).join(" · ")}</div>
+      <div class="places">${w.battles.map((b) => b.title_zh.replace(/(?:戰役|之戰|會戰|海戰|大捷)$/g, "")).join(" · ")}</div>
     </a>`
 ).join("\n");
 
@@ -333,7 +336,7 @@ fs.writeFileSync(
   <h1>HKDSE 中史戰爭地圖</h1>
   <div class="sub">DSE CHINESE HISTORY · 3D INTERACTIVE BATTLE MAPS</div>
   <p class="intro">以真實地形衛星影像呈現 DSE 中史課程核心戰役；每張地圖覆蓋單一戰場，支援自動導覽、中英字幕、可開關戰役分析（軍事／領袖／國力／影響）及 1×–3× 播放速度。<br>
-  本機開發請執行 <code>node serve.js</code>（port 5052）。另見 <a class="back" href="../../History/3D_War/dse-wars/">西史戰爭地圖</a>。</p>
+  本機開發請執行 <code>node serve.js</code>（port 5052）。另見 <a class="back" href="../../../History/3D_War/dse-wars/index.html">西史戰爭地圖</a>。</p>
   <div class="grid">
 ${mainCards}
   </div>

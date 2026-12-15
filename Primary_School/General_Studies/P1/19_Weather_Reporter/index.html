@@ -27,7 +27,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useRef
 } = React;
 const {
   motion,
@@ -294,6 +295,7 @@ function App() {
   const [score, setScore] = useState(0);
   const [feedback, setFeedback] = useState(null); // 'correct' | 'wrong' | null
   const [selectedWrongId, setSelectedWrongId] = useState(null);
+  const wrongTimerRef = useRef(null);
   const getText = key => t[key][lang] || t[key]["en"];
   const getAdvice = id => {
     const meta = window.HKOSignals && window.HKOSignals.getMeta(id);
@@ -302,8 +304,15 @@ function App() {
   };
   useEffect(() => {
     nextQuestion();
+    return () => {
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+    };
   }, []);
   const nextQuestion = prevId => {
+    if (wrongTimerRef.current) {
+      clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = null;
+    }
     const candidates = prevId ? signals.filter(s => s.id !== prevId) : signals;
     const tgt = candidates[Math.floor(Math.random() * candidates.length)];
     const pool = signals.filter(s => s.id !== tgt.id).sort(() => Math.random() - 0.5).slice(0, 3);
@@ -315,6 +324,10 @@ function App() {
   };
   const handleAnswer = s => {
     if (feedback === "correct") return;
+    if (wrongTimerRef.current) {
+      clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = null;
+    }
     if (s.id === target.id) {
       setFeedback("correct");
       setSelectedWrongId(null);
@@ -323,19 +336,20 @@ function App() {
       setFeedback("wrong");
       setSelectedWrongId(s.id);
       setScore(prev => Math.max(0, prev - 5));
-      setTimeout(() => {
+      wrongTimerRef.current = setTimeout(() => {
         setFeedback(curr => curr === "wrong" ? null : curr);
         setSelectedWrongId(null);
+        wrongTimerRef.current = null;
       }, 900);
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center pb-12"
+    className: "min-h-screen pt-16 px-4 flex flex-col items-center pb-12"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-sky-400 mb-4 mt-8 drop-shadow-md text-center"
+    className: "text-4xl md:text-5xl font-black text-sky-400 mb-4 mt-2 drop-shadow-md text-center"
   }, "🎙️ ", getText("title")), /*#__PURE__*/React.createElement("div", {
     className: "flex flex-wrap items-center justify-center gap-3 mb-6"
   }, /*#__PURE__*/React.createElement("button", {

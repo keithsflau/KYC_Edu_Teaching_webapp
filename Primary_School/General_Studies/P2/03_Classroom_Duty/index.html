@@ -135,118 +135,209 @@ const t = {
     fr: "Bureau en désordre",
     ar: "مكتب فوضوي",
     it: "Banco Disordinato"
+  },
+  cleanedLabel: {
+    en: "Cleaned",
+    zh: "已清理",
+    ja: "掃除済み",
+    ko: "청소 완료",
+    es: "Limpiado",
+    de: "Gereinigt",
+    fi: "Siivottu",
+    fr: "Nettoyé",
+    ar: "تم التنظيف",
+    it: "Pulito"
   }
 };
 
-// Random generate mess
+const TOTAL_MESSES = 9;
+// Deterministic non-overlapping zone placement with subtle jitter so nothing overlaps edges/plant
 const generateMess = () => {
-  const items = [];
-  for (let i = 0; i < 5; i++) {
-    items.push({
-      id: i,
-      type: "trash",
-      x: Math.random() * 80 + 10,
-      y: Math.random() * 30 + 60,
-      // Floor area
-      icon: "📄",
-      rotation: Math.random() * 360
-    });
-  }
-  for (let i = 5; i < 8; i++) {
-    items.push({
-      id: i,
-      type: "dust",
-      x: Math.random() * 80 + 10,
-      y: Math.random() * 20 + 40,
-      // Desk area vertical
-      icon: "🌫️",
-      rotation: 0
-    });
-  }
-  // Blackboard smudge
-  items.push({
-    id: 99,
-    type: "board",
-    x: 50,
-    y: 20,
-    icon: "🖍️",
-    rotation: 0,
-    scale: 3,
-    opacity: 0.5
-  });
-  return items;
+  const j = n => (Math.random() - 0.5) * n;
+  return [{
+    id: 1,
+    type: "blackboard",
+    x: 42 + j(8),
+    y: 23 + j(4),
+    icon: "chalk",
+    rotation: 0
+  }, {
+    id: 2,
+    type: "blackboard",
+    x: 60 + j(6),
+    y: 26 + j(4),
+    icon: "chalk",
+    rotation: 0
+  }, {
+    id: 3,
+    type: "desk",
+    x: 21 + j(3),
+    y: 56 + j(2),
+    icon: "📚",
+    rotation: -14
+  }, {
+    id: 4,
+    type: "dust",
+    x: 50 + j(4),
+    y: 57 + j(2),
+    icon: "dust",
+    rotation: 0
+  }, {
+    id: 5,
+    type: "dust",
+    x: 79 + j(4),
+    y: 57 + j(2),
+    icon: "dust",
+    rotation: 0
+  }, {
+    id: 6,
+    type: "trash",
+    x: 26 + j(6),
+    y: 84 + j(4),
+    icon: "paper",
+    rotation: Math.round(Math.random() * 120 - 60)
+  }, {
+    id: 7,
+    type: "trash",
+    x: 47 + j(6),
+    y: 82 + j(4),
+    icon: "paper",
+    rotation: Math.round(Math.random() * 120 - 60)
+  }, {
+    id: 8,
+    type: "trash",
+    x: 66 + j(6),
+    y: 86 + j(4),
+    icon: "paper",
+    rotation: Math.round(Math.random() * 120 - 60)
+  }, {
+    id: 9,
+    type: "trash",
+    x: 83 + j(4),
+    y: 80 + j(4),
+    icon: "paper",
+    rotation: Math.round(Math.random() * 120 - 60)
+  }];
 };
+function renderMessIcon(item) {
+  const e = React.createElement;
+  if (item.icon === "chalk") {
+    return e("svg", { viewBox: "0 0 80 44", className: "w-20 h-11" },
+      e("path", { d: "M8 22 Q20 8 34 22 T62 20 Q72 28 52 34 Q28 40 12 30 Z", fill: "rgba(255,255,255,0.28)" }),
+      e("path", { d: "M12 16 L32 28 M26 14 L46 30 M44 12 L68 26", stroke: "#f8fafc", strokeWidth: 3.5, strokeLinecap: "round", opacity: 0.85 })
+    );
+  }
+  if (item.icon === "dust") {
+    return e("svg", { viewBox: "0 0 64 44", className: "w-14 h-10" },
+      e("ellipse", { cx: 24, cy: 26, rx: 14, ry: 9, fill: "#cbd5e1", opacity: 0.9 }),
+      e("ellipse", { cx: 40, cy: 24, rx: 13, ry: 8, fill: "#94a3b8", opacity: 0.85 }),
+      e("circle", { cx: 32, cy: 17, r: 8, fill: "#e2e8f0", opacity: 0.9 })
+    );
+  }
+  if (item.icon === "paper") {
+    return e("svg", { viewBox: "0 0 56 56", className: "w-12 h-12" },
+      e("path", { d: "M12 30 L18 14 L34 12 L46 24 L40 42 L20 44 Z", fill: "#ffffff", stroke: "#64748b", strokeWidth: 3, strokeLinejoin: "round" }),
+      e("path", { d: "M18 22 L34 28 M24 16 L22 36 M34 16 L38 36", stroke: "#94a3b8", strokeWidth: 2 })
+    );
+  }
+  return item.icon;
+}
 function App() {
   const [lang, setLang] = useState("zh");
-  const [messes, setMesses] = useState([]);
+  const [messes, setMesses] = useState(() => generateMess());
   const [cleanedCount, setCleanedCount] = useState(0);
+  const [lastCleanedType, setLastCleanedType] = useState(null);
   const getText = key => t[key][lang] || t[key]["en"];
-  useEffect(() => {
-    reset();
-  }, []);
   const reset = () => {
     setMesses(generateMess());
     setCleanedCount(0);
+    setLastCleanedType(null);
   };
-  const handleClean = id => {
-    setMesses(prev => prev.filter(m => m.id !== id));
+  const handleClean = item => {
+    setMesses(prev => prev.filter(m => m.id !== item.id));
     setCleanedCount(prev => prev + 1);
+    setLastCleanedType(item.type);
   };
   const allClean = messes.length === 0;
-  return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center cursor-brush select-none"
-  }, /*#__PURE__*/React.createElement(LanguageSelector, {
+  const boardDirty = messes.some(m => m.type === "blackboard");
+  const e = React.createElement;
+  return e("div", {
+    className: "min-h-screen p-4 flex flex-col items-center cursor-brush select-none pb-12"
+  }, e(LanguageSelector, {
     lang: lang,
     setLang: setLang
-  }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-white mb-2 mt-8 drop-shadow-md"
-  }, "🧹 ", getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "font-bold text-white/90 mb-6 bg-orange-600/30 px-4 py-1 rounded-full"
-  }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
+  }), e("h1", {
+    className: "text-4xl md:text-5xl font-black text-white mb-2 mt-14 drop-shadow-md text-center"
+  }, "🧹 ", getText("title")), e("p", {
+    className: "font-bold text-white/95 mb-4 bg-orange-600/40 px-4 py-1 rounded-full text-center"
+  }, getText("instruction")), e("div", {
+    className: "flex items-center gap-3 mb-4 min-h-[38px]"
+  }, e("div", {
+    className: "font-black text-orange-900 bg-white/90 px-4 py-1 rounded-full shadow"
+  }, "🧹 ", cleanedCount, " / ", TOTAL_MESSES), lastCleanedType && e("div", {
+    className: "font-black text-emerald-700 bg-emerald-100 border-2 border-emerald-400 px-4 py-1 rounded-full shadow text-sm"
+  }, "✅ ", getText("cleanedLabel"), ": ", getText(lastCleanedType))), e("div", {
     className: "relative w-full max-w-4xl aspect-video bg-white rounded-3xl shadow-2xl border-8 border-orange-200 overflow-hidden"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 bg-[#fef9c3]"
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute bottom-0 w-full h-[30%] bg-[#b45309]"
-  }), " ", /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-[10%] left-[15%] right-[15%] h-[30%] bg-[#1c1917] border-4 border-[#78350f] rounded-lg shadow-inner flex items-center justify-center"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-white/20 font-hand text-4xl font-mono rotate-[-2deg]"
-  }, "1 + 1 = 2")), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-[50%] left-[10%] w-[20%] h-[20%] bg-[#d97706] rounded-t-lg shadow-lg transform perspective-[500px] rotate-x-10"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-[50%] left-[40%] w-[20%] h-[20%] bg-[#d97706] rounded-t-lg shadow-lg"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-[50%] right-[10%] w-[20%] h-[20%] bg-[#d97706] rounded-t-lg shadow-lg"
-  }), /*#__PURE__*/React.createElement(AnimatePresence, null, messes.map(item => /*#__PURE__*/React.createElement(motion.button, {
+  }, e("svg", {
+    viewBox: "0 0 800 450",
+    className: "absolute inset-0 w-full h-full pointer-events-none"
+  },
+  // Classroom wall & warm wooden floor
+  e("rect", { x: 0, y: 0, width: 800, height: 318, fill: "#fef9c3" }),
+  e("rect", { x: 0, y: 318, width: 800, height: 132, fill: "#b45309" }),
+  e("line", { x1: 0, y1: 318, x2: 800, y2: 318, stroke: "#78350f", strokeWidth: 5 }),
+  // Classroom window on left
+  e("rect", { x: 24, y: 40, width: 82, height: 118, rx: 6, fill: "#bae6fd", stroke: "#92400e", strokeWidth: 5 }),
+  e("line", { x1: 65, y1: 40, x2: 65, y2: 158, stroke: "#92400e", strokeWidth: 3 }),
+  e("line", { x1: 24, y1: 99, x2: 106, y2: 99, stroke: "#92400e", strokeWidth: 3 }),
+  // Wall clock on right
+  e("circle", { cx: 736, cy: 76, r: 26, fill: "#ffffff", stroke: "#78350f", strokeWidth: 4 }),
+  e("line", { x1: 736, y1: 76, x2: 736, y2: 58, stroke: "#1e293b", strokeWidth: 3, strokeLinecap: "round" }),
+  e("line", { x1: 736, y1: 76, x2: 750, y2: 76, stroke: "#ef4444", strokeWidth: 2.5, strokeLinecap: "round" }),
+  // Green-black chalkboard with wooden frame & chalk tray
+  e("rect", { x: 140, y: 36, width: 520, height: 146, rx: 8, fill: "#14532d", stroke: "#78350f", strokeWidth: 10 }),
+  e("rect", { x: 132, y: 182, width: 536, height: 12, rx: 4, fill: "#92400e" }),
+  e("rect", { x: 220, y: 175, width: 32, height: 8, rx: 2, fill: "#f59e0b" }),
+  boardDirty && e("text", { x: 400, y: 118, textAnchor: "middle", fontSize: 30, fontWeight: "700", fill: "rgba(255,255,255,0.28)", fontFamily: "monospace" }, "2 + 3 = 5"),
+  // Three student desks with legs
+  [105, 335, 565].map(dx => e("g", { key: dx },
+    e("rect", { x: dx + 14, y: 274, width: 10, height: 64, fill: "#78350f" }),
+    e("rect", { x: dx + 136, y: 274, width: 10, height: 64, fill: "#78350f" }),
+    e("rect", { x: dx, y: 242, width: 160, height: 34, rx: 8, fill: "#d97706", stroke: "#92400e", strokeWidth: 3 }),
+    e("rect", { x: dx + 42, y: 288, width: 76, height: 14, rx: 4, fill: "#f59e0b", stroke: "#92400e", strokeWidth: 2 })
+  )),
+  // Classroom recycling / trash bin on bottom-right corner
+  e("path", { d: "M 728 340 L 774 340 L 768 412 L 734 412 Z", fill: "#64748b", stroke: "#334155", strokeWidth: 3 }),
+  e("rect", { x: 722, y: 332, width: 58, height: 10, rx: 4, fill: "#475569" })
+  ), e(AnimatePresence, null, messes.map(item => e(motion.button, {
     key: item.id,
     initial: {
       scale: 0
     },
     animate: {
-      scale: item.scale || 1,
-      opacity: item.opacity || 1,
+      scale: 1,
       rotate: item.rotation
     },
     exit: {
-      scale: 1.5,
+      scale: 1.4,
       opacity: 0,
       filter: "brightness(2)"
     },
-    className: "absolute text-4xl filter drop-shadow-md hover:scale-110 active:scale-90 transition-transform cursor-brush focus:outline-none",
+    className: "absolute -translate-x-1/2 -translate-y-1/2 text-4xl filter drop-shadow-md hover:scale-110 active:scale-90 transition-transform cursor-brush focus:outline-none p-1",
     style: {
       left: `${item.x}%`,
       top: `${item.y}%`
     },
-    onClick: () => handleClean(item.id),
+    onClick: () => handleClean(item),
+    "aria-label": getText(item.type),
     whileTap: {
       scale: 0.8
     }
-  }, item.icon))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute bottom-4 left-4 text-6xl pointer-events-none"
-  }, "🪴"), allClean && /*#__PURE__*/React.createElement("div", {
+  }, renderMessIcon(item)))), e("div", {
+    className: "absolute bottom-3 left-3 text-5xl pointer-events-none"
+  }, "🪴"), allClean && e("div", {
     className: "absolute inset-0 bg-black/20 backdrop-blur-sm flex flex-col items-center justify-center z-10"
-  }, /*#__PURE__*/React.createElement(motion.div, {
+  }, e(motion.div, {
     initial: {
       scale: 0.5,
       opacity: 0
@@ -256,16 +347,14 @@ function App() {
       opacity: 1
     },
     className: "bg-white p-8 rounded-3xl shadow-2xl text-center"
-  }, /*#__PURE__*/React.createElement("div", {
+  }, e("div", {
     className: "text-8xl mb-4"
-  }, "✨"), /*#__PURE__*/React.createElement("h2", {
+  }, "✨"), e("h2", {
     className: "text-3xl font-black text-orange-500 mb-6"
-  }, getText("clean")), /*#__PURE__*/React.createElement("button", {
+  }, getText("clean")), e("button", {
     onClick: reset,
     className: "bg-orange-500 text-white px-8 py-3 rounded-full font-bold shadow hover:bg-orange-600"
-  }, getText("reset"))))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 font-bold text-orange-800 text-xl"
-  }, "🧹 ", cleanedCount, " / 9"));
+  }, getText("reset"))))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

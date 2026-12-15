@@ -25,7 +25,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useRef
 } = React;
 const {
   motion,
@@ -97,16 +98,16 @@ const t = {
     it: "Voglio correre e giocare."
   },
   q4: {
-    en: "I have a question about school fees.",
-    zh: "我有關於學費的問題。",
-    ja: "学費について質問があります。",
-    ko: "수업료에 대해 질문이 있어요.",
-    es: "Tengo una pregunta sobre las tasas escolares.",
-    de: "Ich habe eine Frage zu den Schulgebühren.",
-    fi: "Minulla on kysymys koulumaksuista.",
-    fr: "J'ai une question sur les frais de scolarité.",
-    ar: "لديك سؤال حول الرسوم المدرسية.",
-    it: "Ho una domanda sulle tasse scolastiche."
+    en: "I feel unwell and need to call my parents, or hand in a school notice.",
+    zh: "我不舒服想聯絡家長，或要交學校回條。",
+    ja: "具合が悪くて保護者に連絡したい、または連絡票を出したいです。",
+    ko: "몸이 안 좋아 부모님께 연락하거나 가정통신문을 내야 해요.",
+    es: "No me siento bien y necesito llamar a mis padres o entregar un aviso escolar.",
+    de: "Mir geht es nicht gut und ich muss meine Eltern anrufen oder einen Zettel abgeben.",
+    fi: "Minulla on huono olo ja haluan soittaa vanhemmilleni tai palauttaa lapun.",
+    fr: "Je ne me sens pas bien et je dois appeler mes parents ou remettre un mot.",
+    ar: "لا أشعر بخير وأحتاج للاتصال بوالديّ أو تسليم إشعار مدرسي.",
+    it: "Non mi sento bene e devo chiamare i miei genitori o consegnare un avviso."
   },
   q5: {
     en: "It is time for Maths lesson.",
@@ -267,22 +268,28 @@ const t = {
 };
 const rooms = [{
   id: "office",
-  color: "bg-blue-400"
+  icon: "🏢",
+  color: "bg-blue-500"
 }, {
   id: "library",
-  color: "bg-yellow-400"
+  icon: "📚",
+  color: "bg-amber-400"
 }, {
   id: "toilet",
-  color: "bg-cyan-400"
+  icon: "🚻",
+  color: "bg-cyan-500"
 }, {
   id: "classroom",
-  color: "bg-green-400"
+  icon: "📝",
+  color: "bg-green-500"
 }, {
   id: "playground",
-  color: "bg-orange-400"
+  icon: "⚽",
+  color: "bg-orange-500"
 }, {
   id: "musicroom",
-  color: "bg-purple-400"
+  icon: "🎵",
+  color: "bg-purple-500"
 }];
 const questions = [{
   textKey: "q1",
@@ -308,6 +315,10 @@ function App() {
   const [qIndex, setQIndex] = useState(0);
   const [feedback, setFeedback] = useState(null); // 'correct' | 'wrong'
   const [showConfetti, setShowConfetti] = useState(false);
+  const wrongTimerRef = useRef(null);
+  useEffect(() => () => {
+    if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+  }, []);
   const getText = (key, subKey) => {
     if (subKey) return t[key][subKey][lang] || t[key][subKey]["en"];
     return t[key][lang] || t[key]["en"];
@@ -315,13 +326,20 @@ function App() {
   const currentQ = questions[qIndex];
   const handleRoomClick = roomId => {
     if (feedback === "correct") return;
+    if (wrongTimerRef.current) {
+      clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = null;
+    }
     if (roomId === currentQ.answerId) {
       setFeedback("correct");
       playSound("correct");
     } else {
       setFeedback("wrong");
       playSound("wrong");
-      setTimeout(() => setFeedback(null), 1000);
+      wrongTimerRef.current = setTimeout(() => {
+        setFeedback(curr => curr === "wrong" ? null : curr);
+        wrongTimerRef.current = null;
+      }, 1000);
     }
   };
   const nextQ = () => {
@@ -340,17 +358,19 @@ function App() {
   };
   const playSound = () => {};
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center"
+    className: "min-h-screen pt-16 px-4 pb-8 flex flex-col items-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-sky-600 mb-4 mt-8 text-center drop-shadow-md"
+    className: "text-4xl md:text-5xl font-black text-sky-600 mb-4 mt-2 text-center drop-shadow-md"
   }, "🏫 ", getText("title")), qIndex !== -1 ? /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-4xl flex flex-col items-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "bg-white rounded-3xl p-6 shadow-xl mb-6 w-full max-w-2xl text-center border-4 border-sky-200"
-  }, /*#__PURE__*/React.createElement("p", {
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-black text-sky-600 bg-sky-50 inline-block px-3 py-1 rounded-full mb-2"
+  }, qIndex + 1, " / ", questions.length), /*#__PURE__*/React.createElement("p", {
     className: "text-slate-500 font-bold mb-2"
   }, getText("instruction")), /*#__PURE__*/React.createElement("h2", {
     className: "text-2xl md:text-3xl font-black text-slate-800"
@@ -365,8 +385,10 @@ function App() {
     whileTap: {
       scale: 0.95
     },
-    className: `${room.color} h-32 md:h-40 rounded-2xl shadow-lg flex items-center justify-center p-4 border-b-8 border-black/10 relative overflow-hidden`
+    className: `${room.color} h-36 md:h-40 rounded-2xl shadow-lg flex flex-col items-center justify-center p-4 border-b-8 border-black/10 relative overflow-hidden gap-2`
   }, /*#__PURE__*/React.createElement("span", {
+    className: "text-4xl md:text-5xl drop-shadow z-10"
+  }, room.icon), /*#__PURE__*/React.createElement("span", {
     className: "text-white font-black text-xl md:text-2xl drop-shadow-md z-10"
   }, getText(room.id)), /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 bg-white/10 opacity-0 hover:opacity-100 transition-opacity"

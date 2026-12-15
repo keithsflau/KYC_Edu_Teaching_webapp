@@ -53,7 +53,7 @@ const t = {
   },
   mirror1Readout: { en: "Top Mirror (i = r)", zh: "上鏡（入射角＝反射角）", ja: "上鏡（入射角＝反射角）", ko: "위 거울 (입사각=반사각)" },
   mirror2Readout: { en: "Bottom Mirror (i = r)", zh: "下鏡（入射角＝反射角）", ja: "下鏡（入射角＝反射角）", ko: "아래 거울 (입사각=반사각)" },
-  noHit: { en: "Ray missed mirror", zh: "光線未照到下鏡", ja: "光が届いていません", ko: "빛이 닿지 않음" },
+  noHit: { en: "Ray missed bottom mirror", zh: "光線未照到下鏡", ja: "光が届いていません", ko: "빛이 닿지 않음" },
   success: {
     en: "Success! Both mirrors are at 45° (i = r = 45°) — you can see the flower!",
     zh: "成功！兩塊平面鏡均呈 45° 平行擺放（入射角＝反射角＝45°），眼睛清楚看見花朵！",
@@ -69,13 +69,26 @@ const t = {
   reset45: { en: "Align 45°", zh: "一鍵調至 45°", ja: "45°に合わせる", ko: "45° 맞추기" }
 };
 
+// Exact vector ray-to-box clipping so the drawn ray NEVER bends away from its true reflection angle!
+function clipRayToBox(origin, dir, maxLen, minX, maxX, minY, maxY) {
+  let sMax = maxLen;
+  if (Math.abs(dir.x) > 1e-6) {
+    const sx = (dir.x > 0 ? maxX - origin.x : minX - origin.x) / dir.x;
+    if (sx > 0) sMax = Math.min(sMax, sx);
+  }
+  if (Math.abs(dir.y) > 1e-6) {
+    const sy = (dir.y > 0 ? maxY - origin.y : minY - origin.y) / dir.y;
+    if (sy > 0) sMax = Math.min(sMax, sy);
+  }
+  return { x: origin.x + dir.x * sMax, y: origin.y + dir.y * sMax };
+}
+
 function App() {
   const [lang, setLang] = useState("zh");
-  const [angle1, setAngle1] = useState(25); // degrees from horizontal (\ orientation), target = 45
-  const [angle2, setAngle2] = useState(65); // degrees from horizontal (\ orientation), target = 45
+  const [angle1, setAngle1] = useState(25);
+  const [angle2, setAngle2] = useState(65);
   const getText = key => (t[key] && (t[key][lang] || t[key].en)) || key;
 
-  // Exact geometry inside unified viewBox="0 0 460 400"
   const M1 = { x: 170, y: 84 };
   const M2 = { x: 170, y: 316 };
   const halfLen = 40;
@@ -83,23 +96,17 @@ function App() {
   const rad1 = angle1 * Math.PI / 180;
   const rad2 = angle2 * Math.PI / 180;
 
-  // Mirror 1 endpoints (\ shape) & front normal (pointing down-left)
   const m1a = { x: M1.x - halfLen * Math.cos(rad1), y: M1.y - halfLen * Math.sin(rad1) };
   const m1b = { x: M1.x + halfLen * Math.cos(rad1), y: M1.y + halfLen * Math.sin(rad1) };
   const n1 = { x: -Math.sin(rad1), y: Math.cos(rad1) };
 
-  // Mirror 2 endpoints (\ shape, parallel when angle1 === angle2) & front normal (pointing up-right)
   const m2a = { x: M2.x - halfLen * Math.cos(rad2), y: M2.y - halfLen * Math.sin(rad2) };
   const m2b = { x: M2.x + halfLen * Math.cos(rad2), y: M2.y + halfLen * Math.sin(rad2) };
   const n2 = { x: Math.sin(rad2), y: -Math.cos(rad2) };
 
-  // Incident ray 1: horizontally right d1 = (1, 0) from flower (55, 84) to M1 (170, 84)
-  // Angle of incidence with normal n1: cos(theta_i1) = (-1, 0) · (-sin a1, cos a1) = sin(a1) => theta_i1 = 90 - angle1
   const inc1Deg = Math.round(90 - angle1);
-  // Reflected ray 1 direction r1 = d1 - 2(d1·n1)n1 = (cos(2a1), sin(2a1))
   const r1 = { x: Math.cos(2 * rad1), y: Math.sin(2 * rad1) };
 
-  // Compute exact intersection of Ray 1 (M1 + s*r1) with Mirror 2 segment (M2 + u*(cos a2, sin a2))
   const t2 = { x: Math.cos(rad2), y: Math.sin(rad2) };
   const det = r1.x * (-t2.y) - r1.y * (-t2.x);
   const dx = M2.x - M1.x;
@@ -125,26 +132,22 @@ function App() {
     }
   }
 
-  // If Ray 1 misses Mirror 2, extend ray 1 to shaft boundary (~190px)
-  const ray1End = hitM2 ? H2 : { x: M1.x + r1.x * 210, y: M1.y + r1.y * 210 };
-  // If Ray 2 exists, extend to Eye x=395 (or 240px length)
+  const ray1End = hitM2 ? H2 : clipRayToBox(M1, r1, 220, 20, 440, 20, 380);
   let ray2End = null;
   let hitsEye = false;
   if (hitM2 && r2) {
+    ray2End = clipRayToBox(H2, r2, 260, 20, 392, 20, 380);
     if (r2.x > 0.2) {
       const sEye = (392 - H2.x) / r2.x;
       const yAtEye = H2.y + sEye * r2.y;
-      ray2End = { x: 392, y: Math.max(20, Math.min(380, yAtEye)) };
       hitsEye = Math.abs(yAtEye - 316) <= 18;
-    } else {
-      ray2End = { x: H2.x + r2.x * 160, y: H2.y + r2.y * 160 };
     }
   }
 
   const isCorrect = Math.abs(angle1 - 45) <= 2 && Math.abs(angle2 - 45) <= 2 && hitsEye;
 
   return React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center pt-16 pb-6 px-4"
   },
     React.createElement(LanguageSelector, { lang: lang, setLang: setLang }),
     React.createElement("h1", {
@@ -157,7 +160,6 @@ function App() {
     React.createElement("div", {
       className: "flex flex-col lg:flex-row gap-6 items-center justify-center w-full max-w-5xl"
     },
-      // Unified Periscope SVG (viewBox 0 0 460 400)
       React.createElement("div", {
         className: "w-full max-w-[480px] bg-slate-800 rounded-3xl border-4 border-slate-600 p-3 shadow-2xl"
       },
@@ -169,19 +171,19 @@ function App() {
             React.createElement("marker", {
               id: "rayArrow", viewBox: "0 0 10 10", refX: "6", refY: "5",
               markerWidth: "5", markerHeight: "5", orient: "auto"
-            }, React.createElement("path", { d: "M 0,1 L 10,5 L 0,9 z", fill: "#fde047" }))
+            }, React.createElement("path", { d: "M 0,1 L 10,5 L 0,9 z", fill: "#fde047" })),
+            React.createElement("marker", {
+              id: "rayArrowGreen", viewBox: "0 0 10 10", refX: "6", refY: "5",
+              markerWidth: "5", markerHeight: "5", orient: "auto"
+            }, React.createElement("path", { d: "M 0,1 L 10,5 L 0,9 z", fill: "#4ade80" }))
           ),
 
-          // Z-Shaped Periscope Tube Housing
           React.createElement("path", {
             d: "M 92,42 L 216,42 L 216,274 L 352,274 L 352,358 L 124,358 L 124,126 L 92,126 Z",
             fill: "#1e293b", stroke: "#64748b", strokeWidth: 3.5, strokeLinejoin: "round"
           }),
 
-          // Flower (Object) at top-left
           React.createElement("text", { x: 46, y: 100, textAnchor: "middle", fontSize: "48" }, "🌻"),
-
-          // Eye (Observer) at bottom-right
           React.createElement("text", {
             x: 408, y: 332, textAnchor: "middle", fontSize: "46",
             opacity: isCorrect ? 1 : 0.65
@@ -190,7 +192,6 @@ function App() {
             cx: 408, cy: 316, r: 30, fill: "none", stroke: "#4ade80", strokeWidth: 3, strokeDasharray: "5 4"
           }),
 
-          // Normal line at Mirror 1 (dashed cyan)
           React.createElement("line", {
             x1: M1.x, y1: M1.y,
             x2: M1.x + n1.x * 58, y2: M1.y + n1.y * 58,
@@ -201,7 +202,6 @@ function App() {
             textAnchor: "middle", fill: "#38bdf8", fontSize: "11", fontWeight: "800"
           }, getText("normal")),
 
-          // Normal line at Mirror 2 (dashed cyan)
           React.createElement("line", {
             x1: M2.x, y1: M2.y,
             x2: M2.x + n2.x * 58, y2: M2.y + n2.y * 58,
@@ -212,27 +212,21 @@ function App() {
             textAnchor: "middle", fill: "#38bdf8", fontSize: "11", fontWeight: "800"
           }, getText("normal")),
 
-          // Ray 1 (Incident: Flower -> Mirror 1)
           React.createElement("line", {
             x1: 72, y1: 84, x2: M1.x - 4, y2: M1.y,
             stroke: "#fde047", strokeWidth: 4, markerEnd: "url(#rayArrow)"
           }),
-          // Ray 2 (Reflected from Mirror 1)
           React.createElement("line", {
             x1: M1.x, y1: M1.y, x2: ray1End.x, y2: ray1End.y,
             stroke: "#fde047", strokeWidth: 4, markerEnd: "url(#rayArrow)"
           }),
-          // Ray 3 (Reflected from Mirror 2 toward Eye)
           hitM2 && ray2End && React.createElement("line", {
             x1: H2.x, y1: H2.y, x2: ray2End.x, y2: ray2End.y,
-            stroke: isCorrect ? "#4ade80" : "#fde047", strokeWidth: 4, markerEnd: "url(#rayArrow)"
+            stroke: isCorrect ? "#4ade80" : "#fde047", strokeWidth: 4,
+            markerEnd: isCorrect ? "url(#rayArrowGreen)" : "url(#rayArrow)"
           }),
 
-          // Top Mirror (glass front + hatched backing)
-          React.createElement("line", {
-            x1: m1a.x, y1: m1a.y, x2: m1b.x, y2: m1b.y,
-            stroke: "#93c5fd", strokeWidth: 7, strokeLinecap: "round"
-          }),
+          React.createElement("line", { x1: m1a.x, y1: m1a.y, x2: m1b.x, y2: m1b.y, stroke: "#93c5fd", strokeWidth: 7, strokeLinecap: "round" }),
           React.createElement("line", {
             x1: m1a.x + (-n1.x) * 3, y1: m1a.y + (-n1.y) * 3,
             x2: m1b.x + (-n1.x) * 3, y2: m1b.y + (-n1.y) * 3,
@@ -240,11 +234,7 @@ function App() {
           }),
           React.createElement("circle", { cx: M1.x, cy: M1.y, r: 4, fill: "#ffffff" }),
 
-          // Bottom Mirror (glass front + hatched backing)
-          React.createElement("line", {
-            x1: m2a.x, y1: m2a.y, x2: m2b.x, y2: m2b.y,
-            stroke: "#93c5fd", strokeWidth: 7, strokeLinecap: "round"
-          }),
+          React.createElement("line", { x1: m2a.x, y1: m2a.y, x2: m2b.x, y2: m2b.y, stroke: "#93c5fd", strokeWidth: 7, strokeLinecap: "round" }),
           React.createElement("line", {
             x1: m2a.x + (-n2.x) * 3, y1: m2a.y + (-n2.y) * 3,
             x2: m2b.x + (-n2.x) * 3, y2: m2b.y + (-n2.y) * 3,
@@ -254,7 +244,6 @@ function App() {
         )
       ),
 
-      // Controls & Live Reflection Law Panel
       React.createElement("div", {
         className: "bg-slate-800 p-6 rounded-3xl w-full max-w-sm shadow-xl border-2 border-slate-600 flex flex-col gap-5"
       },

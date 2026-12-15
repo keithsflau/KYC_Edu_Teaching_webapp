@@ -21,28 +21,10 @@
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(88, 28, 135, 0.2); /* Purple 900 */
+        background: rgba(88, 28, 135, 0.2);
         backdrop-filter: blur(12px);
         border: 1px solid rgba(168, 85, 247, 0.1);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-      }
-      .balance-arm {
-        width: 100%;
-        max-width: 500px;
-        height: 12px;
-        background: linear-gradient(90deg, #334155, #94a3b8, #334155);
-        border-radius: 6px;
-        position: relative;
-        transform-origin: center;
-        transition: transform 1s cubic-bezier(0.34, 1.56, 0.64, 1);
-      }
-      .balance-pivot {
-        width: 0;
-        height: 0;
-        border-left: 20px solid transparent;
-        border-right: 20px solid transparent;
-        border-bottom: 60px solid #475569;
-        margin-top: -10px;
       }
     </style>
   </head>
@@ -57,7 +39,6 @@ const {
   motion,
   AnimatePresence
 } = window.Motion;
-// Inline icons (lucide-react UMD is blocked / unavailable)
 const svgIcon = (paths, size = 24, className = "") =>
   React.createElement(
     "svg",
@@ -72,14 +53,13 @@ const svgIcon = (paths, size = 24, className = "") =>
       strokeLinejoin: "round",
       className
     },
-    ...paths.map((d) =>
+    ...paths.map((d, idx) =>
       typeof d === "string"
-        ? React.createElement("path", { d })
-        : React.createElement(d.tag, d.props)
+        ? React.createElement("path", { key: idx, d })
+        : React.createElement(d.tag, { key: idx, ...d.props })
     )
   );
-const Check = ({ size = 24, className = "" }) =>
-  svgIcon(["M20 6 9 17l-5-5"], size, className);
+const Check = ({ size = 24, className = "" }) => svgIcon(["M20 6 9 17l-5-5"], size, className);
 const RefreshCw = ({ size = 24, className = "" }) =>
   svgIcon(
     [
@@ -114,11 +94,6 @@ const Trophy = ({ size = 24, className = "" }) =>
     size,
     className
   );
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
 const t = {
   title: {
     en: "Algebra Balance Scale",
@@ -131,30 +106,6 @@ const t = {
     fr: "Balance algébrique",
     ar: "ميزان الجبر",
     it: "Bilancia algebrica"
-  },
-  findX: {
-    en: "Find value of x",
-    zh: "找出 x 的值",
-    ja: "xの値を求める",
-    ko: "x의 값 찾기",
-    es: "Encuentra valor de x",
-    de: "Finde x",
-    fi: "Etsi x",
-    fr: "Trouver x",
-    ar: "أوجد x",
-    it: "Trova x"
-  },
-  equation: {
-    en: "Equation",
-    zh: "方程",
-    ja: "方程式",
-    ko: "방정식",
-    es: "Ecuación",
-    de: "Gleichung",
-    fi: "Yhtälö",
-    fr: "Équation",
-    ar: "المعادلة",
-    it: "Equazione"
   },
   check: {
     en: "Check Answer",
@@ -192,6 +143,18 @@ const t = {
     ar: "تلميح",
     it: "Suggerimento"
   },
+  steps: {
+    en: "Inverse Operation Steps",
+    zh: "逆運算步驟",
+    ja: "逆算のステップ",
+    ko: "역연산 단계",
+    es: "Pasos de operación inversa",
+    de: "Umkehroperationen",
+    fi: "Käänteiset laskutoimitukset",
+    fr: "Étapes par opération inverse",
+    ar: "خطوات العملية العكسية",
+    it: "Passaggi con operazione inversa"
+  },
   correct: {
     en: "Balanced!",
     zh: "平衡了！",
@@ -216,27 +179,15 @@ const t = {
     ar: "غير متوازن...",
     it: "Non bilanciato..."
   },
-  score: {
-    en: "Score",
-    zh: "分數",
-    ja: "スコア",
-    ko: "점수",
-    es: "Puntuación",
-    de: "Punkte",
-    fi: "Pisteet",
-    fr: "Score",
-    ar: "النتيجة",
-    it: "Punteggio"
-  },
   xVal: {
     en: "Enter x:",
-    zh: "輸入 x:",
-    ja: "xを入力:",
+    zh: "輸入 x：",
+    ja: "x を入力：",
     ko: "x 입력:",
     es: "Ingresa x:",
     de: "x eingeben:",
     fi: "Syötä x:",
-    fr: "Entrer x:",
+    fr: "Entrer x :",
     ar: "أدخل x:",
     it: "Inserisci x:"
   },
@@ -254,9 +205,27 @@ const t = {
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
+function evalLHS(eq, val) {
+  if (eq.type === "+") return val + eq.num;
+  if (eq.type === "-") return val - eq.num;
+  if (eq.type === "×") return val * eq.num;
+  return val / eq.num;
+}
+function inverseStepLines(eq) {
+  const { left, right, type, num, ans } = eq;
+  if (type === "+") {
+    return [`${left} = ${right}`, `x + ${num} − ${num} = ${right} − ${num}`, `x = ${ans}`];
+  }
+  if (type === "-") {
+    return [`${left} = ${right}`, `x − ${num} + ${num} = ${right} + ${num}`, `x = ${ans}`];
+  }
+  if (type === "×") {
+    return [`${left} = ${right}`, `${num}x ÷ ${num} = ${right} ÷ ${num}`, `x = ${ans}`];
+  }
+  return [`${left} = ${right}`, `x ÷ ${num} × ${num} = ${right} × ${num}`, `x = ${ans}`];
+}
 function App() {
   const [lang, setLang] = useState("zh");
-  const [level, setLevel] = useState(1);
   const [score, setScore] = useState(0);
   const [equation, setEquation] = useState({
     left: "x + 5",
@@ -266,12 +235,9 @@ function App() {
     num: 5
   });
   const [userAns, setUserAns] = useState("");
-  const [feedback, setFeedback] = useState(null); // null, correct, incorrect
-  const [tilt, setTilt] = useState(0); // degrees
-
+  const [feedback, setFeedback] = useState(null);
   const generateProblem = () => {
     const ops = ["+", "-", "×", "÷"];
-    // Weights for difficulty or rotation? For P5, keep simple.
     const op = ops[Math.floor(Math.random() * 4)];
     let x, num, res, dispLeft;
     if (op === "+") {
@@ -283,19 +249,15 @@ function App() {
       x = Math.floor(Math.random() * 10) + 5;
       num = Math.floor(Math.random() * (x - 1)) + 1;
       res = x - num;
-      dispLeft = `x - ${num}`; // Or num - x depending on level, keep x as subject usually
-      // Let's do: x - num = res
+      dispLeft = `x − ${num}`;
     } else if (op === "×") {
       x = Math.floor(Math.random() * 9) + 2;
       num = Math.floor(Math.random() * 5) + 2;
       res = x * num;
-      dispLeft = `${num}x`; // Standard algebra notation
+      dispLeft = `${num}x`;
     } else {
-      // Divide
-      x = Math.floor(Math.random() * 10) + 2;
       num = Math.floor(Math.random() * 5) + 2;
-      // x / num = res -> x must be multiple
-      let multiplier = Math.floor(Math.random() * 5) + 1;
+      const multiplier = Math.floor(Math.random() * 5) + 1;
       x = num * multiplier;
       res = multiplier;
       dispLeft = `x ÷ ${num}`;
@@ -305,71 +267,51 @@ function App() {
       right: res,
       ans: x,
       type: op,
-      num: num
+      num
     });
     setUserAns("");
     setFeedback(null);
-    setTilt(-15); // Start tilted to show imbalance
   };
   useEffect(() => {
     generateProblem();
   }, []);
 
-  // Real-time tilt update based on input
-  useEffect(() => {
-    if (!userAns) {
-      setTilt(-15);
-      return;
-    }
-    const val = parseFloat(userAns);
-    if (isNaN(val)) return;
-
-    // Simplified physics:
-    // Calculate LHS value with user's x
-    let lhsVal = 0;
-    if (equation.type === "+") lhsVal = val + equation.num;
-    if (equation.type === "-") lhsVal = val - equation.num;
-    if (equation.type === "×") lhsVal = val * equation.num; // Not quite equation.num is coefficient
-    if (equation.left.includes("x")) {
-      // re-parse properly
-      // Easy hack: substituting in string? No unsafe eval.
-      // let's follow logic from generation
-      if (equation.type === "×") lhsVal = val * (equation.right / equation.ans); // derive co-eff
-      else if (equation.type === "÷") lhsVal = val / (equation.ans / equation.right);else if (equation.type === "+") lhsVal = val + (equation.right - equation.ans);else if (equation.type === "-") lhsVal = val - (equation.ans - equation.right);
-    }
-    // Actually, simpler:
-    // If user's x < correct x -> LHS < RHS -> Tilt Right (LHS goes up, RHS goes down? Wait. Heaviness.)
-    // If LHS value < RHS value -> LHS is lighter -> LHS goes UP -> Rotate CW?
-    // Wait, heavier side goes DOWN.
-    // If LHS < RHS, LHS is lighter, RHS is heavier -> Tilt towards RHS (Clockwise positive angle?)
-    // Let's say tilt is angle of bar.
-    // 0 is flat. +deg is Right Down. -deg is Left Down.
-
-    // Standard scale: Heavier goes down.
-    // If user x < real x => LHS value < RHS value => RHS heavier => Tilt +
-    // If user x > real x => LHS value > RHS value => LHS heavier => Tilt -
-
-    if (val < equation.ans) setTilt(15);else if (val > equation.ans) setTilt(-15);else setTilt(0);
-  }, [userAns, equation]);
+  const parsedGuess = userAns.trim() !== "" && !Number.isNaN(Number(userAns)) ? Number(userAns) : null;
+  const lhsEvaluated = parsedGuess !== null ? evalLHS(equation, parsedGuess) : null;
+  // Positive tilt = right side lower (LHS < RHS, x too small). Negative tilt = left side lower (LHS > RHS, x too big).
+  let tilt = 0;
+  if (lhsEvaluated !== null) {
+    if (lhsEvaluated < equation.right) tilt = 12;
+    else if (lhsEvaluated > equation.right) tilt = -12;
+    else tilt = 0;
+  }
+  const rad = tilt * Math.PI / 180;
+  const pivotX = 260;
+  const pivotY = 82;
+  const halfArm = 155;
+  const leftTipX = pivotX - halfArm * Math.cos(rad);
+  const leftTipY = pivotY - halfArm * Math.sin(rad);
+  const rightTipX = pivotX + halfArm * Math.cos(rad);
+  const rightTipY = pivotY + halfArm * Math.sin(rad);
+  const chainLen = 58;
+  const lhsLabel = lhsEvaluated !== null ? (Number.isInteger(lhsEvaluated) ? String(lhsEvaluated) : lhsEvaluated.toFixed(2).replace(/\.?0+$/, "")) : null;
   const check = () => {
-    if (feedback === "correct") return;
-    const val = Number(userAns);
-    if (!Number.isNaN(val) && val === equation.ans) {
+    if (feedback === "correct" || parsedGuess === null) return;
+    if (Math.abs(parsedGuess - equation.ans) < 1e-9) {
       setFeedback("correct");
       setScore(s => s + 100);
-      window.confetti && window.confetti();
     } else {
       setFeedback("wrong");
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-4xl flex justify-between items-center mb-10"
+    className: "w-full max-w-5xl flex flex-wrap justify-between items-center gap-4 mb-10"
   }, /*#__PURE__*/React.createElement("h1", {
     className: "text-3xl md:text-5xl font-black text-purple-400 drop-shadow-[0_0_15px_rgba(168,85,247,0.5)]"
   }, "⚖️ ", getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1 max-w-[50%]"
+    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
@@ -379,49 +321,140 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "lg:col-span-2 flex flex-col gap-6"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-8 rounded-3xl flex flex-col items-center justify-center min-h-[400px] relative"
+    className: "glass-panel p-6 md:p-8 rounded-3xl flex flex-col items-center justify-center min-h-[380px] relative"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-6 right-6 flex items-center gap-2 bg-slate-900/50 px-4 py-2 rounded-full border border-white/10"
+    className: "w-full flex justify-between items-center mb-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-slate-900/60 px-4 py-1.5 rounded-full border border-purple-500/30 font-mono font-black text-lg text-purple-200"
+  }, equation.left, " = ", equation.right), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 bg-slate-900/50 px-4 py-1.5 rounded-full border border-white/10"
   }, /*#__PURE__*/React.createElement(Trophy, {
     size: 18,
     className: "text-yellow-400"
   }), /*#__PURE__*/React.createElement("span", {
-    className: "font-bold text-white"
-  }, score)), /*#__PURE__*/React.createElement("div", {
-    className: "scale-container w-full flex flex-col items-center pt-20"
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: "balance-arm flex justify-between items-end pb-1",
-    animate: {
-      rotate: tilt
-    },
-    transition: {
-      type: "spring",
-      stiffness: 60,
-      damping: 10
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center -translate-x-8 translate-y-20 origin-top transform",
+    className: "font-bold text-white font-mono"
+  }, score))), /*#__PURE__*/React.createElement("svg", {
+    viewBox: "0 0 520 270",
+    className: "w-full max-w-lg h-auto"
+  }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("linearGradient", {
+    id: "lhsGrad",
+    x1: "0%",
+    y1: "0%",
+    x2: "100%",
+    y2: "100%"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: "#6366f1"
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: "#2563eb"
+  })), /*#__PURE__*/React.createElement("linearGradient", {
+    id: "rhsGrad",
+    x1: "0%",
+    y1: "0%",
+    x2: "100%",
+    y2: "100%"
+  }, /*#__PURE__*/React.createElement("stop", {
+    offset: "0%",
+    stopColor: "#a855f7"
+  }), /*#__PURE__*/React.createElement("stop", {
+    offset: "100%",
+    stopColor: "#db2777"
+  }))), /*#__PURE__*/React.createElement("rect", {
+    x: "160",
+    y: "248",
+    width: "200",
+    height: "12",
+    rx: "6",
+    fill: "#475569"
+  }), /*#__PURE__*/React.createElement("polygon", {
+    points: `${pivotX},${pivotY + 4} ${pivotX - 28},248 ${pivotX + 28},248`,
+    fill: "#334155",
+    stroke: "#64748b",
+    strokeWidth: "2"
+  }), /*#__PURE__*/React.createElement("line", {
+    x1: leftTipX,
+    y1: leftTipY,
+    x2: rightTipX,
+    y2: rightTipY,
+    stroke: tilt === 0 && parsedGuess !== null ? "#34d399" : "#94a3b8",
+    strokeWidth: "10",
+    strokeLinecap: "round",
     style: {
-      transform: `rotate(${-tilt}deg)`
+      transition: "all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)"
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "h-20 w-1 bg-slate-500/50 absolute bottom-full left-1/2 -translate-x-1/2"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "w-32 h-24 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-xl shadow-lg flex items-center justify-center text-3xl font-black text-white relative z-10 border-t-4 border-indigo-400"
-  }, equation.left)), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center translate-x-8 translate-y-20 origin-top transform",
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: pivotX,
+    cy: pivotY,
+    r: "10",
+    fill: "#cbd5e1",
+    stroke: "#0f172a",
+    strokeWidth: "3"
+  }), /*#__PURE__*/React.createElement("g", {
     style: {
-      transform: `rotate(${-tilt}deg)`
+      transition: "all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)"
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "h-20 w-1 bg-slate-500/50 absolute bottom-full left-1/2 -translate-x-1/2"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "w-32 h-24 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl shadow-lg flex items-center justify-center text-4xl font-black text-white relative z-10 border-t-4 border-purple-400"
-  }, equation.right))), /*#__PURE__*/React.createElement("div", {
-    className: "balance-pivot"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "w-48 h-2 bg-slate-700 rounded-full mt-0"
-  }))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("line", {
+    x1: leftTipX,
+    y1: leftTipY,
+    x2: leftTipX,
+    y2: leftTipY + chainLen,
+    stroke: "#94a3b8",
+    strokeWidth: "2.5"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: leftTipX - 66,
+    y: leftTipY + chainLen,
+    width: "132",
+    height: "76",
+    rx: "14",
+    fill: "url(#lhsGrad)",
+    stroke: "#93c5fd",
+    strokeWidth: "2"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: leftTipX,
+    y: leftTipY + chainLen + (lhsLabel !== null ? 36 : 46),
+    textAnchor: "middle",
+    fill: "#ffffff",
+    fontSize: "24",
+    fontWeight: "900",
+    fontFamily: "JetBrains Mono, monospace"
+  }, equation.left), lhsLabel !== null && /*#__PURE__*/React.createElement("text", {
+    x: leftTipX,
+    y: leftTipY + chainLen + 60,
+    textAnchor: "middle",
+    fill: "#dbeafe",
+    fontSize: "14",
+    fontWeight: "700",
+    fontFamily: "JetBrains Mono, monospace"
+  }, `= ${lhsLabel}`)), /*#__PURE__*/React.createElement("g", {
+    style: {
+      transition: "all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)"
+    }
+  }, /*#__PURE__*/React.createElement("line", {
+    x1: rightTipX,
+    y1: rightTipY,
+    x2: rightTipX,
+    y2: rightTipY + chainLen,
+    stroke: "#94a3b8",
+    strokeWidth: "2.5"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: rightTipX - 66,
+    y: rightTipY + chainLen,
+    width: "132",
+    height: "76",
+    rx: "14",
+    fill: "url(#rhsGrad)",
+    stroke: "#f9a8d4",
+    strokeWidth: "2"
+  }), /*#__PURE__*/React.createElement("text", {
+    x: rightTipX,
+    y: rightTipY + chainLen + 47,
+    textAnchor: "middle",
+    fill: "#ffffff",
+    fontSize: "30",
+    fontWeight: "900",
+    fontFamily: "JetBrains Mono, monospace"
+  }, equation.right)))), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-6 rounded-2xl flex flex-col sm:flex-row items-center gap-4"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex-1 flex items-center gap-4 w-full"
@@ -430,7 +463,11 @@ function App() {
   }, getText("xVal", lang)), /*#__PURE__*/React.createElement("input", {
     type: "number",
     value: userAns,
-    onChange: e => setUserAns(e.target.value),
+    onChange: e => {
+      setUserAns(e.target.value);
+      if (feedback === "wrong") setFeedback(null);
+    },
+    onKeyDown: e => e.key === "Enter" && userAns && check(),
     className: "flex-1 bg-slate-900/60 border border-purple-500/30 rounded-xl px-4 py-3 text-2xl font-mono text-white text-center outline-none focus:border-purple-400 focus:shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-all",
     placeholder: "?"
   })), /*#__PURE__*/React.createElement("button", {
@@ -442,6 +479,7 @@ function App() {
   }, /*#__PURE__*/React.createElement(AnimatePresence, {
     mode: "wait"
   }, feedback && /*#__PURE__*/React.createElement(motion.div, {
+    key: feedback,
     initial: {
       opacity: 0,
       y: 20
@@ -460,12 +498,19 @@ function App() {
     size: 48
   }) : "❌"), /*#__PURE__*/React.createElement("div", {
     className: "text-xl font-bold text-white mb-4"
-  }, getText(feedback, lang)), feedback === "correct" && /*#__PURE__*/React.createElement("button", {
+  }, getText(feedback, lang)), feedback === "correct" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "w-full bg-slate-900/50 rounded-xl p-4 mb-4 text-left font-mono text-sm text-emerald-200 space-y-1 border border-emerald-500/20"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-sans font-bold text-emerald-400 uppercase mb-1"
+  }, getText("steps", lang)), inverseStepLines(equation).map((line, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    className: i === 2 ? "font-black text-white text-base" : ""
+  }, line))), /*#__PURE__*/React.createElement("button", {
     onClick: generateProblem,
     className: "w-full py-3 bg-white/10 hover:bg-white/20 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition-all"
   }, /*#__PURE__*/React.createElement(RefreshCw, {
     size: 18
-  }), " ", getText("next", lang)))), !feedback && /*#__PURE__*/React.createElement("div", {
+  }), " ", getText("next", lang))))), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-6 rounded-2xl"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "text-purple-300 font-bold uppercase tracking-widest text-sm mb-4 flex items-center gap-2"

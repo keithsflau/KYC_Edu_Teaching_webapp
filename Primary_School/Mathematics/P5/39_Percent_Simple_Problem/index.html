@@ -21,7 +21,7 @@
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(20, 83, 45, 0.2); /* Green 900 */
+        background: rgba(20, 83, 45, 0.2);
         backdrop-filter: blur(12px);
         border: 1px solid rgba(74, 222, 128, 0.1);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -32,17 +32,11 @@
     <div id="root"></div>
     <script>
 const {
-  useState,
-  useEffect
+  useState
 } = React;
 const {
   motion
 } = window.Motion;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
 const t = {
   title: {
     en: "Percentage Problems",
@@ -82,8 +76,8 @@ const t = {
   },
   solutionTitle: {
     en: "Solution",
-    zh: "解題",
-    ja: "解決策",
+    zh: "解題步驟",
+    ja: "解き方",
     ko: "풀이",
     es: "Solución",
     de: "Lösung",
@@ -117,38 +111,65 @@ const t = {
     it: "Formula"
   },
   tipText: {
-    en: "Total × Percentage ÷ 100 = Part",
-    zh: "總數 × 百分率 ÷ 100 = 部分",
-    ja: "合計 × 百分率 ÷ 100 = 部分",
-    ko: "합계 × 백분율 ÷ 100 = 부분",
-    es: "Total × Porcentaje ÷ 100 = Parte",
-    de: "Gesamt × Prozentsatz ÷ 100 = Teil",
-    fi: "Yhteensä × Prosentti ÷ 100 = Osa",
-    fr: "Total × Pourcentage ÷ 100 = Partie",
-    ar: "المجموع × النسبة المئوية ÷ 100 = الجزء",
-    it: "Totale × Percentuale ÷ 100 = Parte"
+    en: "Total × Percentage = Part  (e.g. 25% = 25/100 = 0.25)",
+    zh: "總數 × 百分數 = 部分（例如 25% = 25/100 = 0.25）",
+    ja: "合計 × 百分率 = 部分（例：25% = 25/100 = 0.25）",
+    ko: "전체 × 백분율 = 부분 (예: 25% = 25/100 = 0.25)",
+    es: "Total × Porcentaje = Parte (ej. 25% = 25/100 = 0.25)",
+    de: "Gesamt × Prozentsatz = Teil (z.B. 25% = 25/100 = 0.25)",
+    fi: "Yhteensä × Prosentti = Osa (esim. 25% = 25/100 = 0.25)",
+    fr: "Total × Pourcentage = Partie (ex. 25% = 25/100 = 0.25)",
+    ar: "المجموع × النسبة المئوية = الجزء (مثل 25% = 25/100 = 0.25)",
+    it: "Totale × Percentuale = Parte (es. 25% = 25/100 = 0.25)"
   }
 };
 const getText = (key, lang, params = {}) => {
   let text = t[key]?.[lang] || t[key]?.["en"] || key;
   for (const k in params) {
-    text = text.replace(`{${k}}`, params[k]);
+    text = text.replaceAll(`{${k}}`, String(params[k]));
   }
   return text;
 };
+function parseDec(raw) {
+  const s = String(raw ?? "").trim();
+  const m = s.match(/^(\d*)(?:\.(\d*))?$/);
+  if (!m || (m[1] === "" && (!m[2] || m[2] === ""))) return null;
+  const intPart = (m[1] || "0").replace(/^0+(?=\d)/, "");
+  const fracPart = m[2] || "";
+  const places = fracPart.length;
+  const display = places > 0 ? `${intPart}.${fracPart}` : intPart;
+  const wholeBig = BigInt((intPart + fracPart).replace(/^0+(?=\d)/, "") || "0");
+  return {
+    display,
+    places,
+    wholeBig
+  };
+}
+function formatBigDec(bigVal, decPlaces) {
+  const s = bigVal.toString();
+  if (decPlaces <= 0) return s;
+  const padded = s.padStart(decPlaces + 1, "0");
+  const idx = padded.length - decPlaces;
+  const raw = `${padded.slice(0, idx)}.${padded.slice(idx)}`;
+  return raw.replace(/\.?0+$/, "") || "0";
+}
 function App() {
   const [lang, setLang] = useState("zh");
-  const [total, setTotal] = useState(200);
-  const [percent, setPercent] = useState(25);
-  const part = parseFloat((total * percent / 100).toPrecision(12));
+  const [totalStr, setTotalStr] = useState("200");
+  const [percentStr, setPercentStr] = useState("25");
+  const pTotal = parseDec(totalStr);
+  const pPct = parseDec(percentStr);
+  const isValid = pTotal !== null && pPct !== null;
+  const pctDecimalStr = pPct ? formatBigDec(pPct.wholeBig, pPct.places + 2) : "—";
+  const partStr = isValid ? formatBigDec(pTotal.wholeBig * pPct.wholeBig, pTotal.places + pPct.places + 2) : "—";
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-4xl flex justify-between items-center mb-10"
+    className: "w-full max-w-4xl flex flex-wrap justify-between items-center gap-4 mb-10"
   }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-black text-green-400 drop-shadow-[0_0_15px_rgba(74,222,128,0.5)]"
+    className: "text-3xl md:text-4xl font-black text-green-400 drop-shadow-[0_0_15px_rgba(74,222,128,0.5)]"
   }, "💰 ", getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1 max-w-[50%]"
+    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
@@ -160,7 +181,7 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "absolute -top-20 -right-20 w-64 h-64 bg-green-500/20 rounded-full blur-3xl pointer-events-none"
   }), /*#__PURE__*/React.createElement("div", {
-    className: "text-xl md:text-2xl text-slate-200 leading-relaxed font-bold font-mono"
+    className: "text-xl md:text-2xl text-slate-200 leading-relaxed font-bold"
   }, (() => {
     const template = getText("problemText", lang, {
       name: lang === "zh" ? "小明" : "Xiaoming",
@@ -171,21 +192,30 @@ function App() {
     return /*#__PURE__*/React.createElement("span", null, parts[0], /*#__PURE__*/React.createElement("span", {
       className: "inline-flex items-center mx-1 bg-slate-900 border border-green-500/50 rounded-lg px-2"
     }, /*#__PURE__*/React.createElement("span", {
-      className: "text-green-400 mr-1"
+      className: "text-green-400 mr-1 font-mono"
     }, "$"), /*#__PURE__*/React.createElement("input", {
-      type: "number",
-      value: total,
-      onChange: e => setTotal(Number(e.target.value)),
-      className: "w-20 bg-transparent text-white font-mono outline-none text-center"
+      type: "text",
+      inputMode: "decimal",
+      value: totalStr,
+      onChange: e => {
+        if (/^\d*\.?\d{0,2}$/.test(e.target.value)) setTotalStr(e.target.value);
+      },
+      className: "w-24 bg-transparent text-white font-mono outline-none text-center"
     })), parts[1], /*#__PURE__*/React.createElement("span", {
       className: "inline-flex items-center mx-1 bg-slate-900 border border-green-500/50 rounded-lg px-2"
     }, /*#__PURE__*/React.createElement("input", {
-      type: "number",
-      value: percent,
-      onChange: e => setPercent(Math.min(100, Math.max(0, Number(e.target.value)))),
-      className: "w-16 bg-transparent text-white font-mono outline-none text-center"
+      type: "text",
+      inputMode: "decimal",
+      value: percentStr,
+      onChange: e => {
+        const v = e.target.value;
+        if (/^\d*\.?\d{0,2}$/.test(v) && (v === "" || parseFloat(v) <= 100)) {
+          setPercentStr(v);
+        }
+      },
+      className: "w-20 bg-transparent text-white font-mono outline-none text-center"
     }), /*#__PURE__*/React.createElement("span", {
-      className: "text-green-400 ml-1"
+      className: "text-green-400 ml-1 font-mono"
     }, "%")), parts[2]);
   })()), /*#__PURE__*/React.createElement("div", {
     className: "text-2xl font-black text-green-300 mt-2 border-l-4 border-green-500 pl-4 py-2 bg-green-900/10 rounded-r-xl"
@@ -193,22 +223,28 @@ function App() {
     className: "glass-panel p-6 rounded-2xl flex flex-col gap-4"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "text-green-400/80 uppercase tracking-widest font-bold text-sm border-b border-white/5 pb-2"
-  }, getText("solutionTitle", lang)), /*#__PURE__*/React.createElement("div", {
+  }, getText("solutionTitle", lang)), isValid ? /*#__PURE__*/React.createElement("div", {
     className: "font-mono text-lg text-slate-300 space-y-2"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-2"
+    className: "flex items-center gap-3"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-500 font-bold border border-white/5"
-  }, "1"), /*#__PURE__*/React.createElement("span", null, total, " × ", percent, "%")), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-2"
+    className: "w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-400 font-bold border border-white/10 shrink-0"
+  }, "1"), /*#__PURE__*/React.createElement("span", null, pTotal.display, " × ", pPct.display, "%")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-500 font-bold border border-white/5"
-  }, "2"), /*#__PURE__*/React.createElement("span", null, "= ", total, " × ", percent, "/100")), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-2"
+    className: "w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-400 font-bold border border-white/10 shrink-0"
+  }, "2"), /*#__PURE__*/React.createElement("span", null, "= ", pTotal.display, " × ", pPct.display, "/100")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-500 font-bold border border-white/5"
-  }, "3"), /*#__PURE__*/React.createElement("span", null, "= ", total, " × ", parseFloat((percent / 100).toFixed(4)))))), /*#__PURE__*/React.createElement(motion.div, {
-    key: part,
+    className: "w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-400 font-bold border border-white/10 shrink-0"
+  }, "3"), /*#__PURE__*/React.createElement("span", null, "= ", pTotal.display, " × ", pctDecimalStr)), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 text-green-300 font-bold"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-7 h-7 rounded-full bg-green-900/60 flex items-center justify-center text-xs text-green-300 font-bold border border-green-500/30 shrink-0"
+  }, "4"), /*#__PURE__*/React.createElement("span", null, "= $", partStr))) : /*#__PURE__*/React.createElement("div", {
+    className: "text-slate-400 font-mono text-center py-2"
+  }, "—")), /*#__PURE__*/React.createElement(motion.div, {
+    key: partStr,
     initial: {
       scale: 0.9,
       opacity: 0
@@ -221,18 +257,16 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-green-300 font-bold uppercase tracking-widest text-sm mb-2"
   }, getText("answer", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "text-6xl font-black text-white font-mono drop-shadow-[0_0_20px_rgba(74,222,128,0.6)]"
+    className: "text-5xl md:text-6xl font-black text-white font-mono drop-shadow-[0_0_20px_rgba(74,222,128,0.6)] break-all"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-green-500 mr-2"
-  }, "$"), part.toLocaleString(undefined, {
-    maximumFractionDigits: 2
-  }))), /*#__PURE__*/React.createElement("div", {
+  }, "$"), partStr)), /*#__PURE__*/React.createElement("div", {
     className: "bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl flex gap-3 text-amber-200 text-sm justify-center items-center"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-2xl"
   }, "💡"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
     className: "font-bold uppercase mr-2"
-  }, getText("tipTitle", lang), ":"), /*#__PURE__*/React.createElement("span", {
+  }, getText("tipTitle", lang), "："), /*#__PURE__*/React.createElement("span", {
     className: "font-mono"
   }, getText("tipText", lang))))));
 }

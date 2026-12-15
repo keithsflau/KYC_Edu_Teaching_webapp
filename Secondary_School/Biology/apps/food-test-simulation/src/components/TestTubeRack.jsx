@@ -139,9 +139,9 @@ export default function TestTubeRack({ testTubes, selectedTube, onSelectTube, on
                     {[...Array(15)].map((_, i) => (
                       <motion.circle
                         key={i}
-                        cx={25 + Math.random() * 30}
-                        cy={135 + Math.random() * 8}
-                        r={1.5 + Math.random() * 1}
+                        cx={25 + ((i * 19 + 7) % 30)}
+                        cy={135 + ((i * 11 + 3) % 9)}
+                        r={1.6 + (i % 3) * 0.4}
                         fill="#8b0000"
                         initial={{ y: 80, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}

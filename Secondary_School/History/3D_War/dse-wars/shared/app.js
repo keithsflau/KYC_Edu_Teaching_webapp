@@ -1098,6 +1098,12 @@ function updateProgress(){ const N=Director.shots.length; let f=0;
 function hideNextBattle(){ const nb=$("next-battle"); if(nb) nb.classList.remove("show"); }
 function showNextBattle(){
   const nb=$("next-battle"); if(!nb) return;
+  if(location.pathname.includes("/shared/")){
+    nb.href="../index.html";
+    nb.innerHTML=`返回西史戰爭總目錄<span style="display:block;font-family:var(--mono);font-size:10px;font-weight:400;margin-top:2px;opacity:.85">Back to wars →</span>`;
+    nb.classList.add("show");
+    return;
+  }
   const n=META.nextBattle;
   if(!n || !n.href){ hideNextBattle(); return; }
   nb.href=n.href;

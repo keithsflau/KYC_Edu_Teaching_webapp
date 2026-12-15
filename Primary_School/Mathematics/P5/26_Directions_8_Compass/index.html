@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>小五數學：八個方向 | 3D Compass</title>
+    <title>小五數學：八個方向</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -57,8 +57,7 @@
 const {
   useState,
   useEffect,
-  useRef,
-  useLayoutEffect
+  useRef
 } = React;
 const {
   LanguageSelector
@@ -68,7 +67,7 @@ const {
 const t = {
   title: {
     en: "3D Compass",
-    zh: "3D 指南針",
+    zh: "八個方向：立體指南針",
     ja: "3D コンパス",
     ko: "3D 나침반",
     es: "Brújula 3D",
@@ -80,7 +79,7 @@ const t = {
   },
   N: {
     en: "North",
-    zh: "北方",
+    zh: "北",
     ja: "北",
     ko: "북쪽",
     es: "Norte",
@@ -104,7 +103,7 @@ const t = {
   },
   E: {
     en: "East",
-    zh: "東方",
+    zh: "東",
     ja: "東",
     ko: "동쪽",
     es: "Este",
@@ -128,7 +127,7 @@ const t = {
   },
   S: {
     en: "South",
-    zh: "南方",
+    zh: "南",
     ja: "南",
     ko: "남쪽",
     es: "Sur",
@@ -152,7 +151,7 @@ const t = {
   },
   W: {
     en: "West",
-    zh: "西方",
+    zh: "西",
     ja: "西",
     ko: "서쪽",
     es: "Oeste",
@@ -202,164 +201,321 @@ const t = {
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
 function Scene({
   targetAngle,
-  setAngle
+  lang
 }) {
   const mountRef = useRef(null);
   const sceneDataRef = useRef({});
-  useLayoutEffect(() => {
-    const w = mountRef.current.clientWidth;
-    const h = mountRef.current.clientHeight;
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el || !window.THREE) return;
+    const w = el.clientWidth || window.innerWidth;
+    const h = el.clientHeight || Math.max(window.innerHeight, 480);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
-    camera.position.set(0, 15, 10);
-    camera.lookAt(0, 0, 0);
+    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+    camera.position.set(0, 25, 8);
+    camera.lookAt(0, 0, 3.2);
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true
     });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
     renderer.shadowMap.enabled = true;
-    mountRef.current.appendChild(renderer.domElement);
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    el.appendChild(renderer.domElement);
 
     // Lights
-    const amb = new THREE.AmbientLight(0xffffff, 0.5);
+    const amb = new THREE.AmbientLight(0xffffff, 0.75);
     scene.add(amb);
-    const spot = new THREE.SpotLight(0x06b6d4, 2);
-    spot.position.set(5, 10, 5);
-    spot.castShadow = true;
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    dir.position.set(6, 14, 8);
+    dir.castShadow = true;
+    scene.add(dir);
+    const spot = new THREE.SpotLight(0x06b6d4, 1.8);
+    spot.position.set(-6, 12, -4);
     scene.add(spot);
 
-    // Compass Body
-    const bodyGeo = new THREE.CylinderGeometry(4, 4, 1, 64);
+    // Compass Outer Ring & Body
+    const bodyGeo = new THREE.CylinderGeometry(4.15, 4.25, 0.85, 64);
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x111111,
-      metalness: 0.8,
-      roughness: 0.2,
-      emissive: 0x06b6d4,
-      emissiveIntensity: 0.1
+      color: 0x0f172a,
+      metalness: 0.75,
+      roughness: 0.25,
+      emissive: 0x083344,
+      emissiveIntensity: 0.35
     });
     const body = new THREE.Mesh(bodyGeo, bodyMat);
     body.receiveShadow = true;
     scene.add(body);
 
-    // Glass Top
-    const glassGeo = new THREE.CylinderGeometry(3.8, 3.8, 0.1, 64);
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      metalness: 0,
-      roughness: 0,
-      transmission: 0.9,
-      transparent: true
-    });
-    const glass = new THREE.Mesh(glassGeo, glassMat);
-    glass.position.y = 0.6;
-    scene.add(glass);
-
-    // Needle
-    const needleGroup = new THREE.Group();
-    needleGroup.position.y = 0.8;
-    scene.add(needleGroup);
-    const needleGeo = new THREE.BoxGeometry(0.5, 0.1, 5);
-    const needleMat = new THREE.MeshStandardMaterial({
-      color: 0xcccccc,
-      metalness: 1,
-      roughness: 0.3
-    });
-    const needle = new THREE.Mesh(needleGeo, needleMat);
-    // Decorate needle: North tip Red
-    const nTipGeo = new THREE.ConeGeometry(0.5, 2, 4);
-    const nTipMat = new THREE.MeshStandardMaterial({
-      color: 0xff0000,
+    // Glowing Cyan Rim Ring
+    const rimGeo = new THREE.TorusGeometry(4.15, 0.12, 16, 64);
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: 0x22d3ee,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 0.6,
       metalness: 0.5,
       roughness: 0.2
+    });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.44;
+    scene.add(rim);
+
+    // Crisp 8-Direction Compass Rose Dial Texture
+    const dialCanvas = document.createElement("canvas");
+    dialCanvas.width = 512;
+    dialCanvas.height = 512;
+    const dctx = dialCanvas.getContext("2d");
+    const cx = 256,
+      cy = 256;
+    const grad = dctx.createRadialGradient(cx, cy, 10, cx, cy, 245);
+    grad.addColorStop(0, "#0f172a");
+    grad.addColorStop(0.7, "#082f49");
+    grad.addColorStop(1, "#020617");
+    dctx.fillStyle = grad;
+    dctx.beginPath();
+    dctx.arc(cx, cy, 250, 0, Math.PI * 2);
+    dctx.fill();
+
+    // Degree rings
+    dctx.strokeStyle = "rgba(34,211,238,0.35)";
+    dctx.lineWidth = 3;
+    dctx.beginPath();
+    dctx.arc(cx, cy, 232, 0, Math.PI * 2);
+    dctx.stroke();
+    dctx.beginPath();
+    dctx.arc(cx, cy, 175, 0, Math.PI * 2);
+    dctx.stroke();
+
+    // Degree ticks every 15 deg, major every 45 deg
+    for (let deg = 0; deg < 360; deg += 15) {
+      const r = (deg - 90) * Math.PI / 180;
+      const isMajor = deg % 45 === 0;
+      const isCardinal = deg % 90 === 0;
+      const rIn = isCardinal ? 196 : isMajor ? 206 : 218;
+      const rOut = 232;
+      dctx.strokeStyle = deg === 0 ? "#ef4444" : isMajor ? "#22d3ee" : "rgba(148,163,184,0.5)";
+      dctx.lineWidth = isCardinal ? 5 : isMajor ? 3 : 2;
+      dctx.beginPath();
+      dctx.moveTo(cx + Math.cos(r) * rIn, cy + Math.sin(r) * rIn);
+      dctx.lineTo(cx + Math.cos(r) * rOut, cy + Math.sin(r) * rOut);
+      dctx.stroke();
+    }
+
+    // 8-point compass rose star
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * 45 - 90) * Math.PI / 180;
+      const len = i % 2 === 0 ? 165 : 122;
+      const wSide = i % 2 === 0 ? 22 : 14;
+      const leftA = ang - Math.PI / 2;
+      const rightA = ang + Math.PI / 2;
+      dctx.beginPath();
+      dctx.moveTo(cx, cy);
+      dctx.lineTo(cx + Math.cos(leftA) * wSide, cy + Math.sin(leftA) * wSide);
+      dctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+      dctx.closePath();
+      dctx.fillStyle = i === 0 ? "#ef4444" : i % 2 === 0 ? "#38bdf8" : "#64748b";
+      dctx.fill();
+      dctx.beginPath();
+      dctx.moveTo(cx, cy);
+      dctx.lineTo(cx + Math.cos(rightA) * wSide, cy + Math.sin(rightA) * wSide);
+      dctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+      dctx.closePath();
+      dctx.fillStyle = i === 0 ? "#b91c1c" : i % 2 === 0 ? "#0369a1" : "#334155";
+      dctx.fill();
+    }
+    const dialTex = new THREE.CanvasTexture(dialCanvas);
+    const dialGeo = new THREE.CircleGeometry(3.92, 64);
+    const dialMat = new THREE.MeshBasicMaterial({
+      map: dialTex
+    });
+    const dial = new THREE.Mesh(dialGeo, dialMat);
+    dial.rotation.x = -Math.PI / 2;
+    dial.position.y = 0.44;
+    scene.add(dial);
+
+    // Subtle Transparent Glass Cover
+    const glassGeo = new THREE.CylinderGeometry(3.95, 3.95, 0.06, 64);
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      metalness: 0,
+      roughness: 0.05,
+      opacity: 0.12,
+      transparent: true,
+      depthWrite: false
+    });
+    const glass = new THREE.Mesh(glassGeo, glassMat);
+    glass.position.y = 1.05;
+    scene.add(glass);
+
+    // Needle Group (North red tip points along -Z at rotation.y = 0)
+    const needleGroup = new THREE.Group();
+    needleGroup.position.y = 0.72;
+    scene.add(needleGroup);
+
+    const nTipGeo = new THREE.ConeGeometry(0.42, 3.1, 4);
+    const nTipMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.35,
+      metalness: 0.4,
+      roughness: 0.25
     });
     const nTip = new THREE.Mesh(nTipGeo, nTipMat);
     nTip.rotation.x = -Math.PI / 2;
-    nTip.position.z = -2.5; // Points to -Z (North)
+    nTip.position.z = -1.6;
     needleGroup.add(nTip);
-    const sTipGeo = new THREE.ConeGeometry(0.5, 2, 4);
+
+    const sTipGeo = new THREE.ConeGeometry(0.42, 3.1, 4);
     const sTipMat = new THREE.MeshStandardMaterial({
-      color: 0xaaaaaa,
+      color: 0xe2e8f0,
       metalness: 0.5,
-      roughness: 0.2
+      roughness: 0.25
     });
     const sTip = new THREE.Mesh(sTipGeo, sTipMat);
     sTip.rotation.x = Math.PI / 2;
-    sTip.position.z = 2.5; // South
+    sTip.position.z = 1.6;
     needleGroup.add(sTip);
 
-    // Center cap
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 16), new THREE.MeshStandardMaterial({
-      color: 0xffd700
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.32, 24), new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      metalness: 0.7,
+      roughness: 0.2
     }));
     needleGroup.add(cap);
 
-    // Direction Marks (N, E, S, W)
-    const createLabel = (text, x, z) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 128;
-      canvas.height = 128;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = text === "N" ? "#ff4444" : "#06b6d4";
-      ctx.font = "bold 80px Arial";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, 64, 64);
-      const tex = new THREE.CanvasTexture(canvas);
-      const mat = new THREE.SpriteMaterial({
-        map: tex
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.position.set(x, 1.5, z);
-      sprite.scale.set(2, 2, 2);
-      scene.add(sprite);
-    };
-    createLabel("N", 0, -5);
-    createLabel("S", 0, 5);
-    createLabel("E", 5, 0);
-    createLabel("W", -5, 0);
+    // Group for all 8 Direction Sprites (updated when language changes)
+    const labelGroup = new THREE.Group();
+    scene.add(labelGroup);
 
-    // Ticks
-    for (let i = 0; i < 360; i += 45) {
-      const rad = i * Math.PI / 180;
-      const x = Math.sin(rad) * 3.5;
-      const z = Math.cos(rad) * 3.5;
-      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), new THREE.MeshBasicMaterial({
-        color: 0x555555
-      }));
-      tick.position.set(x, 0.5, z);
-      tick.lookAt(0, 0.5, 0);
-      scene.add(tick);
-    }
     sceneDataRef.current = {
       scene,
       camera,
       renderer,
-      needleGroup
+      needleGroup,
+      labelGroup,
+      targetRad: -targetAngle * Math.PI / 180,
+      frameId: null
     };
+
+    const handleResize = () => {
+      if (!mountRef.current) return;
+      const mw = mountRef.current.clientWidth || window.innerWidth;
+      const mh = mountRef.current.clientHeight || Math.max(window.innerHeight, 480);
+      if (mw > 0 && mh > 0) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(mw, mh);
+        camera.aspect = mw / mh;
+        camera.updateProjectionMatrix();
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(handleResize);
+      ro.observe(el);
+    }
+
     const animate = () => {
-      requestAnimationFrame(animate);
-      // Smooth lerp needle
+      sceneDataRef.current.frameId = requestAnimationFrame(animate);
       const targetRad = sceneDataRef.current.targetRad || 0;
-      if (needleGroup.rotation.y !== targetRad) {
-        needleGroup.rotation.y += (targetRad - needleGroup.rotation.y) * 0.1;
+      const diff = ((targetRad - needleGroup.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      if (Math.abs(diff) > 0.0005) {
+        needleGroup.rotation.y += diff * 0.14;
+      } else {
+        needleGroup.rotation.y = targetRad;
       }
       renderer.render(scene, camera);
     };
     animate();
-    const handleResize = () => {
-      const w = mountRef.current.clientWidth,
-        h = mountRef.current.clientHeight;
-      renderer.setSize(w, h);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    };
-    window.addEventListener("resize", handleResize);
+
     return () => {
+      if (sceneDataRef.current.frameId) cancelAnimationFrame(sceneDataRef.current.frameId);
+      if (ro) ro.disconnect();
       window.removeEventListener("resize", handleResize);
-      mountRef.current.removeChild(renderer.domElement);
+      if (el && renderer.domElement && el.contains(renderer.domElement)) {
+        el.removeChild(renderer.domElement);
+      }
+      dialTex.dispose();
+      renderer.dispose();
     };
   }, []);
+
+  // Build / refresh all 8 compass direction labels around the dial
+  useEffect(() => {
+    const {
+      labelGroup
+    } = sceneDataRef.current;
+    if (!labelGroup || !window.THREE) return;
+    while (labelGroup.children.length > 0) {
+      const child = labelGroup.children[0];
+      if (child.material && child.material.map) child.material.map.dispose();
+      if (child.material) child.material.dispose();
+      labelGroup.remove(child);
+    }
+    const ring = [{
+      id: "N",
+      deg: 0,
+      major: true
+    }, {
+      id: "NE",
+      deg: 45,
+      major: false
+    }, {
+      id: "E",
+      deg: 90,
+      major: true
+    }, {
+      id: "SE",
+      deg: 135,
+      major: false
+    }, {
+      id: "S",
+      deg: 180,
+      major: true
+    }, {
+      id: "SW",
+      deg: 225,
+      major: false
+    }, {
+      id: "W",
+      deg: 270,
+      major: true
+    }, {
+      id: "NW",
+      deg: 315,
+      major: false
+    }];
+    ring.forEach(item => {
+      const rad = item.deg * Math.PI / 180;
+      const radius = item.major ? 5.15 : 5.35;
+      const x = Math.sin(rad) * radius;
+      const z = -Math.cos(rad) * radius;
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = item.id === "N" ? "#f87171" : item.major ? "#22d3ee" : "#cbd5e1";
+      ctx.font = item.major ? "900 54px 'Noto Sans TC', Outfit, sans-serif" : "700 40px 'Noto Sans TC', Outfit, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const labelTxt = lang === "zh" ? getText(item.id, "zh") : item.id;
+      ctx.fillText(labelTxt, 128, 64);
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.set(x, 1.35, z);
+      sprite.scale.set(item.major ? 2.8 : 2.3, item.major ? 1.4 : 1.15, 1);
+      labelGroup.add(sprite);
+    });
+  }, [lang]);
+
   useEffect(() => {
     if (sceneDataRef.current.needleGroup) {
       sceneDataRef.current.targetRad = -targetAngle * Math.PI / 180;
@@ -367,7 +523,12 @@ function Scene({
   }, [targetAngle]);
   return /*#__PURE__*/React.createElement("div", {
     ref: mountRef,
-    className: "w-full h-full"
+    className: "w-full h-full",
+    style: {
+      width: "100%",
+      height: "100%",
+      minHeight: "480px"
+    }
   });
 }
 function App() {
@@ -400,14 +561,28 @@ function App() {
   }];
   const current = directions.find(d => d.id === selected);
   return /*#__PURE__*/React.createElement("div", {
-    className: "relative w-screen h-screen overflow-hidden"
+    className: "relative w-screen h-screen overflow-hidden",
+    style: {
+      position: "relative",
+      width: "100vw",
+      height: "100vh",
+      minHeight: "480px",
+      overflow: "hidden"
+    }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0"
+    className: "absolute inset-0",
+    style: {
+      position: "absolute",
+      inset: 0,
+      width: "100%",
+      height: "100%",
+      minHeight: "480px"
+    }
   }, /*#__PURE__*/React.createElement(Scene, {
     targetAngle: current.angle,
-    setAngle: () => {}
+    lang: lang
   })), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 pointer-events-none p-6 flex flex-col justify-between"
+    className: "absolute inset-0 pointer-events-none pt-16 px-6 pb-6 flex flex-col justify-between"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-start pointer-events-auto"
   }, /*#__PURE__*/React.createElement("div", {
@@ -480,5 +655,6 @@ function App() {
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>
+    <script src="../../common/gifted-olympiad.js"></script>
   </body>
 </html>

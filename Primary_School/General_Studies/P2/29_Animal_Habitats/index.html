@@ -25,7 +25,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useRef
 } = React;
 const {
   motion,
@@ -251,7 +252,25 @@ const t = {
     fr: "Rejouer",
     ar: "العب مرة أخرى",
     it: "Gioca di Nuovo"
-  }
+  },
+  score: {
+    en: "Score",
+    zh: "分數",
+    ja: "スコア",
+    ko: "점수",
+    es: "Puntuación",
+    de: "Punktzahl",
+    fi: "Pisteet",
+    fr: "Score",
+    ar: "النتيجة",
+    it: "Punteggio"
+  },
+  fact_lion: { en: "Lions live on grassy land plains!", zh: "獅子生活在陸地的草原上！" },
+  fact_whale: { en: "Whales are giant marine mammals living in the sea!", zh: "鯨魚是生活在海洋裡的巨大哺乳類動物！" },
+  fact_eagle: { en: "Eagles have strong wings and soar high in the sky!", zh: "老鷹有強壯的翅膀，能在高空翱翔！" },
+  fact_fish: { en: "Fish breathe with gills and swim in water!", zh: "魚用鰓呼吸，生活在水裡和海洋中！" },
+  fact_rabbit: { en: "Rabbits hop on land and dig burrows in soil!", zh: "兔子在陸地上跳躍，並在泥土裡挖洞居住！" },
+  fact_bird: { en: "Birds have feathers and wings to fly in the sky!", zh: "小鳥長有羽毛和翅膀，在天空自由飛翔！" }
 };
 const animals = [{
   id: "lion",
@@ -280,57 +299,75 @@ const animals = [{
 }];
 function App() {
   const [lang, setLang] = useState("zh");
-  const [queue, setQueue] = useState([]);
-  const [current, setCurrent] = useState(null);
+  const [queue, setQueue] = useState(() => [...animals].sort(() => Math.random() - 0.5));
+  const [curIdx, setCurIdx] = useState(0);
+  const [score, setScore] = useState(0);
   const [feedback, setFeedback] = useState(null);
+  const [lastFactKey, setLastFactKey] = useState(null);
   const [placed, setPlaced] = useState({
     land: [],
     sea: [],
     sky: []
   });
+  const timerRef = useRef(null);
   const getText = key => t[key][lang] || t[key]["en"];
+  const current = curIdx < queue.length ? queue[curIdx] : null;
   useEffect(() => {
-    reset();
+    return () => clearTimeout(timerRef.current);
   }, []);
   const reset = () => {
+    clearTimeout(timerRef.current);
     const q = [...animals].sort(() => Math.random() - 0.5);
     setQueue(q);
-    setCurrent(q[0]);
+    setCurIdx(0);
+    setScore(0);
     setPlaced({
       land: [],
       sea: [],
       sky: []
     });
     setFeedback(null);
+    setLastFactKey(null);
   };
   const handlePlace = hab => {
-    if (feedback) return;
+    if (feedback || !current) return;
     if (current.habitat === hab) {
       setFeedback("correct");
+      setScore(s => s + 10);
+      setLastFactKey("fact_" + current.id);
       setPlaced(prev => ({
         ...prev,
         [hab]: [...prev[hab], current]
       }));
-      setTimeout(() => {
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         setFeedback(null);
-        const nextIdx = queue.indexOf(current) + 1;
-        if (nextIdx < queue.length) setCurrent(queue[nextIdx]);else setCurrent(null);
-      }, 800);
+        setCurIdx(i => i + 1);
+      }, 950);
     } else {
       setFeedback("wrong");
-      setTimeout(() => setFeedback(null), 1000);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setFeedback(null), 900);
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center select-none overflow-hidden"
+    className: "min-h-screen p-4 flex flex-col items-center select-none overflow-x-hidden pb-12"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-sky-800 mb-4 mt-8 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full z-10"
-  }, "🌍 ", getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "mb-3 font-bold text-sky-900"
-  }, getText("instruction")), current && /*#__PURE__*/React.createElement(motion.div, {
+    className: "text-4xl md:text-5xl font-black text-sky-800 mb-3 mt-14 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full z-10 text-center"
+  }, "🌍 ", getText("title")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 mb-2"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-sky-800 bg-white px-4 py-1 rounded-full shadow-sm"
+  }, getText("score"), ": ", score, " / ", animals.length * 10), current && /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-slate-600 bg-white/80 px-3 py-1 rounded-full shadow-sm text-sm"
+  }, curIdx + 1, " / ", queue.length)), /*#__PURE__*/React.createElement("p", {
+    className: "mb-3 font-bold text-sky-900 text-center"
+  }, getText("instruction")), lastFactKey && /*#__PURE__*/React.createElement("div", {
+    className: "mb-3 bg-emerald-50 border-2 border-emerald-300 text-emerald-800 font-bold text-xs md:text-sm px-4 py-1.5 rounded-full shadow-sm text-center"
+  }, "💡 ", getText(lastFactKey)), current && /*#__PURE__*/React.createElement(motion.div, {
     initial: {
       scale: 0.7,
       opacity: 0
@@ -346,12 +383,14 @@ function App() {
   }, current.icon), /*#__PURE__*/React.createElement("div", {
     className: "font-black text-2xl text-slate-700"
   }, getText(current.id))), !current && /*#__PURE__*/React.createElement("div", {
-    className: "fixed inset-0 bg-white/85 z-50 flex flex-col items-center justify-center"
+    className: "fixed inset-0 bg-white/85 z-50 flex flex-col items-center justify-center p-6 text-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-8xl mb-4"
   }, "🎉"), /*#__PURE__*/React.createElement("h2", {
-    className: "text-3xl font-black text-green-600 mb-6"
-  }, getText("completed")), /*#__PURE__*/React.createElement("button", {
+    className: "text-3xl font-black text-green-600 mb-3"
+  }, getText("completed")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xl font-bold text-slate-600 mb-6"
+  }, getText("score"), ": ", score, " / ", animals.length * 10), /*#__PURE__*/React.createElement("button", {
     onClick: reset,
     className: "bg-green-600 text-white px-10 py-4 rounded-full font-black text-xl hover:bg-green-700 shadow-xl"
   }, getText("reset"), " 🔄")), /*#__PURE__*/React.createElement("div", {

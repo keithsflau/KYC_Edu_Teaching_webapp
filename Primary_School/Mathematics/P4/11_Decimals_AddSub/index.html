@@ -26,9 +26,10 @@ const {
   useState
 } = React;
 const {
-  LanguageSelector,
-  get
-} = window.MathI18n;
+  LanguageSelector
+} = window.MathI18n || {
+  LanguageSelector: () => null
+};
 const t = {
   title: {
     en: "Decimal Addition & Subtraction",
@@ -43,87 +44,252 @@ const t = {
     it: "Addizione e sottrazione di decimali"
   },
   tip: {
-    en: "Tip: Always align the decimal points!",
-    zh: "小貼士：計算時，小數點一定要對齊！",
-    ja: "ヒント：常に小数点を揃えてください！",
-    ko: "팁: 항상 소수점을 맞추세요!",
-    es: "Consejo: ¡Alinea siempre los puntos decimales!",
-    de: "Tipp: Richte immer die Kommas aus!",
-    fi: "Vinkki: Kohdista aina desimaalipilkut!",
-    fr: "Astuce : Alignez toujours les virgules décimales !",
-    ar: "نصيحة: قم دائمًا بمحاذاة النقاط العشرية!",
-    it: "Suggerimento: allinea sempre i punti decimali!"
+    en: "Tip: Always align the decimal points and place values (Ones, Tenths, Hundredths, Thousandths)!",
+    zh: "小貼士：計算時，小數點和各數位（個位、十分位、百分位、千分位）一定要對齊！",
+    ja: "ヒント：常に小数点と各位（一の位・十分の一・百分の一・千分の一）を揃えてください！",
+    ko: "팁: 항상 소수점과 각 자릿값을 맞추세요!",
+    es: "Consejo: ¡Alinea siempre los puntos decimales y el valor posicional!",
+    de: "Tipp: Richte immer die Kommas und Stellenwerte aus!",
+    fi: "Vinkki: Kohdista aina desimaalipilkut ja lukuarvot!",
+    fr: "Astuce : Alignez toujours les virgules décimales et les rangs !",
+    ar: "نصيحة: قم دائمًا بمحاذاة النقاط العشرية والقيم المكانية!",
+    it: "Suggerimento: allinea sempre i punti decimali e i valori posizionali!"
+  },
+  swapWarn: {
+    en: "Note: The first number is smaller than the second. In P4 we usually subtract the smaller from the larger.",
+    zh: "提示：被減數小於減數。小四階段一般計算「大數減小數」，可按「交換」對調兩數！",
+    ja: "注意：前の数が後ろの数より小さいです。入れ替えて計算できます。",
+    ko: "참고: 앞의 수가 뒤의 수보다 작습니다. 두 수를 바꿀 수 있습니다.",
+    es: "Nota: El primer número es menor que el segundo. Puedes intercambiarlos.",
+    de: "Hinweis: Die erste Zahl ist kleiner als die zweite. Du kannst sie tauschen.",
+    fi: "Huomaa: Ensimmäinen luku on pienempi kuin toinen. Voit vaihtaa ne.",
+    fr: "Remarque : Le premier nombre est inférieur au second. Vous pouvez les inverser.",
+    ar: "ملاحظة: الرقم الأول أصغر من الثاني. يمكنك تبديلهما.",
+    it: "Nota: il primo numero è minore del secondo. Puoi scambiarli."
+  },
+  swapBtn: {
+    en: "Swap",
+    zh: "交換兩數",
+    ja: "入れ替え",
+    ko: "바꾸기",
+    es: "Intercambiar",
+    de: "Tauschen",
+    fi: "Vaihda",
+    fr: "Inverser",
+    ar: "تبديل",
+    it: "Scambia"
+  },
+  exactAns: {
+    en: "Exact Result",
+    zh: "精確答案",
+    ja: "正確な答え",
+    ko: "정확한 답",
+    es: "Resultado exacto",
+    de: "Genaues Ergebnis",
+    fi: "Tarkka tulos",
+    fr: "Résultat exact",
+    ar: "النتيجة الدقيقة",
+    it: "Risultato esatto"
+  },
+  places: {
+    en: ["1000s", "100s", "10s", "1s", ".", "0.1", "0.01", "0.001"],
+    zh: ["千位", "百位", "十位", "個位", "點", "十分位", "百分位", "千分位"],
+    ja: ["千", "百", "十", "一", ".", "1/10", "1/100", "1/1000"],
+    ko: ["천", "백", "십", "일", ".", "0.1", "0.01", "0.001"],
+    es: ["UM", "C", "D", "U", ".", "0.1", "0.01", "0.001"],
+    de: ["T", "H", "Z", "E", ".", "0.1", "0.01", "0.001"],
+    fi: ["T", "S", "K", "Y", ".", "0.1", "0.01", "0.001"],
+    fr: ["M", "C", "D", "U", ".", "0.1", "0.01", "0.001"],
+    ar: ["ألف", "مئة", "عشرة", "آحاد", ".", "0.1", "0.01", "0.001"],
+    it: ["M", "C", "D", "U", ".", "0.1", "0.01", "0.001"]
   }
 };
+
+// Pure string-to-integer decimal parser (scale = 1000 for exact thousandths; ZERO floating-point drift!)
+function sanitizeDecimalInput(raw) {
+  let cleaned = String(raw || "").replace(/[^0-9.]/g, "");
+  const dotIdx = cleaned.indexOf(".");
+  if (dotIdx !== -1) {
+    const intPart = cleaned.slice(0, dotIdx).slice(0, 4);
+    const decPart = cleaned.slice(dotIdx + 1).replace(/\./g, "").slice(0, 3);
+    cleaned = intPart + "." + decPart;
+  } else {
+    cleaned = cleaned.slice(0, 4);
+  }
+  return cleaned;
+}
+function parseThousandths(str) {
+  const s = sanitizeDecimalInput(str);
+  if (!s || s === ".") return { val: 0, dp: 0 };
+  const parts = s.split(".");
+  const intPart = parts[0] ? parseInt(parts[0], 10) : 0;
+  const rawDec = parts[1] || "";
+  const decPadded = (rawDec + "000").slice(0, 3);
+  const decInt = parseInt(decPadded, 10);
+  const effectiveDp = rawDec.replace(/0+$/, "").length;
+  return {
+    val: intPart * 1000 + decInt,
+    dp: Math.max(rawDec.length, effectiveDp)
+  };
+}
+function formatFromThousandths(total, dp) {
+  const neg = total < 0;
+  const abs = Math.abs(total);
+  const scale = dp === 3 ? 1 : dp === 2 ? 10 : 100;
+  const scaled = Math.round(abs / scale);
+  const pow = Math.pow(10, dp);
+  const intPart = Math.floor(scaled / pow);
+  const decPart = String(scaled % pow).padStart(dp, "0");
+  return {
+    neg,
+    intStr: String(intPart),
+    decStr: decPart
+  };
+}
+function formatTrimmed(total) {
+  const neg = total < 0 ? "-" : "";
+  const abs = Math.abs(total);
+  const intPart = Math.floor(abs / 1000);
+  const decRaw = String(abs % 1000).padStart(3, "0").replace(/0+$/, "");
+  return decRaw ? `${neg}${intPart}.${decRaw}` : `${neg}${intPart}`;
+}
+
 function App() {
   const [lang, setLang] = useState("zh");
-  const [n1, setN1] = useState(12.34);
-  const [n2, setN2] = useState(5.67);
+  const [s1, setS1] = useState("12.34");
+  const [s2, setS2] = useState("5.67");
   const [op, setOp] = useState("+");
-  // Exact integer hundredths arithmetic to prevent IEEE-754 floating-point drift (e.g. 0.1 + 0.2)
-  const c1 = Math.round((Number.isFinite(n1) ? n1 : 0) * 100);
-  const c2 = Math.round((Number.isFinite(n2) ? n2 : 0) * 100);
-  const cR = op === "+" ? c1 + c2 : c1 - c2;
 
-  // Alignment Logic for UI
-  const [int1, dec1] = (c1 / 100).toFixed(2).split(".");
-  const [int2, dec2] = (c2 / 100).toFixed(2).split(".");
-  const [intR, decR] = (cR / 100).toFixed(2).split(".");
+  const p1 = parseThousandths(s1);
+  const p2 = parseThousandths(s2);
+  const t1 = p1.val;
+  const t2 = p2.val;
+  const tR = op === "+" ? t1 + t2 : t1 - t2;
+
+  // Use 3 decimal places whenever either input has thousandths, otherwise 2 decimal places
+  const dp = Math.max(2, p1.dp > 2 || p2.dp > 2 || t1 % 10 !== 0 || t2 % 10 !== 0 ? 3 : 2);
+  const f1 = formatFromThousandths(t1, dp);
+  const f2 = formatFromThousandths(t2, dp);
+  const fR = formatFromThousandths(tR, dp);
+
+  const intCols = Math.max(1, f1.intStr.length, f2.intStr.length, fR.intStr.length);
+  const padInt = str => str.padStart(intCols, " ").split("");
+  const int1Arr = padInt(f1.intStr);
+  const int2Arr = padInt(f2.intStr);
+  const intRArr = padInt(fR.intStr);
+  const dec1Arr = f1.decStr.split("");
+  const dec2Arr = f2.decStr.split("");
+  const decRArr = fR.decStr.split("");
+
+  const placeList = t.places[lang] || t.places.en;
+  const intHeaders = placeList.slice(4 - intCols, 4);
+  const decHeaders = placeList.slice(5, 5 + dp);
+  const dotHeader = placeList[4];
+
   const getText = key => t[key][lang] || t[key]["en"];
+  const isNegativeSub = op === "-" && t1 < t2;
+  const presets = [
+    { label: "0.3 − 0.1", a: "0.3", b: "0.1", o: "-" },
+    { label: "12.34 + 5.67", a: "12.34", b: "5.67", o: "+" },
+    { label: "10 − 3.45", a: "10", b: "3.45", o: "-" },
+    { label: "1.255 + 0.745", a: "1.255", b: "0.745", o: "+" }
+  ];
+
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center"
+    className: "min-h-screen p-6 md:p-8 flex flex-col items-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-cyan-900 mb-8 mt-8"
+    className: "text-4xl md:text-5xl font-black text-cyan-900 mb-6 mt-10"
   }, "🔄 ", getText("title")), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 backdrop-blur-md rounded-3xl p-8 shadow-2xl max-w-xl w-full"
+    className: "bg-white/95 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-2xl max-w-2xl w-full"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-4 mb-12 flex-wrap justify-center"
+    className: "flex gap-2 mb-6 flex-wrap justify-center"
+  }, presets.map(p => /*#__PURE__*/React.createElement("button", {
+    key: p.label,
+    onClick: () => {
+      setS1(p.a);
+      setS2(p.b);
+      setOp(p.o);
+    },
+    className: "px-3 py-1.5 rounded-full bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 font-bold text-xs sm:text-sm"
+  }, p.label))), /*#__PURE__*/React.createElement("div", {
+    className: "flex gap-4 mb-6 flex-wrap justify-center items-center"
   }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    step: "0.01",
-    value: n1,
-    onChange: e => setN1(parseFloat(e.target.value) || 0),
-    className: "w-[130px] text-3xl font-black text-center p-2 bg-white border-b-4 border-cyan-400 outline-none"
+    type: "text",
+    inputMode: "decimal",
+    value: s1,
+    onChange: e => setS1(sanitizeDecimalInput(e.target.value)),
+    className: "w-[155px] text-3xl font-black font-mono text-center p-2 bg-cyan-50/70 rounded-xl border-b-4 border-cyan-400 outline-none focus:border-cyan-600"
   }), /*#__PURE__*/React.createElement("button", {
     onClick: () => setOp(op === "+" ? "-" : "+"),
-    className: "w-12 h-12 rounded-lg bg-cyan-500 text-white font-black text-2xl"
+    className: "w-14 h-14 rounded-xl bg-cyan-500 hover:bg-cyan-600 text-white font-black text-3xl shadow-md transition-colors"
   }, op), /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    step: "0.01",
-    value: n2,
-    onChange: e => setN2(parseFloat(e.target.value) || 0),
-    className: "w-[130px] text-3xl font-black text-center p-2 bg-white border-b-4 border-cyan-400 outline-none"
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-100 p-8 rounded-2xl font-mono text-4xl font-black text-slate-700 tracking-widest"
+    type: "text",
+    inputMode: "decimal",
+    value: s2,
+    onChange: e => setS2(sanitizeDecimalInput(e.target.value)),
+    className: "w-[155px] text-3xl font-black font-mono text-center p-2 bg-cyan-50/70 rounded-xl border-b-4 border-cyan-400 outline-none focus:border-cyan-600"
+  })), isNegativeSub && /*#__PURE__*/React.createElement("div", {
+    className: "mb-6 p-3.5 bg-amber-50 border-2 border-amber-300 rounded-xl flex items-center justify-between gap-3 flex-wrap"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-sm font-bold text-amber-900"
+  }, "⚠️ ", getText("swapWarn")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setS1(s2);
+      setS2(s1);
+    },
+    className: "px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shrink-0"
+  }, "⇄ ", getText("swapBtn"))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-slate-100 p-5 sm:p-8 rounded-2xl overflow-x-auto flex justify-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-cols-[auto_1fr_auto_auto] items-center"
-  }, /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("span", {
-    className: "text-right text-slate-700"
-  }, int1), /*#__PURE__*/React.createElement("span", {
-    className: "text-red-500 text-center px-0.5 border-x border-dashed border-red-300"
-  }, "."), /*#__PURE__*/React.createElement("span", {
-    className: "text-left"
-  }, dec1), /*#__PURE__*/React.createElement("span", {
-    className: "text-slate-400 pr-4 border-b-4 border-slate-700 pb-2"
-  }, op), /*#__PURE__*/React.createElement("span", {
-    className: "text-right text-slate-700 border-b-4 border-slate-700 pb-2"
-  }, int2), /*#__PURE__*/React.createElement("span", {
-    className: "text-red-500 text-center px-0.5 border-x border-dashed border-red-300 border-b-4 border-b-slate-700 pb-2"
-  }, "."), /*#__PURE__*/React.createElement("span", {
-    className: "text-left border-b-4 border-slate-700 pb-2"
-  }, dec2), /*#__PURE__*/React.createElement("span", {
-    className: "pt-2"
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "text-right text-cyan-600 pt-2"
-  }, intR), /*#__PURE__*/React.createElement("span", {
-    className: "text-red-500 text-center px-0.5 border-x border-dashed border-red-300 pt-2"
-  }, "."), /*#__PURE__*/React.createElement("span", {
-    className: "text-left text-cyan-600 pt-2"
-  }, decR))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-8 text-center bg-cyan-50 p-4 rounded-xl text-cyan-800 font-bold"
+    className: "inline-grid font-mono items-center text-center",
+    style: {
+      gridTemplateColumns: `2.8rem repeat(${intCols}, minmax(2.5rem, 3.2rem)) 1.8rem repeat(${dp}, minmax(2.5rem, 3.2rem))`
+    }
+  }, /*#__PURE__*/React.createElement("span", null), intHeaders.map((h, i) => /*#__PURE__*/React.createElement("span", {
+    key: "ih" + i,
+    className: "text-xs font-sans font-bold text-slate-500 pb-2"
+  }, h)), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-sans font-black text-red-500 pb-2 border-x border-dashed border-red-300"
+  }, dotHeader), decHeaders.map((h, i) => /*#__PURE__*/React.createElement("span", {
+    key: "dh" + i,
+    className: "text-xs font-sans font-bold text-cyan-700 pb-2"
+  }, h)), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl sm:text-4xl font-black text-slate-700"
+  }), int1Arr.map((ch, i) => /*#__PURE__*/React.createElement("span", {
+    key: "a" + i,
+    className: "text-3xl sm:text-4xl font-black text-slate-700 py-1"
+  }, ch)), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl sm:text-4xl font-black text-red-500 border-x border-dashed border-red-300 py-1"
+  }, "."), dec1Arr.map((ch, i) => /*#__PURE__*/React.createElement("span", {
+    key: "ad" + i,
+    className: "text-3xl sm:text-4xl font-black text-slate-700 py-1"
+  }, ch)), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl sm:text-4xl font-black text-slate-500 border-b-4 border-slate-700 pb-2"
+  }, op), int2Arr.map((ch, i) => /*#__PURE__*/React.createElement("span", {
+    key: "b" + i,
+    className: "text-3xl sm:text-4xl font-black text-slate-700 border-b-4 border-slate-700 pb-2"
+  }, ch)), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl sm:text-4xl font-black text-red-500 border-x border-dashed border-red-300 border-b-4 border-b-slate-700 pb-2"
+  }, "."), dec2Arr.map((ch, i) => /*#__PURE__*/React.createElement("span", {
+    key: "bd" + i,
+    className: "text-3xl sm:text-4xl font-black text-slate-700 border-b-4 border-slate-700 pb-2"
+  }, ch)), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl sm:text-4xl font-black text-rose-600 pt-2"
+  }, fR.neg ? "-" : ""), intRArr.map((ch, i) => /*#__PURE__*/React.createElement("span", {
+    key: "r" + i,
+    className: "text-3xl sm:text-4xl font-black text-cyan-600 pt-2"
+  }, ch)), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl sm:text-4xl font-black text-red-500 border-x border-dashed border-red-300 pt-2"
+  }, "."), decRArr.map((ch, i) => /*#__PURE__*/React.createElement("span", {
+    key: "rd" + i,
+    className: "text-3xl sm:text-4xl font-black text-cyan-600 pt-2"
+  }, ch)))), /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 text-center font-mono font-black text-xl text-cyan-800"
+  }, getText("exactAns"), lang === "zh" || lang === "ja" ? "：" : ": ", formatTrimmed(t1), " ", op, " ", formatTrimmed(t2), " = ", formatTrimmed(tR)), /*#__PURE__*/React.createElement("div", {
+    className: "mt-6 text-center bg-cyan-50 p-4 rounded-xl text-cyan-800 font-bold"
   }, "💡 ", getText("tip"))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));

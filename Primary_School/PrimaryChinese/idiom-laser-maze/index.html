@@ -641,6 +641,7 @@ function IdiomLaserMaze() {
   const [inventoryCount, setInventoryCount] = useState(0);
   const [laserPath, setLaserPath] = useState([]);
   const [hitSequence, setHitSequence] = useState([]);
+  const [hitCoords, setHitCoords] = useState(new Set());
   const [isWon, setIsWon] = useState(false);
   const [showTutorial, setShowTutorial] = useState(true);
   const canvasRef = useRef(null);
@@ -654,6 +655,7 @@ function IdiomLaserMaze() {
     setInventoryCount(level.inventory);
     setIsWon(false);
     setHitSequence([]);
+    setHitCoords(new Set());
     setLaserPath([]);
   }, [currentLevelIdx, level]);
   useEffect(() => {
@@ -663,6 +665,7 @@ function IdiomLaserMaze() {
     if (!level) return;
     const path = [];
     const hits = [];
+    const coords = new Set();
     let cx = level.source.x;
     let cy = level.source.y;
     let dx = level.source.dir.x;
@@ -723,17 +726,23 @@ function IdiomLaserMaze() {
         }
       }
       const target = level.targets.find(t => t.x === cx && t.y === cy);
-      if (target) hits.push(target.char);
+      if (target) {
+        hits.push(target.char);
+        coords.add(`${target.x},${target.y}`);
+      }
     }
     setLaserPath(path);
     setHitSequence(hits);
+    setHitCoords(coords);
     const hitString = hits.join('');
     if (hitString === level.idiom) setIsWon(true);else setIsWon(false);
   };
   const getGridPos = e => {
     const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const scaleX = rect.width ? CANVAS_SIZE / rect.width : 1;
+    const scaleY = rect.height ? CANVAS_SIZE / rect.height : 1;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
     return {
       gridX: Math.floor(x / CELL_SIZE),
       gridY: Math.floor(y / CELL_SIZE)
@@ -742,17 +751,30 @@ function IdiomLaserMaze() {
   const handleMouseDown = e => {
     if (isWon) return;
     const pos = getGridPos(e);
+    if (pos.gridX < 0 || pos.gridX >= GRID_SIZE || pos.gridY < 0 || pos.gridY >= GRID_SIZE) return;
     const clickedMirrorIndex = mirrors.findIndex(m => m.x === pos.gridX && m.y === pos.gridY);
     if (clickedMirrorIndex >= 0) {
       if (e.button === 2) {
-        const newMirrors = [...mirrors];
-        newMirrors.splice(clickedMirrorIndex, 1);
+        const newMirrors = mirrors.filter((_, idx) => idx !== clickedMirrorIndex);
         setMirrors(newMirrors);
         setInventoryCount(c => c + 1);
       } else {
-        const newMirrors = [...mirrors];
-        newMirrors[clickedMirrorIndex].type = newMirrors[clickedMirrorIndex].type === '/' ? '\\' : '/';
+        const newMirrors = mirrors.map((m, idx) => idx === clickedMirrorIndex ? {
+          ...m,
+          type: m.type === '/' ? '\\' : '/'
+        } : m);
         setMirrors(newMirrors);
+      }
+    } else if (e.button === 0 && inventoryCount > 0) {
+      const hasObs = level.obstacles?.some(o => o.x === pos.gridX && o.y === pos.gridY);
+      if (!hasObs) {
+        setMirrors([...mirrors, {
+          x: pos.gridX,
+          y: pos.gridY,
+          type: '/',
+          id: Date.now()
+        }]);
+        setInventoryCount(c => c - 1);
       }
     }
   };
@@ -807,7 +829,7 @@ function IdiomLaserMaze() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     level.targets.forEach(t => {
-      const isHit = hitSequence.includes(t.char);
+      const isHit = hitCoords.has(`${t.x},${t.y}`);
       ctx.fillStyle = isHit ? '#fef3c7' : '#f3f4f6';
       ctx.fillRect(t.x * CELL_SIZE + 4, t.y * CELL_SIZE + 4, CELL_SIZE - 8, CELL_SIZE - 8);
       ctx.fillStyle = isHit ? '#d97706' : '#1f2937';
@@ -857,7 +879,7 @@ function IdiomLaserMaze() {
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
-  }, [mirrors, laserPath, hitSequence, isWon, level]);
+  }, [mirrors, laserPath, hitSequence, hitCoords, isWon, level]);
   const resetLevel = () => {
     setMirrors([]);
     setInventoryCount(level.inventory);

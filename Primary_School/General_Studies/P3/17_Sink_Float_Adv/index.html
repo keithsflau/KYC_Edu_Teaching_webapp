@@ -16,7 +16,15 @@
     <style>
       body {
         font-family: "Fredoka", "Noto Sans TC", sans-serif;
-        background: radial-gradient(circle at center, #bfdbfe 0%, #3b82f6 100%);
+        background: radial-gradient(circle at center, #bfdbfe 0%, #2563eb 100%);
+      }
+      @keyframes floatUp {
+        0% { transform: translateY(180px); opacity: 0; }
+        25% { opacity: 0.55; }
+        100% { transform: translateY(-20px); opacity: 0; }
+      }
+      .animate-float-up {
+        animation: floatUp linear infinite;
       }
     </style>
   </head>
@@ -230,18 +238,35 @@ const t = {
     it: "Moneta"
   },
   sponge: {
-    en: "Sponge",
-    zh: "海綿",
-    ja: "スポンジ",
-    ko: "스펀지",
-    es: "Esponja",
-    de: "Schwamm",
-    fi: "Sieni",
-    fr: "Éponge",
-    ar: "إسفنجة",
-    it: "Spugna"
-  }
+    en: "Dry Sponge",
+    zh: "乾海綿",
+    ja: "乾いたスポンジ",
+    ko: "마른 스펀지",
+    es: "Esponja seca",
+    de: "Trockener Schwamm",
+    fi: "Kuiva sieni",
+    fr: "Éponge sèche",
+    ar: "إسفنجة جافة",
+    it: "Spugna asciutta"
+  },
+  completed: { en: "Buoyancy Scientist!", zh: "浮沉科學小專家！", ja: "浮力博士！", ko: "부력 과학자!" },
+  reset: { en: "Test Again", zh: "重新實驗", ja: "もう一度実験", ko: "다시 실험" },
+  why_wood: { en: "Wood is less dense than water, so it floats.", zh: "木塊比同體積的水輕（密度低於水），所以會浮起。" },
+  why_rock: { en: "Rock is denser than water, so it sinks.", zh: "石頭比同體積的水重（密度高於水），所以會下沉。" },
+  why_clay_ball: { en: "A solid clay ball is denser than water and sinks.", zh: "實心泥膠球密度高於水，排水體積小，所以會沉入水底。" },
+  why_clay_boat: { en: "Shaping clay into a hollow boat traps air and displaces more water — shape matters!", zh: "把泥膠捏成中空船形後包圍空氣、排開更多水，浮力大增就會浮起！" },
+  why_orange_full: { en: "Tiny air pockets inside the peel act like a life jacket!", zh: "橙皮佈滿微小氣室，就像穿上救生衣一樣，令連皮橙浮在水面！" },
+  why_orange_peel: { en: "Without the air-filled peel, the juicy orange flesh is denser than water and sinks!", zh: "剝去橙皮後失去了氣室浮力，果肉密度大於水，便會下沉！" },
+  why_coin: { en: "Metal coins are much denser than water and sink immediately.", zh: "金屬硬幣密度遠高於水，放進水中便會迅速下沉。" },
+  why_sponge: { en: "Dry sponge holds lots of air inside its pores, helping it float.", zh: "乾海綿內部有大量孔洞充滿空氣，所以最初會浮在水面。" }
 };
+const bubbleSpecs = [
+  { left: 16, size: 14, dur: 3.2, delay: 0.2 },
+  { left: 34, size: 20, dur: 4.1, delay: 1.0 },
+  { left: 56, size: 12, dur: 2.8, delay: 0.6 },
+  { left: 74, size: 18, dur: 3.7, delay: 1.5 },
+  { left: 86, size: 15, dur: 3.0, delay: 0.9 }
+];
 const items = [{
   id: "wood",
   result: "float",
@@ -286,10 +311,11 @@ const items = [{
 function App() {
   const [lang, setLang] = useState("zh");
   const [currentItem, setCurrentItem] = useState(null);
-  const [phase, setPhase] = useState("predict"); // predict, testing, result
+  const [phase, setPhase] = useState("predict"); // predict, testing, result, done
   const [prediction, setPrediction] = useState(null);
   const [queue, setQueue] = useState([]);
-  const getText = key => t[key][lang] || t[key]["en"];
+  const [score, setScore] = useState(0);
+  const getText = key => (t[key] && (t[key][lang] || t[key]["en"])) || key;
   useEffect(() => {
     initGame();
   }, []);
@@ -299,13 +325,19 @@ function App() {
     setCurrentItem(q[0]);
     setPhase("predict");
     setPrediction(null);
+    setScore(0);
   };
   const handlePredict = guess => {
     setPrediction(guess);
     setPhase("testing");
   };
   const handleAnimationComplete = () => {
-    setPhase("result");
+    if (phase === "testing") {
+      if (currentItem && prediction === currentItem.result) {
+        setScore(s => s + 1);
+      }
+      setPhase("result");
+    }
   };
   const next = () => {
     const nextIdx = queue.indexOf(currentItem) + 1;
@@ -314,67 +346,76 @@ function App() {
       setPhase("predict");
       setPrediction(null);
     } else {
-      initGame(); // Reset loop
+      setPhase("done");
     }
   };
 
-  // Animation variant calculation
+  // Keep centered horizontally via x: "-50%" so Framer Motion doesn't override Tailwind translate!
   const dropVariants = {
     start: {
-      y: -200,
+      x: "-50%",
+      y: -175,
       opacity: 1
     },
     end: result => ({
-      y: result === "sink" ? 150 : 0,
-      // 0 is surface, 150 is bottom
+      x: "-50%",
+      y: result === "sink" ? 120 : -24,
       transition: {
         type: "spring",
-        damping: 10,
-        stiffness: 50
+        damping: 12,
+        stiffness: 55
       }
     })
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center select-none font-sans overflow-hidden"
+    className: "min-h-screen px-4 pb-6 pt-16 md:pt-6 flex flex-col items-center select-none font-sans overflow-x-hidden"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-white mb-2 mt-8 drop-shadow-md"
-  }, "🚢 ", getText("title")), currentItem && /*#__PURE__*/React.createElement("div", {
+    className: "text-3xl md:text-5xl font-black text-white mb-2 drop-shadow-md text-center"
+  }, "🚢 ", getText("title")), phase === "done" ? /*#__PURE__*/React.createElement("div", {
+    className: "bg-white/95 p-10 rounded-3xl shadow-2xl text-center mt-10 max-w-md w-full"
+  }, /*#__PURE__*/React.createElement("div", { className: "text-7xl mb-3" }, "🏆"), /*#__PURE__*/React.createElement("h2", { className: "text-3xl font-black text-blue-700 mb-3" }, getText("completed")), /*#__PURE__*/React.createElement("p", { className: "text-xl font-bold text-slate-600 mb-6" }, score, " / ", items.length), /*#__PURE__*/React.createElement("button", {
+    onClick: initGame,
+    className: "bg-blue-600 text-white px-10 py-3.5 rounded-full font-black text-xl shadow-xl hover:bg-blue-700"
+  }, getText("reset"), " 🔄")) : currentItem && /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-lg flex flex-col items-center flex-1 justify-center relative"
-  }, phase === "predict" && /*#__PURE__*/React.createElement(motion.div, {
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-black text-white bg-white/20 px-4 py-1 rounded-full mb-4"
+  }, queue.indexOf(currentItem) + 1, " / ", queue.length), phase === "predict" && /*#__PURE__*/React.createElement(motion.div, {
     initial: {
       scale: 0
     },
     animate: {
       scale: 1
     },
-    className: "bg-white p-6 rounded-[2rem] shadow-xl border-4 border-blue-200 mb-8 flex flex-col items-center z-20"
+    className: "bg-white p-5 rounded-[2rem] shadow-xl border-4 border-blue-200 mb-5 flex flex-col items-center z-20"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-8xl mb-2"
+    className: "text-7xl mb-2"
   }, currentItem.icon), /*#__PURE__*/React.createElement("div", {
-    className: "text-xl font-bold text-slate-700"
+    className: "text-xl font-black text-slate-700"
   }, getText(currentItem.id))), /*#__PURE__*/React.createElement("div", {
-    className: "relative w-80 h-96 border-x-8 border-b-8 border-white/50 rounded-b-3xl bg-blue-400/30 overflow-hidden mb-8 shadow-2xl backdrop-blur-sm"
+    className: "relative w-80 h-80 border-x-8 border-b-8 border-white/60 rounded-b-3xl bg-blue-400/30 overflow-hidden mb-6 shadow-2xl backdrop-blur-sm"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1/2 left-0 w-full h-1 bg-white/50 z-10"
+    className: "absolute top-1/2 left-0 w-full h-1 bg-white/70 z-10"
   }), /*#__PURE__*/React.createElement("div", {
     className: "absolute top-1/2 left-0 w-full h-full bg-blue-500/50"
   }), /*#__PURE__*/React.createElement("div", {
     className: "absolute top-1/2 bottom-0 left-0 w-full overflow-hidden"
-  }, [...Array(5)].map((_, i) => /*#__PURE__*/React.createElement("div", {
+  }, bubbleSpecs.map((b, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
-    className: "absolute bg-white/30 rounded-full animate-float-up",
+    className: "absolute bg-white/35 rounded-full animate-float-up",
     style: {
-      left: `${Math.random() * 100}%`,
-      width: `${Math.random() * 20 + 10}px`,
-      height: `${Math.random() * 20 + 10}px`,
-      animationDuration: `${Math.random() * 3 + 2}s`,
-      animationDelay: `${Math.random() * 2}s`
+      left: `${b.left}%`,
+      width: `${b.size}px`,
+      height: `${b.size}px`,
+      animationDuration: `${b.dur}s`,
+      animationDelay: `${b.delay}s`
     }
   }))), phase !== "predict" && /*#__PURE__*/React.createElement(motion.div, {
-    className: "absolute top-1/2 left-1/2 text-8xl -translate-x-1/2 -translate-y-1/2 z-20",
+    key: currentItem.id + "-drop",
+    className: "absolute top-1/2 left-1/2 text-7xl z-20",
     variants: dropVariants,
     initial: "start",
     animate: "end",
@@ -383,7 +424,7 @@ function App() {
   }, currentItem.icon)), phase === "predict" ? /*#__PURE__*/React.createElement("div", {
     className: "w-full"
   }, /*#__PURE__*/React.createElement("p", {
-    className: "text-white font-bold text-center mb-4 text-xl shadow-black drop-shadow-md"
+    className: "text-white font-bold text-center mb-4 text-xl drop-shadow-md"
   }, getText("predict")), /*#__PURE__*/React.createElement("div", {
     className: "flex gap-4"
   }, /*#__PURE__*/React.createElement("button", {
@@ -397,10 +438,10 @@ function App() {
   }, getText("test")) : /*#__PURE__*/React.createElement("div", {
     className: "w-full flex flex-col items-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: `text-3xl font-black mb-4 px-6 py-2 rounded-xl shadow-xl ${prediction === currentItem.result ? "bg-green-500 text-white" : "bg-yellow-400 text-black"}`
+    className: `text-2xl md:text-3xl font-black mb-3 px-6 py-2 rounded-xl shadow-xl ${prediction === currentItem.result ? "bg-green-500 text-white" : "bg-yellow-400 text-slate-900"}`
   }, prediction === currentItem.result ? getText("correct") : getText("wrong")), /*#__PURE__*/React.createElement("div", {
-    className: "font-bold text-white mb-6 text-xl"
-  }, getText(currentItem.id), " = ", getText(currentItem.result)), /*#__PURE__*/React.createElement("button", {
+    className: "bg-white/95 rounded-2xl p-4 mb-5 text-center shadow-lg w-full"
+  }, /*#__PURE__*/React.createElement("div", { className: "font-black text-blue-800 text-lg mb-1" }, getText(currentItem.id), " → ", getText(currentItem.result)), /*#__PURE__*/React.createElement("p", { className: "text-sm font-bold text-slate-600 leading-relaxed" }, "💡 ", getText("why_" + currentItem.id))), /*#__PURE__*/React.createElement("button", {
     onClick: next,
     className: "bg-white text-blue-600 font-black text-xl py-3 px-12 rounded-full shadow-xl hover:scale-105 transition-transform"
   }, getText("next"), " ➡️"))));
@@ -410,7 +451,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
   
       
       <!-- Footer -->
-      <footer class="text-center py-4 text-slate-500 text-sm">
+      <footer class="text-center py-4 text-blue-100 text-sm">
         <p class="italic mb-1">
           But God made the earth by his power; he founded the world by his wisdom and stretched out the heavens by his
           understanding. Jeremiah 10:12
@@ -418,7 +459,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
         <p class="text-xs mb-1 mt-2">
           「耶和華用能力創造大地，用智慧建立世界，用聰明鋪張穹蒼。」 耶利米書 10:12
         </p>
-        <p class="text-xs mt-2 pt-2 border-t border-slate-300">
+        <p class="text-xs mt-2 pt-2 border-t border-blue-400">
           @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
         </p>
       </footer>

@@ -114,7 +114,7 @@
             id="label-dist"
             class="text-xs font-bold text-indigo-400 uppercase mb-2"
           >
-            Distance d (Shift)
+            Constant d (r · n = d)
           </h3>
           <input
             type="range"
@@ -128,11 +128,15 @@
         </div>
 
         <div
-          class="p-4 bg-slate-900/50 rounded-xl font-mono text-xs border border-slate-700"
+          class="p-4 bg-slate-900/50 rounded-xl font-mono text-xs border border-slate-700 space-y-1"
         >
-          <div class="flex justify-between">
+          <div class="flex justify-between gap-2">
             <span id="label-eq" class="text-slate-400">Equation:</span>
             <span id="eq_text" class="text-white font-bold"></span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span id="label-perp" class="text-slate-400">Dist from O (|d|/|n|):</span>
+            <span id="perp_text" class="text-indigo-300 font-bold"></span>
           </div>
         </div>
       </div>
@@ -147,16 +151,20 @@
           title: "Equation of Plane",
           subtitle: "r · n = d",
           normal: "Normal n",
-          dist: "Distance d (Shift)",
+          dist: "Constant d (r · n = d)",
           eq: "Equation:",
+          perp: "Dist from O (|d|/|n|):",
+          invalid: "n cannot be zero vector",
           langBtn: "中文",
         },
         zh: {
           title: "平面方程式",
           subtitle: "r · n = d",
           normal: "法向量 n",
-          dist: "距離 d (平移)",
+          dist: "常數 d (r · n = d)",
           eq: "方程式:",
+          perp: "與原點距離 (|d|/|n|):",
+          invalid: "法向量不能為零向量",
           langBtn: "English",
         },
       };
@@ -171,6 +179,8 @@
         document.getElementById("label-normal").textContent = t.normal;
         document.getElementById("label-dist").textContent = t.dist;
         document.getElementById("label-eq").textContent = t.eq;
+        document.getElementById("label-perp").textContent = t.perp;
+        update();
       }
 
       document.getElementById("lang-btn").addEventListener("click", () => {
@@ -233,26 +243,37 @@
         const nz = parseFloat(document.getElementById("nz").value);
         const d = parseFloat(document.getElementById("dd").value);
 
-        const n = new THREE.Vector3(nx, ny, nz);
-        if (n.lengthSq() < 0.01) n.set(0, 1, 0); // Fallback
-        n.normalize();
+        const rawN = new THREE.Vector3(nx, ny, nz);
+        const nLen = rawN.length();
+        const isZero = nLen < 1e-6;
+        const nUnit = isZero ? new THREE.Vector3(0, 1, 0) : rawN.clone().divideScalar(nLen);
 
         // HUD
-        document.getElementById("eq_text").innerText = `${nx.toFixed(
-          1
-        )}x + ${ny.toFixed(1)}y + ${nz.toFixed(1)}z = ${d}`;
+        if (isZero) {
+          document.getElementById("eq_text").innerText = translations[currentLang].invalid;
+          document.getElementById("perp_text").innerText = "—";
+          plane.visible = false;
+          arrowN.visible = false;
+          return;
+        }
+        plane.visible = true;
+        arrowN.visible = true;
 
-        // Orient plane
-        plane.lookAt(n);
+        const fmtTerm = (coef, sym, first) => {
+          const sign = coef >= 0 ? (first ? "" : " + ") : (first ? "−" : " − ");
+          return `${sign}${Math.abs(coef).toFixed(1)}${sym}`;
+        };
+        document.getElementById("eq_text").innerText = `${fmtTerm(nx, "x", true)}${fmtTerm(ny, "y", false)}${fmtTerm(nz, "z", false)} = ${d.toFixed(1)}`;
+        document.getElementById("perp_text").innerText = (Math.abs(d) / nLen).toFixed(2);
 
-        // Position: Move along normal by distance d
-        // Equation is r . n = d.
-        // So distance from origin is d.
-        plane.position.copy(n.clone().multiplyScalar(d));
+        // True signed perpendicular distance from origin along unit normal is d / |n|
+        const signedDist = d / nLen;
+        plane.position.copy(nUnit.clone().multiplyScalar(signedDist));
+        plane.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nUnit);
 
-        // Arrow position
+        // Normal arrow anchored on the plane
         arrowN.position.copy(plane.position);
-        arrowN.setDirection(n);
+        arrowN.setDirection(nUnit);
       }
 
       document

@@ -135,8 +135,8 @@ const t = {
     it: "Attrarre"
   },
   hint: {
-    en: "Move your mouse (or finger) to guide the magnet — magnets attract iron balls through space!",
-    zh: "移動滑鼠（或手指）控制磁石位置——磁力能隔空吸引鐵珠穿過迷宮！",
+    en: "Move your mouse (or finger) — or tap the arrows — to guide the iron ball! Magnets attract iron through wood & air (like poles repel, unlike poles attract).",
+    zh: "移動滑鼠（或手指），或點擊下方方向鍵控制磁石——磁石同極相斥、異極相吸，磁力更能隔著空氣與木板吸引鐵珠！",
     ja: "マウスや指で磁石を動かして鉄球を引き付けよう！",
     ko: "마우스나 손가락으로 자석을 움직여 쇠구슬을 끌어당기세요!",
     es: "¡Mueve el ratón o el dedo para guiar el imán y atraer la bola de hierro!",
@@ -170,14 +170,33 @@ function App() {
     y: 5
   }); // Grid coords
   const [magnetPos, setMagnetPos] = useState({
-    x: 0,
-    y: 0
+    x: -200,
+    y: -200,
+    active: false
   }); // Screen px
-  const [gameState, setGameState] = useState("playing"); // playing, win, fail
+  const [gameState, setGameState] = useState("playing"); // playing, win
 
   const mazeRef = useRef(null);
-  const ballRef = useRef(null);
-  const getText = key => t[key][lang] || t[key]["en"];
+  const ballPosRef = useRef(ballPos);
+  const magnetPosRef = useRef(magnetPos);
+  ballPosRef.current = ballPos;
+  magnetPosRef.current = magnetPos;
+
+  const getText = key => (t[key] && (t[key][lang] || t[key]["en"])) || key;
+
+  const stepBall = (dxStep, dyStep) => {
+    if (gameState !== "playing") return;
+    const cur = ballPosRef.current;
+    const nx = cur.x + dxStep;
+    const ny = cur.y + dyStep;
+    if (ny >= 0 && ny < mazeGrid.length && nx >= 0 && nx < mazeGrid[0].length) {
+      const cell = mazeGrid[ny][nx];
+      if (cell !== 1) {
+        setBallPos({ x: nx, y: ny });
+        if (cell === 3) setGameState("win");
+      }
+    }
+  };
 
   // Mouse/Touch tracking for Magnet
   useEffect(() => {
@@ -187,110 +206,83 @@ function App() {
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       setMagnetPos({
         x: clientX,
-        y: clientY
+        y: clientY,
+        active: true
       });
     };
+    const handleKey = e => {
+      if (e.key === "ArrowUp") { e.preventDefault(); stepBall(0, -1); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); stepBall(0, 1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); stepBall(-1, 0); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); stepBall(1, 0); }
+    };
     window.addEventListener("mousemove", handleMove);
-    window.addEventListener("touchmove", handleMove);
+    window.addEventListener("touchmove", handleMove, { passive: true });
+    window.addEventListener("keydown", handleKey);
     return () => {
       window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("keydown", handleKey);
     };
   }, [gameState]);
 
-  // Physics Loop (Magnetic Pull)
+  // Smooth Magnetic Pull Physics Loop (reads refs so interval never resets on mousemove!)
   useEffect(() => {
-    if (gameState !== "playing" || !mazeRef.current) return;
+    if (gameState !== "playing") return;
     const interval = setInterval(() => {
-      if (!ballRef.current) return;
-      const ballRect = ballRef.current.getBoundingClientRect();
-      const ballCenter = {
-        x: ballRect.left + ballRect.width / 2,
-        y: ballRect.top + ballRect.height / 2
-      };
+      if (!mazeRef.current || !magnetPosRef.current.active) return;
+      const rect = mazeRef.current.getBoundingClientRect();
+      const cellW = rect.width / mazeGrid[0].length;
+      const cellH = rect.height / mazeGrid.length;
+      const cur = ballPosRef.current;
+      const ballCenterX = rect.left + (cur.x + 0.5) * cellW;
+      const ballCenterY = rect.top + (cur.y + 0.5) * cellH;
 
-      // Vector to magnet
-      const dx = magnetPos.x - ballCenter.x;
-      const dy = magnetPos.y - ballCenter.y;
+      const dx = magnetPosRef.current.x - ballCenterX;
+      const dy = magnetPosRef.current.y - ballCenterY;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 150) {
-        // Range
-        // Simplistic movement: move towards magnet if valid path
-        // We check projected new position
-        const speed = 5; // px per tick
-        const moveX = dx / dist * speed;
-        const moveY = dy / dist * speed;
-
-        // Convert back to grid roughly to check bounds
-        // This is tricky with px vs grid. Let's purely visual + simple bounds check
-        // Or keep grid logic strict.
-        // For P3, let's just make the ball follow magnet but stop at walls.
-
-        // Actually, let's just use CSS translation relative to container
-        // Easier: Ball tracks magnet with lag, checks collision with walls defined by divs.
-
-        // Let's stick to Grid Logic for simplicity of collision
-        // But allow smooth movement between cells? Too complex for simple App.
-        // Let's make it Discrete: Magnet is cursor. If magnet is close to adjacent cell, move there.
-
-        const cellSize = mazeRef.current.clientWidth / 8; // 8 cols
-        const gridX = Math.floor((ballCenter.x - mazeRef.current.getBoundingClientRect().left) / cellSize);
-        const gridY = Math.floor((ballCenter.y - mazeRef.current.getBoundingClientRect().top) / cellSize);
-
-        // Find target direction
-        let targetX = gridX;
-        let targetY = gridY;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          targetX += dx > 0 ? 1 : -1;
-        } else {
-          targetY += dy > 0 ? 1 : -1;
-        }
-
-        // Bounds check
-        if (targetY >= 0 && targetY < mazeGrid.length && targetX >= 0 && targetX < mazeGrid[0].length) {
-          const cell = mazeGrid[targetY][targetX];
-          if (cell !== 1) {
-            // Not wall
-            // Move visual ball position by updating state (smoothly via CSS transition)
-            // But wait, state is Grid Coords.
-            // Let's implement cooldown to prevent instant teleport
-            setBallPos({
-              x: targetX,
-              y: targetY
-            });
-            if (cell === 3) setGameState("win");
+      if (dist > 18 && dist < 190) {
+        const tryDirs = Math.abs(dx) > Math.abs(dy)
+          ? [[dx > 0 ? 1 : -1, 0], [0, dy > 0 ? 1 : -1]]
+          : [[0, dy > 0 ? 1 : -1], [dx > 0 ? 1 : -1, 0]];
+        for (const [sx, sy] of tryDirs) {
+          if (sx === 0 && sy === 0) continue;
+          const tx = cur.x + sx;
+          const ty = cur.y + sy;
+          if (ty >= 0 && ty < mazeGrid.length && tx >= 0 && tx < mazeGrid[0].length && mazeGrid[ty][tx] !== 1) {
+            setBallPos({ x: tx, y: ty });
+            if (mazeGrid[ty][tx] === 3) setGameState("win");
+            break;
           }
         }
       }
-    }, 200); // 5fps for grid movement
-
+    }, 140);
     return () => clearInterval(interval);
-  }, [magnetPos, gameState]);
+  }, [gameState]);
+
   const reset = () => {
-    setBallPos({
-      x: 1,
-      y: 5
-    });
+    setBallPos({ x: 1, y: 5 });
     setGameState("playing");
   };
+
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center select-none font-sans overflow-hidden"
+    className: "min-h-screen px-4 pb-6 pt-16 md:pt-6 flex flex-col items-center select-none font-sans overflow-x-hidden"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "fixed pointer-events-none z-50 text-6xl drop-shadow-2xl transition-transform duration-75",
+  }), magnetPos.active && gameState === "playing" && /*#__PURE__*/React.createElement("div", {
+    className: "fixed pointer-events-none z-50 text-5xl drop-shadow-2xl",
     style: {
       left: magnetPos.x,
       top: magnetPos.y,
       transform: "translate(-50%, -50%) rotate(-45deg)"
     }
   }, "🧲"), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-white mb-2 mt-8 drop-shadow-md z-10"
+    className: "text-3xl md:text-5xl font-black text-white mb-2 drop-shadow-md z-10 text-center"
   }, "🧲 ", getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "text-white font-bold mb-8 bg-black/20 px-8 py-2 rounded-full text-xl"
+    className: "text-white font-bold mb-5 bg-black/25 px-6 py-2 rounded-full text-base md:text-xl text-center"
   }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
-    className: `relative bg-white p-4 rounded-xl shadow-2xl border-8 border-slate-800 w-full max-w-2xl aspect-[8/7] ${gameState === "playing" ? "cursor-none" : ""}`
+    className: `relative bg-white p-3 md:p-4 rounded-2xl shadow-2xl border-8 border-slate-800 w-full max-w-2xl aspect-[8/7] ${gameState === "playing" ? "cursor-none" : ""}`
   }, /*#__PURE__*/React.createElement("div", {
     className: "relative h-full w-full",
     ref: mazeRef
@@ -298,27 +290,22 @@ function App() {
     className: "grid grid-rows-7 grid-cols-8 h-full w-full gap-1"
   }, mazeGrid.map((row, y) => row.map((cell, x) => /*#__PURE__*/React.createElement("div", {
     key: `${x}-${y}`,
-    className: `rounded-md flex items-center justify-center
-                                ${cell === 1 ? "bg-amber-800 shadow-inner" : "bg-slate-100"}
-                                ${cell === 3 ? "bg-green-400 animate-pulse" : ""}
-                            `
-  }, cell === 1 && /*#__PURE__*/React.createElement("div", {
-    className: "w-full h-full opacity-30 bg-[url('https://www.transparenttextures.com/patterns/wood-pattern.png')]"
-  }), cell === 3 && /*#__PURE__*/React.createElement("div", {
+    className: `rounded-md flex items-center justify-center ${cell === 1 ? "bg-amber-800 shadow-inner" : "bg-slate-100"} ${cell === 3 ? "bg-green-400 animate-pulse" : ""}`,
+    style: cell === 1 ? {
+      backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 6px, transparent 6px, transparent 12px)"
+    } : undefined
+  }, cell === 3 && /*#__PURE__*/React.createElement("div", {
     className: "text-3xl"
   }, "🚩"))))), /*#__PURE__*/React.createElement("div", {
-    ref: ballRef,
-    className: "absolute transition-all duration-300 ease-linear shadow-xl rounded-full bg-gradient-to-br from-gray-300 to-gray-500 border-2 border-gray-600 flex items-center justify-center text-xs font-bold text-white z-20",
+    className: "absolute transition-all duration-150 ease-out shadow-xl rounded-full bg-gradient-to-br from-slate-200 via-slate-400 to-slate-600 border-2 border-slate-700 flex items-center justify-center text-xs font-bold text-white z-20 pointer-events-none",
     style: {
       width: "10%",
-      height: "12%",
-      // Roughly grid cell size
+      height: "11.5%",
       left: `${ballPos.x * 12.5 + 1.25}%`,
-      // 100/8 = 12.5
-      top: `${ballPos.y * 14.28 + 1}%` // 100/7 = 14.28
+      top: `${ballPos.y * (100 / 7) + 1.4}%`
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-2/3 h-2/3 bg-white/30 rounded-full blur-[1px] absolute top-1 right-1"
+    className: "w-2/3 h-2/3 bg-white/40 rounded-full blur-[1px] absolute top-1 right-1"
   })), gameState === "win" && /*#__PURE__*/React.createElement(motion.div, {
     initial: {
       scale: 0
@@ -326,24 +313,38 @@ function App() {
     animate: {
       scale: 1
     },
-    className: "absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-center z-50 rounded-lg text-white"
+    className: "absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-center z-50 rounded-lg text-white p-4"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-8xl mb-4"
+    className: "text-7xl mb-3"
   }, "🎉"), /*#__PURE__*/React.createElement("h2", {
-    className: "text-5xl font-black mb-8 text-green-400"
+    className: "text-4xl md:text-5xl font-black mb-6 text-green-400"
   }, getText("win")), /*#__PURE__*/React.createElement("button", {
     onClick: reset,
-    className: "bg-green-500 hover:bg-green-600 text-white font-black text-3xl px-12 py-6 rounded-full shadow-xl transition-transform hover:scale-105 cursor-pointer pointer-events-auto"
+    className: "bg-green-500 hover:bg-green-600 text-white font-black text-2xl px-10 py-4 rounded-full shadow-xl transition-transform hover:scale-105 cursor-pointer pointer-events-auto"
   }, getText("reset"), " 🔄")))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-8 text-white/80 font-bold text-center"
-  }, getText("hint")));
+    className: "mt-4 flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => stepBall(-1, 0),
+    className: "bg-white/90 hover:bg-white text-slate-800 font-black px-4 py-2 rounded-xl shadow active:scale-95"
+  }, "⬅️"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => stepBall(0, -1),
+    className: "bg-white/90 hover:bg-white text-slate-800 font-black px-4 py-2 rounded-xl shadow active:scale-95"
+  }, "⬆️"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => stepBall(0, 1),
+    className: "bg-white/90 hover:bg-white text-slate-800 font-black px-4 py-2 rounded-xl shadow active:scale-95"
+  }, "⬇️"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => stepBall(1, 0),
+    className: "bg-white/90 hover:bg-white text-slate-800 font-black px-4 py-2 rounded-xl shadow active:scale-95"
+  }, "➡️")), /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 text-white font-bold text-center max-w-2xl bg-black/20 px-5 py-2.5 rounded-2xl text-sm md:text-base"
+  }, "🧭 ", getText("hint")));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>
   
       
       <!-- Footer -->
-      <footer class="text-center py-4 text-slate-500 text-sm">
+      <footer class="text-center py-4 text-red-100 text-sm">
         <p class="italic mb-1">
           But God made the earth by his power; he founded the world by his wisdom and stretched out the heavens by his
           understanding. Jeremiah 10:12
@@ -351,7 +352,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.c
         <p class="text-xs mb-1 mt-2">
           「耶和華用能力創造大地，用智慧建立世界，用聰明鋪張穹蒼。」 耶利米書 10:12
         </p>
-        <p class="text-xs mt-2 pt-2 border-t border-slate-300">
+        <p class="text-xs mt-2 pt-2 border-t border-red-400">
           @ 2025 Education Engineering Portfolio | Generated by Gemini Pro 3.0 | Prepared by SF Lau
         </p>
       </footer>

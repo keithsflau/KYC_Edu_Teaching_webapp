@@ -254,7 +254,7 @@ const DATA_STORY = [
       { text: "百合花害羞地低著頭，不敢看人。", isP: true },
       { text: "小草也從泥土裡探出頭來，好奇地張望。", isP: true },
       { text: "一隻小蜜蜂飛過了圍牆。", isP: false },
-      { text: "它停在一朵黃花上採蜜。", isP: false },
+      { text: "牠停在一朵黃花上採蜜。", isP: false },
       { text: "風兒跑過來，輕輕地跟每一朵花說早安。", isP: true },
       { text: "整個花園都充滿了生氣。", isP: false },
     ],
@@ -740,8 +740,10 @@ function renderFindCard() {
   document.getElementById("btnFindNo").disabled = false;
   document
     .getElementById("btnFindYes")
-    .classList.remove("opacity-20", "ring-4");
-  document.getElementById("btnFindNo").classList.remove("opacity-20", "ring-4");
+    .classList.remove("opacity-20", "ring-4", "ring-brand-200");
+  document
+    .getElementById("btnFindNo")
+    .classList.remove("opacity-20", "ring-4", "ring-brand-200");
   document.getElementById("btnFindNext").classList.add("hidden");
 }
 
@@ -821,7 +823,14 @@ function renderCompareCard() {
 
   document.querySelectorAll(".cmp-btn").forEach((b) => {
     b.disabled = false;
-    b.classList.remove("opacity-50", "ring-4", "ring-slate-300");
+    b.classList.remove(
+      "opacity-50",
+      "ring-4",
+      "ring-slate-300",
+      "ring-brand-400",
+      "ring-orange-400",
+      "ring-slate-400"
+    );
   });
 }
 
@@ -973,13 +982,22 @@ function pickDiffRewriteBase() {
   document.getElementById("rwFeedback").classList.add("hidden");
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderRewriteGallery() {
   const ul = document.getElementById("rwGallery");
   ul.innerHTML = "";
   state.rewriteWorks.forEach((w) => {
     const li = document.createElement("li");
     li.className = "p-3 bg-white border border-slate-100 rounded-xl text-sm";
-    li.innerHTML = `<div class="text-xs text-slate-400 mb-1">原句：${w.base}</div><div class="font-bold text-slate-700">${w.text}</div>`;
+    li.innerHTML = `<div class="text-xs text-slate-400 mb-1">原句：${escapeHtml(w.base)}</div><div class="font-bold text-slate-700">${escapeHtml(w.text)}</div>`;
     ul.appendChild(li);
   });
 }
@@ -1139,7 +1157,7 @@ function renderChallengeLeaderboard() {
     const li = document.createElement("li");
     li.className =
       "flex justify-between p-2 bg-slate-50 rounded-lg text-sm font-bold text-slate-600";
-    li.innerHTML = `<span>#${i + 1} ${r.name}</span> <span>${
+    li.innerHTML = `<span>#${i + 1} ${escapeHtml(r.name)}</span> <span>${
       r.score
     } 分</span>`;
     ul.appendChild(li);
@@ -1182,7 +1200,7 @@ function renderVoteList() {
       "p-4 rounded-xl border border-slate-200 flex justify-between items-center bg-white";
     li.innerHTML = `
       <div>
-        <div class="font-bold text-lg text-slate-800">${c.text}</div>
+        <div class="font-bold text-lg text-slate-800">${escapeHtml(c.text)}</div>
         <div class="text-xs text-slate-400">ID: ${c.id}</div>
       </div>
       <button class="px-4 py-2 bg-brand-50 hover:bg-brand-100 text-brand-600 rounded-lg font-bold transition-colors" onclick="castVote(${c.id})">
@@ -1196,7 +1214,7 @@ function renderVoteList() {
     rLi.className = "text-xs";
     rLi.innerHTML = `
       <div class="flex justify-between text-indigo-200 mb-1">
-        <span class="truncate w-32">${c.text}</span>
+        <span class="truncate w-32">${escapeHtml(c.text)}</span>
         <span>${c.votes} 票</span>
       </div>
       <div class="w-full bg-black/20 rounded-full h-2">

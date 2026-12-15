@@ -76,8 +76,8 @@ const initialGrid = Array(9).fill(null);
 const App = () => {
   const [grid, setGrid] = useState(initialGrid);
   const [selectedComp, setSelectedComp] = useState(null);
-  const [isClosed, setIsClosed] = useState(false);
-  const [switchState, setSwitchState] = useState(false); // false = open (off), true = closed (on)
+  const [litBulbs, setLitBulbs] = useState(() => new Set());
+  const isClosed = litBulbs.size > 0;
 
   const handleDrop = index => {
     if (selectedComp) {
@@ -93,7 +93,10 @@ const App = () => {
   const toggleSwitch = index => {
     const newGrid = [...grid];
     if (newGrid[index] && newGrid[index].id === "switch") {
-      newGrid[index].state = !newGrid[index].state;
+      newGrid[index] = {
+        ...newGrid[index],
+        state: !newGrid[index].state
+      };
       setGrid(newGrid);
     }
   };
@@ -102,8 +105,13 @@ const App = () => {
     newGrid[index] = null;
     setGrid(newGrid);
   };
+  const clearBoard = () => {
+    setGrid(Array(9).fill(null));
+    setSelectedComp(null);
+  };
 
-  // Circuit: battery must connect to bulb through adjacent conducting cells (wires, closed switch, etc.)
+  // True closed-loop circuit check: a bulb lights ONLY if there is a closed conducting
+  // loop (simple cycle of >= 4 adjacent conducting cells) passing through BOTH a battery and that bulb.
   useEffect(() => {
     const conducts = c => {
       if (!c) return false;
@@ -120,28 +128,42 @@ const App = () => {
       if (col < 2) out.push(i + 1);
       return out;
     };
-    const start = grid.findIndex(c => c && c.id === "battery");
-    const goal = grid.findIndex(c => c && c.id === "bulb");
-    if (start === -1 || goal === -1) {
-      setIsClosed(false);
+    const batteries = [];
+    const bulbs = [];
+    grid.forEach((c, idx) => {
+      if (!c) return;
+      if (c.id === "battery") batteries.push(idx);
+      if (c.id === "bulb") bulbs.push(idx);
+    });
+    if (batteries.length === 0 || bulbs.length === 0) {
+      setLitBulbs(new Set());
       return;
     }
-    const q = [start];
-    const seen = new Set([start]);
-    while (q.length) {
-      const i = q.shift();
-      if (i === goal) {
-        setIsClosed(true);
-        return;
-      }
-      for (const j of neighbors(i)) {
-        if (seen.has(j)) continue;
-        if (!conducts(grid[j])) continue;
-        seen.add(j);
-        q.push(j);
+    const sharesClosedLoop = (start, target) => {
+      const visited = new Set([start]);
+      const dfs = (curr, seenTarget, depth) => {
+        for (const next of neighbors(curr)) {
+          if (next === start && depth >= 4 && seenTarget) return true;
+          if (visited.has(next)) continue;
+          if (!conducts(grid[next])) continue;
+          visited.add(next);
+          if (dfs(next, seenTarget || next === target, depth + 1)) return true;
+          visited.delete(next);
+        }
+        return false;
+      };
+      return dfs(start, false, 1);
+    };
+    const activeBulbs = new Set();
+    for (const bulbIdx of bulbs) {
+      for (const batIdx of batteries) {
+        if (sharesClosedLoop(batIdx, bulbIdx)) {
+          activeBulbs.add(bulbIdx);
+          break;
+        }
       }
     }
-    setIsClosed(false);
+    setLitBulbs(activeBulbs);
   }, [grid]);
   return /*#__PURE__*/React.createElement("div", {
     className: "p-8 max-w-5xl mx-auto min-h-screen flex flex-col items-center"
@@ -153,7 +175,7 @@ const App = () => {
     className: "text-4xl font-extrabold text-slate-800 mb-2"
   }, "Circuit Constructor"), /*#__PURE__*/React.createElement("p", {
     className: "text-slate-500"
-  }, "Build a simple circuit. Place components to light the bulb.")), /*#__PURE__*/React.createElement("div", {
+  }, "Build a simple circuit. Place components in a closed loop to light the bulb.")), /*#__PURE__*/React.createElement("div", {
     className: "flex flex-col md:flex-row gap-12 w-full"
   }, /*#__PURE__*/React.createElement("div", {
     className: "bg-white p-6 rounded-3xl shadow-xl border border-orange-100 w-full md:w-1/4 h-fit"
@@ -169,9 +191,14 @@ const App = () => {
     className: `fa-solid ${comp.icon} text-2xl`
   }), /*#__PURE__*/React.createElement("span", {
     className: "text-xs font-bold"
-  }, comp.name)))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-8 bg-blue-50 p-4 rounded-xl text-blue-800 text-xs border border-blue-200"
-  }, /*#__PURE__*/React.createElement("strong", null, "Tip:"), " Fill the grid corners or edges to simulate a closed loop. Place at least 1 Battery and 1 Bulb.")), /*#__PURE__*/React.createElement("div", {
+  }, comp.name)))), /*#__PURE__*/React.createElement("button", {
+    onClick: clearBoard,
+    className: "mt-4 w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold uppercase tracking-wider transition-colors"
+  }, /*#__PURE__*/React.createElement("i", {
+    className: "fa-solid fa-rotate-left mr-1.5"
+  }), "Clear Board"), /*#__PURE__*/React.createElement("div", {
+    className: "mt-6 bg-blue-50 p-4 rounded-xl text-blue-800 text-xs border border-blue-200"
+  }, /*#__PURE__*/React.createElement("strong", null, "Tip:"), " Current needs a complete ", /*#__PURE__*/React.createElement("strong", null, "closed loop"), " (at least 4 connected cells) containing both a Battery and a Light Bulb. Click a Switch to open or close it.")), /*#__PURE__*/React.createElement("div", {
     className: "bg-slate-800 p-8 rounded-3xl shadow-2xl w-full md:w-3/4 flex items-center justify-center relative"
   }, /*#__PURE__*/React.createElement("div", {
     className: "grid grid-cols-3 gap-2 bg-slate-700 p-4 rounded-xl border-2 border-slate-600"
@@ -181,13 +208,21 @@ const App = () => {
     className: `w-32 h-32 bg-slate-900 rounded-lg border-2 border-slate-600 flex items-center justify-center relative component-slot cursor-pointer ${selectedComp ? "hover:border-orange-400" : ""}`
   }, !cell && /*#__PURE__*/React.createElement("div", {
     className: "w-1 h-1 bg-slate-600 rounded-full"
-  }), cell && /*#__PURE__*/React.createElement("div", {
-    className: `flex flex-col items-center transition-all ${isClosed && cell.id === "bulb" ? "text-yellow-400 scale-110 drop-shadow-[0_0_10px_rgba(250,204,21,0.8)]" : "text-slate-300"}`
+  }), cell && cell.id === "switch" && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    title: "Remove switch",
+    onClick: e => {
+      e.stopPropagation();
+      clearIndex(i);
+    },
+    className: "absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-slate-700 hover:bg-red-500 text-slate-300 hover:text-white text-xs flex items-center justify-center"
+  }, "×"), cell && /*#__PURE__*/React.createElement("div", {
+    className: `flex flex-col items-center transition-all ${litBulbs.has(i) && cell.id === "bulb" ? "text-yellow-400 scale-110 drop-shadow-[0_0_10px_rgba(250,204,21,0.8)]" : "text-slate-300"}`
   }, /*#__PURE__*/React.createElement("i", {
-    className: `fa-solid ${cell.id === "wire" ? "fa-minus rotate-90 scale-150" : cell.icon} text-4xl mb-2`
+    className: `fa-solid ${cell.id === "wire" ? "fa-minus rotate-90 scale-150" : cell.id === "switch" ? cell.state ? "fa-toggle-on text-green-400" : "fa-toggle-off" : cell.icon} text-4xl mb-2`
   }), cell.id === "switch" && /*#__PURE__*/React.createElement("span", {
     className: `text-xs font-bold uppercase px-2 py-0.5 rounded ${cell.state ? "bg-green-500 text-white" : "bg-red-500 text-white"}`
-  }, cell.state ? "CLOSED" : "OPEN"), cell.id === "bulb" && isClosed && /*#__PURE__*/React.createElement("span", {
+  }, cell.state ? "CLOSED" : "OPEN"), cell.id === "bulb" && litBulbs.has(i) && /*#__PURE__*/React.createElement("span", {
     className: "text-xs font-bold text-yellow-500 uppercase"
   }, "ON"))))), /*#__PURE__*/React.createElement("div", {
     className: `absolute top-4 right-4 px-4 py-2 rounded-full font-bold uppercase text-sm border-2 ${isClosed ? "bg-green-500 text-white border-green-600" : "bg-slate-700 text-slate-500 border-slate-600"}`

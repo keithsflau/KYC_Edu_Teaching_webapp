@@ -25,7 +25,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useRef
 } = React;
 const {
   motion,
@@ -266,6 +267,30 @@ const t = {
     fr: "Rejouer",
     ar: "العب مرة أخرى",
     it: "Gioca di Nuovo"
+  },
+  reasonPrivate: {
+    en: "Personal details (phone, address, password, school, uniform photo) must stay secret from strangers!",
+    zh: "電話、住址、密碼、學校及校服照都屬於個人私隱，切勿向陌生人透露！",
+    ja: "電話番号・住所・パスワード・学校名・制服の写真は秘密にしましょう！",
+    ko: "전화번호, 주소, 비밀번호, 학교 이름, 교복 사진은 꼭 비밀로 지켜요!",
+    es: "¡Los datos personales y fotos con uniforme deben mantenerse en secreto!",
+    de: "Persönliche Daten und Fotos in Schuluniform immer geheim halten!",
+    fi: "Henkilötiedot ja koulupukukuvat on pidettävä salassa!",
+    fr: "Les infos personnelles et photos en uniforme doivent rester secrètes !",
+    ar: "المعلومات الشخصية وصور الزي المدرسي يجب أن تبقى سرية!",
+    it: "Dati personali e foto in uniforme devono restare segreti!"
+  },
+  reasonPublic: {
+    en: "General interests (favorite color, food, hobby, pet) do not reveal where you live or study.",
+    zh: "喜歡的顏色、食物、嗜好或寵物不會洩露你的住址和聯絡方法，可以輕鬆分享。",
+    ja: "好きな色や食べ物、趣味などは住所がバレない安全な話題です。",
+    ko: "좋아하는 색, 음식, 취미 등은 집 주소가 노출되지 않는 안전한 정보예요.",
+    es: "Los gustos generales no revelan dónde vives ni estudias.",
+    de: "Allgemeine Vorlieben verraten nicht, wo du wohnst.",
+    fi: "Yleiset kiinnostuksen kohteet eivät paljasta osoitettasi.",
+    fr: "Les goûts généraux ne révèlent pas ton adresse ni ton école.",
+    ar: "الاهتمامات العامة لا تكشف عن مكان سكنك أو مدرستك.",
+    it: "Gli interessi generali non rivelano dove abiti o studi."
   }
 };
 const dataItems = [{
@@ -309,23 +334,26 @@ const dataItems = [{
 }];
 function App() {
   const [lang, setLang] = useState("zh");
-  const [queue, setQueue] = useState([]);
-  const [currentItem, setCurrentItem] = useState(null);
+  const [queue, setQueue] = useState(() => [...dataItems].sort(() => Math.random() - 0.5));
+  const [curIdx, setCurIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [feedback, setFeedback] = useState(null);
+  const timerRef = useRef(null);
   const getText = key => t[key][lang] || t[key]["en"];
+  const currentItem = curIdx < queue.length ? queue[curIdx] : null;
   useEffect(() => {
-    initGame();
+    return () => clearTimeout(timerRef.current);
   }, []);
   const initGame = () => {
+    clearTimeout(timerRef.current);
     const q = [...dataItems].sort(() => Math.random() - 0.5);
     setQueue(q);
-    setCurrentItem(q[0]);
+    setCurIdx(0);
     setScore(0);
     setFeedback(null);
   };
   const handleChoice = choice => {
-    if (feedback) return;
+    if (feedback || !currentItem) return;
     if (choice === currentItem.type) {
       setScore(s => s + 10);
       setFeedback("correct");
@@ -333,29 +361,30 @@ function App() {
       setScore(s => Math.max(0, s - 5));
       setFeedback("wrong");
     }
-    setTimeout(() => {
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
       setFeedback(null);
-      const nextIdx = queue.indexOf(currentItem) + 1;
-      if (nextIdx < queue.length) {
-        setCurrentItem(queue[nextIdx]);
-      } else {
-        setCurrentItem(null); // Finished
-      }
-    }, 1000);
+      setCurIdx(i => i + 1);
+    }, 1250);
   };
+  const maxScore = dataItems.length * 10;
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center"
+    className: "min-h-screen p-4 flex flex-col items-center pb-12"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-indigo-900 mb-4 mt-8 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full"
+    className: "text-4xl md:text-5xl font-black text-indigo-900 mb-4 mt-14 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full text-center"
   }, "🔒 ", getText("title")), currentItem ? /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-md flex flex-col items-center"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "font-bold text-indigo-700 mb-6 bg-white px-4 py-1 rounded-full shadow"
-  }, getText("score"), ": ", score), /*#__PURE__*/React.createElement("div", {
-    className: "relative w-72 h-96 bg-white rounded-3xl shadow-2xl border-8 border-indigo-100 flex flex-col items-center justify-center p-6 text-center mb-8 transform transition-transform hover:scale-105"
+    className: "flex items-center gap-3 mb-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-indigo-700 bg-white px-4 py-1 rounded-full shadow"
+  }, getText("score"), ": ", score, " / ", maxScore), /*#__PURE__*/React.createElement("div", {
+    className: "font-bold text-slate-600 bg-white/80 px-3 py-1 rounded-full shadow text-sm"
+  }, curIdx + 1, " / ", queue.length)), /*#__PURE__*/React.createElement("div", {
+    className: "relative w-72 h-96 bg-white rounded-3xl shadow-2xl border-8 border-indigo-100 flex flex-col items-center justify-center p-6 text-center mb-6 transform transition-transform"
   }, /*#__PURE__*/React.createElement("div", {
     className: "absolute top-4 right-4 text-3xl opacity-20"
   }, "❓"), /*#__PURE__*/React.createElement(motion.div, {
@@ -374,25 +403,31 @@ function App() {
   }, getText(currentItem.id)), feedback && /*#__PURE__*/React.createElement(motion.div, {
     initial: {
       opacity: 0,
-      y: 20
+      y: 12
     },
     animate: {
       opacity: 1,
       y: 0
     },
-    className: `absolute inset-0 bg-white/90 flex items-center justify-center text-3xl font-black rounded-2xl ${feedback === "correct" ? "text-green-600" : "text-red-500"}`
-  }, getText(feedback))), /*#__PURE__*/React.createElement("p", {
-    className: "font-bold text-slate-500 mb-6 bg-indigo-50 px-4 py-2 rounded-xl text-center"
+    className: `absolute inset-0 bg-white/95 flex flex-col items-center justify-center p-5 rounded-2xl ${feedback === "correct" ? "text-green-600" : "text-red-500"}`
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-3xl font-black mb-3"
+  }, feedback === "correct" ? "✅ " : "⚠️ ", getText(feedback)), /*#__PURE__*/React.createElement("p", {
+    className: "text-sm font-bold text-slate-600 leading-relaxed"
+  }, getText(currentItem.type === "private" ? "reasonPrivate" : "reasonPublic")))), /*#__PURE__*/React.createElement("p", {
+    className: "font-bold text-slate-600 mb-5 bg-indigo-50 px-4 py-2 rounded-xl text-center"
   }, "\"", getText("instruction"), "\""), /*#__PURE__*/React.createElement("div", {
     className: "flex gap-4 w-full"
   }, /*#__PURE__*/React.createElement("button", {
+    disabled: !!feedback,
     onClick: () => handleChoice("public"),
-    className: "flex-1 bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl shadow-xl font-bold text-lg flex flex-col items-center border-b-4 border-green-700 active:border-b-0 active:translate-y-1"
+    className: "flex-1 bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white py-4 rounded-2xl shadow-xl font-bold text-lg flex flex-col items-center border-b-4 border-green-700 active:border-b-0 active:translate-y-1"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-3xl mb-1"
   }, "📢"), getText("public")), /*#__PURE__*/React.createElement("button", {
+    disabled: !!feedback,
     onClick: () => handleChoice("private"),
-    className: "flex-1 bg-red-500 hover:bg-red-600 text-white py-4 rounded-2xl shadow-xl font-bold text-lg flex flex-col items-center border-b-4 border-red-700 active:border-b-0 active:translate-y-1"
+    className: "flex-1 bg-red-500 hover:bg-red-600 disabled:opacity-60 text-white py-4 rounded-2xl shadow-xl font-bold text-lg flex flex-col items-center border-b-4 border-red-700 active:border-b-0 active:translate-y-1"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-3xl mb-1"
   }, "🤫"), getText("private")))) : /*#__PURE__*/React.createElement("div", {
@@ -403,7 +438,7 @@ function App() {
     className: "text-3xl font-black text-indigo-800 mb-6"
   }, getText("completed")), /*#__PURE__*/React.createElement("p", {
     className: "text-xl mb-8 font-bold text-slate-600"
-  }, getText("score"), ": ", score), /*#__PURE__*/React.createElement("button", {
+  }, getText("score"), ": ", score, " / ", maxScore), /*#__PURE__*/React.createElement("button", {
     onClick: initGame,
     className: "bg-indigo-500 text-white px-10 py-4 rounded-full font-black text-xl hover:bg-indigo-600 shadow-xl border-b-4 border-indigo-700 active:border-b-0 active:translate-y-1"
   }, getText("restart"), " 🔄")));

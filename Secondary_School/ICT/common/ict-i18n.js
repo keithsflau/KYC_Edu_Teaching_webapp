@@ -7,10 +7,11 @@
   "use strict";
 
   function normalizeIctLang(code, fallback) {
-    var def = fallback === "zh-Hant" || fallback === "zh" ? "zh-Hant" : "en";
+    var def = fallback === "zh-Hant" || fallback === "zh" || fallback === "tc" ? "zh-Hant" : "en";
     if (!code) return def;
     var s = String(code).toLowerCase();
-    if (s.indexOf("zh") === 0) return "zh-Hant";
+    // Legacy app toggles use "tc" (Traditional Chinese); treat it as zh-Hant.
+    if (s.indexOf("zh") === 0 || s === "tc" || s.indexOf("hant") !== -1) return "zh-Hant";
     if (s.indexOf("en") === 0) return "en";
     return def;
   }

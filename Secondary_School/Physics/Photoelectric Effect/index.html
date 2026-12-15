@@ -188,10 +188,16 @@
     <script>
         // --- Physics Constants & State ---
         const CONSTANTS = {
-            hc: 1240, // eV * nm (Simplified for easy calculation)
-            mass_e: 9.11e-31, // kg
-            e: 1.602e-19 // C
+            hc: 1239.84, // eV * nm (hc / e)
+            mass_e: 9.109e-31, // kg
+            e: 1.602e-19, // C
+            vScale: 2.5 // px/frame per sqrt(eV)
         };
+        function getPlatePositions() {
+            const emitterX = Math.min(250, Math.round(canvas.width * 0.3));
+            const collectorX = Math.max(emitterX + 120, Math.min(650, canvas.width - 40));
+            return { emitterX, collectorX, gap: collectorX - emitterX };
+        }
 
         let state = {
             lambda: 400,      // nm
@@ -331,13 +337,13 @@
 
         class Electron {
             constructor(y, keMax_eV) {
-                this.x = 250; // Emitter Plate Position
+                const { emitterX } = getPlatePositions();
+                this.x = emitterX; // Emitter Plate Position
                 this.y = y;
                 this.ke_eV = keMax_eV; // Initial Energy in eV
                 
-                // Visual Speed Scaling: map 0-5eV to 0-8 pixels/frame
-                // Base speed comes from initial KE
-                this.vx = Math.sqrt(this.ke_eV) * 2.5; 
+                // Visual Speed Scaling: v0 = vScale * sqrt(KE_eV)
+                this.vx = Math.sqrt(this.ke_eV) * CONSTANTS.vScale; 
                 
                 // Spread emission slightly
                 this.vy = (Math.random() - 0.5) * 0.5; 
@@ -347,26 +353,25 @@
             }
 
             update() {
-                // Apply Voltage Force
-                // Force is proportional to Voltage. 
-                // Acceleration = Force / Mass. 
-                // Simulating this: change vx based on voltage.
-                
-                const acceleration = state.voltage * 0.15; // Arbitrary scaling for visual feel
+                // Exact Work-Energy kinematics across the emitter-collector gap d:
+                // 0.5 * v_final^2 - 0.5 * v0^2 = a * d  =>  a = (vScale^2 / (2 * d)) * V
+                // So an electron with KE_max reaches the collector iff KE_max + e*V > 0 (exact stopping potential V_s = KE_max / e).
+                const { emitterX, collectorX, gap } = getPlatePositions();
+                const acceleration = (CONSTANTS.vScale * CONSTANTS.vScale / (2 * gap)) * state.voltage;
                 this.vx += acceleration;
 
                 this.x += this.vx;
                 this.y += this.vy;
 
                 // 1. Hit Collector (Success)
-                if (this.x > 650) {
+                if (this.x >= collectorX) {
                     this.active = false;
                     currentFlow++;
                 }
 
-                // 2. Turned Back (Retarding potential too strong)
-                if (this.vx < 0 && this.x < 250) {
-                    this.x = 250;
+                // 2. Turned Back (Retarding potential exceeds KE_max / e)
+                if (this.vx < 0 && this.x <= emitterX) {
+                    this.x = emitterX;
                     this.active = false; // Absorbed back into emitter
                 }
             }
@@ -394,29 +399,39 @@
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             // Draw Apparatus
+            const { emitterX, collectorX, gap } = getPlatePositions();
             // Source Light
             ctx.fillStyle = "#333";
             ctx.fillRect(10, 50, 40, 300);
             
             // Emitter Plate (Cathode) - Left
             ctx.fillStyle = "#555"; // Zinc/Metal color
-            ctx.fillRect(240, 50, 10, 300); // Plate
+            ctx.fillRect(emitterX - 10, 50, 10, 300); // Plate
             ctx.strokeStyle = "#777";
-            ctx.beginPath(); ctx.moveTo(245, 200); ctx.lineTo(245, 400); ctx.stroke(); // Wire
+            ctx.beginPath(); ctx.moveTo(emitterX - 5, 200); ctx.lineTo(emitterX - 5, 400); ctx.stroke(); // Wire
             
             // Collector Plate (Anode) - Right
             ctx.fillStyle = "#555";
-            ctx.fillRect(650, 50, 10, 300);
+            ctx.fillRect(collectorX, 50, 10, 300);
             ctx.strokeStyle = "#777";
-            ctx.beginPath(); ctx.moveTo(655, 200); ctx.lineTo(655, 400); ctx.stroke(); // Wire
+            ctx.beginPath(); ctx.moveTo(collectorX + 5, 200); ctx.lineTo(collectorX + 5, 400); ctx.stroke(); // Wire
 
             // Voltage Field Visual
+            // Note: Electrons are negatively charged (q = -e), so electrostatic force F = -eE is OPPOSITE to E-field!
+            // Accelerating (+V on collector): E points Left (<--), Force on e- points Right (-->).
+            // Retarding (-V on collector): E points Right (-->), Force on e- points Left (<--).
             if (state.voltage !== 0) {
                 ctx.fillStyle = state.voltage > 0 ? "rgba(0, 255, 0, 0.05)" : "rgba(255, 0, 0, 0.05)";
-                ctx.fillRect(250, 50, 400, 300);
+                ctx.fillRect(emitterX, 50, gap, 300);
                 ctx.fillStyle = "white";
                 ctx.font = "12px monospace";
-                ctx.fillText(state.voltage > 0 ? "E-Field --> (Accelerating)" : "E-Field <-- (Retarding)", 350, 380);
+                ctx.fillText(
+                    state.voltage > 0
+                        ? "E-Field <-- | Force on e- --> (Accelerating)"
+                        : "E-Field --> | Force on e- <-- (Retarding)",
+                    emitterX + Math.max(10, (gap - 300) / 2),
+                    380
+                );
             }
 
             // Spawn Photons based on Intensity
@@ -431,7 +446,7 @@
                 p.draw();
 
                 // Hit Emitter Plate logic
-                if (p.x >= 240) {
+                if (p.x >= emitterX - 10) {
                     // Physics Check: Does it eject an electron?
                     if (state.isEmitting) {
                         electrons.push(new Electron(p.y, state.keMax));

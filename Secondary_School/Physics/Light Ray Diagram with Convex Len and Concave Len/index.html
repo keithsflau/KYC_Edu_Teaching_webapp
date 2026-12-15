@@ -280,16 +280,19 @@
             ctx.fill();
         }
 
-        function drawArrow(x, y, height, color, label) {
+        function drawArrow(x, y, height, color, label, isDashed = false) {
             ctx.strokeStyle = color;
             ctx.fillStyle = color;
             ctx.lineWidth = 3;
 
             // Shaft
             ctx.beginPath();
+            if (isDashed) ctx.setLineDash([5, 4]);
+            else ctx.setLineDash([]);
             ctx.moveTo(x, y);
             ctx.lineTo(x, y - height);
             ctx.stroke();
+            ctx.setLineDash([]);
 
             // Head
             ctx.beginPath();
@@ -372,7 +375,7 @@
                 
                 // Limit drawing if image shoots way off screen
                 if (Math.abs(state.di) < 2000) {
-                    drawArrow(imgX, cy, state.hi, imgColor, label);
+                    drawArrow(imgX, cy, state.hi, imgColor, label, state.di < 0);
                 }
             }
 
@@ -393,8 +396,9 @@
                 // We want to draw it long enough. 
                 // Slope m = (y2-y1)/(x2-x1) = (cy - objTopY) / (f)
                 const slope1 = (cy - objTopY) / state.f;
-                const endX1 = cx + 500;
-                const endY1 = objTopY + slope1 * 500;
+                const rightSpan = Math.max(500, canvas.width - cx);
+                const endX1 = cx + rightSpan;
+                const endY1 = objTopY + slope1 * rightSpan;
                 drawRay(cx, objTopY, endX1, endY1, rayColor);
 
                 // If Virtual (Image on left), trace back dashed
@@ -409,8 +413,9 @@
                 const slope1 = (objTopY - cy) / (state.f); // dx is state.f
                 
                 // Draw diverging ray to the right
-                const endX1 = cx + 500;
-                const endY1 = objTopY + slope1 * 500;
+                const rightSpan = Math.max(500, canvas.width - cx);
+                const endX1 = cx + rightSpan;
+                const endY1 = objTopY + slope1 * rightSpan;
                 drawRay(cx, objTopY, endX1, endY1, rayColor);
 
                 // Draw dashed trace back to F (Left)
@@ -423,9 +428,15 @@
             
             // Draw forward part
             const slope2 = (cy - objTopY) / state.do; // This is positive slope visually (downwards)
-            const endX2 = cx + 500;
-            const endY2 = cy + slope2 * 500;
+            const rightSpan2 = Math.max(500, canvas.width - cx);
+            const endX2 = cx + rightSpan2;
+            const endY2 = cy + slope2 * rightSpan2;
             drawRay(objTopX, objTopY, endX2, endY2, rayColor);
+
+            // For Virtual Convex image (do < f), image lies behind the object on the left: draw dashed extension back to image tip
+            if (state.lensType === 'convex' && state.di < 0 && imgTopX !== null) {
+                drawRay(objTopX, objTopY, imgTopX, imgTopY, rayColor, true);
+            }
 
             // For Concave or Virtual Convex, the image is formed "behind" (left side) along this line
             // But since the line is straight, the ray IS the trace back. We don't need a separate dashed line

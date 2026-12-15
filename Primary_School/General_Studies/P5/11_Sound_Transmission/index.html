@@ -19,7 +19,7 @@
   <body>
     <div id="root"></div>
     <script>
-const { useState, useMemo } = React;
+const { useState, useMemo, useRef, useEffect } = React;
 const { motion } = window.Motion;
 const { LanguageSelector } = window.MathI18n || { LanguageSelector: () => null };
 
@@ -45,7 +45,7 @@ const t = {
   vacuum: { en: "Vacuum (Space)", zh: "真空 (外太空)", ja: "真空 (宇宙)", ko: "진공 (우주)" },
   gas: { en: "Gas (Air)", zh: "氣體 (空氣)", ja: "気体 (空気)", ko: "기체 (공기)" },
   liquid: { en: "Liquid (Water)", zh: "液體 (水)", ja: "液体 (水)", ko: "액체 (물)" },
-  solid: { en: "Solid (Wood/Metal)", zh: "固體 (木/金屬)", ja: "固体 (木/金属)", ko: "고체 (나무/금속)" },
+  solid: { en: "Solid (Metal / Iron)", zh: "固體 (金屬／鐵)", ja: "固体 (金属／鉄)", ko: "고체 (금속/철)" },
   speed: { en: "Speed", zh: "傳播速度", ja: "速度", ko: "속도" },
   speedVacuum: { en: "Cannot travel (0 m/s) — No medium! 🔇", zh: "無法傳播 (0 m/s) — 沒有介質粒子！🔇", ja: "伝わらない (0 m/s) 🔇", ko: "전달 불가 (0 m/s) 🔇" },
   speedGas: { en: "Slow (~340 m/s) 🐢", zh: "較慢（約 340 m/s）🐢", ja: "遅い (約340 m/s) 🐢", ko: "느림 (약 340 m/s) 🐢" },
@@ -53,7 +53,7 @@ const t = {
   speedSolid: { en: "Fastest (~5,000 m/s) ⚡", zh: "最快（約 5,000 m/s）⚡", ja: "最速 (約5,000 m/s) ⚡", ko: "가장 빠름 (약 5,000 m/s) ⚡" },
   rule: {
     en: "Key Physics: Sound requires a medium (particles) to vibrate — it CANNOT travel in a vacuum! Speed order: Solid > Liquid > Gas.",
-    zh: "核心物理概念：聲音必須依靠介質粒子震動傳播，因此「不能在真空傳播」！傳播速度比較：固體 ＞ 液體 ＞ 氣體。",
+    zh: "核心物理概念：聲音必須依靠介質粒子振動傳播，因此「不能在真空傳播」！粒子排列越緊密，傳播越快：固體 ＞ 液體 ＞ 氣體。",
     ja: "重要ポイント：音は物質の振動で伝わるため真空では伝わりません！速さ：固体 ＞ 液体 ＞ 気体。",
     ko: "핵심 원리: 소리는 매질이 필요하므로 진공에서는 전달되지 않습니다! 속도: 고체 > 액체 > 기체."
   }
@@ -61,16 +61,18 @@ const t = {
 
 const media = [
   { id: "vacuum", speed: 0, particles: 0, color: "bg-slate-900", dotColor: "bg-white/20" },
-  { id: "gas", speed: 2.2, particles: 14, color: "bg-sky-100", dotColor: "bg-sky-700/30" },
-  { id: "liquid", speed: 1.0, particles: 45, color: "bg-blue-300", dotColor: "bg-blue-900/30" },
-  { id: "solid", speed: 0.35, particles: 110, color: "bg-amber-700", dotColor: "bg-amber-100/35" }
+  { id: "gas", speed: 2.2, particles: 14, color: "bg-sky-100", dotColor: "bg-sky-700/35" },
+  { id: "liquid", speed: 1.0, particles: 45, color: "bg-blue-300", dotColor: "bg-blue-900/35" },
+  { id: "solid", speed: 0.35, particles: 110, color: "bg-amber-700", dotColor: "bg-amber-100/40" }
 ];
 
 function App() {
   const [lang, setLang] = useState("zh");
   const [activeMedium, setActiveMedium] = useState("gas");
-  const [wave, setWave] = useState(false);
+  const [waveKey, setWaveKey] = useState(0);
+  const [waveActive, setWaveActive] = useState(false);
   const [blockedMsg, setBlockedMsg] = useState(false);
+  const blockTimerRef = useRef(null);
 
   const particleLayout = useMemo(() => {
     const m = media.find(x => x.id === activeMedium);
@@ -80,27 +82,33 @@ function App() {
     }));
   }, [activeMedium]);
 
+  useEffect(() => {
+    return () => { if (blockTimerRef.current) clearTimeout(blockTimerRef.current); };
+  }, []);
+
   const getText = key => (t[key] && (t[key][lang] || t[key].en)) || key;
   const currentM = media.find(m => m.id === activeMedium);
 
   const playSound = () => {
+    if (blockTimerRef.current) clearTimeout(blockTimerRef.current);
     if (activeMedium === "vacuum") {
-      setWave(false);
+      setWaveActive(false);
       setBlockedMsg(true);
-      setTimeout(() => setBlockedMsg(false), 1200);
+      blockTimerRef.current = setTimeout(() => setBlockedMsg(false), 1200);
       return;
     }
     setBlockedMsg(false);
-    setWave(false);
-    setTimeout(() => setWave(true), 40);
+    setWaveKey(k => k + 1);
+    setWaveActive(true);
   };
 
   const speedKey = activeMedium === "vacuum" ? "speedVacuum"
     : activeMedium === "gas" ? "speedGas"
     : activeMedium === "liquid" ? "speedLiquid" : "speedSolid";
+  const colon = (lang === "zh" || lang === "ja") ? "：" : ": ";
 
   return React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center pt-16 pb-6 px-4"
   },
     React.createElement(LanguageSelector, { lang: lang, setLang: setLang }),
     React.createElement("h1", {
@@ -110,7 +118,7 @@ function App() {
     React.createElement("div", { className: "flex flex-wrap justify-center gap-3 mb-6" },
       media.map(m => React.createElement("button", {
         key: m.id,
-        onClick: () => { setActiveMedium(m.id); setWave(false); setBlockedMsg(false); },
+        onClick: () => { setActiveMedium(m.id); setWaveActive(false); setBlockedMsg(false); },
         className: `px-5 py-2.5 rounded-full font-bold border-4 transition-transform active:scale-95 ${
           activeMedium === m.id ? "border-indigo-500 bg-indigo-100 text-indigo-900" : "border-transparent bg-white text-slate-700 shadow"
         }`
@@ -131,38 +139,39 @@ function App() {
         }))
       ),
       React.createElement("div", {
-        className: "absolute left-8 top-1/2 -translate-y-1/2 text-6xl z-10 select-none"
+        className: "absolute left-6 top-1/2 -translate-y-1/2 text-5xl md:text-6xl z-10 select-none"
       }, activeMedium === "vacuum" ? "🔇" : "🔊"),
       React.createElement("div", {
-        className: "absolute right-8 top-1/2 -translate-y-1/2 text-5xl z-10 select-none"
+        className: "absolute right-6 top-1/2 -translate-y-1/2 text-4xl md:text-5xl z-10 select-none"
       }, "👂"),
       React.createElement("div", {
-        className: `absolute bottom-4 left-1/2 -translate-x-1/2 font-bold text-center px-4 text-sm pointer-events-none ${
-          activeMedium === "vacuum" || activeMedium === "solid" ? "text-white/90" : "text-slate-700"
+        className: `absolute bottom-4 left-1/2 -translate-x-1/2 w-11/12 font-bold text-center px-4 text-xs md:text-sm pointer-events-none ${
+          activeMedium === "vacuum" || activeMedium === "solid" ? "text-white/95" : "text-slate-700"
         }`
       }, getText("instruction")),
 
       blockedMsg && React.createElement("div", {
-        className: "absolute inset-0 flex items-center justify-center z-20 pointer-events-none"
+        className: "absolute inset-0 flex items-center justify-center z-20 pointer-events-none px-4"
       },
         React.createElement("div", {
-          className: "bg-red-600/90 text-white px-6 py-3 rounded-2xl font-black text-lg shadow-2xl animate-pulse"
+          className: "bg-red-600/95 text-white px-6 py-3 rounded-2xl font-black text-base md:text-lg shadow-2xl animate-pulse text-center"
         }, "🚫 ", getText("speedVacuum"))
       ),
 
-      wave && currentM.speed > 0 && React.createElement(motion.div, {
-        className: "absolute left-24 top-0 bottom-0 w-3 bg-yellow-300/80 shadow-[0_0_24px_#fde047]",
-        initial: { x: 0, opacity: 1, scaleX: 1 },
-        animate: { x: 760, opacity: 0.2, scaleX: 4 },
+      waveActive && currentM.speed > 0 && React.createElement(motion.div, {
+        key: waveKey,
+        className: "absolute top-0 bottom-0 w-3 bg-yellow-300/85 shadow-[0_0_24px_#fde047]",
+        initial: { left: "14%", opacity: 1, scaleX: 1 },
+        animate: { left: "86%", opacity: 0.2, scaleX: 3.5 },
         transition: { duration: currentM.speed, ease: "linear" },
-        onAnimationComplete: () => setWave(false)
+        onAnimationComplete: () => setWaveActive(false)
       })
     ),
 
     React.createElement("div", {
       className: "mt-6 text-xl md:text-2xl font-black text-slate-800 text-center"
-    }, getText("speed"), "：",
-      React.createElement("span", { className: "ml-1 text-indigo-600" }, getText(speedKey))
+    }, getText("speed"), colon,
+      React.createElement("span", { className: "text-indigo-600" }, getText(speedKey))
     ),
 
     React.createElement("div", {

@@ -12,10 +12,11 @@ function battleIndexHtml(depth) {
   const p = "../".repeat(depth);
   return fs
     .readFileSync(path.join(SHARED, "war-page.html"), "utf8")
-    .replace('href="../../"', 'href="../"')
+    .replace('href="../index.html"', 'href="../"')
     .replace("← 返回目錄 · All wars", "← 返回戰爭目錄 · Back to war")
-    .replace(/\.\.\/\.\.\/lib\//g, `${p}lib/`)
-    .replace('src="../../shared/app.js"', `src="${p}shared/app.js"`);
+    .replace(/\.\.\/lib\//g, `${p}lib/`)
+    .replace('src="../wars/ww2-europe/normandy/data.js"', 'src="data.js"')
+    .replace('src="app.js"', `src="${p}shared/app.js"`);
 }
 
 function geoBox(lng, lat, dLng, dLat, Z) {

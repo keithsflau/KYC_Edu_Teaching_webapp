@@ -196,16 +196,20 @@ const stagesData = [{
   icon: "👴",
   color: "bg-slate-300"
 }];
+function makeShuffledStages() {
+  let arr = [...stagesData];
+  do {
+    arr = [...stagesData].sort(() => Math.random() - 0.5);
+  } while (arr.every((v, i) => v.id === correctOrder[i]));
+  return arr;
+}
 function App() {
   const [lang, setLang] = useState("zh");
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(() => makeShuffledStages());
   const [status, setStatus] = useState(null);
   // Mobile stacks vertically (flex-col) — Reorder axis must match layout
   const [axis, setAxis] = useState("x");
   const getText = key => t[key][lang] || t[key]["en"];
-  useEffect(() => {
-    shuffle();
-  }, []);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
     const sync = () => setAxis(mq.matches ? "x" : "y");
@@ -214,8 +218,19 @@ function App() {
     return () => mq.removeEventListener("change", sync);
   }, []);
   const shuffle = () => {
-    const s = [...stagesData].sort(() => Math.random() - 0.5);
-    setItems(s);
+    setItems(makeShuffledStages());
+    setStatus(null);
+  };
+  const moveItem = (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= items.length) return;
+    setItems(prev => {
+      const next = [...prev];
+      const tmp = next[index];
+      next[index] = next[target];
+      next[target] = tmp;
+      return next;
+    });
     setStatus(null);
   };
   const check = () => {
@@ -224,39 +239,66 @@ function App() {
     if (isCorrect) setStatus("correct");else setStatus("wrong");
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center"
+    className: "min-h-screen p-4 flex flex-col items-center pb-12"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-purple-800 mb-4 mt-8 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full"
+    className: "text-4xl md:text-5xl font-black text-purple-800 mb-4 mt-14 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full text-center"
   }, "📈 ", getText("title")), /*#__PURE__*/React.createElement("p", {
-    className: "font-bold text-purple-700 mb-6"
+    className: "font-bold text-purple-700 mb-6 text-center"
   }, getText("instruction")), /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-4xl relative"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "hidden lg:block absolute top-1/2 left-0 w-full h-4 bg-white/50 rounded-full -z-10 transform -translate-y-1/2"
+    className: "hidden lg:block absolute top-1/2 left-0 w-full h-4 bg-white/60 rounded-full z-0 transform -translate-y-1/2"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute right-0 top-1/2 -translate-y-1/2 text-2xl"
+    className: "absolute -right-2 top-1/2 -translate-y-1/2 text-2xl"
   }, "➡️")), /*#__PURE__*/React.createElement(Reorder.Group, {
     axis: axis,
     values: items,
-    onReorder: setItems,
-    className: "flex flex-col lg:flex-row gap-4 justify-between items-center min-h-[300px]"
-  }, items.map(item => /*#__PURE__*/React.createElement(Reorder.Item, {
-    key: item.id,
-    value: item,
-    className: "cursor-grab active:cursor-grabbing"
-  }, /*#__PURE__*/React.createElement(motion.div, {
-    className: `${item.color} w-32 h-40 lg:w-40 lg:h-56 rounded-3xl shadow-lg border-4 border-white flex flex-col items-center justify-center gap-2 hover:scale-105 transition-transform`,
-    layout: true
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-5xl lg:text-7xl filter drop-shadow-md"
-  }, item.icon), /*#__PURE__*/React.createElement("span", {
-    className: "font-bold text-slate-700 bg-white/60 px-2 rounded-lg text-sm md:text-base"
-  }, getText(item.label))))))), status && /*#__PURE__*/React.createElement("div", {
+    onReorder: next => {
+      setItems(next);
+      setStatus(null);
+    },
+    className: "relative z-10 flex flex-col lg:flex-row gap-4 justify-between items-center min-h-[300px]"
+  }, items.map((item, idx) => {
+    const isPosRight = status && item.id === correctOrder[idx];
+    const isPosWrong = status && item.id !== correctOrder[idx];
+    return /*#__PURE__*/React.createElement(Reorder.Item, {
+      key: item.id,
+      value: item,
+      className: "cursor-grab active:cursor-grabbing"
+    }, /*#__PURE__*/React.createElement(motion.div, {
+      className: `${item.color} w-44 h-44 lg:w-40 lg:h-60 rounded-3xl shadow-lg border-4 flex flex-col items-center justify-center gap-2 hover:scale-105 transition-transform p-2 ${isPosRight ? "border-green-500 ring-4 ring-green-200" : isPosWrong ? "border-red-500 ring-4 ring-red-200" : "border-white"}`,
+      layout: true
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "text-xs font-black bg-white/80 text-purple-800 px-2.5 py-0.5 rounded-full"
+    }, idx + 1), /*#__PURE__*/React.createElement("span", {
+      className: "text-5xl lg:text-6xl filter drop-shadow-md"
+    }, item.icon), /*#__PURE__*/React.createElement("span", {
+      className: "font-bold text-slate-700 bg-white/70 px-2.5 py-0.5 rounded-lg text-sm md:text-base text-center"
+    }, getText(item.label)), /*#__PURE__*/React.createElement("div", {
+      className: "flex gap-2 mt-1"
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: e => {
+        e.stopPropagation();
+        moveItem(idx, -1);
+      },
+      disabled: idx === 0,
+      className: "w-7 h-7 rounded-full bg-white/85 hover:bg-white disabled:opacity-30 text-xs font-black text-purple-800 shadow flex items-center justify-center"
+    }, axis === "x" ? "◀" : "▲"), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: e => {
+        e.stopPropagation();
+        moveItem(idx, 1);
+      },
+      disabled: idx === items.length - 1,
+      className: "w-7 h-7 rounded-full bg-white/85 hover:bg-white disabled:opacity-30 text-xs font-black text-purple-800 shadow flex items-center justify-center"
+    }, axis === "x" ? "▶" : "▼"))));
+  }))), status && /*#__PURE__*/React.createElement("div", {
     className: `mt-6 p-4 rounded-2xl font-black text-center text-xl shadow w-full max-w-md ${status === "correct" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`
-  }, getText(status)), /*#__PURE__*/React.createElement("div", {
+  }, status === "correct" ? "✅ " : "⚠️ ", getText(status)), /*#__PURE__*/React.createElement("div", {
     className: "flex gap-4 w-full max-w-sm mt-8"
   }, /*#__PURE__*/React.createElement("button", {
     onClick: check,

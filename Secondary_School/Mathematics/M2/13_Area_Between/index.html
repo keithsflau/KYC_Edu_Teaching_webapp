@@ -45,7 +45,7 @@ const translations = {
   en: {
     unit: "Unit 3: Integration",
     title: "Area Between Curves",
-    subtitle: "∫ [f(x) - g(x)] dx",
+    subtitle: "∫ |f(x) − g(x)| dx",
     calcArea: "Calculated Area",
     bounded: "Bounded Region",
     lower: "Lower Limit a:",
@@ -57,7 +57,7 @@ const translations = {
   zh: {
     unit: "第三單元：積分",
     title: "曲線間的面積",
-    subtitle: "∫ [f(x) - g(x)] dx",
+    subtitle: "∫ |f(x) − g(x)| dx",
     calcArea: "計算面積",
     bounded: "圍成區域",
     lower: "下限 a:",
@@ -77,19 +77,19 @@ const App = () => {
   const g = x => 0.5 * x + 1;
 
   // Limits
-  const [a, setA] = useState(1);
-  const [b, setB] = useState(5);
+  const [a, setA] = useState(0);
+  const [b, setB] = useState(3.5);
 
   // Integrals
-  // Area = Int (f - g) dx
-  // Approximation by summing small strips
+  // Area = Int |f(x) - g(x)| dx using midpoint rule
   const calculateArea = (start, end) => {
-    const step = 0.01;
+    const steps = 400;
+    const dx = (end - start) / steps;
+    if (dx <= 0) return 0;
     let sum = 0;
-    for (let x = start; x < end; x += step) {
-      const y1 = f(x);
-      const y2 = g(x);
-      if (y1 > y2) sum += (y1 - y2) * step;
+    for (let i = 0; i < steps; i++) {
+      const x = start + (i + 0.5) * dx;
+      sum += Math.abs(f(x) - g(x)) * dx;
     }
     return sum;
   };
@@ -114,7 +114,7 @@ const App = () => {
   const handleMouseMove = e => {
     if (!dragging) return;
     const rect = svgRef.current.getBoundingClientRect();
-    let xVal = fromScreenX(e.clientX - rect.left);
+    let xVal = fromScreenX((e.clientX - rect.left) * (w / rect.width));
     if (xVal < -0.5) xVal = -0.5;
     if (xVal > 6) xVal = 6;
     if (dragging === "a") setA(xVal);
@@ -143,27 +143,33 @@ const App = () => {
     return `${s.x},${s.y}`;
   }).join(" L ")}`;
 
-  // Area Path
+  // Area Path (non-self-intersecting envelope between max and min)
   const start = Math.min(a, b);
   const end = Math.max(a, b);
   const areaPts = [];
-  for (let x = start; x <= end; x += 0.1) areaPts.push({
-    x,
-    yTop: f(x),
-    yBot: g(x)
-  });
-
-  // Construct area polygon: Move top, then line down, then bot backwards
-  let areaD = "";
+  const areaSteps = 80;
   if (Math.abs(end - start) > 0.01) {
+    for (let i = 0; i <= areaSteps; i++) {
+      const x = start + (end - start) * (i / areaSteps);
+      const y1 = f(x);
+      const y2 = g(x);
+      areaPts.push({
+        x,
+        yTop: Math.max(y1, y2),
+        yBot: Math.min(y1, y2)
+      });
+    }
+  }
+
+  let areaD = "";
+  if (areaPts.length > 1) {
     areaD += `M ${areaPts.map(p => {
       const s = toScreen(p.x, p.yTop);
-      return `${s.x},${s.y}`;
+      return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
     }).join(" L ")}`;
-    areaD += ` L ${toScreen(end, g(end)).x},${toScreen(end, g(end)).y}`;
-    areaD += ` L ${areaPts.reverse().map(p => {
+    areaD += ` L ${[...areaPts].reverse().map(p => {
       const s = toScreen(p.x, p.yBot);
-      return `${s.x},${s.y}`;
+      return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
     }).join(" L ")}`;
     areaD += " Z";
   }

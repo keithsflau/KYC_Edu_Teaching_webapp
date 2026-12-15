@@ -188,6 +188,8 @@ const t = {
     ar: "بطارية 1.5V",
     it: "Pila 1,5V"
   },
+  onShort: { en: "ON", zh: "開", ja: "入", ko: "켜짐" },
+  offShort: { en: "OFF", zh: "關", ja: "切", ko: "꺼짐" },
   switchLabel: {
     en: "Knife Switch",
     zh: "閘刀開關",
@@ -345,12 +347,16 @@ function App() {
     const yTop = 158;
     const height = 136;
     const step = height / coils;
-    const strokeW = Math.max(2.6, Math.min(5.2, step * 0.42));
+    const strokeW = Math.max(2.6, Math.min(5.0, step * 0.4));
     return Array.from({ length: coils }, (_, i) => {
-      const cy = yTop + (i + 0.5) * step;
+      const yStart = yTop + i * step;
+      const yMid = yTop + (i + 0.5) * step;
+      const yNext = yTop + (i + 1) * step;
       return {
         i,
-        cy,
+        yStart,
+        yMid,
+        yNext,
         step,
         strokeW
       };
@@ -360,15 +366,15 @@ function App() {
   const e = React.createElement;
   const wireColor = powerOn ? "#f97316" : "#9a3412";
   const wireGlow = powerOn ? "#fbbf24" : "#b45309";
-  const firstY = coilTurns[0].cy;
-  const lastY = coilTurns[coilTurns.length - 1].cy;
+  const firstStartY = coilTurns[0].yStart;
+  const lastEndY = coilTurns[coilTurns.length - 1].yMid;
 
   return e("div", {
-    className: "min-h-screen flex flex-col items-center px-4 py-6"
+    className: "min-h-screen flex flex-col items-center pt-16 pb-8 px-4"
   },
     e(LanguageSelector, { lang: lang, setLang: setLang }),
     e("h1", {
-      className: "text-3xl md:text-4xl font-black mb-2 mt-6 text-amber-400 drop-shadow-lg text-center"
+      className: "text-3xl md:text-4xl font-black mb-2 text-amber-400 drop-shadow-lg text-center"
     }, "🧲 ", getText("title")),
     e("p", {
       className: "text-slate-300 text-sm md:text-base font-semibold mb-6 text-center max-w-2xl"
@@ -513,18 +519,18 @@ function App() {
             strokeLinecap: "round",
             strokeLinejoin: "round"
           }),
-          // Wire 2: Switch right post (252,82) -> (358,82) -> top-right of coil (358, firstY)
+          // Wire 2: Switch right post (252,82) -> (358,82) -> exact top-right entry of coil turn 0 (358, firstStartY)
           e("path", {
-            d: `M 252 82 L 358 82 L 358 ${firstY.toFixed(1)}`,
+            d: `M 252 82 L 358 82 L 358 ${firstStartY.toFixed(1)}`,
             fill: "none",
             stroke: wireColor,
             strokeWidth: "5.5",
             strokeLinecap: "round",
             strokeLinejoin: "round"
           }),
-          // Wire 3: bottom-left of coil (322, lastY) -> (230, lastY) -> (230, 330) -> Battery - (75, 330)
+          // Wire 3: exact bottom-left exit of final coil turn (322, lastEndY) -> (230, lastEndY) -> (230, 330) -> Battery - (75, 330)
           e("path", {
-            d: `M 322 ${lastY.toFixed(1)} L 230 ${lastY.toFixed(1)} L 230 330 L 75 330`,
+            d: `M 322 ${lastEndY.toFixed(1)} L 230 ${lastEndY.toFixed(1)} L 230 330 L 75 330`,
             fill: "none",
             stroke: wireColor,
             strokeWidth: "5.5",
@@ -535,8 +541,8 @@ function App() {
           // Current animation overlay along wires when ON
           powerOn && e("g", { fill: "none", stroke: "#fde047", strokeWidth: "2.8", strokeDasharray: "6 10", strokeLinecap: "round", className: "current-flow" },
             e("path", { d: "M 75 152 L 75 82 L 176 82" }),
-            e("path", { d: `M 252 82 L 358 82 L 358 ${firstY.toFixed(1)}` }),
-            e("path", { d: `M 322 ${lastY.toFixed(1)} L 230 ${lastY.toFixed(1)} L 230 330 L 75 330` })
+            e("path", { d: `M 252 82 L 358 82 L 358 ${firstStartY.toFixed(1)}` }),
+            e("path", { d: `M 322 ${lastEndY.toFixed(1)} L 230 ${lastEndY.toFixed(1)} L 230 330 L 75 330` })
           ),
 
           // Realistic Interactive Knife Switch at Top (x=152..276, y=64..100)
@@ -561,16 +567,16 @@ function App() {
             e("circle", { cx: 176, cy: 82, r: 6.5, fill: "#b45309", stroke: "#451a03", strokeWidth: "1.8" }),
             e("circle", { cx: 252, cy: 82, r: 5, fill: "#b45309", stroke: "#451a03", strokeWidth: "1.5" }),
             e("text", { x: 214, y: 118, textAnchor: "middle", fill: "#334155", fontSize: "12", fontWeight: "800" },
-              getText("switchLabel") + " (" + (powerOn ? "ON" : "OFF") + ")"
+              getText("switchLabel") + "（" + (powerOn ? getText("onShort") : getText("offShort")) + "）"
             )
           ),
 
-          // Back halves of copper coils (BEHIND the soft iron nail)
+          // Back halves of copper coils (BEHIND the soft iron nail; only between turns 0..coils-2 so no dangling rear tail!)
           e("g", null,
-            coilTurns.map(turn =>
+            coilTurns.slice(0, -1).map(turn =>
               e("path", {
                 key: "back-" + turn.i,
-                d: `M 322 ${(turn.cy + turn.step * 0.25).toFixed(1)} Q 340 ${(turn.cy + turn.step * 0.05).toFixed(1)} 358 ${(turn.cy + turn.step * 0.55).toFixed(1)}`,
+                d: `M 322 ${turn.yMid.toFixed(1)} Q 340 ${((turn.yMid + turn.yNext) / 2 - turn.step * 0.08).toFixed(1)} 358 ${turn.yNext.toFixed(1)}`,
                 fill: "none",
                 stroke: "#7c2d12",
                 strokeWidth: turn.strokeW,
@@ -594,19 +600,21 @@ function App() {
             e("text", { x: 432, y: 230, textAnchor: "middle", fill: "#334155", fontSize: "12", fontWeight: "800" }, getText("nailLabel"))
           ),
 
-          // Front halves of copper coils (IN FRONT of the soft iron nail — Right-Hand Grip Rule: R->L front = Top N, Bottom S!)
+          // Front halves of copper coils (IN FRONT of the soft iron nail). Conventional current enters the coil at the
+          // top-right (from battery +) and flows RIGHT->LEFT across the front of each turn. Viewed from above the loop is
+          // clockwise, so by the Right-Hand Grip Rule the nail HEAD (top) is S and the nail TIP (bottom) is N.
           e("g", null,
             coilTurns.map(turn =>
               e("g", { key: "front-" + turn.i },
                 e("path", {
-                  d: `M 358 ${(turn.cy - turn.step * 0.22).toFixed(1)} Q 340 ${(turn.cy + turn.step * 0.14).toFixed(1)} 322 ${(turn.cy + turn.step * 0.25).toFixed(1)}`,
+                  d: `M 358 ${turn.yStart.toFixed(1)} Q 340 ${((turn.yStart + turn.yMid) / 2 + turn.step * 0.08).toFixed(1)} 322 ${turn.yMid.toFixed(1)}`,
                   fill: "none",
                   stroke: wireColor,
                   strokeWidth: turn.strokeW,
                   strokeLinecap: "round"
                 }),
                 e("path", {
-                  d: `M 354 ${(turn.cy - turn.step * 0.14).toFixed(1)} Q 340 ${(turn.cy + turn.step * 0.12).toFixed(1)} 326 ${(turn.cy + turn.step * 0.18).toFixed(1)}`,
+                  d: `M 354 ${(turn.yStart + turn.step * 0.04).toFixed(1)} Q 340 ${((turn.yStart + turn.yMid) / 2 + turn.step * 0.08).toFixed(1)} 326 ${(turn.yMid - turn.step * 0.04).toFixed(1)}`,
                   fill: "none",
                   stroke: wireGlow,
                   strokeWidth: Math.max(1, turn.strokeW * 0.34),
@@ -617,12 +625,12 @@ function App() {
             )
           ),
 
-          // Magnetic Pole badges (N at top, S at bottom tip per Right-Hand Grip Rule) when powered ON
+          // Magnetic Pole badges (S at nail head, N at nail tip per Right-Hand Grip Rule) when powered ON
           powerOn && e("g", null,
-            e("circle", { cx: 382, cy: 132, r: 13, fill: "#ef4444", stroke: "#ffffff", strokeWidth: "2" }),
-            e("text", { x: 382, y: 137, textAnchor: "middle", fill: "#ffffff", fontSize: "14", fontWeight: "900" }, "N"),
-            e("circle", { cx: 382, cy: 334, r: 13, fill: "#2563eb", stroke: "#ffffff", strokeWidth: "2" }),
-            e("text", { x: 382, y: 339, textAnchor: "middle", fill: "#ffffff", fontSize: "14", fontWeight: "900" }, "S")
+            e("circle", { cx: 382, cy: 132, r: 13, fill: "#2563eb", stroke: "#ffffff", strokeWidth: "2" }),
+            e("text", { x: 382, y: 137, textAnchor: "middle", fill: "#ffffff", fontSize: "14", fontWeight: "900" }, "S"),
+            e("circle", { cx: 382, cy: 334, r: 13, fill: "#ef4444", stroke: "#ffffff", strokeWidth: "2" }),
+            e("text", { x: 382, y: 339, textAnchor: "middle", fill: "#ffffff", fontSize: "14", fontWeight: "900" }, "N")
           ),
 
           // Bottom Paperclips Dish / Tray (x=196..482, y=426..478)

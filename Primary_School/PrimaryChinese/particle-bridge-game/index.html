@@ -29,7 +29,8 @@
 const {
   useState,
   useRef,
-  useEffect
+  useEffect,
+  useMemo
 } = React;
 
 // ==========================================
@@ -923,7 +924,7 @@ const LEVELS = [
 // 第31-40關：進階邏輯
 {
   id: 31,
-  question: "____ 電腦當機了，____ 我們失去了工作成果。",
+  question: "____ 電腦故障了，____ 我們失去了工作成果。",
   options: [{
     id: 'A',
     text: '因為...所以',
@@ -1396,7 +1397,7 @@ const LEVELS = [
   }]
 }, {
   id: 46,
-  question: "____ 時鐘已經敲了十二下，____ 大家便各自回家休息了。",
+  question: "____ 時鐘已經敲了十二下，____ 大家各自回家休息了。",
   options: [{
     id: 'A',
     text: '因為...所以',
@@ -1602,8 +1603,16 @@ const ParticleBridgeGame = () => {
   const isDrawing = useRef(false);
   const obstaclePositions = useRef([]);
 
-  // Get current level data
+  // Get current level data and shuffle option order per level so answer isn't always Option A
   const currentLevelData = LEVELS.find(l => l.id === currentLevel) || LEVELS[0];
+  const shuffledOptions = useMemo(() => {
+    const opts = [...currentLevelData.options];
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    return opts;
+  }, [currentLevelData]);
 
   // Initialize obstacles when level changes
   useEffect(() => {
@@ -1800,11 +1809,21 @@ const ParticleBridgeGame = () => {
       setQuizSelection(null);
     }
   };
+  const getCanvasPoint = e => {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width ? CANVAS_WIDTH / rect.width : 1;
+    const scaleY = rect.height ? CANVAS_HEIGHT / rect.height : 1;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  };
   const startDrawing = e => {
     if (gameState !== 'DRAWING') return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e);
     isDrawing.current = true;
     setDrawnPath([{
       x,
@@ -1813,9 +1832,7 @@ const ParticleBridgeGame = () => {
   };
   const draw = e => {
     if (!isDrawing.current || gameState !== 'DRAWING') return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasPoint(e);
     setDrawnPath(prev => {
       const lastPoint = prev[prev.length - 1];
       if (x > lastPoint.x) {
@@ -1899,13 +1916,13 @@ const ParticleBridgeGame = () => {
     return /*#__PURE__*/React.createElement(React.Fragment, null, blank("?", "a"), parts[1] || "", blank("?", "b"), parts[2] || "");
   })()), /*#__PURE__*/React.createElement("div", {
     className: "flex justify-center gap-4 flex-wrap"
-  }, currentLevelData.options.map(opt => /*#__PURE__*/React.createElement("button", {
+  }, shuffledOptions.map(opt => /*#__PURE__*/React.createElement("button", {
     key: opt.id,
     onClick: () => handleOptionClick(opt),
     disabled: gameState !== 'QUIZ',
     className: `px-6 py-2 rounded-full font-bold transition-all ${gameState !== 'QUIZ' && !opt.correct ? 'opacity-20' : 'opacity-100'} ${quizSelection === opt.id ? opt.correct ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500' : 'bg-slate-600 hover:bg-slate-500'}`
   }, opt.text))))), /*#__PURE__*/React.createElement("div", {
-    className: "relative group"
+    className: "relative group max-w-full"
   }, /*#__PURE__*/React.createElement("canvas", {
     ref: canvasRef,
     width: CANVAS_WIDTH,
@@ -1914,7 +1931,7 @@ const ParticleBridgeGame = () => {
     onMouseMove: draw,
     onMouseUp: stopDrawing,
     onMouseLeave: stopDrawing,
-    className: `bg-slate-800 rounded-lg shadow-2xl border-2 cursor-crosshair
+    className: `max-w-full h-auto bg-slate-800 rounded-lg shadow-2xl border-2 cursor-crosshair
                                 ${gameState === 'DRAWING' ? 'border-amber-400 cursor-cell' : 'border-slate-700 cursor-default'}
                                 ${gameState === 'WON' ? 'border-green-500' : ''}
                                 ${gameState === 'LOST' ? 'border-red-500' : ''}

@@ -52,7 +52,7 @@ const t = {
   },
   instruction: {
     en: "Catch sports gear! Avoid junk food!",
-    zh: "接住運動用品！避開零食！",
+    zh: "接住運動用品！避開垃圾食物！",
     ja: "スポーツ用具をキャッチ！ジャンクフードは避けて！",
     ko: "스포츠 장비를 잡으세요! 정크 푸드를 피하세요!",
     es: "¡Atrapa el equipo deportivo! ¡Evita la comida chatarra!",
@@ -135,22 +135,44 @@ const t = {
     it: "Gioca di Nuovo"
   },
   controls: {
-    en: "(Move with Mouse or Touch)",
-    zh: "（移動滑鼠或觸控螢幕左右移動）",
-    ja: "（マウスまたはタッチで移動）",
-    ko: "(마우스 또는 터치로 이동)",
-    es: "(Mover con ratón o pantalla táctil)",
-    de: "(Mit Maus oder Berührung bewegen)",
-    fi: "(Liiku hiirellä tai koskettamalla)",
-    fr: "(Déplacer avec la souris ou le tactile)",
-    ar: "(تحرك بالماوس أو اللمس)",
-    it: "(Muovi con Mouse o Touch)"
+    en: "(Move with Mouse, Touch, or Arrow Keys)",
+    zh: "（移動滑鼠、觸控螢幕或按方向鍵左右移動）",
+    ja: "（マウス・タッチ・矢印キーで移動）",
+    ko: "(마우스, 터치 또는 방향키로 이동)",
+    es: "(Mover con ratón, táctil o flechas)",
+    de: "(Mit Maus, Berührung oder Pfeiltasten bewegen)",
+    fi: "(Liiku hiirellä, kosketuksella tai nuolinäppäimillä)",
+    fr: "(Déplacer avec souris, tactile ou flèches)",
+    ar: "(تحرك بالماوس أو اللمس أو الأسهم)",
+    it: "(Muovi con Mouse, Touch o Frecce)"
+  },
+  catchLegend: {
+    en: "Catch +10",
+    zh: "接住 +10",
+    ja: "キャッチ +10",
+    ko: "잡기 +10",
+    es: "Atrapar +10",
+    de: "Fangen +10",
+    fi: "Kiinni +10",
+    fr: "Attraper +10",
+    ar: "التقط +10",
+    it: "Prendi +10"
+  },
+  avoidLegend: {
+    en: "Avoid -20",
+    zh: "避開 -20",
+    ja: "避ける -20",
+    ko: "피하기 -20",
+    es: "Evitar -20",
+    de: "Meiden -20",
+    fi: "Vältä -20",
+    fr: "Éviter -20",
+    ar: "تجنب -20",
+    it: "Evita -20"
   }
 };
 const GOOD_ITEMS = ["🏀", "⚽", "🏸", "🎾", "🏓"];
 const BAD_ITEMS = ["🍔", "🍟", "🥤", "🍩", "🍬"];
-const GAME_WIDTH = 100;
-const PLAYER_WIDTH = 20;
 
 function App() {
   const [lang, setLang] = useState("zh");
@@ -160,12 +182,16 @@ function App() {
   const [playerX, setPlayerX] = useState(50);
   const [items, setItems] = useState([]);
   const [gameOver, setGameOver] = useState(false);
+  const [pop, setPop] = useState(null);
   const requestRef = useRef();
   const lastSpawnRef = useRef(0);
+  const lastFrameRef = useRef(0);
   const containerRef = useRef(null);
   const playerXRef = useRef(50);
   const isPlayingRef = useRef(false);
   const timeLeftRef = useRef(30);
+  const itemsRef = useRef([]);
+  const popTimerRef = useRef(null);
   const getText = key => t[key][lang] || t[key]["en"];
 
   useEffect(() => {
@@ -178,44 +204,70 @@ function App() {
     timeLeftRef.current = timeLeft;
   }, [timeLeft]);
 
+  useEffect(() => {
+    const onKeyDown = ev => {
+      if (!isPlayingRef.current) return;
+      if (ev.key === "ArrowLeft") setPlayerX(x => Math.max(8, x - 8));
+      if (ev.key === "ArrowRight") setPlayerX(x => Math.min(92, x + 8));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      clearTimeout(popTimerRef.current);
+    };
+  }, []);
+
   const updateFixed = time => {
     if (!isPlayingRef.current) return;
+    const dt = lastFrameRef.current ? Math.min(50, time - lastFrameRef.current) / 16.67 : 1;
+    lastFrameRef.current = time;
+    let working = itemsRef.current;
     if (time - lastSpawnRef.current > 600) {
       const isGood = Math.random() > 0.4;
       const type = isGood ? "good" : "bad";
       const icon = isGood ? GOOD_ITEMS[Math.floor(Math.random() * GOOD_ITEMS.length)] : BAD_ITEMS[Math.floor(Math.random() * BAD_ITEMS.length)];
-      setItems(prev => [...prev, {
+      working = [...working, {
         id: Math.random(),
         x: Math.random() * 80 + 10,
         y: -10,
         icon,
         type
-      }]);
+      }];
       lastSpawnRef.current = time;
     }
-    const speed = 0.8 + (30 - timeLeftRef.current) / 30;
-    setItems(prev => {
-      const currentX = playerXRef.current;
-      const next = [];
-      for (const item of prev) {
-        const nextY = item.y + speed;
-        if (nextY > 80 && nextY < 95 && Math.abs(item.x - currentX) < 12) {
-          if (item.type === "good") setScore(s => s + 10);else setScore(s => Math.max(0, s - 20));
-          continue;
-        }
-        if (nextY > 100) continue;
-        next.push({
-          ...item,
-          y: nextY
-        });
+    const speed = (0.75 + (30 - timeLeftRef.current) / 35) * dt;
+    const currentX = playerXRef.current;
+    const next = [];
+    let deltaScore = 0;
+    let lastDelta = 0;
+    for (const item of working) {
+      const nextY = item.y + speed;
+      if (nextY > 78 && nextY < 95 && Math.abs(item.x - currentX) < 12) {
+        const pts = item.type === "good" ? 10 : -20;
+        deltaScore += pts;
+        lastDelta = pts;
+        continue;
       }
-      return next;
-    });
+      if (nextY > 100) continue;
+      next.push({
+        ...item,
+        y: nextY
+      });
+    }
+    itemsRef.current = next;
+    setItems(next);
+    if (deltaScore !== 0) {
+      setScore(s => Math.max(0, s + deltaScore));
+      setPop({ text: lastDelta > 0 ? "+10" : "-20", good: lastDelta > 0, id: Math.random() });
+      clearTimeout(popTimerRef.current);
+      popTimerRef.current = setTimeout(() => setPop(null), 450);
+    }
     requestRef.current = requestAnimationFrame(updateFixed);
   };
 
   useEffect(() => {
     if (!isPlaying) return;
+    lastFrameRef.current = performance.now();
     requestRef.current = requestAnimationFrame(updateFixed);
     const timer = setInterval(() => {
       setTimeLeft(t => {
@@ -239,25 +291,34 @@ function App() {
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const rect = containerRef.current.getBoundingClientRect();
     let x = (clientX - rect.left) / rect.width * 100;
-    x = Math.max(0, Math.min(100, x));
+    x = Math.max(8, Math.min(92, x));
     setPlayerX(x);
   };
   const startGame = () => {
+    itemsRef.current = [];
     setScore(0);
     setTimeLeft(30);
     setItems([]);
+    setPop(null);
     setIsPlaying(true);
     setGameOver(false);
     lastSpawnRef.current = performance.now();
+    lastFrameRef.current = performance.now();
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-4 flex flex-col items-center overflow-hidden overscroll-none"
+    className: "min-h-screen p-4 flex flex-col items-center overflow-x-hidden overscroll-none pb-12"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-yellow-900 mb-4 mt-8 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full z-10"
+    className: "text-4xl md:text-5xl font-black text-yellow-900 mb-3 mt-14 drop-shadow-sm bg-white/50 px-6 py-2 rounded-full z-10 text-center"
   }, "🏃 ", getText("title")), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap justify-center gap-3 mb-3 text-xs md:text-sm font-black"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "bg-green-100 text-green-800 px-3 py-1 rounded-full shadow-sm"
+  }, "🏀⚽🏸 ", getText("catchLegend")), /*#__PURE__*/React.createElement("span", {
+    className: "bg-red-100 text-red-700 px-3 py-1 rounded-full shadow-sm"
+  }, "🍔🍟🍩 ", getText("avoidLegend"))), /*#__PURE__*/React.createElement("div", {
     ref: containerRef,
     className: "relative w-full max-w-md h-[60vh] bg-white rounded-3xl shadow-xl overflow-hidden border-4 border-yellow-300 touch-none cursor-crosshair",
     onMouseMove: handleMove,
@@ -279,7 +340,11 @@ function App() {
       left: `${item.x}%`,
       top: `${item.y}%`
     }
-  }, item.icon)), /*#__PURE__*/React.createElement("div", {
+  }, item.icon)), pop && /*#__PURE__*/React.createElement("div", {
+    key: pop.id,
+    className: `absolute bottom-[24%] font-black text-2xl transform -translate-x-1/2 z-20 pointer-events-none ${pop.good ? "text-green-600" : "text-red-600"}`,
+    style: { left: `${playerX}%` }
+  }, pop.text), /*#__PURE__*/React.createElement("div", {
     className: "absolute bottom-[10%] text-6xl transform -translate-x-1/2 will-change-transform transition-transform duration-75",
     style: {
       left: `${playerX}%`

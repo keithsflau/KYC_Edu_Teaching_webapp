@@ -312,9 +312,23 @@
         return shells;
       }
 
+      function electronsNeeded(atomData) {
+        const target = atomData.shell.length === 1 ? 2 : 8; // Duplet for H (shell 1), Octet for others
+        const outer = atomData.shell[atomData.shell.length - 1];
+        return Math.max(0, target - outer);
+      }
+
+      function gcd(a, b) {
+        return b === 0 ? a : gcd(b, a % b);
+      }
+
+      function formatSub(n) {
+        const map = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉" };
+        return String(n).split("").map((c) => map[c] || c).join("");
+      }
+
       function transferCount(d1, d2) {
-        const outer = d2.shell[d2.shell.length - 1];
-        return Math.min(d1.valence, Math.max(0, 8 - outer));
+        return Math.min(d1.valence, electronsNeeded(d2));
       }
 
       function createAtomVisual(symbol, id, options = {}) {
@@ -462,14 +476,36 @@
         let bondDesc = "";
 
         if (d1.type === "metal" && d2.type === "nonmetal") {
+          const loss = d1.valence; // Metal loses ALL valence electrons to achieve stable octet
+          const gain = electronsNeeded(d2); // Non-metal gains electrons to complete duplet (H) or octet
+          const g = gcd(loss, gain);
+          const nMetal = gain / g;
+          const nNonMetal = loss / g;
+          const formula = `${a1Sym}${nMetal > 1 ? formatSub(nMetal) : ""}${a2Sym}${nNonMetal > 1 ? formatSub(nNonMetal) : ""}`;
+          const cationLabel = `${a1Sym}${loss > 1 ? loss + "+" : "+"}`;
+          const anionLabel = `${a2Sym}${gain > 1 ? gain + "−" : "−"}`;
           const nTransfer = transferCount(d1, d2);
-          bondType = "Ionic Bond (離子鍵)";
-          bondDesc = `${d1.name} loses ${nTransfer} outer electron(s) → ${a1Sym}${nTransfer > 1 ? nTransfer + "+" : "+"}. ${d2.name} gains ${nTransfer} electron(s) → ${a2Sym}${nTransfer > 1 ? nTransfer + "−" : "−"}. Ionic attraction forms the bond.`;
-          setTimeout(() => animateIonic(a1Sym, a2Sym, el1, el2, d1, d2, nTransfer), 900);
+          bondType = `Ionic Bond (離子鍵) — ${formula}`;
+          if (nMetal === 1 && nNonMetal === 1) {
+            bondDesc = `${d1.name} loses ${loss} outer electron(s) → ${cationLabel}. ${d2.name} gains ${gain} electron(s) → ${anionLabel}. Strong electrostatic attraction forms ${formula}.`;
+          } else {
+            bondDesc = `Formula: ${formula} (${nMetal} × ${cationLabel} and ${nNonMetal} × ${anionLabel}). Each ${d1.name} atom loses ${loss} e⁻ → ${cationLabel}; each ${d2.name} atom gains ${gain} e⁻ → ${anionLabel}. (Animation shows 1-to-1 electron transfer step.)`;
+          }
+          setTimeout(() => animateIonic(a1Sym, a2Sym, el1, el2, d1, d2, nTransfer, loss, gain), 900);
         } else if (d1.type === "nonmetal" && d2.type === "nonmetal") {
-          bondType = "Covalent Bond (共價鍵)";
-          bondDesc = `${d1.name} and ${d2.name} share electron pairs to reach a stable outer shell (octet / duplet).`;
-          setTimeout(() => animateCovalent(el1, el2, d1, d2), 900);
+          const need1 = electronsNeeded(d1);
+          const need2 = electronsNeeded(d2);
+          const sharedPairs = Math.min(need1, need2);
+          const g = gcd(need1, need2);
+          const n1 = need2 / g;
+          const n2 = need1 / g;
+          const formula = a1Sym === a2Sym
+            ? `${a1Sym}₂`
+            : `${a1Sym}${n1 > 1 ? formatSub(n1) : ""}${a2Sym}${n2 > 1 ? formatSub(n2) : ""}`;
+          const bondWord = sharedPairs === 2 ? "double covalent bond (2 shared pairs)" : "single covalent bond (1 shared pair)";
+          bondType = `Covalent Bond (共價鍵) — ${formula}`;
+          bondDesc = `${d1.name} (needs ${need1} e⁻) and ${d2.name} (needs ${need2} e⁻) form a ${bondWord} to achieve stable outer shells (formula: ${formula}).`;
+          setTimeout(() => animateCovalent(el1, el2, d1, d2, sharedPairs), 900);
         } else {
           bondType = "Metallic / No Reaction";
           bondDesc = "Metal + metal usually forms a metallic lattice (not simulated here).";
@@ -485,7 +521,7 @@
         return step * 7 - Math.PI / 2;
       }
 
-      function animateIonic(a1Sym, a2Sym, el1, el2, d1, d2, nTransfer) {
+      function animateIonic(a1Sym, a2Sym, el1, el2, d1, d2, nTransfer, trueLoss, trueGain) {
         const movers = [...el1.querySelectorAll('[data-removable="1"]')].slice(0, nTransfer);
         if (!movers.length) return;
 
@@ -525,15 +561,16 @@
           const stage = document.getElementById("atoms-container");
           stage.innerHTML = "";
 
+          // Show true stable ions (complete octet/duplet)
           const ion1 = createAtomVisual(a1Sym, "atom-left", {
             mode: "cation",
-            charge: nTransfer > 1 ? `${nTransfer}+` : "+",
-            transferredCount: nTransfer,
+            charge: trueLoss > 1 ? `${trueLoss}+` : "+",
+            transferredCount: trueLoss,
           });
           const ion2 = createAtomVisual(a2Sym, "atom-right", {
             mode: "anion",
-            charge: nTransfer > 1 ? `${nTransfer}−` : "−",
-            transferredCount: nTransfer,
+            charge: trueGain > 1 ? `${trueGain}−` : "−",
+            transferredCount: trueGain,
             donorColor: d1.eColor,
           });
 
@@ -549,18 +586,20 @@
         }, finishDelay);
       }
 
-      function animateCovalent(el1, el2, d1, d2) {
+      function animateCovalent(el1, el2, d1, d2, sharedPairs) {
         el1.style.transform = "translateX(28px)";
         el2.style.transform = "translateX(-28px)";
 
         setTimeout(() => {
           const shared = document.createElement("div");
-          shared.className = "absolute flex gap-1 z-20";
+          shared.className = "absolute flex flex-col gap-1.5 z-20";
           shared.style.left = "50%";
           shared.style.top = "50%";
           shared.style.transform = "translate(-50%, -50%)";
-          const pair = Math.min(d1.valence, d2.valence, 2);
+          const pair = sharedPairs || Math.min(electronsNeeded(d1), electronsNeeded(d2));
           for (let i = 0; i < pair; i++) {
+            const row = document.createElement("div");
+            row.className = "flex gap-1";
             const e1 = document.createElement("div");
             e1.className = "electron-dot valence";
             e1.style.position = "relative";
@@ -573,8 +612,9 @@
             e2.style.left = "auto";
             e2.style.top = "auto";
             e2.style.backgroundColor = d2.eColor;
-            shared.appendChild(e1);
-            shared.appendChild(e2);
+            row.appendChild(e1);
+            row.appendChild(e2);
+            shared.appendChild(row);
           }
           document.getElementById("atoms-container").appendChild(shared);
         }, 700);

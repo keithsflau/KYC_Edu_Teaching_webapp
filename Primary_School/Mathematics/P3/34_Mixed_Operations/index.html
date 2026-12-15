@@ -52,12 +52,19 @@ function isHighPrec(op) {
 }
 function evalMixed(q) {
   let step1Val, finalVal, explanationKey, expStr, usedLeftFirst;
-  if (q.hasBracket) {
+  const bracketSide = q.bracketSide || (q.hasBracket ? "left" : null);
+  if (bracketSide === "left") {
     step1Val = applyOp(q.n1, q.n2, q.op1);
     finalVal = applyOp(step1Val, q.n3, q.op2);
     explanationKey = "bracket";
     expStr = `${q.n1} ${q.op1} ${q.n2} = ${step1Val}`;
     usedLeftFirst = true;
+  } else if (bracketSide === "right") {
+    step1Val = applyOp(q.n2, q.n3, q.op2);
+    finalVal = applyOp(q.n1, step1Val, q.op1);
+    explanationKey = "bracket";
+    expStr = `${q.n2} ${q.op2} ${q.n3} = ${step1Val}`;
+    usedLeftFirst = false;
   } else {
     const p1 = isHighPrec(q.op1);
     const p2 = isHighPrec(q.op2);
@@ -216,36 +223,57 @@ function App() {
     n3: 2,
     op1: "+",
     op2: "×",
-    hasBracket: false
+    bracketSide: null
   });
   const generate = () => {
     const ops = ["+", "-", "×", "÷"];
     for (let attempt = 0; attempt < 200; attempt++) {
       const o1 = ops[Math.floor(Math.random() * 4)];
       const o2 = ops[Math.floor(Math.random() * 4)];
-      const bracket = Math.random() < 0.35 && !isHighPrec(o1) && isHighPrec(o2);
+      let bracketSide = null;
+      const rB = Math.random();
+      if (rB < 0.25 && !isHighPrec(o1) && isHighPrec(o2)) {
+        bracketSide = "left";
+      } else if (rB >= 0.25 && rB < 0.5 && (o1 === "-" || isHighPrec(o1)) && !isHighPrec(o2)) {
+        bracketSide = "right";
+      }
       let n1 = Math.floor(Math.random() * 20) + 4;
       let n2 = Math.floor(Math.random() * 9) + 2;
       let n3 = Math.floor(Math.random() * 8) + 2;
-      if (o1 === "÷") {
-        n2 = Math.floor(Math.random() * 7) + 2;
-        n1 = n2 * (Math.floor(Math.random() * 8) + 2);
-      }
-      if (o2 === "÷" && !bracket && !isHighPrec(o1)) {
-        n3 = Math.floor(Math.random() * 7) + 2;
-        n2 = n3 * (Math.floor(Math.random() * 8) + 2);
-      } else if (o2 === "÷" && bracket) {
-        n3 = Math.floor(Math.random() * 6) + 2;
-        const sumTarget = n3 * (Math.floor(Math.random() * 7) + 2);
-        if (o1 === "+") {
-          n2 = Math.floor(Math.random() * (sumTarget - 2)) + 1;
-          n1 = sumTarget - n2;
-        } else {
-          n2 = Math.floor(Math.random() * 10) + 2;
-          n1 = sumTarget + n2;
+      if (bracketSide === "right") {
+        if (o2 === "-") {
+          n3 = Math.floor(Math.random() * 6) + 1;
+          n2 = n3 + Math.floor(Math.random() * 6) + 2;
+        }
+        const inner = applyOp(n2, n3, o2);
+        if (o1 === "÷") {
+          n1 = inner * (Math.floor(Math.random() * 7) + 2);
+        } else if (o1 === "-") {
+          n1 = inner + Math.floor(Math.random() * 20) + 2;
+        }
+      } else if (bracketSide === "left") {
+        if (o2 === "÷") {
+          n3 = Math.floor(Math.random() * 6) + 2;
+          const sumTarget = n3 * (Math.floor(Math.random() * 7) + 2);
+          if (o1 === "+") {
+            n2 = Math.floor(Math.random() * (sumTarget - 2)) + 1;
+            n1 = sumTarget - n2;
+          } else {
+            n2 = Math.floor(Math.random() * 10) + 2;
+            n1 = sumTarget + n2;
+          }
+        }
+      } else {
+        if (o1 === "÷") {
+          n2 = Math.floor(Math.random() * 7) + 2;
+          n1 = n2 * (Math.floor(Math.random() * 8) + 2);
+        }
+        if (o2 === "÷" && !isHighPrec(o1)) {
+          n3 = Math.floor(Math.random() * 7) + 2;
+          n2 = n3 * (Math.floor(Math.random() * 8) + 2);
         }
       }
-      const candidate = { n1, n2, n3, op1: o1, op2: o2, hasBracket: bracket };
+      const candidate = { n1, n2, n3, op1: o1, op2: o2, bracketSide };
       const res = evalMixed(candidate);
       if (
         Number.isInteger(res.step1Val) &&
@@ -259,7 +287,7 @@ function App() {
         return;
       }
     }
-    setQ({ n1: 20, n2: 4, n3: 3, op1: "-", op2: "×", hasBracket: false });
+    setQ({ n1: 20, n2: 4, n3: 3, op1: "-", op2: "×", bracketSide: null });
     setStep(0);
   };
   const { step1Val, finalVal, explanationKey, expStr, usedLeftFirst } = evalMixed(q);
@@ -275,15 +303,19 @@ function App() {
     className: "bg-white/90 backdrop-blur-md rounded-3xl p-8 shadow-2xl max-w-4xl w-full text-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-center items-center gap-2 md:gap-4 text-3xl md:text-5xl font-black text-slate-800 mb-12 h-32 flex-wrap"
-  }, q.hasBracket && /*#__PURE__*/React.createElement("span", {
+  }, q.bracketSide === "left" && /*#__PURE__*/React.createElement("span", {
     className: "text-pink-500"
   }, "("), /*#__PURE__*/React.createElement("span", null, q.n1), /*#__PURE__*/React.createElement("span", {
     className: "text-pink-600"
-  }, q.op1), /*#__PURE__*/React.createElement("span", null, q.n2), q.hasBracket && /*#__PURE__*/React.createElement("span", {
+  }, q.op1), q.bracketSide === "right" && /*#__PURE__*/React.createElement("span", {
+    className: "text-pink-500"
+  }, "("), /*#__PURE__*/React.createElement("span", null, q.n2), q.bracketSide === "left" && /*#__PURE__*/React.createElement("span", {
     className: "text-pink-500"
   }, ")"), /*#__PURE__*/React.createElement("span", {
     className: "text-pink-600"
-  }, q.op2), /*#__PURE__*/React.createElement("span", null, q.n3), /*#__PURE__*/React.createElement("span", null, "="), /*#__PURE__*/React.createElement("span", null, "?")), /*#__PURE__*/React.createElement("div", {
+  }, q.op2), /*#__PURE__*/React.createElement("span", null, q.n3), q.bracketSide === "right" && /*#__PURE__*/React.createElement("span", {
+    className: "text-pink-500"
+  }, ")"), /*#__PURE__*/React.createElement("span", null, "="), /*#__PURE__*/React.createElement("span", null, "?")), /*#__PURE__*/React.createElement("div", {
     className: "space-y-4 min-h-[200px]"
   }, /*#__PURE__*/React.createElement(AnimatePresence, null, step >= 1 && /*#__PURE__*/React.createElement(motion.div, {
     key: "step1",

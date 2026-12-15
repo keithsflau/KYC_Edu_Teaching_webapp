@@ -21,7 +21,7 @@
         overflow-x: hidden;
       }
       .glass-panel {
-        background: rgba(79, 70, 229, 0.15); /* Indigo 600 alpha */
+        background: rgba(79, 70, 229, 0.15);
         backdrop-filter: blur(16px);
         border: 1px solid rgba(129, 140, 248, 0.1);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -32,17 +32,11 @@
     <div id="root"></div>
     <script>
 const {
-  useState,
-  useEffect
+  useState
 } = React;
 const {
   motion
 } = window.Motion;
-const {
-  LanguageSelector
-} = window.MathI18n || {
-  LanguageSelector: () => null
-};
 const t = {
   title: {
     en: "Decimal Rounding",
@@ -55,6 +49,18 @@ const t = {
     fr: "Arrondi décimal",
     ar: "تقريب الكسور العشرية",
     it: "Arrotondamento decimale"
+  },
+  wholePlace: {
+    en: "0 d.p. (Whole)",
+    zh: "個位 (整數)",
+    ja: "整数 (0桁)",
+    ko: "정수 (0자리)",
+    es: "Entero (0 dec.)",
+    de: "Ganzzahl (0)",
+    fi: "Kokonaisluku",
+    fr: "Entier (0 déc.)",
+    ar: "عدد صحيح",
+    it: "Intero (0 dec.)"
   },
   decimalPlaces: {
     en: "{p} d.p.",
@@ -80,15 +86,27 @@ const t = {
     ar: "تقريب إلى <b>{places}</b> منازل عشرية",
     it: "Arrotonda a <b>{places}</b> cifre decimali"
   },
+  correctToWhole: {
+    en: "Correct to the nearest <b>whole number</b>",
+    zh: "取近似值至<b>個位（整數）</b>",
+    ja: "<b>整数</b>に四捨五入",
+    ko: "<b>정수</b>로 반올림",
+    es: "Redondear al <b>entero</b> más cercano",
+    de: "Auf die nächste <b>ganze Zahl</b> runden",
+    fi: "Pyöristä lähimpään <b>kokonaislukuun</b>",
+    fr: "Arrondir à l'<b>entier</b> le plus proche",
+    ar: "تقريب إلى أقرب <b>عدد صحيح</b>",
+    it: "Arrotonda all'<b>intero</b> più vicino"
+  },
   checkDigit: {
-    en: "Check <b>{n}</b>th decimal place =",
+    en: "Check <b>{ord}</b> decimal place =",
     zh: "看第 <b>{n}</b> 位小數 =",
     ja: "小数第 <b>{n}</b> 位を見る =",
     ko: "소수점 <b>{n}</b> 자리를 확인 =",
     es: "Verificar el <b>{n}</b>° lugar decimal =",
     de: "Prüfe <b>{n}</b>. Dezimalstelle =",
     fi: "Tarkista <b>{n}</b>. desimaalipaikka =",
-    fr: "Vérifier la <b>{n}</b>e décimale =",
+    fr: "Vérifier la <b>{frOrd}</b> décimale =",
     ar: "تحقق من المنزلة العشرية <b>{n}</b> =",
     it: "Controlla la <b>{n}</b>ª cifra decimale ="
   },
@@ -130,8 +148,8 @@ const t = {
   },
   ruleTitle: {
     en: "Rounding Rule:",
-    zh: "四捨五入規則:",
-    ja: "四捨五入のルール:",
+    zh: "四捨五入規則：",
+    ja: "四捨五入のルール：",
     ko: "반올림 규칙:",
     es: "Regla de Redondeo:",
     de: "Rundungsregel:",
@@ -154,66 +172,92 @@ const t = {
   }
 };
 const getText = (key, lang) => t[key]?.[lang] || t[key]?.["en"] || key;
-/** Half-up rounding from a decimal digit string (avoids toFixed FP traps). */
-function decimalParts(num) {
-  if (!Number.isFinite(num)) return {
-    sign: 1,
-    intStr: "0",
-    decStr: ""
-  };
-  const sign = num < 0 ? -1 : 1;
-  const abs = Math.abs(num);
-  // Prefer fixed expansion for typical primary-school magnitudes
-  let raw = abs.toString();
-  if (/e/i.test(raw)) raw = abs.toFixed(12).replace(/\.?0+$/, "");
-  const [intStr, decStr = ""] = raw.split(".");
+function enOrdinal(n) {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  const mod10 = n % 10;
+  if (mod10 === 1) return `${n}st`;
+  if (mod10 === 2) return `${n}nd`;
+  if (mod10 === 3) return `${n}rd`;
+  return `${n}th`;
+}
+function frOrdinal(n) {
+  return n === 1 ? "1re" : `${n}e`;
+}
+/** Exact string-based half-up rounding (zero floating-point or -0.00 traps). */
+function parseSignedDecimal(rawStr) {
+  const s = String(rawStr ?? "").trim();
+  const m = s.match(/^(-)?(\d*)(?:\.(\d*))?$/);
+  if (!m || (m[2] === "" && (!m[3] || m[3] === ""))) return null;
+  const neg = Boolean(m[1]);
+  const intStr = (m[2] || "0").replace(/^0+(?=\d)/, "");
+  const decStr = m[3] || "";
   return {
-    sign,
+    neg,
     intStr,
     decStr
   };
 }
-function roundHalfUp(num, places) {
+function roundHalfUpExact(parsed, places) {
+  if (!parsed) {
+    return {
+      roundedStr: "—",
+      checkDigit: "0",
+      isRoundUp: false
+    };
+  }
   const {
-    sign,
+    neg,
     intStr,
     decStr
-  } = decimalParts(num);
-  const digits = (decStr + "0".repeat(places + 1)).slice(0, places + 1);
-  const checkDigit = parseInt(digits[places] || "0", 10);
-  let kept = digits.slice(0, places).split("").map(d => parseInt(d, 10));
-  let carry = checkDigit >= 5 ? 1 : 0;
+  } = parsed;
+  const paddedDec = decStr + "0".repeat(places + 1);
+  const checkDigit = paddedDec[places] || "0";
+  const isRoundUp = parseInt(checkDigit, 10) >= 5;
+  const kept = paddedDec.slice(0, places).split("").map(d => parseInt(d, 10));
+  let carry = isRoundUp ? 1 : 0;
   for (let i = kept.length - 1; i >= 0 && carry; i--) {
     const sum = kept[i] + carry;
     kept[i] = sum % 10;
     carry = Math.floor(sum / 10);
   }
-  let intVal = parseInt(intStr, 10) + carry;
+  const intBig = BigInt(intStr) + BigInt(carry);
   const decOut = places === 0 ? "" : kept.join("");
-  const asNum = places === 0 ? intVal : parseFloat(`${intVal}.${decOut}`);
-  return sign < 0 ? -asNum : asNum;
-}
-function checkDigitAt(num, places) {
-  const {
-    decStr
-  } = decimalParts(num);
-  return (decStr + "0".repeat(places + 1))[places] || "0";
+  const isAllZero = intBig === 0n && (places === 0 || /^0+$/.test(decOut));
+  const prefix = neg && !isAllZero ? "-" : "";
+  const roundedStr = places === 0 ? `${prefix}${intBig.toString()}` : `${prefix}${intBig.toString()}.${decOut}`;
+  return {
+    roundedStr,
+    checkDigit,
+    isRoundUp
+  };
 }
 function App() {
   const [lang, setLang] = useState("zh");
-  const [num, setNum] = useState(3.4567);
+  const [numStr, setNumStr] = useState("3.4567");
   const [places, setPlaces] = useState(2);
-  const rounded = roundHalfUp(num, places);
-  const digitToCheck = checkDigitAt(num, places);
-  const isRoundUp = parseInt(digitToCheck, 10) >= 5;
+  const parsed = parseSignedDecimal(numStr);
+  const {
+    roundedStr,
+    checkDigit: digitToCheck,
+    isRoundUp
+  } = roundHalfUpExact(parsed, places);
+  const checkPos = places + 1;
+  const checkHtml = getText("checkDigit", lang)
+    .replaceAll("{ord}", enOrdinal(checkPos))
+    .replaceAll("{frOrd}", frOrdinal(checkPos))
+    .replaceAll("{n}", String(checkPos));
+  const correctToHtml = places === 0
+    ? getText("correctToWhole", lang)
+    : getText("correctTo", lang).replaceAll("{places}", `<span class="text-indigo-300 font-bold text-2xl mx-1">${places}</span>`);
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen flex flex-col items-center p-4"
+    className: "min-h-screen flex flex-col items-center p-4 pt-16"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full max-w-4xl flex justify-between items-center mb-10"
+    className: "w-full max-w-4xl flex flex-wrap justify-between items-center gap-4 mb-10"
   }, /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl font-black text-indigo-400 drop-shadow-[0_0_15px_rgba(129,140,248,0.5)]"
+    className: "text-3xl md:text-4xl font-black text-indigo-400 drop-shadow-[0_0_15px_rgba(129,140,248,0.5)]"
   }, "🔢 ", getText("title", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1 max-w-[50%]"
+    className: "bg-slate-800/80 p-1.5 rounded-xl border border-white/10 flex flex-wrap justify-end gap-1"
   }, ["zh", "en", "ja", "ko", "es", "de", "fi", "fr", "ar", "it"].map(l => /*#__PURE__*/React.createElement("button", {
     key: l,
     onClick: () => setLang(l),
@@ -221,50 +265,51 @@ function App() {
   }, l)))), /*#__PURE__*/React.createElement("div", {
     className: "w-full max-w-3xl flex flex-col gap-6"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "glass-panel p-8 rounded-3xl flex flex-col  items-center justify-center gap-6 border-indigo-500/30"
+    className: "glass-panel p-8 rounded-3xl flex flex-col items-center justify-center gap-6 border-indigo-500/30"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex flex-col items-center w-full gap-4"
   }, /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    step: "0.0001",
-    value: num,
-    onChange: e => setNum(parseFloat(e.target.value) || 0),
+    type: "text",
+    inputMode: "decimal",
+    value: numStr,
+    onChange: e => {
+      const v = e.target.value;
+      if (/^-?\d*\.?\d{0,8}$/.test(v)) setNumStr(v);
+    },
     className: "bg-slate-900/50 border-b-2 border-indigo-400 text-4xl font-mono font-black text-center w-64 p-3 outline-none focus:border-indigo-300 text-white"
   }), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2"
+    className: "flex flex-wrap justify-center gap-2"
   }, [0, 1, 2, 3].map(p => /*#__PURE__*/React.createElement("button", {
     key: p,
     onClick: () => setPlaces(p),
     className: `px-4 py-2 rounded-xl font-bold transition-all ${places === p ? "bg-indigo-500 text-white shadow-lg shadow-indigo-500/50" : "bg-slate-800/50 text-indigo-200 hover:bg-slate-700"}`
-  }, getText("decimalPlaces", lang).replace("{p}", p)))))), /*#__PURE__*/React.createElement("div", {
+  }, p === 0 ? getText("wholePlace", lang) : getText("decimalPlaces", lang).replaceAll("{p}", String(p))))))), /*#__PURE__*/React.createElement("div", {
     className: "glass-panel p-6 rounded-2xl flex flex-col gap-4 text-center"
   }, /*#__PURE__*/React.createElement("p", {
     className: "text-xl text-indigo-100",
     dangerouslySetInnerHTML: {
-      __html: getText("correctTo", lang).replace("{places}", `<span class="text-indigo-300 font-bold text-2xl mx-1">${places}</span>`)
+      __html: correctToHtml
     }
   }), /*#__PURE__*/React.createElement("div", {
     className: "flex flex-col md:flex-row items-center justify-center gap-4 bg-black/20 p-4 rounded-xl"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-slate-300",
     dangerouslySetInnerHTML: {
-      __html: getText("checkDigit", lang).replace("{n}", places + 1)
+      __html: checkHtml
     }
   }), /*#__PURE__*/React.createElement(motion.div, {
-    key: digitToCheck,
+    key: `${digitToCheck}-${places}`,
     initial: {
       scale: 0.5
     },
     animate: {
       scale: 1
     },
-    className: `w-12 h-12 flex items-center justify-center rounded-full text-2xl font-black border-2
-                                ${isRoundUp ? "bg-red-500/20 border-red-500 text-red-400" : "bg-blue-500/20 border-blue-500 text-blue-400"}
-                            `
-  }, digitToCheck), /*#__PURE__*/React.createElement("span", {
+    className: `w-12 h-12 flex items-center justify-center rounded-full text-2xl font-black border-2 ${isRoundUp ? "bg-red-500/20 border-red-500 text-red-400" : "bg-blue-500/20 border-blue-500 text-blue-400"}`
+  }, parsed ? digitToCheck : "—"), /*#__PURE__*/React.createElement("span", {
     className: `font-bold ${isRoundUp ? "text-red-400" : "text-blue-400"}`
-  }, "➜", " ", isRoundUp ? getText("roundUp", lang) : getText("roundDown", lang)))), /*#__PURE__*/React.createElement(motion.div, {
-    key: rounded,
+  }, "➜ ", parsed ? isRoundUp ? getText("roundUp", lang) : getText("roundDown", lang) : "—"))), /*#__PURE__*/React.createElement(motion.div, {
+    key: `${roundedStr}-${places}`,
     initial: {
       scale: 0.9,
       opacity: 0
@@ -277,8 +322,8 @@ function App() {
   }, /*#__PURE__*/React.createElement("div", {
     className: "text-indigo-300 font-bold uppercase tracking-widest text-sm mb-2"
   }, getText("afterRounding", lang)), /*#__PURE__*/React.createElement("div", {
-    className: "text-6xl font-black text-white font-mono drop-shadow-[0_0_20px_rgba(79,70,229,0.6)]"
-  }, rounded.toFixed(places))), /*#__PURE__*/React.createElement("div", {
+    className: "text-5xl md:text-6xl font-black text-white font-mono drop-shadow-[0_0_20px_rgba(79,70,229,0.6)] break-all"
+  }, roundedStr)), /*#__PURE__*/React.createElement("div", {
     className: "bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl flex gap-3 text-amber-200 text-sm justify-center items-center"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-2xl"

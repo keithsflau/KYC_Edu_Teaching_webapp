@@ -17,9 +17,13 @@
         font-family: "Outfit", "Noto Sans TC", sans-serif;
         background: linear-gradient(135deg, #fffbeb 0%, #fcd34d 100%);
       }
-      .coin-shadow {
-        box-shadow: inset -4px -4px 10px rgba(0, 0, 0, 0.2),
-          4px 4px 10px rgba(0, 0, 0, 0.3);
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        75% { transform: translateX(6px); }
+      }
+      .animate-shake {
+        animation: shake 0.3s ease-in-out;
       }
     </style>
   </head>
@@ -28,7 +32,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useId
 } = React;
 const {
   LanguageSelector,
@@ -60,8 +65,8 @@ const t = {
     it: "Trova questa valuta di HK"
   },
   coinsLabel: {
-    en: "Coins",
-    zh: "硬幣",
+    en: "HKMA Coins",
+    zh: "香港硬幣",
     ja: "硬貨",
     ko: "동전",
     es: "Monedas",
@@ -72,8 +77,8 @@ const t = {
     it: "Monete"
   },
   notesLabel: {
-    en: "Banknotes",
-    zh: "紙幣",
+    en: "HKMA Banknotes",
+    zh: "香港紙幣",
     ja: "紙幣",
     ko: "지폐",
     es: "Billetes",
@@ -96,195 +101,442 @@ const t = {
     it: "Punteggio:"
   }
 };
+
+function makeScallopPath(cx, cy, rOuter, rInner, lobes) {
+  let d = "";
+  for (let i = 0; i < lobes; i++) {
+    const a0 = i * 2 * Math.PI / lobes;
+    const aMid = (i + 0.5) * 2 * Math.PI / lobes;
+    const a1 = (i + 1) * 2 * Math.PI / lobes;
+    const x0 = cx + rInner * Math.cos(a0);
+    const y0 = cy + rInner * Math.sin(a0);
+    const xm = cx + rOuter * Math.cos(aMid);
+    const ym = cy + rOuter * Math.sin(aMid);
+    const x1 = cx + rInner * Math.cos(a1);
+    const y1 = cy + rInner * Math.sin(a1);
+    if (i === 0) d += `M ${x0.toFixed(1)} ${y0.toFixed(1)} `;
+    d += `Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)} `;
+  }
+  return d + "Z";
+}
+
+const SCALLOP_12 = makeScallopPath(60, 60, 57.5, 47.5, 12);
+
+function makeBauhiniaPetals(cx, cy, r) {
+  const petals = [];
+  for (let i = 0; i < 5; i++) {
+    const deg = i * 72 - 90;
+    petals.push(
+      React.createElement("ellipse", {
+        key: i,
+        cx: cx,
+        cy: cy - r * 0.55,
+        rx: r * 0.24,
+        ry: r * 0.46,
+        transform: `rotate(${deg} ${cx} ${cy})`
+      })
+    );
+  }
+  return petals;
+}
+
 const coinsData = [{
   id: "coin_0.1",
   kind: "coin",
   val: 0.1,
-  label: {
-    en: "10¢",
-    zh: "1毫"
-  },
-  sub: {
-    en: "10 Cents Coin",
-    zh: "1毫硬幣"
-  },
-  css: "bg-amber-600 w-12 h-12 text-xs text-white rounded-full border-2 border-amber-700"
+  dimes: 1,
+  shape: "brass-round",
+  sizeClass: "w-14 h-14",
+  enText: "10¢",
+  zhText: "1毫",
+  label: { en: "10¢", zh: "1毫" },
+  sub: { en: "10 Cents Coin", zh: "1毫硬幣" },
+  feature: { en: "Small golden-brass round coin", zh: "細小黃銅圓形硬幣" }
 }, {
   id: "coin_0.2",
   kind: "coin",
   val: 0.2,
-  label: {
-    en: "20¢",
-    zh: "2毫"
-  },
-  sub: {
-    en: "20 Cents Coin (Wavy Edge)",
-    zh: "2毫硬幣 (波浪邊)"
-  },
-  css: "bg-amber-600/90 w-14 h-14 text-xs text-white rounded-[18px] border-2 border-amber-800"
+  dimes: 2,
+  shape: "brass-scallop",
+  sizeClass: "w-16 h-16",
+  enText: "20¢",
+  zhText: "2毫",
+  label: { en: "20¢", zh: "2毫" },
+  sub: { en: "20 Cents Coin (Wavy Edge)", zh: "2毫硬幣 (波浪邊)" },
+  feature: { en: "12-scallop wavy brass edge", zh: "十二角波浪邊黃銅硬幣" }
 }, {
   id: "coin_0.5",
   kind: "coin",
   val: 0.5,
-  label: {
-    en: "50¢",
-    zh: "5毫"
-  },
-  sub: {
-    en: "50 Cents Coin",
-    zh: "5毫硬幣"
-  },
-  css: "bg-amber-700 w-16 h-16 text-sm text-white rounded-full border-2 border-amber-900"
+  dimes: 5,
+  shape: "bronze-round",
+  sizeClass: "w-[70px] h-[70px]",
+  enText: "50¢",
+  zhText: "5毫",
+  label: { en: "50¢", zh: "5毫" },
+  sub: { en: "50 Cents Coin", zh: "5毫硬幣" },
+  feature: { en: "Larger golden-bronze round coin", zh: "較大黃銅圓形硬幣" }
 }, {
   id: "coin_1",
   kind: "coin",
   val: 1,
-  label: {
-    en: "$1",
-    zh: "$1"
-  },
-  sub: {
-    en: "1 Dollar Coin",
-    zh: "1元硬幣"
-  },
-  css: "bg-slate-300 w-16 h-16 text-lg font-bold text-slate-700 rounded-full border-4 border-slate-400"
+  dimes: 10,
+  shape: "silver-round",
+  sizeClass: "w-[76px] h-[76px]",
+  enText: "$1",
+  zhText: "1元",
+  label: { en: "$1", zh: "$1" },
+  sub: { en: "1 Dollar Coin", zh: "1元硬幣" },
+  feature: { en: "Silver cupro-nickel round coin", zh: "銀白色圓形硬幣" }
 }, {
   id: "coin_2",
   kind: "coin",
   val: 2,
-  label: {
-    en: "$2",
-    zh: "$2"
-  },
-  sub: {
-    en: "2 Dollars Coin (Wavy Edge)",
-    zh: "2元硬幣 (波浪邊)"
-  },
-  css: "bg-slate-300 w-20 h-20 text-xl font-bold text-slate-700 rounded-[24px] border-4 border-slate-400"
+  dimes: 20,
+  shape: "silver-scallop",
+  sizeClass: "w-[84px] h-[84px]",
+  enText: "$2",
+  zhText: "2元",
+  label: { en: "$2", zh: "$2" },
+  sub: { en: "2 Dollars Coin (Wavy Edge)", zh: "2元硬幣 (波浪邊)" },
+  feature: { en: "12-scallop wavy silver edge", zh: "十二角波浪邊銀色硬幣" }
 }, {
   id: "coin_5",
   kind: "coin",
   val: 5,
-  label: {
-    en: "$5",
-    zh: "$5"
-  },
-  sub: {
-    en: "5 Dollars Coin",
-    zh: "5元硬幣"
-  },
-  css: "bg-slate-300 w-20 h-20 text-2xl font-black text-slate-700 rounded-full border-[6px] border-slate-400"
+  dimes: 50,
+  shape: "silver-thick",
+  sizeClass: "w-[86px] h-[86px]",
+  enText: "$5",
+  zhText: "5元",
+  label: { en: "$5", zh: "$5" },
+  sub: { en: "5 Dollars Coin", zh: "5元硬幣" },
+  feature: { en: "Extra-thick silver coin with recessed rim", zh: "特厚雙層安全邊銀色硬幣" }
 }, {
   id: "coin_10",
   kind: "coin",
   val: 10,
-  label: {
-    en: "$10",
-    zh: "$10"
-  },
-  sub: {
-    en: "10 Dollars Coin",
-    zh: "10元硬幣"
-  },
-  css: "bg-amber-300 w-20 h-20 text-xl font-black text-amber-950 rounded-full border-[8px] border-slate-300 ring-2 ring-slate-400"
+  dimes: 100,
+  shape: "bimetallic",
+  sizeClass: "w-[86px] h-[86px]",
+  enText: "$10",
+  zhText: "10元",
+  label: { en: "$10", zh: "$10" },
+  sub: { en: "10 Dollars Coin", zh: "10元硬幣" },
+  feature: { en: "Bi-metallic: Silver outer ring + Gold inner core", zh: "雙金屬硬幣：外銀內金" }
 }];
+
 const notesData = [{
   id: "note_10",
   kind: "note",
   val: 10,
-  label: {
-    en: "$10",
-    zh: "$10"
+  dimes: 100,
+  numStr: "10",
+  zhWord: "拾圓",
+  polymer: true,
+  palette: {
+    bgStart: "#f3e8ff",
+    bgMid: "#d8b4fe",
+    bgEnd: "#9333ea",
+    band: "#7e22ce",
+    border: "#6b21a8",
+    ink: "#3b0764",
+    accent: "#a855f7",
+    motif: "rgba(107, 33, 168, 0.16)"
   },
-  sub: {
-    en: "10 Dollars Banknote",
-    zh: "10元紙幣"
-  },
-  css: "bg-purple-200 w-28 h-14 text-xl font-black text-purple-900 rounded-lg border-2 border-purple-500"
+  label: { en: "$10", zh: "$10" },
+  sub: { en: "10 Dollars Banknote", zh: "10元紙幣" },
+  feature: { en: "Purple HK$10 banknote", zh: "紫色 10元紙幣" }
 }, {
   id: "note_20",
   kind: "note",
   val: 20,
-  label: {
-    en: "$20",
-    zh: "$20"
+  dimes: 200,
+  numStr: "20",
+  zhWord: "貳拾圓",
+  palette: {
+    bgStart: "#eff6ff",
+    bgMid: "#93c5fd",
+    bgEnd: "#2563eb",
+    band: "#1d4ed8",
+    border: "#1e40af",
+    ink: "#1e3a8a",
+    accent: "#3b82f6",
+    motif: "rgba(30, 64, 175, 0.16)"
   },
-  sub: {
-    en: "20 Dollars Banknote",
-    zh: "20元紙幣"
-  },
-  css: "bg-blue-200 w-28 h-14 text-xl font-black text-blue-900 rounded-lg border-2 border-blue-500"
+  label: { en: "$20", zh: "$20" },
+  sub: { en: "20 Dollars Banknote", zh: "20元紙幣" },
+  feature: { en: "Blue HK$20 banknote", zh: "藍色 20元紙幣" }
 }, {
   id: "note_50",
   kind: "note",
   val: 50,
-  label: {
-    en: "$50",
-    zh: "$50"
+  dimes: 500,
+  numStr: "50",
+  zhWord: "伍拾圓",
+  palette: {
+    bgStart: "#ecfdf5",
+    bgMid: "#6ee7b7",
+    bgEnd: "#059669",
+    band: "#047857",
+    border: "#065f46",
+    ink: "#064e3b",
+    accent: "#10b981",
+    motif: "rgba(6, 95, 70, 0.16)"
   },
-  sub: {
-    en: "50 Dollars Banknote",
-    zh: "50元紙幣"
-  },
-  css: "bg-emerald-200 w-28 h-14 text-xl font-black text-emerald-900 rounded-lg border-2 border-emerald-500"
+  label: { en: "$50", zh: "$50" },
+  sub: { en: "50 Dollars Banknote", zh: "50元紙幣" },
+  feature: { en: "Green HK$50 banknote", zh: "綠色 50元紙幣" }
 }, {
   id: "note_100",
   kind: "note",
   val: 100,
-  label: {
-    en: "$100",
-    zh: "$100"
+  dimes: 1000,
+  numStr: "100",
+  zhWord: "壹佰圓",
+  palette: {
+    bgStart: "#fef2f2",
+    bgMid: "#fca5a5",
+    bgEnd: "#dc2626",
+    band: "#b91c1c",
+    border: "#991b1b",
+    ink: "#7f1d1d",
+    accent: "#ef4444",
+    motif: "rgba(153, 27, 27, 0.16)"
   },
-  sub: {
-    en: "100 Dollars Banknote",
-    zh: "100元紙幣"
-  },
-  css: "bg-red-200 w-28 h-14 text-xl font-black text-red-900 rounded-lg border-2 border-red-500"
+  label: { en: "$100", zh: "$100" },
+  sub: { en: "100 Dollars Banknote", zh: "100元紙幣" },
+  feature: { en: "Red HK$100 banknote", zh: "紅色 100元紙幣" }
 }, {
   id: "note_500",
   kind: "note",
   val: 500,
-  label: {
-    en: "$500",
-    zh: "$500"
+  dimes: 5000,
+  numStr: "500",
+  zhWord: "伍佰圓",
+  palette: {
+    bgStart: "#fef3c7",
+    bgMid: "#c08552",
+    bgEnd: "#78350f",
+    band: "#5c280a",
+    border: "#451a03",
+    ink: "#451a03",
+    accent: "#92400e",
+    motif: "rgba(69, 26, 3, 0.16)"
   },
-  sub: {
-    en: "500 Dollars Banknote",
-    zh: "500元紙幣"
-  },
-  css: "bg-amber-800 w-28 h-14 text-xl font-black text-amber-50 rounded-lg border-2 border-amber-950"
+  label: { en: "$500", zh: "$500" },
+  sub: { en: "500 Dollars Banknote", zh: "500元紙幣" },
+  feature: { en: "Brown HK$500 banknote", zh: "棕色 500元紙幣" }
 }, {
   id: "note_1000",
   kind: "note",
   val: 1000,
-  label: {
-    en: "$1000",
-    zh: "$1000"
+  dimes: 10000,
+  numStr: "1000",
+  zhWord: "壹仟圓",
+  palette: {
+    bgStart: "#fefce8",
+    bgMid: "#fde047",
+    bgEnd: "#ca8a04",
+    band: "#a16207",
+    border: "#854d0e",
+    ink: "#422006",
+    accent: "#eab308",
+    motif: "rgba(133, 77, 14, 0.18)"
   },
-  sub: {
-    en: "1000 Dollars Banknote",
-    zh: "1000元紙幣"
-  },
-  css: "bg-yellow-300 w-28 h-14 text-xl font-black text-yellow-950 rounded-lg border-2 border-yellow-600"
+  label: { en: "$1000", zh: "$1000" },
+  sub: { en: "1000 Dollars Banknote", zh: "1000元紙幣" },
+  feature: { en: "Gold HK$1000 banknote", zh: "金色 1000元紙幣" }
 }];
+
+function HKCoinSVG({ coin, sizeClass, lang }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const isZh = lang === "zh";
+  const mainLabel = coin.dimes < 10 ? (isZh ? coin.zhText : coin.enText) : coin.enText;
+  const subLabel = coin.dimes < 10 ? (isZh ? coin.enText : coin.zhText) : coin.zhText;
+
+  if (coin.shape === "bimetallic") {
+    // Authentic HKMA $10 coin: 外銀內金 (Silver cupro-nickel outer ring + Gold nickel-brass inner core)
+    return React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass || coin.sizeClass} drop-shadow-md select-none`,
+      "aria-label": coin.sub[lang] || coin.sub.en
+    },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "45%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#94a3b8" })
+        ),
+        React.createElement("radialGradient", { id: `gld-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#fef08a" }),
+          React.createElement("stop", { offset: "55%", stopColor: "#eab308" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#a16207" })
+        )
+      ),
+      React.createElement("circle", { cx: "60", cy: "60", r: "56", fill: `url(#sil-${uid})`, stroke: "#475569", strokeWidth: "3.5" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "51.5", fill: "none", stroke: "#64748b", strokeWidth: "1.5", strokeDasharray: "2.5 3.5" }),
+      React.createElement("text", { x: "60", y: "19", textAnchor: "middle", fontSize: "7.5", fontWeight: "800", fill: "#475569", letterSpacing: "1.2" }, "HONG KONG"),
+      React.createElement("text", { x: "60", y: "106", textAnchor: "middle", fontSize: "8.5", fontWeight: "800", fill: "#475569", letterSpacing: "2" }, "香 港"),
+      React.createElement("circle", { cx: "60", cy: "60", r: "35.5", fill: `url(#gld-${uid})`, stroke: "#854d0e", strokeWidth: "2.5" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "32", fill: "none", stroke: "rgba(255,255,255,0.45)", strokeWidth: "1" }),
+      React.createElement("text", { x: "60", y: "54", textAnchor: "middle", dominantBaseline: "central", fontSize: "23", fontWeight: "900", fill: "#422006" }, "$10"),
+      React.createElement("text", { x: "60", y: "76", textAnchor: "middle", dominantBaseline: "central", fontSize: "13", fontWeight: "800", fill: "#713f12" }, "10元")
+    );
+  }
+
+  if (coin.shape === "silver-scallop") {
+    return React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass || coin.sizeClass} drop-shadow-md select-none`,
+      "aria-label": coin.sub[lang] || coin.sub.en
+    },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil2-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "50%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#94a3b8" })
+        )
+      ),
+      React.createElement("path", { d: SCALLOP_12, fill: `url(#sil2-${uid})`, stroke: "#475569", strokeWidth: "3.2" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "39", fill: "none", stroke: "#94a3b8", strokeWidth: "1.8" }),
+      React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "27", fontWeight: "900", fill: "#0f172a" }, mainLabel),
+      React.createElement("text", { x: "60", y: "78", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#475569" }, subLabel)
+    );
+  }
+
+  if (coin.shape === "brass-scallop") {
+    return React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass || coin.sizeClass} drop-shadow-md select-none`,
+      "aria-label": coin.sub[lang] || coin.sub.en
+    },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `br2-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#fef08a" }),
+          React.createElement("stop", { offset: "52%", stopColor: "#d99b38" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#92400e" })
+        )
+      ),
+      React.createElement("path", { d: SCALLOP_12, fill: `url(#br2-${uid})`, stroke: "#78350f", strokeWidth: "3.2" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "38", fill: "none", stroke: "rgba(255,255,255,0.4)", strokeWidth: "1.5" }),
+      React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "24", fontWeight: "900", fill: "#451a03" }, mainLabel),
+      React.createElement("text", { x: "60", y: "78", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#713f12" }, subLabel)
+    );
+  }
+
+  if (coin.shape === "silver-thick") {
+    return React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass || coin.sizeClass} drop-shadow-lg select-none`,
+      "aria-label": coin.sub[lang] || coin.sub.en
+    },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil5-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "55%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#cbd5e1" })
+        )
+      ),
+      React.createElement("circle", { cx: "60", cy: "60", r: "56", fill: "#94a3b8", stroke: "#334155", strokeWidth: "3.5" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "51", fill: "none", stroke: "#475569", strokeWidth: "2.5", strokeDasharray: "3 3" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "45.5", fill: `url(#sil5-${uid})`, stroke: "#475569", strokeWidth: "3" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "39", fill: "none", stroke: "#94a3b8", strokeWidth: "1.4" }),
+      React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "28", fontWeight: "900", fill: "#0f172a" }, mainLabel),
+      React.createElement("text", { x: "60", y: "79", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#334155" }, subLabel)
+    );
+  }
+
+  if (coin.shape === "silver-round") {
+    return React.createElement("svg", {
+      viewBox: "0 0 120 120",
+      className: `${sizeClass || coin.sizeClass} drop-shadow-md select-none`,
+      "aria-label": coin.sub[lang] || coin.sub.en
+    },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil1-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "50%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#94a3b8" })
+        )
+      ),
+      React.createElement("circle", { cx: "60", cy: "60", r: "54", fill: `url(#sil1-${uid})`, stroke: "#475569", strokeWidth: "3.5" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "48", fill: "none", stroke: "#64748b", strokeWidth: "1.5", strokeDasharray: "2.5 3.5" }),
+      React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "27", fontWeight: "900", fill: "#0f172a" }, mainLabel),
+      React.createElement("text", { x: "60", y: "78", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#475569" }, subLabel)
+    );
+  }
+
+  // Brass / Bronze round (10¢, 50¢)
+  const isFifty = coin.dimes === 5;
+  return React.createElement("svg", {
+    viewBox: "0 0 120 120",
+    className: `${sizeClass || coin.sizeClass} drop-shadow-md select-none`,
+    "aria-label": coin.sub[lang] || coin.sub.en
+  },
+    React.createElement("defs", null,
+      React.createElement("radialGradient", { id: `br-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+        React.createElement("stop", { offset: "0%", stopColor: isFifty ? "#fde68a" : "#fef08a" }),
+        React.createElement("stop", { offset: "52%", stopColor: isFifty ? "#ca8a2e" : "#d99b38" }),
+        React.createElement("stop", { offset: "100%", stopColor: isFifty ? "#78350f" : "#92400e" })
+      )
+    ),
+    React.createElement("circle", { cx: "60", cy: "60", r: "54", fill: `url(#br-${uid})`, stroke: "#78350f", strokeWidth: "3.5" }),
+    React.createElement("circle", { cx: "60", cy: "60", r: "48", fill: "none", stroke: "rgba(120,53,15,0.45)", strokeWidth: isFifty ? "2" : "1.2", strokeDasharray: isFifty ? "2.5 3" : "none" }),
+    React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "25", fontWeight: "900", fill: "#451a03" }, mainLabel),
+    React.createElement("text", { x: "60", y: "79", textAnchor: "middle", dominantBaseline: "central", fontSize: "14.5", fontWeight: "800", fill: "#713f12" }, subLabel)
+  );
+}
+
+function HKBanknoteSVG({ note, sizeClass, lang }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const p = note.palette;
+  return React.createElement("svg", {
+    viewBox: "0 0 220 110",
+    className: `${sizeClass || "w-36 h-[72px] sm:w-40 sm:h-20"} drop-shadow-md select-none`,
+    "aria-label": note.sub[lang] || note.sub.en
+  },
+    React.createElement("defs", null,
+      React.createElement("linearGradient", { id: `ng-${uid}`, x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+        React.createElement("stop", { offset: "0%", stopColor: p.bgStart }),
+        React.createElement("stop", { offset: "55%", stopColor: p.bgMid }),
+        React.createElement("stop", { offset: "100%", stopColor: p.bgEnd })
+      )
+    ),
+    React.createElement("rect", { x: "2", y: "2", width: "216", height: "106", rx: "8", fill: `url(#ng-${uid})`, stroke: p.border, strokeWidth: "3" }),
+    React.createElement("rect", { x: "8", y: "8", width: "204", height: "94", rx: "5", fill: "none", stroke: p.border, strokeWidth: "1", strokeOpacity: "0.45", strokeDasharray: "4 2" }),
+    React.createElement("rect", { x: "14", y: "8", width: "16", height: "94", fill: p.band, opacity: "0.22" }),
+    React.createElement("line", { x1: "36", y1: "8", x2: "36", y2: "102", stroke: p.border, strokeWidth: "1.5", strokeDasharray: "5 3", opacity: "0.45" }),
+    React.createElement("g", { fill: p.motif }, makeBauhiniaPetals(158, 57, 28)),
+    note.polymer && React.createElement("ellipse", { cx: "184", cy: "56", rx: "11", ry: "16", fill: "rgba(255,255,255,0.65)", stroke: p.border, strokeWidth: "1.4", strokeDasharray: "2 2" }),
+    React.createElement("text", { x: "18", y: "26", fontSize: "14", fontWeight: "900", fill: p.ink }, `$${note.numStr}`),
+    React.createElement("text", { x: "202", y: "23", textAnchor: "end", fontSize: "8.5", fontWeight: "800", fill: p.ink, opacity: "0.85", letterSpacing: "0.8" }, "香港 HONG KONG"),
+    React.createElement("text", { x: "106", y: "58", textAnchor: "middle", dominantBaseline: "central", fontSize: note.val >= 1000 ? "30" : "34", fontWeight: "900", fill: p.ink }, `$${note.numStr}`),
+    React.createElement("text", { x: "106", y: "86", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "900", fill: p.ink, opacity: "0.9", letterSpacing: "2" }, note.zhWord),
+    React.createElement("text", { x: "202", y: "96", textAnchor: "end", fontSize: "12", fontWeight: "900", fill: p.ink }, note.numStr)
+  );
+}
+
 const currencyData = [...coinsData, ...notesData];
+
 function App() {
   const [lang, setLang] = useState("zh");
   const [target, setTarget] = useState(null);
   const [feedback, setFeedback] = useState("");
   const [score, setScore] = useState(0);
-  const nextQ = () => {
-    const c = currencyData[Math.floor(Math.random() * currencyData.length)];
+  const nextQ = prevId => {
+    const pool = prevId ? currencyData.filter(c => c.id !== prevId) : currencyData;
+    const c = pool[Math.floor(Math.random() * pool.length)];
     setTarget(c);
     setFeedback("");
   };
-  useEffect(nextQ, []);
+  useEffect(() => nextQ(null), []);
   const check = item => {
     if (feedback === "CORRECT") return;
     if (item.id === target.id) {
       setFeedback("CORRECT");
       setScore(s => s + 1);
-      setTimeout(nextQ, 1500);
+      setTimeout(() => nextQ(target.id), 1500);
     } else {
       setFeedback("WRONG");
     }
@@ -292,57 +544,56 @@ function App() {
   if (!target) return null;
   const getCoinLabel = c => c.label[lang] || c.label.en || c.label.zh;
   const getCoinSub = c => c.sub ? c.sub[lang] || c.sub.en : "";
+  const getFeature = c => c.feature ? c.feature[lang] || c.feature.en : "";
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center justify-center"
+    className: "min-h-screen px-4 sm:px-8 pt-16 pb-8 md:py-8 flex flex-col items-center justify-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-amber-900 mb-8 text-center max-w-xl"
+    className: "text-3xl sm:text-4xl md:text-5xl font-black text-amber-900 mb-6 text-center max-w-xl"
   }, t.title[lang] || t.title["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-4xl text-center border-4 border-amber-300"
+    className: "bg-white/95 rounded-3xl p-6 md:p-8 shadow-2xl w-full max-w-4xl text-center border-4 border-amber-300"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "mb-8"
+    className: "mb-6"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl text-slate-500 mb-2 font-bold uppercase tracking-widest"
+    className: "text-lg sm:text-2xl text-slate-500 mb-2 font-bold uppercase tracking-widest"
   }, t.find[lang] || t.find["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "text-5xl md:text-6xl font-black text-amber-600 mb-2"
+    className: "text-4xl sm:text-5xl md:text-6xl font-black text-amber-600 mb-2"
   }, getCoinSub(target) || getCoinLabel(target))), /*#__PURE__*/React.createElement("div", {
     className: "text-sm font-bold text-slate-400 uppercase tracking-widest mb-3"
   }, t.coinsLabel[lang] || t.coinsLabel["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-wrap justify-center items-center gap-5 mb-8"
+    className: "flex flex-wrap justify-center items-center gap-4 sm:gap-5 mb-8"
   }, coinsData.map(c => /*#__PURE__*/React.createElement("button", {
     key: c.id,
+    type: "button",
     onClick: () => check(c),
-    className: "transition-transform active:scale-95 flex flex-col items-center gap-2 group hover:scale-110 duration-300"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: `${c.css} flex flex-col items-center justify-center coin-shadow relative overflow-hidden`
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 bg-gradient-to-br from-white/30 to-black/10 rounded-inherit opacity-50"
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "relative z-10"
-  }, getCoinLabel(c)))))), /*#__PURE__*/React.createElement("div", {
+    className: "transition-transform active:scale-95 flex flex-col items-center gap-1 group hover:scale-110 duration-200 focus:outline-none"
+  }, /*#__PURE__*/React.createElement(HKCoinSVG, {
+    coin: c,
+    lang: lang
+  })))), /*#__PURE__*/React.createElement("div", {
     className: "text-sm font-bold text-slate-400 uppercase tracking-widest mb-3"
   }, t.notesLabel[lang] || t.notesLabel["en"]), /*#__PURE__*/React.createElement("div", {
     className: "flex flex-wrap justify-center items-center gap-4"
   }, notesData.map(n => /*#__PURE__*/React.createElement("button", {
     key: n.id,
+    type: "button",
     onClick: () => check(n),
-    className: "transition-transform active:scale-95 flex flex-col items-center gap-2 group hover:scale-105 duration-300"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: `${n.css} flex items-center justify-center shadow-md relative overflow-hidden`
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-1 border border-current opacity-20 rounded"
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "relative z-10"
-  }, getCoinLabel(n)))))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-10 h-16"
-  }, feedback === "CORRECT" && /*#__PURE__*/React.createElement("div", {
+    className: "transition-transform active:scale-95 flex flex-col items-center gap-1 group hover:scale-105 duration-200 focus:outline-none"
+  }, /*#__PURE__*/React.createElement(HKBanknoteSVG, {
+    note: n,
+    lang: lang
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "mt-8 min-h-[76px] flex flex-col items-center justify-center"
+  }, feedback === "CORRECT" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-green-500 animate-bounce"
-  }, get("correct", lang)), feedback === "WRONG" && /*#__PURE__*/React.createElement("div", {
+  }, get("correct", lang)), /*#__PURE__*/React.createElement("div", {
+    className: "text-base font-bold text-amber-700 mt-1"
+  }, getFeature(target))), feedback === "WRONG" && /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-red-500 animate-shake"
   }, get("wrong", lang))), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 text-slate-500 font-bold text-lg"
+    className: "mt-2 text-slate-500 font-bold text-lg"
   }, t.score[lang] || get("score", lang), " ", score)));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));

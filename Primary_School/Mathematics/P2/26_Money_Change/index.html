@@ -17,6 +17,14 @@
         font-family: "Outfit", "Noto Sans TC", sans-serif;
         background: linear-gradient(135deg, #fefce8 0%, #facc15 100%);
       }
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        75% { transform: translateX(6px); }
+      }
+      .animate-shake {
+        animation: shake 0.3s ease-in-out;
+      }
     </style>
   </head>
   <body>
@@ -24,7 +32,8 @@
     <script>
 const {
   useState,
-  useEffect
+  useEffect,
+  useId
 } = React;
 const {
   LanguageSelector,
@@ -79,6 +88,18 @@ const t = {
     ar: "كم الباقي؟",
     it: "Quanto resto?"
   },
+  changeBreakdown: {
+    en: "Change received:",
+    zh: "找回貨幣：",
+    ja: "お釣り：",
+    ko: "거스름돈:",
+    es: "Cambio recibido:",
+    de: "Wechselgeld:",
+    fi: "Vaihtoraha:",
+    fr: "Monnaie rendue :",
+    ar: "الباقي:",
+    it: "Resto:"
+  },
   check: {
     en: "Check",
     zh: "檢查",
@@ -92,49 +113,185 @@ const t = {
     it: "Controlla"
   }
 };
-const Coin = ({
-  val
-}) => {
-  let css = "",
-    label = "";
-  if (val === 1) {
-    css = "bg-slate-300 w-12 h-12 rounded-full border-4 border-slate-400";
-    label = "$1";
+
+function makeScallopPath(cx, cy, rOuter, rInner, lobes) {
+  let d = "";
+  for (let i = 0; i < lobes; i++) {
+    const a0 = i * 2 * Math.PI / lobes;
+    const aMid = (i + 0.5) * 2 * Math.PI / lobes;
+    const a1 = (i + 1) * 2 * Math.PI / lobes;
+    const x0 = cx + rInner * Math.cos(a0);
+    const y0 = cy + rInner * Math.sin(a0);
+    const xm = cx + rOuter * Math.cos(aMid);
+    const ym = cy + rOuter * Math.sin(aMid);
+    const x1 = cx + rInner * Math.cos(a1);
+    const y1 = cy + rInner * Math.sin(a1);
+    if (i === 0) d += `M ${x0.toFixed(1)} ${y0.toFixed(1)} `;
+    d += `Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)} `;
   }
-  if (val === 2) {
-    css = "bg-slate-300 w-14 h-14 rounded-[18px] border-4 border-slate-400";
-    label = "$2";
+  return d + "Z";
+}
+
+const SCALLOP_12 = makeScallopPath(60, 60, 57.5, 47.5, 12);
+
+function makeBauhiniaPetals(cx, cy, r) {
+  const petals = [];
+  for (let i = 0; i < 5; i++) {
+    const deg = i * 72 - 90;
+    petals.push(
+      React.createElement("ellipse", {
+        key: i,
+        cx: cx,
+        cy: cy - r * 0.55,
+        rx: r * 0.24,
+        ry: r * 0.46,
+        transform: `rotate(${deg} ${cx} ${cy})`
+      })
+    );
+  }
+  return petals;
+}
+
+const NOTE_PALETTES = {
+  10: { numStr: "10", zhWord: "拾圓", polymer: true, bgStart: "#f3e8ff", bgMid: "#d8b4fe", bgEnd: "#9333ea", band: "#7e22ce", border: "#6b21a8", ink: "#3b0764", motif: "rgba(107,33,168,0.16)" },
+  20: { numStr: "20", zhWord: "貳拾圓", bgStart: "#eff6ff", bgMid: "#93c5fd", bgEnd: "#2563eb", band: "#1d4ed8", border: "#1e40af", ink: "#1e3a8a", motif: "rgba(30,64,175,0.16)" },
+  50: { numStr: "50", zhWord: "伍拾圓", bgStart: "#ecfdf5", bgMid: "#6ee7b7", bgEnd: "#059669", band: "#047857", border: "#065f46", ink: "#064e3b", motif: "rgba(6,95,70,0.16)" },
+  100: { numStr: "100", zhWord: "壹佰圓", bgStart: "#fef2f2", bgMid: "#fca5a5", bgEnd: "#dc2626", band: "#b91c1c", border: "#991b1b", ink: "#7f1d1d", motif: "rgba(153,27,27,0.16)" },
+  500: { numStr: "500", zhWord: "伍佰圓", bgStart: "#fef3c7", bgMid: "#c08552", bgEnd: "#78350f", band: "#5c280a", border: "#451a03", ink: "#451a03", motif: "rgba(69,26,3,0.16)" },
+  1000: { numStr: "1000", zhWord: "壹仟圓", bgStart: "#fefce8", bgMid: "#fde047", bgEnd: "#ca8a04", band: "#a16207", border: "#854d0e", ink: "#422006", motif: "rgba(133,77,14,0.18)" }
+};
+
+function HKMoneySVG({ val, kind, size = "lg" }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const isNote = kind === "note" || val >= 20;
+
+  if (isNote) {
+    const p = NOTE_PALETTES[val] || NOTE_PALETTES[20];
+    const sz = size === "lg" ? "w-40 h-20" : "w-24 h-12";
+    return React.createElement("svg", {
+      viewBox: "0 0 220 110",
+      className: `${sz} drop-shadow-md select-none`
+    },
+      React.createElement("defs", null,
+        React.createElement("linearGradient", { id: `ng-${uid}`, x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+          React.createElement("stop", { offset: "0%", stopColor: p.bgStart }),
+          React.createElement("stop", { offset: "55%", stopColor: p.bgMid }),
+          React.createElement("stop", { offset: "100%", stopColor: p.bgEnd })
+        )
+      ),
+      React.createElement("rect", { x: "2", y: "2", width: "216", height: "106", rx: "8", fill: `url(#ng-${uid})`, stroke: p.border, strokeWidth: "3" }),
+      React.createElement("rect", { x: "8", y: "8", width: "204", height: "94", rx: "5", fill: "none", stroke: p.border, strokeWidth: "1", strokeOpacity: "0.45", strokeDasharray: "4 2" }),
+      React.createElement("rect", { x: "14", y: "8", width: "16", height: "94", fill: p.band, opacity: "0.22" }),
+      React.createElement("line", { x1: "36", y1: "8", x2: "36", y2: "102", stroke: p.border, strokeWidth: "1.5", strokeDasharray: "5 3", opacity: "0.45" }),
+      React.createElement("g", { fill: p.motif }, makeBauhiniaPetals(158, 57, 28)),
+      p.polymer && React.createElement("ellipse", { cx: "184", cy: "56", rx: "11", ry: "16", fill: "rgba(255,255,255,0.65)", stroke: p.border, strokeWidth: "1.4", strokeDasharray: "2 2" }),
+      React.createElement("text", { x: "18", y: "26", fontSize: "14", fontWeight: "900", fill: p.ink }, `$${p.numStr}`),
+      React.createElement("text", { x: "202", y: "23", textAnchor: "end", fontSize: "8.5", fontWeight: "800", fill: p.ink, opacity: "0.85", letterSpacing: "0.8" }, "香港 HONG KONG"),
+      React.createElement("text", { x: "106", y: "58", textAnchor: "middle", dominantBaseline: "central", fontSize: val >= 1000 ? "30" : "34", fontWeight: "900", fill: p.ink }, `$${p.numStr}`),
+      React.createElement("text", { x: "106", y: "86", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "900", fill: p.ink, opacity: "0.9", letterSpacing: "2" }, p.zhWord),
+      React.createElement("text", { x: "202", y: "96", textAnchor: "end", fontSize: "12", fontWeight: "900", fill: p.ink }, p.numStr)
+    );
+  }
+
+  const sz = size === "lg" ? "w-24 h-24" : "w-14 h-14";
+  if (val === 10) {
+    // Authentic HKMA $10 coin: 外銀內金 (Silver outer ring + Gold inner core)
+    return React.createElement("svg", { viewBox: "0 0 120 120", className: `${sz} drop-shadow-md select-none` },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "45%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#94a3b8" })
+        ),
+        React.createElement("radialGradient", { id: `gld-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#fef08a" }),
+          React.createElement("stop", { offset: "55%", stopColor: "#eab308" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#a16207" })
+        )
+      ),
+      React.createElement("circle", { cx: "60", cy: "60", r: "56", fill: `url(#sil-${uid})`, stroke: "#475569", strokeWidth: "3.5" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "51.5", fill: "none", stroke: "#64748b", strokeWidth: "1.5", strokeDasharray: "2.5 3.5" }),
+      React.createElement("text", { x: "60", y: "19", textAnchor: "middle", fontSize: "7.5", fontWeight: "800", fill: "#475569", letterSpacing: "1.2" }, "HONG KONG"),
+      React.createElement("text", { x: "60", y: "106", textAnchor: "middle", fontSize: "8.5", fontWeight: "800", fill: "#475569", letterSpacing: "2" }, "香 港"),
+      React.createElement("circle", { cx: "60", cy: "60", r: "35.5", fill: `url(#gld-${uid})`, stroke: "#854d0e", strokeWidth: "2.5" }),
+      React.createElement("text", { x: "60", y: "54", textAnchor: "middle", dominantBaseline: "central", fontSize: "23", fontWeight: "900", fill: "#422006" }, "$10"),
+      React.createElement("text", { x: "60", y: "76", textAnchor: "middle", dominantBaseline: "central", fontSize: "13", fontWeight: "800", fill: "#713f12" }, "10元")
+    );
   }
   if (val === 5) {
-    css = "bg-slate-300 w-16 h-16 rounded-full border-[5px] border-slate-400";
-    label = "$5";
+    return React.createElement("svg", { viewBox: "0 0 120 120", className: `${sz} drop-shadow-lg select-none` },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil5-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "55%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#cbd5e1" })
+        )
+      ),
+      React.createElement("circle", { cx: "60", cy: "60", r: "56", fill: "#94a3b8", stroke: "#334155", strokeWidth: "3.5" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "51", fill: "none", stroke: "#475569", strokeWidth: "2.5", strokeDasharray: "3 3" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "45.5", fill: `url(#sil5-${uid})`, stroke: "#475569", strokeWidth: "3" }),
+      React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "28", fontWeight: "900", fill: "#0f172a" }, "$5"),
+      React.createElement("text", { x: "60", y: "79", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#334155" }, "5元")
+    );
   }
-  if (val === 10) {
-    css = "bg-amber-300 w-16 h-16 rounded-full border-[6px] border-slate-300 ring-2 ring-slate-400 text-amber-950";
-    label = "$10";
+  if (val === 2) {
+    return React.createElement("svg", { viewBox: "0 0 120 120", className: `${sz} drop-shadow-md select-none` },
+      React.createElement("defs", null,
+        React.createElement("radialGradient", { id: `sil2-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+          React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+          React.createElement("stop", { offset: "50%", stopColor: "#e2e8f0" }),
+          React.createElement("stop", { offset: "100%", stopColor: "#94a3b8" })
+        )
+      ),
+      React.createElement("path", { d: SCALLOP_12, fill: `url(#sil2-${uid})`, stroke: "#475569", strokeWidth: "3.2" }),
+      React.createElement("circle", { cx: "60", cy: "60", r: "39", fill: "none", stroke: "#94a3b8", strokeWidth: "1.8" }),
+      React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "27", fontWeight: "900", fill: "#0f172a" }, "$2"),
+      React.createElement("text", { x: "60", y: "78", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#475569" }, "2元")
+    );
   }
-  // Notes approximation
-  if (val === 20) {
-    css = "bg-blue-200 w-32 h-16 rounded-lg border-2 border-blue-400 flex items-center justify-center text-blue-800";
-    label = "$20";
-  }
-  if (val === 50) {
-    css = "bg-green-200 w-32 h-16 rounded-lg border-2 border-green-400 flex items-center justify-center text-green-800";
-    label = "$50";
-  }
-  if (val === 100) {
-    css = "bg-red-200 w-32 h-16 rounded-lg border-2 border-red-400 flex items-center justify-center text-red-800";
-    label = "$100";
-  } // 100 is red
+  return React.createElement("svg", { viewBox: "0 0 120 120", className: `${sz} drop-shadow-md select-none` },
+    React.createElement("defs", null,
+      React.createElement("radialGradient", { id: `sil1-${uid}`, cx: "35%", cy: "30%", r: "70%" },
+        React.createElement("stop", { offset: "0%", stopColor: "#ffffff" }),
+        React.createElement("stop", { offset: "50%", stopColor: "#e2e8f0" }),
+        React.createElement("stop", { offset: "100%", stopColor: "#94a3b8" })
+      )
+    ),
+    React.createElement("circle", { cx: "60", cy: "60", r: "54", fill: `url(#sil1-${uid})`, stroke: "#475569", strokeWidth: "3.5" }),
+    React.createElement("circle", { cx: "60", cy: "60", r: "48", fill: "none", stroke: "#64748b", strokeWidth: "1.5", strokeDasharray: "2.5 3.5" }),
+    React.createElement("text", { x: "60", y: "53", textAnchor: "middle", dominantBaseline: "central", fontSize: "27", fontWeight: "900", fill: "#0f172a" }, "$1"),
+    React.createElement("text", { x: "60", y: "78", textAnchor: "middle", dominantBaseline: "central", fontSize: "14", fontWeight: "800", fill: "#475569" }, "1元")
+  );
+}
 
-  return /*#__PURE__*/React.createElement("div", {
-    className: `${css} flex items-center justify-center font-bold text-lg shadow-lg`
-  }, label);
-};
+function makeChangeBreakdown(amount) {
+  const denoms = [
+    { val: 50, kind: "note" },
+    { val: 20, kind: "note" },
+    { val: 10, kind: "coin" },
+    { val: 5, kind: "coin" },
+    { val: 2, kind: "coin" },
+    { val: 1, kind: "coin" }
+  ];
+  const result = [];
+  let rem = amount;
+  for (const d of denoms) {
+    while (rem >= d.val) {
+      result.push(d);
+      rem -= d.val;
+    }
+  }
+  return result;
+}
+
+const shopItems = ["🧸", "📚", "⚽", "🧃", "🎨", "🍰", "✏️", "🧩"];
+
 function App() {
   const [lang, setLang] = useState("zh");
   const [price, setPrice] = useState(12);
   const [payment, setPayment] = useState(20);
+  const [payKind, setPayKind] = useState("note");
+  const [itemEmoji, setItemEmoji] = useState("🧸");
   const [input, setInput] = useState("");
   const [feedback, setFeedback] = useState("");
   const newProb = () => {
@@ -143,70 +300,101 @@ function App() {
     const prices = [3, 4, 6, 7, 8, 9, 11, 12, 13, 15, 18, 24, 35, 42, 65, 88];
     const p = prices[Math.floor(Math.random() * prices.length)];
     setPrice(p);
+    setItemEmoji(shopItems[Math.floor(Math.random() * shopItems.length)]);
 
-    // Choose payment > price
-    const pays = [10, 20, 50, 100];
-    const validPays = pays.filter(x => x > p);
-    const pay = validPays[Math.floor(Math.random() * validPays.length)] || 100;
-    setPayment(pay);
+    // Choose payment strictly greater than price
+    const payOptions = [
+      { val: 10, kind: "coin" },
+      { val: 10, kind: "note" },
+      { val: 20, kind: "note" },
+      { val: 50, kind: "note" },
+      { val: 100, kind: "note" }
+    ];
+    const validPays = payOptions.filter(x => x.val > p);
+    const chosen = validPays[Math.floor(Math.random() * validPays.length)] || { val: 100, kind: "note" };
+    setPayment(chosen.val);
+    setPayKind(chosen.kind);
   };
   useEffect(newProb, []);
+  const changeAmt = payment - price;
   const check = () => {
     if (feedback === "CORRECT") return;
-    if (parseInt(input, 10) === payment - price) {
+    if (parseInt(input, 10) === changeAmt) {
       setFeedback("CORRECT");
-      setTimeout(newProb, 2000);
+      setTimeout(newProb, 2400);
     } else {
       setFeedback("WRONG");
     }
   };
+  const changePieces = feedback === "CORRECT" ? makeChangeBreakdown(changeAmt) : [];
   return /*#__PURE__*/React.createElement("div", {
-    className: "min-h-screen p-8 flex flex-col items-center justify-center"
+    className: "min-h-screen px-4 sm:px-8 pt-16 pb-8 md:py-8 flex flex-col items-center justify-center"
   }, /*#__PURE__*/React.createElement(LanguageSelector, {
     lang: lang,
     setLang: setLang
   }), /*#__PURE__*/React.createElement("h1", {
-    className: "text-4xl md:text-5xl font-black text-yellow-900 mb-8 max-w-2xl text-center"
+    className: "text-3xl sm:text-4xl md:text-5xl font-black text-yellow-900 mb-6 max-w-2xl text-center"
   }, t.title[lang] || t.title["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white/90 rounded-3xl p-8 shadow-2xl w-full max-w-2xl text-center border-4 border-yellow-300"
+    className: "bg-white/95 rounded-3xl p-6 md:p-8 shadow-2xl w-full max-w-2xl text-center border-4 border-yellow-300"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex justify-between items-center mb-12 px-8"
+    dir: "ltr",
+    className: "flex flex-wrap justify-around items-center gap-4 mb-10 bg-yellow-50/70 p-6 rounded-2xl border-2 border-yellow-100"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center gap-2"
+    className: "flex flex-col items-center gap-3"
   }, /*#__PURE__*/React.createElement("span", {
-    className: "text-slate-500 font-bold"
-  }, t.payment[lang] || t.payment["en"]), /*#__PURE__*/React.createElement(Coin, {
-    val: payment
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "text-3xl text-slate-300 font-black"
-  }, "-"), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col items-center gap-2"
+    className: "text-slate-500 font-bold text-lg"
+  }, t.payment[lang] || t.payment["en"]), /*#__PURE__*/React.createElement("div", {
+    className: "min-h-[96px] flex items-center justify-center"
+  }, /*#__PURE__*/React.createElement(HKMoneySVG, {
+    val: payment,
+    kind: payKind,
+    size: "lg"
+  }))), /*#__PURE__*/React.createElement("div", {
+    className: "text-4xl text-yellow-400 font-black"
+  }, "−"), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col items-center gap-3"
   }, /*#__PURE__*/React.createElement("span", {
-    className: "text-slate-500 font-bold"
+    className: "text-slate-500 font-bold text-lg"
   }, t.price[lang] || t.price["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "bg-white p-4 rounded-xl border-2 border-slate-200 text-3xl font-black text-slate-700 shadow-sm relative"
-  }, "$", price, /*#__PURE__*/React.createElement("div", {
-    className: "absolute -top-6 text-4xl"
-  }, "🧸")))), /*#__PURE__*/React.createElement("div", {
-    className: "text-2xl font-bold text-slate-600 mb-6"
+    className: "bg-white px-6 py-3 rounded-2xl border-2 border-slate-200 shadow-sm flex items-center gap-3 min-h-[96px]"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-4xl"
+  }, itemEmoji), /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl font-black text-slate-700"
+  }, "$", price)))), /*#__PURE__*/React.createElement("div", {
+    className: "text-2xl font-bold text-slate-600 mb-5"
   }, t.change[lang] || t.change["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-center gap-4 text-4xl mb-8 font-black text-yellow-900"
-  }, "$", payment, " - $", price, " = $", /*#__PURE__*/React.createElement("input", {
+    dir: "ltr",
+    className: "flex items-center justify-center gap-3 text-3xl sm:text-4xl mb-8 font-black text-yellow-900 flex-wrap"
+  }, "$", payment, " − $", price, " = $", /*#__PURE__*/React.createElement("input", {
     type: "number",
     value: input,
     onChange: e => setInput(e.target.value),
+    onKeyDown: e => e.key === "Enter" && check(),
     className: "w-24 text-center border-b-4 border-yellow-500 bg-yellow-50 focus:outline-none rounded-t-lg",
     autoFocus: true
   })), /*#__PURE__*/React.createElement("button", {
+    type: "button",
     onClick: check,
     className: "px-10 py-3 bg-yellow-500 text-white rounded-full font-black text-2xl shadow-xl hover:bg-yellow-600 active:scale-95 transition-transform"
   }, t.check[lang] || t.check["en"]), /*#__PURE__*/React.createElement("div", {
-    className: "h-16 mt-8"
+    className: "min-h-[64px] mt-6"
   }, feedback === "CORRECT" && /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-green-500 animate-bounce"
-  }, get("correct", lang), " ($", payment - price, ")"), feedback === "WRONG" && /*#__PURE__*/React.createElement("div", {
+  }, get("correct", lang), " ($", changeAmt, ")"), feedback === "WRONG" && /*#__PURE__*/React.createElement("div", {
     className: "text-4xl font-black text-red-500 animate-shake"
-  }, get("wrong", lang)))));
+  }, get("wrong", lang))), feedback === "CORRECT" && changePieces.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 pt-4 border-t-2 border-yellow-100"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-sm font-bold text-slate-500 mb-3"
+  }, t.changeBreakdown[lang] || t.changeBreakdown["en"]), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap justify-center items-center gap-2"
+  }, changePieces.map((piece, i) => /*#__PURE__*/React.createElement(HKMoneySVG, {
+    key: i,
+    val: piece.val,
+    kind: piece.kind,
+    size: "sm"
+  }))))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
 </script>

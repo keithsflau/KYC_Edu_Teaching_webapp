@@ -229,7 +229,18 @@
       actionEn: "Heavy rain is causing flooding in low-lying areas of the northern New Territories.",
       officialImg: "hko_ntfl.gif",
     },
+    tsunami: {
+      id: "tsunami",
+      zh: "海嘯警告",
+      en: "Tsunami Warning",
+      shortZh: "海嘯",
+      actionZh: "香港可能受顯著海嘯影響，市民應立即遠離海灘、沿岸低窪地區及港口，並前往內陸高地或堅固建築物高層暫避。",
+      actionEn: "A significant tsunami may affect Hong Kong. Move immediately away from beaches and low-lying coastal areas to high ground.",
+      officialImg: "hko_tsunami-warn.gif",
+    },
   };
+
+  const QUIZ_ARIA_LABEL = "香港天文台天氣警告信號 HKO Weather Warning Signal";
 
   function rainstormSvg(e, color, strokeColor, labelEn, labelZh, showText, size) {
     // Official HKO Rainstorm design: White card + colored storm cloud on top + 2 rows of 6 slanted hollow raindrops
@@ -254,7 +265,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": labelEn + " " + labelZh,
+        "aria-label": showText ? labelEn + " " + labelZh : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       e(
@@ -392,7 +403,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": SIGNAL_META[id] ? SIGNAL_META[id].zh : id,
+        "aria-label": showText ? (SIGNAL_META[id] ? SIGNAL_META[id].zh : id) : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       e(
@@ -461,7 +472,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": "酷熱天氣警告 Very Hot Weather Warning",
+        "aria-label": showText ? "酷熱天氣警告 Very Hot Weather Warning" : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       // 4 wavy rising heat lines (left 2 + right 2)
@@ -543,7 +554,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": "寒冷天氣警告 Cold Weather Warning",
+        "aria-label": showText ? "寒冷天氣警告 Cold Weather Warning" : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       // Bold blue downward arrow with notched chevron top
@@ -613,7 +624,7 @@
         height: size,
         className: "rounded-xl shadow-md border-2 border-amber-600 select-none shrink-0",
         role: "img",
-        "aria-label": "雷暴警告 Thunderstorm Warning",
+        "aria-label": showText ? "雷暴警告 Thunderstorm Warning" : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffb800" }),
       e(
@@ -670,7 +681,7 @@
     );
   }
 
-  function landslipSvg(e, size) {
+  function landslipSvg(e, showText, size) {
     // Official HKO Landslip Warning: Brown steep mountain triangle with boulders tumbling down right slope
     return e(
       "svg",
@@ -680,7 +691,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": "山泥傾瀉警告 Landslip Warning",
+        "aria-label": showText ? "山泥傾瀉警告 Landslip Warning" : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       e("polygon", { points: "8,88 45,14 75,88", fill: "#7c6536", stroke: "#5c4a24", strokeWidth: "2", strokeLinejoin: "round" }),
@@ -704,7 +715,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": "強烈季候風信號 Strong Monsoon Signal",
+        "aria-label": showText ? "強烈季候風信號 Strong Monsoon Signal" : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       e("path", { d: "M 8 36 C 22 65 44 76 58 67 C 68 60 66 44 55 41 C 46 39 40 46 43 54 C 46 59 53 58 54 53", fill: "none", stroke: "#ef0000", strokeWidth: "5.5", strokeLinecap: "round" }),
@@ -733,7 +744,7 @@
         height: size,
         className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
         role: "img",
-        "aria-label": isRed ? "紅色火災危險警告" : "黃色火災危險警告",
+        "aria-label": showText ? (isRed ? "紅色火災危險警告" : "黃色火災危險警告") : QUIZ_ARIA_LABEL,
       },
       e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
       e("path", { d: "M 30 85 C 12 72 15 44 26 14 C 31 36 44 48 40 70 C 38 77 34 82 30 85 Z", fill: col, stroke: dark, strokeWidth: "1.5" }),
@@ -749,12 +760,119 @@
     );
   }
 
+  function frostSvg(e, showText, size) {
+    // Official HKO Frost Warning: Red tilted hexagonal crystal ring with inward crystal teeth + 霜 / Frost
+    return e(
+      "svg",
+      {
+        viewBox: "0 0 100 100",
+        width: size,
+        height: size,
+        className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
+        role: "img",
+        "aria-label": showText ? "霜凍警告 Frost Warning" : QUIZ_ARIA_LABEL,
+      },
+      e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
+      e("polygon", {
+        points: "58,10 88,38 78,80 38,90 12,60 22,20",
+        fill: "none",
+        stroke: "#ef0000",
+        strokeWidth: "6",
+        strokeLinejoin: "round",
+      }),
+      e("polygon", { points: "56,14 63,25 50,24", fill: "#ef0000" }),
+      e("polygon", { points: "84,40 73,46 76,34", fill: "#ef0000" }),
+      e("polygon", { points: "75,77 67,67 79,66", fill: "#ef0000" }),
+      e("polygon", { points: "40,86 35,75 47,76", fill: "#ef0000" }),
+      e("polygon", { points: "16,58 27,54 24,66", fill: "#ef0000" }),
+      e("polygon", { points: "25,23 33,33 21,34", fill: "#ef0000" }),
+      showText
+        ? e(
+            "g",
+            null,
+            e("text", { x: 50, y: 56, textAnchor: "middle", fill: "#ef0000", fontSize: "28", fontWeight: "900", fontFamily: "'Noto Sans TC', sans-serif" }, "霜"),
+            e("text", { x: 48, y: 74, textAnchor: "middle", fill: "#ef0000", fontSize: "15", fontWeight: "900", fontFamily: "Arial Black, sans-serif" }, "Frost")
+          )
+        : e(
+            "g",
+            { stroke: "#ef0000", strokeWidth: "3", strokeLinecap: "round" },
+            e("line", { x1: 50, y1: 35, x2: 50, y2: 65 }),
+            e("line", { x1: 37, y1: 42.5, x2: 63, y2: 57.5 }),
+            e("line", { x1: 63, y1: 42.5, x2: 37, y2: 57.5 })
+          )
+    );
+  }
+
+  function ntflSvg(e, showText, size) {
+    // Official HKO Flooding in Northern NT: Green isometric block above three blue wavy floodwater lines
+    return e(
+      "svg",
+      {
+        viewBox: "0 0 100 100",
+        width: size,
+        height: size,
+        className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
+        role: "img",
+        "aria-label": showText ? "新界北部水浸特別報告 Special Announcement on Flooding in the Northern New Territories" : QUIZ_ARIA_LABEL,
+      },
+      e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
+      e("polygon", { points: "18,52 34,26 76,22 86,44 64,54 20,54", fill: "#4ade80", stroke: "#16a34a", strokeWidth: "2", strokeLinejoin: "round" }),
+      e("path", { d: "M 10 62 C 28 54 52 64 78 56", fill: "none", stroke: "#2563eb", strokeWidth: "4.5", strokeLinecap: "round" }),
+      e("path", { d: "M 6 74 C 30 65 56 76 86 66", fill: "none", stroke: "#3b82f6", strokeWidth: "4.2", strokeLinecap: "round" }),
+      e("path", { d: "M 14 85 C 38 77 64 87 92 76", fill: "none", stroke: "#60a5fa", strokeWidth: "3.8", strokeLinecap: "round" }),
+      showText &&
+        e("text", { x: 52, y: 45, textAnchor: "middle", fill: "#14532d", fontSize: "24", fontWeight: "900", fontFamily: "'Noto Sans TC', sans-serif" }, "北")
+    );
+  }
+
+  function tsunamiSvg(e, showText, size) {
+    // Official HKO Tsunami Warning: Twin curling blue-cyan waves surging + red 海嘯 / Tsunami
+    const tx = showText ? 0 : 12;
+    return e(
+      "svg",
+      {
+        viewBox: "0 0 100 100",
+        width: size,
+        height: size,
+        className: "rounded-xl bg-white shadow-md border-2 border-slate-300 select-none shrink-0",
+        role: "img",
+        "aria-label": showText ? "海嘯警告 Tsunami Warning" : QUIZ_ARIA_LABEL,
+      },
+      e("rect", { x: 0, y: 0, width: 100, height: 100, rx: 10, fill: "#ffffff" }),
+      e(
+        "g",
+        { transform: `translate(${tx}, 0)` },
+        e("path", {
+          d: "M 6 42 C 16 14 54 6 70 28 C 60 22 44 26 42 38 C 48 44 60 44 68 38 C 60 54 34 56 6 52 Z",
+          fill: "#0284c7",
+          stroke: "#0369a1",
+          strokeWidth: "1.5",
+        }),
+        e("path", {
+          d: "M 6 82 L 6 48 C 24 34 52 38 60 54 C 48 46 34 52 36 66 C 40 76 54 80 68 82 Z",
+          fill: "#22d3ee",
+          stroke: "#0284c7",
+          strokeWidth: "1.8",
+          strokeLinejoin: "round",
+        })
+      ),
+      showText &&
+        e(
+          "g",
+          null,
+          e("text", { x: 80, y: 39, textAnchor: "middle", fill: "#dc2626", fontSize: "26", fontWeight: "900", fontFamily: "'Noto Sans TC', sans-serif" }, "海"),
+          e("text", { x: 80, y: 71, textAnchor: "middle", fill: "#dc2626", fontSize: "26", fontWeight: "900", fontFamily: "'Noto Sans TC', sans-serif" }, "嘯"),
+          e("text", { x: 50, y: 94, textAnchor: "middle", fill: "#dc2626", fontSize: "17", fontWeight: "900", fontFamily: "Arial Black, sans-serif" }, "Tsunami")
+        )
+    );
+  }
+
   /**
    * Render an authentic official HKO Weather Warning Signal as a React SVG element.
-   * @param {string} id - amber|red|black|t1|t3|t8|t8ne|t8se|t8nw|t8sw|t9|t10|hot|vhot|cold|thunder|ts|landslip|sms|firey|firer
+   * @param {string} id - amber|red|black|t1|t3|t8|t8ne|t8se|t8nw|t8sw|t9|t10|hot|vhot|cold|thunder|ts|landslip|sms|firey|firer|frost|ntfl|tsunami
    * @param {object} [opts]
    * @param {number} [opts.size=96] - Width/height in px
-   * @param {boolean} [opts.quizMode=false] - If true, hides giveaway text labels (e.g. "Black 黑", "VERY HOT", "1/3/8") while preserving 100% authentic HKO official graphic symbols!
+   * @param {boolean} [opts.quizMode=false] - If true, hides giveaway text labels and aria-label names while preserving 100% authentic HKO official graphic symbols!
    */
   function renderSignal(id, opts) {
     const e = React.createElement;
@@ -787,13 +905,19 @@
       case "ts":
         return thunderstormSvg(e, showText, size);
       case "landslip":
-        return landslipSvg(e, size);
+        return landslipSvg(e, showText, size);
       case "sms":
         return monsoonSvg(e, showText, size);
       case "firey":
         return fireSvg(e, false, showText, size);
       case "firer":
         return fireSvg(e, true, showText, size);
+      case "frost":
+        return frostSvg(e, showText, size);
+      case "ntfl":
+        return ntflSvg(e, showText, size);
+      case "tsunami":
+        return tsunamiSvg(e, showText, size);
       default:
         return null;
     }

@@ -268,9 +268,9 @@
         // Property Data (40 spaces on Monopoly board)
         const PROPERTIES = [
             { name: '起點', type: 'start', price: 0, rent: 0, color: 'bg-green-500' },
-            { name: '中環', type: 'property', price: 60, rent: 2, color: 'bg-blue-400', group: 'brown' },
+            { name: '堅尼地城', type: 'property', price: 60, rent: 2, color: 'bg-blue-400', group: 'brown' },
             { name: '機會', type: 'chance', price: 0, rent: 0, color: 'bg-orange-400' },
-            { name: '銅鑼灣', type: 'property', price: 60, rent: 4, color: 'bg-blue-400', group: 'brown' },
+            { name: '西環', type: 'property', price: 60, rent: 4, color: 'bg-blue-400', group: 'brown' },
             { name: '所得稅', type: 'tax', price: 0, rent: 200, color: 'bg-red-500' },
             { name: '九龍站', type: 'railroad', price: 200, rent: 25, color: 'bg-gray-600' },
             { name: '旺角', type: 'property', price: 100, rent: 6, color: 'bg-pink-300', group: 'lightblue' },
@@ -415,8 +415,13 @@
                 index: index
             })),
             numPlayers: 2,
-            currentProperty: null
+            currentProperty: null,
+            questionAnswered: false
         };
+
+        function findPlayerById(playerId) {
+            return gameState.players.find(p => p.id === playerId) || null;
+        }
 
         // Initialize Game
         function initGame(numPlayers = 2) {
@@ -660,8 +665,12 @@
             
             // Animate movement
             let currentPos = currentPlayer.position;
+            let passedStart = false;
             const moveInterval = setInterval(() => {
                 currentPos = (currentPos + 1) % BOARD_SIZE;
+                if (currentPos === 0 && currentPos !== newPosition) {
+                    passedStart = true;
+                }
                 currentPlayer.position = currentPos;
                 updatePlayerPositions();
                 
@@ -669,6 +678,11 @@
                     clearInterval(moveInterval);
                     currentPlayer.position = newPosition;
                     updatePlayerPositions();
+                    if (passedStart) {
+                        currentPlayer.money += 200;
+                        addEventLog(`${currentPlayer.name} 經過起點，獲得 $200`);
+                        renderPlayersInfo();
+                    }
                     
                     // Handle landing on space
                     setTimeout(() => handleLanding(newPosition), 300);
@@ -703,7 +717,12 @@
                         nextTurn();
                     } else {
                         // Pay rent
-                        const owner = gameState.players[property.owner];
+                        const owner = findPlayerById(property.owner);
+                        if (!owner) {
+                            property.owner = null;
+                            nextTurn();
+                            break;
+                        }
                         const rent = calculateRent(property);
                         currentPlayer.money -= rent;
                         owner.money += rent;
@@ -758,14 +777,16 @@
         function calculateRent(property) {
             if (property.type === 'railroad') {
                 // Count railroads owned by same player
-                const owner = gameState.players[property.owner];
+                const owner = findPlayerById(property.owner);
+                if (!owner) return 25;
                 const railroadsOwned = owner.properties.filter(idx => 
                     gameState.properties[idx].type === 'railroad'
                 ).length;
-                return 25 * railroadsOwned;
+                return 25 * Math.max(1, railroadsOwned);
             } else if (property.type === 'utility') {
                 // Count utilities owned by same player
-                const owner = gameState.players[property.owner];
+                const owner = findPlayerById(property.owner);
+                if (!owner) return 50;
                 const utilitiesOwned = owner.properties.filter(idx => 
                     gameState.properties[idx].type === 'utility'
                 ).length;
@@ -779,7 +800,30 @@
         function showQuestionForPurchase() {
             const property = gameState.properties[gameState.currentProperty];
             if (!property) return;
-            const question = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+            const rawQuestion = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+            // Shuffle option order (keeping "以上皆是" last when present)
+            const hasAllOfAbove = rawQuestion.options.includes('以上皆是');
+            let indexed = rawQuestion.options.map((text, idx) => ({ text, isCorrect: idx === rawQuestion.correct }));
+            if (hasAllOfAbove) {
+                const lastItem = indexed.find(o => o.text === '以上皆是');
+                const rest = indexed.filter(o => o.text !== '以上皆是');
+                for (let i = rest.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [rest[i], rest[j]] = [rest[j], rest[i]];
+                }
+                indexed = [...rest, lastItem];
+            } else {
+                for (let i = indexed.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+                }
+            }
+            const question = {
+                ...rawQuestion,
+                options: indexed.map(o => o.text),
+                correct: indexed.findIndex(o => o.isCorrect)
+            };
+            gameState.questionAnswered = false;
             
             const modal = document.getElementById('questionModal');
             const questionContent = document.getElementById('questionContent');
@@ -817,9 +861,12 @@
 
         // Check Purchase Answer
         function checkPurchaseAnswer(question, selectedAnswer, property) {
+            if (gameState.questionAnswered) return;
+            gameState.questionAnswered = true;
             const currentPlayer = gameState.players[gameState.currentPlayerIndex];
             const answerResult = document.getElementById('answerResult');
             const optionButtons = document.querySelectorAll('.option-btn');
+            answerResult.classList.remove('hidden');
             
             // Disable all buttons
             optionButtons.forEach(btn => {
@@ -908,10 +955,19 @@
         }
 
         // Close Modals
-        function closeQuestionModal() {
+        function closeQuestionModal(forfeitTurn = false) {
             const modal = document.getElementById('questionModal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+            if (forfeitTurn && !gameState.questionAnswered && gameState.currentProperty !== null) {
+                gameState.questionAnswered = true;
+                const currentPlayer = gameState.players[gameState.currentPlayerIndex];
+                if (currentPlayer) {
+                    addEventLog(`${currentPlayer.name} 放棄答題購買地產`);
+                }
+                gameState.currentProperty = null;
+                nextTurn();
+            }
         }
 
         function closePurchaseModal() {
@@ -976,8 +1032,11 @@
             } else {
                 renderBoard();
                 renderPlayersInfo();
+                const diceResultElement = document.getElementById('diceResult');
+                if (diceResultElement) diceResultElement.classList.add('hidden');
+                const diceBtn = document.getElementById('rollDiceBtn');
+                if (diceBtn) diceBtn.disabled = false;
                 updateCurrentPlayer();
-                nextTurn();
             }
         }
 
@@ -1040,7 +1099,7 @@
 
         // Event Listeners
         document.getElementById('rollDiceBtn').addEventListener('click', rollDice);
-        document.getElementById('closeQuestionModal').addEventListener('click', closeQuestionModal);
+        document.getElementById('closeQuestionModal').addEventListener('click', () => closeQuestionModal(true));
         document.getElementById('confirmPurchaseBtn').addEventListener('click', confirmPurchase);
         document.getElementById('cancelPurchaseBtn').addEventListener('click', () => {
             closePurchaseModal();
@@ -1058,7 +1117,7 @@
         // Close modal when clicking outside
         document.getElementById('questionModal').addEventListener('click', function(e) {
             if (e.target === this) {
-                closeQuestionModal();
+                closeQuestionModal(true);
             }
         });
 

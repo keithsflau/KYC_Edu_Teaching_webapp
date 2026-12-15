@@ -33,8 +33,8 @@ window.BATTLE_DATA = (function () {
       "titleCard": {
           "zh": "平津戰役",
           "en": "PING-JIN CAMPAIGN · 1948年11月–1949年1月",
-          "narr_zh": "林彪、聶榮臻指揮華北野戰軍圍困平津，傅作義接受改編。",
-          "narr_en": "North China Field Army besieges Beiping — Fu Zuoyi surrenders."
+          "narr_zh": "林彪、聶榮臻指揮東北野戰軍與華北軍區部隊圍困平津，傅作義接受改編。",
+          "narr_en": "Northeast Field Army and North China forces besiege Beiping — Fu Zuoyi accepts reorganization."
       },
       "outroCam": {
           "lng": 116.4,

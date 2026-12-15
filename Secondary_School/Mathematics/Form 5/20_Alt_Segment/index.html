@@ -101,18 +101,28 @@ const App = () => {
     y: ay - cy_pos
   };
   const dot = vCB.x * vCA.x + vCB.y * vCA.y;
-  const mag = Math.sqrt(vCB.x ** 2 + vCB.y ** 2) * Math.sqrt(vCA.x ** 2 + vCA.y ** 2);
-  const angleC_val = Math.acos(dot / mag) * 180 / Math.PI;
+  const mag = Math.sqrt(vCB.x ** 2 + vCB.y ** 2) * Math.sqrt(vCA.x ** 2 + vCA.y ** 2) || 1;
+  const angleC_val = Math.acos(Math.max(-1, Math.min(1, dot / mag))) * 180 / Math.PI;
 
-  // Interaction
+  // Interaction: keep C strictly within the alternate segment major arc [angB + 0.15, 1.5*PI - 0.15]
   const svgRef = useRef(null);
   const [dragging, setDragging] = useState(false);
+  const minAltAng = angB + 0.15;
+  const maxAltAng = 1.5 * Math.PI - 0.15;
   const handleMove = e => {
     if (!dragging) return;
     const rect = svgRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left - cx;
-    const y = e.clientY - rect.top - cy;
-    setAngC(Math.atan2(y, x));
+    const x = (e.clientX - rect.left) * (400 / rect.width) - cx;
+    const y = (e.clientY - rect.top) * (400 / rect.height) - cy;
+    let a = Math.atan2(y, x);
+    if (a < 0) a += 2 * Math.PI;
+    if (a < minAltAng || a > maxAltAng) {
+      // Snap to the nearer valid endpoint of the alternate arc
+      const distMin = Math.min(Math.abs(a - minAltAng), 2 * Math.PI - Math.abs(a - minAltAng));
+      const distMax = Math.min(Math.abs(a - maxAltAng), 2 * Math.PI - Math.abs(a - maxAltAng));
+      a = distMin < distMax ? minAltAng : maxAltAng;
+    }
+    setAngC(a);
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "p-8 max-w-4xl mx-auto min-h-screen flex flex-col items-center select-none"
@@ -137,7 +147,8 @@ const App = () => {
     ref: svgRef,
     width: "400",
     height: "400",
-    className: "bg-slate-50 rounded-full cursor-pointer touch-none shadow-inner",
+    viewBox: "0 0 400 400",
+    className: "bg-slate-50 rounded-full cursor-pointer touch-none shadow-inner w-full max-w-[400px] h-auto",
     onPointerDown: e => {
       setDragging(true);
       e.target.setPointerCapture(e.pointerId);

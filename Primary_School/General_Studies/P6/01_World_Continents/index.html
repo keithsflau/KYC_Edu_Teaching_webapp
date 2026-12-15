@@ -41,8 +41,7 @@
 const {
   useState,
   useEffect,
-  useRef,
-  useLayoutEffect
+  useRef
 } = React;
 const {
   LanguageSelector
@@ -87,10 +86,10 @@ const t = {
     ko: "5대양"
   },
   hint: {
-    en: "Drag to rotate Earth • Click green (Continent) or blue (Ocean) markers",
-    zh: "拖曳旋轉 3D 地球儀 • 點擊綠色（大洲）或藍色（大洋）標記作答",
-    ja: "ドラッグで地球を回転 • 緑（大陸）または青（大洋）のマーカーをクリック",
-    ko: "드래그하여 지구 회전 • 녹색(대륙) 또는 파란색(대양) 마커 클릭"
+    en: "Drag to rotate Earth • Click yellow (Continent) or blue (Ocean) markers",
+    zh: "拖曳旋轉 3D 地球儀 • 點擊黃色（大洲）或藍色（大洋）標記作答",
+    ja: "ドラッグで地球を回転 • 黄（大陸）または青（大洋）のマーカーをクリック",
+    ko: "드래그하여 지구 회전 • 노란색(대륙) 또는 파란색(대양) 마커 클릭"
   },
   correct: {
     en: "Correct!",
@@ -409,20 +408,27 @@ function Scene({
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = mountRef.current;
-    const w = el.clientWidth || window.innerWidth;
-    const h = el.clientHeight || window.innerHeight;
+    if (!el) return;
+    const w = el.clientWidth || window.innerWidth || 1024;
+    const h = el.clientHeight || window.innerHeight || 640;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020617);
     const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
     camera.position.z = 24;
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true
+      });
+    } catch (e) {
+      return;
+    }
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    el.innerHTML = "";
     el.appendChild(renderer.domElement);
 
     // Starfield
@@ -556,17 +562,25 @@ function Scene({
       if (!mountRef.current) return;
       const nw = mountRef.current.clientWidth || window.innerWidth;
       const nh = mountRef.current.clientHeight || window.innerHeight;
-      renderer.setSize(nw, nh);
-      camera.aspect = nw / nh;
-      camera.updateProjectionMatrix();
+      if (nw > 0 && nh > 0) {
+        renderer.setSize(nw, nh);
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+      }
     };
     window.addEventListener("resize", handleResize);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(handleResize);
+      ro.observe(el);
+    }
     return () => {
       cancelAnimationFrame(rafId);
       renderer.domElement.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("resize", handleResize);
+      if (ro) ro.disconnect();
       if (el && renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
       renderer.dispose();
     };
@@ -574,7 +588,8 @@ function Scene({
 
   return /*#__PURE__*/React.createElement("div", {
     ref: mountRef,
-    className: "w-full h-full cursor-grab active:cursor-grabbing touch-none"
+    className: "w-full h-full cursor-grab active:cursor-grabbing touch-none",
+    style: { position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 0 }
   });
 }
 
@@ -608,7 +623,7 @@ function App() {
     targetId: target.id,
     onSelect: handleSelect
   })), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 pointer-events-none p-6 flex flex-col justify-between"
+    className: "absolute inset-0 pointer-events-none px-6 pb-6 pt-16 flex flex-col justify-between z-10"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex justify-between items-start pointer-events-auto gap-3 flex-wrap"
   }, /*#__PURE__*/React.createElement("div", {
@@ -624,7 +639,7 @@ function App() {
     onClick: () => setLang(l),
     className: `px-2.5 py-1.5 rounded-lg font-bold text-xs uppercase transition-all ${lang === l ? "bg-sky-500 text-white" : "text-gray-400 hover:text-white"}`
   }, l)))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-24 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center gap-1"
+    className: "absolute top-36 left-1/2 -translate-x-1/2 pointer-events-none flex flex-col items-center gap-1"
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-2"
   }, /*#__PURE__*/React.createElement("span", {

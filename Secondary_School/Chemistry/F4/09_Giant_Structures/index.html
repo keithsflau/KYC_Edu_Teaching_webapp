@@ -440,51 +440,45 @@
 
       function generateGraphite() {
         const group = new THREE.Group();
+        const a = 1.2; // C-C covalent bond length in visual units
+        const dx = a * Math.sqrt(3);
+        const dz = a * 1.5;
 
-        // Layers
+        // 3 stacked graphene (honeycomb) layers separated by weak van der Waals gap
         for (let layer = -1; layer <= 1; layer++) {
-          const layerY = layer * 2.5;
+          const layerY = layer * 2.4;
+          const layerAtoms = [];
 
-          // Honeycomb grid
-          for (let x = -3; x <= 3; x++) {
-            for (let z = -3; z <= 3; z++) {
-              // Hexagonal logic
-              const xpos = x * 1.5 + (z % 2) * 0.75;
-              const zpos = z * 1.3;
+          for (let q = -3; q <= 3; q++) {
+            for (let r = -3; r <= 3; r++) {
+              // Two-atom hexagonal honeycomb basis: each interior C bonds to exactly 3 neighbors
+              const bx = (q + r * 0.5) * dx;
+              const bz = r * dz;
+              const pA = new THREE.Vector3(bx, layerY, bz);
+              const pB = new THREE.Vector3(bx, layerY, bz + a);
 
-              // Skip some to make shape
-              if (Math.sqrt(xpos * xpos + zpos * zpos) > 4) continue;
+              if (Math.hypot(pA.x, pA.z) <= 4.0) {
+                layerAtoms.push(pA);
+                group.add(createAtom(pA, 0.3, matGraphite));
+              }
+              if (Math.hypot(pB.x, pB.z) <= 4.0) {
+                layerAtoms.push(pB);
+                group.add(createAtom(pB, 0.3, matGraphite));
+              }
+            }
+          }
 
-              const p = new THREE.Vector3(xpos, layerY, zpos);
-              const a = createAtom(p, 0.35, matGraphite);
-              group.add(a);
-
-              // Bonds (Intra-layer only)
-              // This loop is inefficient but fine for <100 atoms
+          // Intra-layer strong C-C covalent bonds (3 per interior carbon)
+          for (let i = 0; i < layerAtoms.length; i++) {
+            for (let j = i + 1; j < layerAtoms.length; j++) {
+              const d = layerAtoms[i].distanceTo(layerAtoms[j]);
+              if (d > 0.1 && d < a * 1.15) {
+                const b = createBond(layerAtoms[i], layerAtoms[j], 0.08);
+                if (b) group.add(b);
+              }
             }
           }
         }
-
-        // Connect bonds
-        group.children.forEach((c1) => {
-          if (!c1.geometry || c1.geometry.type !== "SphereGeometry") return;
-          group.children.forEach((c2) => {
-            if (c1 === c2) return;
-            if (!c2.geometry || c2.geometry.type !== "SphereGeometry") return;
-
-            const d = c1.position.distanceTo(c2.position);
-            // C-C bond in graphite ~ 1.42 A. Layer gap ~ 3.35 A.
-            // Atoms are approx 0.8-1.0 apart in our loop logic above maybe?
-            // Let's tune
-            if (d < 1.1 && Math.abs(c1.position.y - c2.position.y) < 0.1) {
-              const b = createBond(c1.position, c2.position, 0.08);
-              if (b) group.add(b);
-            }
-          });
-        });
-
-        // Add VDW dashed lines between layers?
-        // Maybe just visual gap is enough.
 
         return group;
       }
@@ -647,6 +641,7 @@
       // Loop
       function animate() {
         requestAnimationFrame(animate);
+        controls.autoRotate = document.getElementById("auto-rotate").checked;
         controls.update();
         renderer.render(scene, camera);
       }

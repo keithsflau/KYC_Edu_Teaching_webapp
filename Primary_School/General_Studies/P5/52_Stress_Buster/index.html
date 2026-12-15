@@ -20,7 +20,7 @@
     <div id="root"></div>
     <script>
 const { useState, useEffect } = React;
-const { LanguageSelector } = window.MathI18n;
+const { LanguageSelector } = window.MathI18n || { LanguageSelector: () => null };
 
 const REFRAME_CASES = [
   {
@@ -35,7 +35,7 @@ const REFRAME_CASES = [
     reframesZh: [
       "乾脆以後不再溫習數學，反正一定考不好。",
       "這次測驗只是單次診斷，找出粗心原因（如跳步驟）就能在下一次大考前修復漏洞！",
-      "一定係老師出題太刁鑽，完全唔關我事。"
+      "一定是老師出題太刁鑽，完全不關我的事。"
     ],
     reframesEn: [
       "Might as well quit studying math since I'm doomed anyway.",
@@ -179,12 +179,13 @@ function App() {
   const isZh = lang === "zh";
   const [tab, setTab] = useState("bio"); // bio | cbt | coping
 
-  // Bio lab state: Yerkes-Dodson stress level + 4-4-4-4 Box Breathing
+  // Bio lab state: Yerkes-Dodson stress level + 4-4-4-4 Box Breathing (clean single-tick counter, zero nested setState)
   const [arousal, setArousal] = useState(50);
   const [breathing, setBreathing] = useState(false);
-  const [phaseIdx, setPhaseIdx] = useState(0); // 0 inhale, 1 hold, 2 exhale, 3 hold
-  const [secLeft, setSecLeft] = useState(4);
-  const [cycles, setCycles] = useState(0);
+  const [tick, setTick] = useState(0);
+  const phaseIdx = Math.floor(tick / 4) % 4; // 0 inhale, 1 hold, 2 exhale, 3 hold
+  const secLeft = 4 - (tick % 4);
+  const cycles = Math.floor(tick / 16);
 
   // CBT state
   const [cIdx, setCIdx] = useState(0);
@@ -200,21 +201,16 @@ function App() {
   useEffect(() => {
     if (!breathing) return;
     const timer = setInterval(() => {
-      setSecLeft(prev => {
-        if (prev > 1) return prev - 1;
-        setPhaseIdx(p => {
-          const next = (p + 1) % 4;
-          if (next === 0) {
-            setCycles(c => c + 1);
-            setArousal(a => Math.max(48, a - 12));
-          }
-          return next;
-        });
-        return 4;
-      });
+      setTick(prev => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
   }, [breathing]);
+
+  useEffect(() => {
+    if (cycles > 0) {
+      setArousal(a => Math.max(48, a - 12));
+    }
+  }, [cycles]);
 
   const phases = isZh
     ? ["緩慢吸氣 (4秒)", "輕輕屏息 (4秒)", "均勻呼氣 (4秒) — 啟動迷走神經", "平靜停頓 (4秒)"]
@@ -251,7 +247,7 @@ function App() {
     }
   };
 
-  return React.createElement("div", { className: "min-h-screen flex flex-col items-center px-4 py-6 max-w-5xl mx-auto" },
+  return React.createElement("div", { className: "min-h-screen flex flex-col items-center px-4 pt-16 pb-6 max-w-5xl mx-auto" },
     React.createElement(LanguageSelector, { lang, setLang }),
 
     React.createElement("div", { className: "text-center mb-6 mt-2" },
@@ -300,13 +296,13 @@ function App() {
           // Axes
           React.createElement("line", { x1: 35, y1: 160, x2: 335, y2: 160, stroke: "#475569", strokeWidth: 2 }),
           React.createElement("line", { x1: 35, y1: 160, x2: 35, y2: 15, stroke: "#475569", strokeWidth: 2 }),
-          // Curve path generated directly from exact perf(a) formula so live dot always sits directly on the curve
+          // Curve path generated directly from exact perf(a) formula (peak at y=40 so label at y=24 never overlaps!)
           React.createElement("path", {
             d: Array.from({ length: 41 }, (_, idx) => {
               const a = idx * 2.5;
               const p = Math.max(15, 100 - 0.032 * Math.pow(a - 55, 2));
               const px = (35 + (a / 100) * 300).toFixed(1);
-              const py = (160 - (p / 100) * 135).toFixed(1);
+              const py = (160 - (p / 100) * 120).toFixed(1);
               return (idx === 0 ? "M " : "L ") + px + " " + py;
             }).join(" "),
             fill: "none", stroke: "#0284c7", strokeWidth: 4, strokeLinecap: "round", strokeLinejoin: "round"
@@ -314,14 +310,14 @@ function App() {
           // Live dot
           (() => {
             const x = 35 + (arousal / 100) * 300;
-            const y = 160 - (perf / 100) * 135;
+            const y = 160 - (perf / 100) * 120;
             return React.createElement("g", null,
               React.createElement("line", { x1: x, y1: 160, x2: x, y2: y, stroke: "#0f172a", strokeDasharray: "3 3" }),
               React.createElement("circle", { cx: x, cy: y, r: 7, fill: arousal > 72 ? "#e11d48" : arousal < 30 ? "#64748b" : "#059669", stroke: "#fff", strokeWidth: 2.5 })
             );
           })(),
           React.createElement("text", { x: 185, y: 180, textAnchor: "middle", fontSize: "10", fill: "#475569", fontWeight: "bold" }, isZh ? "壓力／交感神經喚醒度 →" : "Stress / Arousal Level →"),
-          React.createElement("text", { x: 188, y: 30, textAnchor: "middle", fontSize: "10", fill: "#047857", fontWeight: "bold" }, isZh ? "最佳表現區" : "Peak Flow")
+          React.createElement("text", { x: 188, y: 26, textAnchor: "middle", fontSize: "10", fill: "#047857", fontWeight: "bold" }, isZh ? "最佳表現區" : "Peak Flow")
         ),
 
         React.createElement("label", { className: "block text-sm font-bold text-slate-700 mb-1" },
@@ -389,8 +385,8 @@ function App() {
           React.createElement("button", {
             onClick: () => {
               if (!breathing && arousal < 75) setArousal(88);
+              if (breathing) { setTick(0); }
               setBreathing(!breathing);
-              if (breathing) { setPhaseIdx(0); setSecLeft(4); }
             },
             className: `px-6 py-3 rounded-2xl font-black text-white shadow-lg transition-all ${breathing ? "bg-rose-500 hover:bg-rose-600" : "bg-emerald-600 hover:bg-emerald-700"}`
           }, breathing ? (isZh ? "⏹ 停止練習" : "⏹ Stop Pacer") : (isZh ? "▶ 模擬高壓並啟動呼吸調節" : "▶ Simulate High Stress & Start Pacer"))
@@ -460,10 +456,16 @@ function App() {
       pickedRef !== null && React.createElement("div", { className: "p-5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950" },
         React.createElement("div", { className: "font-black mb-1" }, isZh ? "🔬 心理學解析：" : "🔬 Psychological Insight:"),
         React.createElement("p", { className: "text-sm leading-relaxed mb-3" }, isZh ? cCase.sciZh : cCase.sciEn),
-        React.createElement("button", {
-          onClick: () => { setCIdx((cIdx + 1) % REFRAME_CASES.length); setPickedTrap(null); setPickedRef(null); },
-          className: "px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm"
-        }, isZh ? "下一個思維個案 →" : "Next Case →")
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+          (pickedTrap !== cCase.trapAns || pickedRef !== cCase.refAns) && React.createElement("button", {
+            onClick: () => { setPickedTrap(null); setPickedRef(null); },
+            className: "px-5 py-2 rounded-xl bg-slate-500 hover:bg-slate-600 text-white font-bold text-sm"
+          }, isZh ? "重試此個案" : "Retry Case"),
+          React.createElement("button", {
+            onClick: () => { setCIdx((cIdx + 1) % REFRAME_CASES.length); setPickedTrap(null); setPickedRef(null); },
+            className: "px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm"
+          }, isZh ? "下一個思維個案 →" : "Next Case →")
+        )
       )
     ),
 

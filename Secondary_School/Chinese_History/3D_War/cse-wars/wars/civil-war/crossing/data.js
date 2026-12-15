@@ -34,7 +34,7 @@ window.BATTLE_DATA = (function () {
           "zh": "渡江戰役",
           "en": "CROSSING THE YANGTZE · 1949年4月",
           "narr_zh": "百萬雄師過大江，解放軍攻佔南京，國府遷台。",
-          "narr_en": "Two million troops cross the Yangtze — Nanjing falls."
+          "narr_en": "One million troops cross the Yangtze — Nanjing falls."
       },
       "outroCam": {
           "lng": 118.78,

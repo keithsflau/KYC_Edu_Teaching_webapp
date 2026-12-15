@@ -255,21 +255,27 @@ function speakCantonese(text, element = null) {
     window.speechSynthesis.speak(utterance);
 }
 
+let speechRunId = 0;
+
 function playAllText() {
+    speechRunId++;
+    const runId = speechRunId;
+    window.speechSynthesis.cancel();
     const paragraphs = document.querySelectorAll('.paragraph');
     state.currentParagraph = 0;
     state.isPlaying = true;
     state.isPaused = false;
     
-    playParagraphSequence(paragraphs, 0);
+    playParagraphSequence(paragraphs, 0, runId);
 }
 
 // 改進版：把長段落拆成短句，像讀詞語那樣自然
-function playParagraphSequence(paragraphs, index) {
-    if (index >= paragraphs.length || !state.isPlaying || state.isPaused) {
-        state.isPlaying = false;
-        // Clear all highlights
-        document.querySelectorAll('.paragraph').forEach(p => p.classList.remove('active'));
+function playParagraphSequence(paragraphs, index, runId) {
+    if (runId !== speechRunId || index >= paragraphs.length || !state.isPlaying || state.isPaused) {
+        if (runId === speechRunId) {
+            state.isPlaying = false;
+            document.querySelectorAll('.paragraph').forEach(p => p.classList.remove('active'));
+        }
         return;
     }
 
@@ -284,11 +290,13 @@ function playParagraphSequence(paragraphs, index) {
     
     // 逐句朗讀
     playSentencesSequentially(sentences, 0, () => {
+        if (runId !== speechRunId) return;
         // 所有句子讀完後，停頓一下再讀下一段
         setTimeout(() => {
-            playParagraphSequence(paragraphs, index + 1);
+            if (runId !== speechRunId) return;
+            playParagraphSequence(paragraphs, index + 1, runId);
         }, 1000);
-    });
+    }, runId);
 }
 
 // 將段落拆分成短句
@@ -309,7 +317,8 @@ function splitIntoSentences(text) {
 }
 
 // 逐句朗讀
-function playSentencesSequentially(sentences, index, onComplete) {
+function playSentencesSequentially(sentences, index, onComplete, runId = speechRunId) {
+    if (runId !== speechRunId) return;
     if (index >= sentences.length) {
         if (onComplete) onComplete();
         return;
@@ -323,10 +332,12 @@ function playSentencesSequentially(sentences, index, onComplete) {
     utterance.volume = cantoneseSpeech.volume;
 
     utterance.onend = () => {
+        if (runId !== speechRunId) return;
         // 短句之間稍微停頓，更自然
         const pauseDuration = sentence.match(/[。！？]/) ? 500 : 200;
         setTimeout(() => {
-            playSentencesSequentially(sentences, index + 1, onComplete);
+            if (runId !== speechRunId) return;
+            playSentencesSequentially(sentences, index + 1, onComplete, runId);
         }, pauseDuration);
     };
 
@@ -336,12 +347,18 @@ function playSentencesSequentially(sentences, index, onComplete) {
 function playParagraph(index) {
     const paragraphs = document.querySelectorAll('.paragraph');
     if (index >= 0 && index < paragraphs.length) {
+        speechRunId++;
+        const runId = speechRunId;
+        window.speechSynthesis.cancel();
+        state.isPlaying = false;
+        state.isPaused = false;
+        state.currentParagraph = index;
         highlightParagraph(index);
         const fullText = paragraphs[index].textContent;
         
         // 同樣拆成短句朗讀
         const sentences = splitIntoSentences(fullText);
-        playSentencesSequentially(sentences, 0, null);
+        playSentencesSequentially(sentences, 0, null, runId);
     }
 }
 
@@ -401,12 +418,24 @@ function initializeCanvas() {
     canvasState.canvas = document.getElementById('writingCanvas');
     if (!canvasState.canvas) return;
 
+    const rect = canvasState.canvas.getBoundingClientRect();
+    const targetW = Math.round(rect.width) || 800;
+    const targetH = Math.round(rect.height) || 300;
+
+    if (canvasState.initialized) {
+        if (canvasState.canvas.width === 0 || canvasState.canvas.height === 0) {
+            canvasState.canvas.width = targetW;
+            canvasState.canvas.height = targetH;
+        }
+        return;
+    }
+    canvasState.initialized = true;
+
     canvasState.ctx = canvasState.canvas.getContext('2d');
     
-    // Set canvas size to match display size
-    const rect = canvasState.canvas.getBoundingClientRect();
-    canvasState.canvas.width = rect.width;
-    canvasState.canvas.height = rect.height;
+    // Set canvas size to match display size with safe fallback
+    canvasState.canvas.width = targetW;
+    canvasState.canvas.height = targetH;
 
     // Setup drawing context
     canvasState.ctx.lineCap = 'round';
@@ -657,6 +686,7 @@ function playCurrentWord() {
 }
 
 function checkWriting() {
+    if (state.writingLocked) return;
     const input = document.getElementById('manualInput').value.trim();
     const feedbackArea = document.getElementById('feedbackArea');
 
@@ -666,6 +696,7 @@ function checkWriting() {
         return;
     }
 
+    state.writingLocked = true;
     const isCorrect = input === state.currentWritingWord;
 
     if (isCorrect) {
@@ -684,6 +715,7 @@ function checkWriting() {
     updateWritingUI();
 
     setTimeout(() => {
+        state.writingLocked = false;
         nextWritingWord();
     }, 2500);
 }
@@ -769,20 +801,30 @@ function renderQuizQuestion() {
     }
 
     const question = quizQuestions[currentQ];
+    const indexedOpts = question.options.map((text, idx) => ({
+        text,
+        isCorrect: idx === question.correct
+    }));
+    for (let i = indexedOpts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indexedOpts[i], indexedOpts[j]] = [indexedOpts[j], indexedOpts[i]];
+    }
+    state.currentQuizCorrect = indexedOpts.findIndex(o => o.isCorrect);
+    state.quizLocked = false;
 
     quizArea.innerHTML = `
         <div class="quiz-question">
             <div class="question-number">問題 ${currentQ + 1} / ${state.quizProgress.total}</div>
             <div class="question-text">${question.question}</div>
             <div class="quiz-options">
-                ${question.options.map((option, index) => `
+                ${indexedOpts.map((option, index) => `
                     <button class="quiz-option" data-index="${index}">
-                        ${String.fromCharCode(65 + index)}. ${option}
+                        ${String.fromCharCode(65 + index)}. ${option.text}
                     </button>
                 `).join('')}
             </div>
             <div class="quiz-nav">
-                <button class="quiz-nav-btn" onclick="submitQuizAnswer()">提交答案</button>
+                <button class="quiz-nav-btn" id="quizSubmitBtn" onclick="submitQuizAnswer()">提交答案</button>
             </div>
         </div>
     `;
@@ -790,33 +832,39 @@ function renderQuizQuestion() {
     // Setup option selection
     document.querySelectorAll('.quiz-option').forEach(option => {
         option.addEventListener('click', (e) => {
+            if (state.quizLocked) return;
             document.querySelectorAll('.quiz-option').forEach(o => o.classList.remove('selected'));
-            e.target.classList.add('selected');
+            e.currentTarget.classList.add('selected');
         });
     });
 }
 
 function submitQuizAnswer() {
+    if (state.quizLocked) return;
     const selected = document.querySelector('.quiz-option.selected');
     if (!selected) {
         alert('請先選擇一個答案！');
         return;
     }
 
+    state.quizLocked = true;
+    const submitBtn = document.getElementById('quizSubmitBtn');
+    if (submitBtn) submitBtn.disabled = true;
+
     const selectedIndex = parseInt(selected.dataset.index, 10);
-    const question = quizQuestions[state.quizProgress.current];
+    const correctIndex = state.currentQuizCorrect;
 
     // Show correct/incorrect
     document.querySelectorAll('.quiz-option').forEach((option, index) => {
         option.style.pointerEvents = 'none';
-        if (index === question.correct) {
+        if (index === correctIndex) {
             option.classList.add('correct');
-        } else if (index === selectedIndex && selectedIndex !== question.correct) {
+        } else if (index === selectedIndex && selectedIndex !== correctIndex) {
             option.classList.add('incorrect');
         }
     });
 
-    if (selectedIndex === question.correct) {
+    if (selectedIndex === correctIndex) {
         state.quizProgress.score++;
         speakCantonese('正確');
     } else {
